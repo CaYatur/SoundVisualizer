@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/icon.svg" alt="CAYADEV Visualizer logo" width="120" height="120" />
+<img src="assets/icon.svg" alt="CaYaDev SoundVisualizer logo" width="120" height="120" />
 
-# CAYADEV Visualizer
+# CaYaDev SoundVisualizer
 
 ### Free, open-source music visualizer and VJ software for every screen you own
 
@@ -32,7 +32,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 **[FAQ](#faq)** ·
 **[Türkçe](README.tr.md)**
 
-<img src="docs/screenshots/hero.webp" alt="CAYADEV Visualizer showreel: rainbow centre bars around a logo on a cyan and violet gradient, two of the newest CaYaDev MilkDrop presets (Hologram Globe and Stained Glass), the multi-pass Ink Flow shader under Liquid Spectrum, Corona over a night sky, a 3D Lorenz attractor, synthwave and a broadcast title card, all reacting to music" width="800" />
+<img src="docs/screenshots/hero.webp" alt="CaYaDev SoundVisualizer showreel: rainbow centre bars around a logo on a cyan and violet gradient, two of the newest CaYaDev MilkDrop presets (Hologram Globe and Stained Glass), the multi-pass Ink Flow shader under Liquid Spectrum, Corona over a night sky, a 3D Lorenz attractor, synthwave and a broadcast title card, all reacting to music" width="800" />
 
 </div>
 
@@ -173,7 +173,7 @@ fluid gradient backgrounds that move with the music.
 
 ## On your phone (Android)
 
-**CAYADEV Visualizer for Android is a free, open-source music visualizer app for Android phones and
+**CaYaDev SoundVisualizer for Android is a free, open-source music visualizer app for Android phones and
 tablets.** It turns the music playing on your device — from Spotify, YouTube Music or any other
 app, the built-in player or the microphone — into audio-reactive visuals in real time. It runs the
 same visual engine as the desktop app (MilkDrop presets, shaders, layers and effects), makes
@@ -185,7 +185,7 @@ Visualizer on your computer.
 
 <div align="center">
 
-<img src="docs/screenshots/android-demo.webp" alt="CAYADEV Visualizer on an Android phone: picking Club templates from the Library while the visuals keep reacting to the music" width="230" />
+<img src="docs/screenshots/android-demo.webp" alt="CaYaDev SoundVisualizer on an Android phone: picking Club templates from the Library while the visuals keep reacting to the music" width="230" />
 <img src="docs/screenshots/android-scene.webp" alt="The Mandala Drop template reacting to music on an Android phone, with the audio source, BPM, Auto VJ and the bottom tabs" width="230" />
 <img src="docs/screenshots/android-floating.webp" alt="The floating window: the visualizer stays on top of the Android home screen while you use other apps" width="230" />
 
@@ -197,7 +197,7 @@ Visualizer on your computer.
 
 **Library** · **Layers** · **Audio sources**
 
-<img src="docs/screenshots/android-tablet-scene.webp" alt="CAYADEV Visualizer on an Android tablet in landscape: the Hyper Tunnel template full width with a side navigation rail" width="720" />
+<img src="docs/screenshots/android-tablet-scene.webp" alt="CaYaDev SoundVisualizer on an Android tablet in landscape: the Hyper Tunnel template full width with a side navigation rail" width="720" />
 
 <img src="docs/screenshots/android-tablet-library.webp" alt="The Library on an Android tablet: templates open in a side panel while the visuals keep playing" width="355" />
 <img src="docs/screenshots/android-tablet-layers.webp" alt="Layers on an Android tablet: a visualizer over a Retro Grid background, edited in a side panel" width="355" />
@@ -285,7 +285,7 @@ Visualizer on your computer.
   as the target, the lanes are shown and edited on the computer.
 
 **Remote for your computer (Phone link)**
-- Pair with CAYADEV Visualizer on Windows, macOS or Linux by **QR code** over Wi-Fi; every new
+- Pair with CaYaDev SoundVisualizer on Windows, macOS or Linux by **QR code** over Wi-Fi; every new
   phone is approved on the computer.
 - **Live tab**: blackout, scenes, T-bar and Take, held momentary effects, clip deck, macros, Auto VJ
   and tap tempo, all acting on the computer's output.
@@ -394,7 +394,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
 
 ---
 
-## Why CAYADEV Visualizer
+## Why CaYaDev SoundVisualizer
 
 - **No Stereo Mix, no virtual cable on Windows.** System audio is captured straight from your
   speakers or headphones (WASAPI loopback), alongside microphones and line inputs — or from **one
@@ -1948,7 +1948,7 @@ Protocol and security model: [docs/PHONE-LINK.md](docs/PHONE-LINK.md).
 ## FAQ
 
 **Is there a music visualizer for Android that works with Spotify or YouTube Music?**
-Yes — the CAYADEV Visualizer Android app captures the audio other apps play (Android 10 and later),
+Yes — the CaYaDev SoundVisualizer Android app captures the audio other apps play (Android 10 and later),
 so it reacts to Spotify, YouTube Music or any player, and shows the track and synced lyrics. It is
 free and open source. See [On your phone](#on-your-phone-android).
 
@@ -1957,7 +1957,7 @@ Yes. Pair the Android app with the desktop app by QR code over Wi-Fi; the phone 
 remote and editor for the computer's show. See [Phone link](#phone-link-android).
 
 **Is it free?**
-Yes. CAYADEV Visualizer is open source under the MIT licence. There is no paid tier, no account and
+Yes. CaYaDev SoundVisualizer is open source under the MIT licence. There is no paid tier, no account and
 no watermark.
 
 **Do I need Stereo Mix or a virtual audio cable?**
@@ -1971,12 +1971,12 @@ Yes — it visualizes whatever your computer plays. On Windows you can capture o
 system media session.
 
 **Is there free VJ software for beginners?**
-Yes. CAYADEV Visualizer is free VJ software that starts with ready-made templates and Auto VJ, so a
+Yes. CaYaDev SoundVisualizer is free VJ software that starts with ready-made templates and Auto VJ, so a
 first show needs no setup. When you want more, the Live page has scenes on the F keys, a T-bar,
 a beat-quantised clip deck, a timeline, MIDI and OSC.
 
 **How do I add an audio visualizer to a Twitch or YouTube live stream?**
-Add CAYADEV Visualizer to OBS as a browser source (a transparent overlay) or through Spout/Syphon.
+Add CaYaDev SoundVisualizer to OBS as a browser source (a transparent overlay) or through Spout/Syphon.
 It reacts to the music on your computer and can show the track title and cover.
 
 **How do I make a music visualizer video for YouTube, Shorts or Spotify Canvas?**
