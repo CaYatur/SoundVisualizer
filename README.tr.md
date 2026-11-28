@@ -2,7 +2,7 @@
 
 <img src="assets/icon.svg" alt="CAYADEV Visualizer logosu" width="120" height="120" />
 
-# CAYADEV Visualizer
+# CaYaDev SoundVisualizer
 
 ### Sahip olduğunuz her ekran için ücretsiz, açık kaynak müzik görselleştirici ve VJ yazılımı
 
