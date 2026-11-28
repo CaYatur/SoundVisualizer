@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/icon.svg" alt="CAYADEV Visualizer logosu" width="120" height="120" />
+<img src="assets/icon.svg" alt="CaYaDev SoundVisualizer logosu" width="120" height="120" />
 
-# CAYADEV Visualizer
+# CaYaDev SoundVisualizer
 
 ### Sahip olduğunuz her ekran için ücretsiz, açık kaynak müzik görselleştirici ve VJ yazılımı
 
@@ -33,7 +33,7 @@ kontrolü**.
 **[SSS](#sss)** ·
 **[English](README.md)**
 
-<img src="docs/screenshots/hero.webp" alt="CAYADEV Visualizer tanıtım klibi: camgöbeği ve mor degrade üzerinde logonun iki yanında gökkuşağı barlar, en yeni iki CaYaDev MilkDrop preseti (Hologram Globe ve Stained Glass), çok geçişli Mürekkep Akışı shader'ı üstünde Sıvı Spektrum, gece göğü üstünde Korona, 3B Lorenz çekicisi, synthwave ve bir yayın başlık kartı, hepsi müziğe tepki veriyor" width="800" />
+<img src="docs/screenshots/hero.webp" alt="CaYaDev SoundVisualizer tanıtım klibi: camgöbeği ve mor degrade üzerinde logonun iki yanında gökkuşağı barlar, en yeni iki CaYaDev MilkDrop preseti (Hologram Globe ve Stained Glass), çok geçişli Mürekkep Akışı shader'ı üstünde Sıvı Spektrum, gece göğü üstünde Korona, 3B Lorenz çekicisi, synthwave ve bir yayın başlık kartı, hepsi müziğe tepki veriyor" width="800" />
 
 </div>
 
@@ -173,19 +173,19 @@ arkaplanlar üzerinde, hâlâ tek tıkla.
 
 ## Telefonunuzda (Android)
 
-**CAYADEV Visualizer Android, Android telefonlar ve tabletler için ücretsiz, açık kaynak bir müzik
+**CaYaDev SoundVisualizer Android, Android telefonlar ve tabletler için ücretsiz, açık kaynak bir müzik
 görselleştirici uygulamasıdır.** Cihazınızda çalan müziği — Spotify'dan, YouTube Music'ten ya da
 başka bir uygulamadan, yerleşik çalardan veya mikrofondan — anında sese tepki veren görsellere
 dönüştürür. Masaüstüyle aynı görsel motoru (MilkDrop presetleri, shader'lar, katmanlar ve efektler)
 çalıştırır, telefonda müzik videosu yapar, diğer uygulamaların üstünde yüzer ve bilgisayarınızdaki
-CAYADEV Visualizer için Wi-Fi kumandası olur.
+CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
 
 **Ücretsiz** · **Açık kaynak (MIT)** · **Reklam yok** · **Hesap yok** · **Analiz/izleme yok** ·
 **Filigran yok** · **Android 10 ve sonrası, telefon ve tablet**
 
 <div align="center">
 
-<img src="docs/screenshots/android-demo.webp" alt="Android telefonda CAYADEV Visualizer: görseller müziğe tepki verirken Kitaplık'tan Kulüp şablonları seçiliyor" width="230" />
+<img src="docs/screenshots/android-demo.webp" alt="Android telefonda CaYaDev SoundVisualizer: görseller müziğe tepki verirken Kitaplık'tan Kulüp şablonları seçiliyor" width="230" />
 <img src="docs/screenshots/android-scene.webp" alt="Android telefonda müziğe tepki veren Mandala Drop şablonu; ses kaynağı, BPM, Otomatik VJ ve alt sekmeler" width="230" />
 <img src="docs/screenshots/android-floating.webp" alt="Yüzen pencere: görselleştirici başka uygulamaları kullanırken Android ana ekranının üstünde kalır" width="230" />
 
@@ -197,7 +197,7 @@ CAYADEV Visualizer için Wi-Fi kumandası olur.
 
 **Kitaplık** · **Katmanlar** · **Ses kaynakları**
 
-<img src="docs/screenshots/android-tablet-scene.webp" alt="Yatay Android tablette CAYADEV Visualizer: tam genişlikte Hyper Tunnel şablonu ve yan gezinme çubuğu" width="720" />
+<img src="docs/screenshots/android-tablet-scene.webp" alt="Yatay Android tablette CaYaDev SoundVisualizer: tam genişlikte Hyper Tunnel şablonu ve yan gezinme çubuğu" width="720" />
 
 <img src="docs/screenshots/android-tablet-library.webp" alt="Android tablette Kitaplık: görseller oynarken şablonlar yan panelde açılır" width="355" />
 <img src="docs/screenshots/android-tablet-layers.webp" alt="Android tablette Katmanlar: Retro Grid arka planı üstünde görselleştirici, yan panelde düzenleniyor" width="355" />
@@ -281,7 +281,7 @@ CAYADEV Visualizer için Wi-Fi kumandası olur.
   bunu bekler. Hedef bilgisayarken şeritler görünür, düzenleme bilgisayarda yapılır.
 
 **Bilgisayarınız için kumanda (Telefon bağlantısı)**
-- Windows, macOS ya da Linux'taki CAYADEV Visualizer ile Wi-Fi üzerinden **QR koduyla** eşleşin;
+- Windows, macOS ya da Linux'taki CaYaDev SoundVisualizer ile Wi-Fi üzerinden **QR koduyla** eşleşin;
   her yeni telefon bilgisayarda onaylanır.
 - **Canlı sekmesi**: karartma, sahneler, T-bar ve Geç, basılı anlık efektler, klip destesi,
   makrolar, Otomatik VJ ve elle tempo; hepsi bilgisayarın çıkışında.
@@ -395,7 +395,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 
 ---
 
-## Neden CAYADEV Visualizer
+## Neden CaYaDev SoundVisualizer
 
 - **Windows'ta Stereo Mix yok, sanal kablo yok.** Sistem sesi doğrudan hoparlörden ya da
   kulaklıktan yakalanıyor (WASAPI loopback), mikrofon ve hat girişleriyle birlikte — ya da **tek bir
@@ -1960,7 +1960,7 @@ modeli: [docs/PHONE-LINK.tr.md](docs/PHONE-LINK.tr.md).
 ## SSS
 
 **Spotify ya da YouTube Music ile çalışan bir Android müzik görselleştirici var mı?**
-Evet — CAYADEV Visualizer Android uygulaması diğer uygulamaların çaldığı sesi yakalar (Android 10 ve
+Evet — CaYaDev SoundVisualizer Android uygulaması diğer uygulamaların çaldığı sesi yakalar (Android 10 ve
 sonrası); Spotify'a, YouTube Music'e ya da herhangi bir çalara tepki verir, parçayı ve zamanlı
 sözleri gösterir. Ücretsiz ve açık kaynak. Bkz. [Telefonunuzda](#telefonunuzda-android).
 
@@ -1970,7 +1970,7 @@ bilgisayardaki gösteri için canlı kumanda ve editör olur. Bkz.
 [Telefon bağlantısı](#telefon-bağlantısı-android).
 
 **Ücretsiz mi?**
-Evet. CAYADEV Visualizer MIT lisansıyla açık kaynak. Ücretli katman, hesap ya da filigran yok.
+Evet. CaYaDev SoundVisualizer MIT lisansıyla açık kaynak. Ücretli katman, hesap ya da filigran yok.
 
 **Stereo Mix ya da sanal ses kablosu gerekiyor mu?**
 Windows'ta hayır: sistem sesi doğrudan çıkış aygıtından yakalanıyor. macOS'ta sistem sesi için
@@ -1983,12 +1983,12 @@ Spotify'ı) yakalayıp gerisini yok sayabilirsiniz; Çalan Parça parça adını
 oturumundan okuyor.
 
 **Yeni başlayanlar için ücretsiz VJ yazılımı var mı?**
-Evet. CAYADEV Visualizer hazır şablonlar ve Otomatik VJ ile başlayan ücretsiz bir VJ yazılımıdır;
+Evet. CaYaDev SoundVisualizer hazır şablonlar ve Otomatik VJ ile başlayan ücretsiz bir VJ yazılımıdır;
 ilk gösteri için kurulum gerekmez. Daha fazlası için Canlı sayfasında F tuşlarında sahneler, T-bar,
 vuruşa oturan klip destesi, zaman çizelgesi, MIDI ve OSC var.
 
 **Twitch ya da YouTube canlı yayınına ses görselleştirici nasıl eklenir?**
-CAYADEV Visualizer'ı OBS'e tarayıcı kaynağı (saydam katman) olarak ya da Spout/Syphon üzerinden
+CaYaDev SoundVisualizer'ı OBS'e tarayıcı kaynağı (saydam katman) olarak ya da Spout/Syphon üzerinden
 ekleyin. Bilgisayardaki müziğe tepki verir, parçanın adını ve kapağını gösterebilir.
 
 **YouTube, Shorts ya da Spotify Canvas için müzik görselleştirici videosu nasıl yapılır?**
