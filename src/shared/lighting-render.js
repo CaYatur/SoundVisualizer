@@ -19,7 +19,8 @@
  * Renk hesabı kasıtlı olarak yenilendi. Anlık görüntü artık bu hesabın
  * sözleşmesidir; sessiz kaymayı test yakalar. Davranış testleri vuruşun
  * sürekli basta da sürmesini, bantların şerit boyunca ayrılmasını, seviye
- * dengelemesini ve algısal parlaklığı ayrıca kilitler.
+ * dengelemesini ve ışık eğrisini ayrıca kilitler. Eğri, dengeleme ve
+ * gürültü kapısı varsayılanı eski doğrusal yanıttır; karartma isteğe bağlıdır.
  */
 (function () {
   const STATIC_MODES = new Set(['single-color', 'per-device', 'per-led']);
@@ -56,6 +57,9 @@
       agcGain: 1,
       agcApplied: 1,
     };
+    /* scaleHex bunu okur. renderPixel kare başında ayardaki eğriye çeker.
+       Doğrudan çağrı (test, ana parlaklık) varsayılan 1'de doğrusal kalır. */
+    let lightCurve = 1;
 
     function clamp(value, min = 0, max = 1) {
       return Math.max(min, Math.min(max, Number(value) || 0));
@@ -65,7 +69,26 @@
       return ((value % divisor) + divisor) % divisor;
     }
 
+    function curveOf(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n <= 1) return 1;
+      return Math.min(2.6, n);
+    }
+
     function normalizeLighting(config) {
+      const src = config && typeof config === 'object' ? Object.assign({}, config) : {};
+      /* Eğri anahtarı yokken 0.75 / 0.04 motorun kendi kısma varsayılanıydı
+         ve kayda geçmiş olabilir. Eğri elle seçilmediyse o çift eski doğrusal
+         yanıta döner. Başka bir dengeleme veya kapı değeri korunur. */
+      if (src.responseCurve == null) {
+        const norm = Number(src.normalize);
+        const gate = Number(src.squelch);
+        if (Number.isFinite(norm) && Number.isFinite(gate)
+          && Math.abs(norm - 0.75) < 0.001 && Math.abs(gate - 0.04) < 0.001) {
+          src.normalize = 0;
+          src.squelch = 0;
+        }
+      }
       return {
         enabled: false,
         mode: 'visualizer-sync',
@@ -100,8 +123,9 @@
         flowSpeed: 0.45,
         audioAcceleration: 0.8,
         bandResponse: 'instant',
-        normalize: 0.75,
-        squelch: 0.04,
+        normalize: 0,
+        squelch: 0,
+        responseCurve: 1,
         bandAttack: 0.92,
         bandRelease: 0.38,
         bandThreshold: 0.08,
@@ -124,7 +148,7 @@
         thresholdBurstColorPosition: 'source',
         deviceColors: {},
         deviceLedColors: {},
-        ...(config || {}),
+        ...src,
       };
     }
 
@@ -190,31 +214,36 @@
       return rgbHex(left.map((value, index) => value * (1 - t) + right[index] * t));
     }
 
-    /* Algısal parlaklık. İstenen 0..1 değer PWM'e 2,2 kuvvetiyle iner; böylece
-       kaydırıcının ortası göze de orta gelir. 1'in üstü kanalları ayrı ayrı
-       tavana yapıştırmaz: taşan pay üç kanalı birlikte beyaza yaklaştırır,
-       ton kaymaz. */
-    function scaleHex(color, factor) {
+    /* Işık eğrisi. 1 eski doğrusal çarpımdır: sesin yarısı ışığın yarısıdır.
+       1'in üstü orta seviyeleri karartır. O zaman 1'i aşan pay kanalları ayrı
+       ayrı tavana yapıştırmaz; üç kanal birlikte beyaza yaklaşır, ton kaymaz.
+       Sıfır kanal sıfır kalır. */
+    function scaleHex(color, factor, curve) {
+      const c = curve == null ? lightCurve : curveOf(curve);
       const rgb = parseHex(color);
       let x = Math.max(0, Number(factor) || 0);
+      if (c <= 1) return rgbHex(rgb.map((value) => (value <= 0 ? 0 : value * x)));
       let over = 0;
       if (x > 1) {
         over = 1 - Math.exp(-(x - 1) * 1.6);
         x = 1;
       }
-      const linear = Math.pow(x, 2.2);
+      const shaped = Math.pow(x, c);
       const lift = over * 0.42;
-      return rgbHex(rgb.map((value) => (value <= 0 ? 0 : value + (255 - value) * lift) * linear));
+      return rgbHex(rgb.map((value) => (value <= 0 ? 0 : value + (255 - value) * lift) * shaped));
     }
 
-    /* Ana parlaklık, gama uygulanmış rengin ÜSTÜNE biner. Baytı bir kez daha
-       kuvvetlemek ortayı karartırdı; önce algıya dönülür, çarpılır, yeniden kodlanır. */
-    function scaleMaster(color, master) {
+    /* Ana parlaklık, eğri uygulanmış rengin ÜSTÜNE biner. Eğri 1 iken düz
+       çarpımdır. Eğri yükselince baytı ikinci kez kuvvetlememek için önce
+       doğrusal ışığa dönülür, çarpılır, aynı eğriyle yeniden kodlanır. */
+    function scaleMaster(color, master, curve) {
       const m = clamp(master, 0, 1);
       if (m >= 0.999) return color;
+      const c = curve == null ? lightCurve : curveOf(curve);
+      if (c <= 1) return scaleHex(color, m, 1);
       const rgb = parseHex(color);
-      const inv = 1 / 2.2;
-      return rgbHex(rgb.map((value) => Math.pow(Math.pow(Math.max(0, value) / 255, inv) * m, 2.2) * 255));
+      const inv = 1 / c;
+      return rgbHex(rgb.map((value) => (value <= 0 ? 0 : Math.pow(Math.pow(value / 255, inv) * m, c) * 255)));
     }
 
     function saturateHex(color, saturation) {
@@ -320,11 +349,14 @@
     }
 
     function triggerValue(triggerBand, bands) {
-      if (triggerBand === 'mid') return bands.mid;
-      if (triggerBand === 'treble') return bands.treble;
-      if (triggerBand === 'level') return bands.level;
-      if (triggerBand === 'auto') return Math.max(bands.bass, bands.mid * 0.95, bands.treble * 0.9);
-      return bands.bass;
+      const bass = bands.bass || 0;
+      const mid = bands.mid || 0;
+      const treble = bands.treble || 0;
+      if (triggerBand === 'mid') return mid;
+      if (triggerBand === 'treble') return treble;
+      if (triggerBand === 'level') return bands.level || 0;
+      if (triggerBand === 'auto') return Math.max(bass, mid, treble);
+      return bass;
     }
 
     function shapeBand(value, threshold, hardness) {
@@ -393,10 +425,34 @@
       };
     }
 
+    /* Kazanç uygulanmış, eşik ve ayrıştırmadan önceki bant. Tetik ve
+       parlaklık bunu izler; ayrıştırma yalnız bölge renklerini ayırır.
+       Aksi halde yüksek bas, seçilen orta ve tizi yarıya indirip eşiğin
+       altında bırakıyor ve lamba yalnız basa bakıyor gibi kalıyordu. */
+    function listenBands(raw, lighting) {
+      const bassGain = clamp(lighting.bassGain, 0, 3);
+      const midGain = clamp(lighting.midGain, 0, 3);
+      const trebleGain = clamp(lighting.trebleGain, 0, 3);
+      return {
+        level: clamp(raw.level),
+        bass: clamp((raw.bass || 0) * bassGain),
+        mid: clamp((raw.mid || 0) * midGain),
+        treble: clamp((raw.treble || 0) * trebleGain),
+      };
+    }
+
     function dominantPosition(bands) {
-      const weighted = [bands.bass * 1.08, bands.mid, bands.treble * 0.96];
+      const weighted = [bands.bass || 0, bands.mid || 0, bands.treble || 0];
       const index = weighted.indexOf(Math.max(...weighted));
       return [0.08, 0.5, 0.9][index];
+    }
+
+    function triggerPosition(triggerBand, bands) {
+      if (triggerBand === 'bass') return 0.08;
+      if (triggerBand === 'mid') return 0.5;
+      if (triggerBand === 'treble') return 0.9;
+      if (triggerBand === 'level') return 0.5;
+      return dominantPosition(bands);
     }
 
     function gateValue(value, floor) {
@@ -456,6 +512,7 @@
       const profile = lighting.bandResponse || 'instant';
       const bandInput = profile === 'smooth' ? animation.smooth : rawBands;
       const separated = separatedBands(bandInput, lighting, dt);
+      const heard = listenBands(bandInput, lighting);
       const bands = {
         level: profile === 'instant' ? rawBands.level : animation.smooth.level,
         bass: separated.bass,
@@ -512,15 +569,15 @@
       animation.phase = mod(animation.phase + dt * speed, 1);
 
       animation.flash *= Math.pow(clamp(lighting.flashDecay, 0.45, 0.995), dt * 30);
-      const trigger = triggerValue(lighting.triggerBand, bands);
+      const trigger = triggerValue(lighting.triggerBand, heard);
       const threshold = clamp(lighting.flashThreshold, 0.02, 0.98);
       if (lighting.mode !== 'threshold-background-burst') {
         const bandName = lighting.triggerBand || 'bass';
         if (bandName === 'auto') {
           onsetStrength = Math.max(
-            readOnset('bass', bands.bass, dt, 0.09),
-            readOnset('mid', bands.mid, dt, 0.09),
-            readOnset('treble', bands.treble, dt, 0.048)
+            readOnset('bass', heard.bass, dt, 0.09),
+            readOnset('mid', heard.mid, dt, 0.09),
+            readOnset('treble', heard.treble, dt, 0.048)
           );
         } else {
           const key = onsets[bandName] ? bandName : 'bass';
@@ -541,7 +598,7 @@
             position: direction === 'reverse' ? 1 : 0,
             direction: direction === 'reverse' ? -1 : 1,
             strength: Math.max(0.45, onsetStrength),
-            colorPosition: dominantPosition(bands),
+            colorPosition: triggerPosition(lighting.triggerBand, heard),
           });
           if (animation.ripples.length > 6) animation.ripples.shift();
         }
@@ -561,6 +618,7 @@
       return {
         dt,
         bands,
+        listen: heard,
         rawBands,
         bars: balanced.bars,
         hit,
@@ -591,9 +649,11 @@
 
     function renderPixel(mode, position, bars, lighting, visualConfig, state) {
       const { bands, time } = state;
+      lightCurve = curveOf(lighting && lighting.responseCurve);
+      const heard = (state && state.listen) || bands;
+      const drive = triggerValue(lighting.triggerBand, heard);
       const columns = state && Array.isArray(state.bars) && state.bars.length ? state.bars : bars;
       const baseLevel = clamp(lighting.baseLevel, 0, 0.75);
-      const energy = clamp(bands.level * 0.45 + bands.bass * 0.3 + bands.mid * 0.15 + bands.treble * 0.1);
       const spreadPosition = position * clamp(lighting.spread, 0.1, 4);
       const response = clamp(lighting.intensity);
 
@@ -632,7 +692,7 @@
       }
 
       if (mode === 'rainbow') {
-        const audio = triggerValue(lighting.rainbowAudioBand || 'level', bands);
+        const audio = triggerValue(lighting.rainbowAudioBand || 'level', heard);
         const ordered = lighting.rainbowStyle !== 'single';
         const huePosition = ordered ? position * clamp(lighting.rainbowSpread, 0.1, 4) : 0;
         const hue = animation.phase * 360 + huePosition * 360;
@@ -673,22 +733,23 @@
         const sampled = Array.isArray(visualConfig?.__lightingBackgroundColors)
           && visualConfig.__lightingBackgroundColors.length > 0;
         const samplePosition = sampled ? clamp(position) : spreadPosition + animation.phase;
-        const color = sourceColor('background', samplePosition, energy, time, lighting, visualConfig);
-        const reactive = baseLevel + energy * clamp(lighting.intensity) * (1 - baseLevel);
+        const color = sourceColor('background', samplePosition, drive, time, lighting, visualConfig);
+        const reactive = baseLevel + clamp(drive) * clamp(lighting.intensity) * (1 - baseLevel);
         return scaleHex(color, reactive * (1 + animation.flash * clamp(lighting.flashStrength, 0, 1.5)));
       }
 
       if (mode === 'beat-pulse') {
-        const trigger = triggerValue(lighting.triggerBand, bands);
-        const tonePosition = dominantPosition(bands);
-        const ambient = sourceColor(lighting.paletteSource, spreadPosition + animation.phase * 0.2, trigger, time, lighting, visualConfig);
-        const tone = sourceColor(lighting.paletteSource, tonePosition + animation.phase * 0.08, trigger, time, lighting, visualConfig);
+        const tonePosition = triggerPosition(lighting.triggerBand, heard);
+        const ambient = sourceColor(lighting.paletteSource, spreadPosition + animation.phase * 0.2, drive, time, lighting, visualConfig);
+        const tone = sourceColor(lighting.paletteSource, tonePosition + animation.phase * 0.08, drive, time, lighting, visualConfig);
         const color = mixHex(ambient, tone, clamp(animation.flash * 1.4));
-        return scaleHex(color, baseLevel + clamp(animation.flash * response + trigger * 0.22 * response) * (1 - baseLevel));
+        const follow = clamp(drive * response);
+        const punch = clamp(animation.flash * response);
+        return scaleHex(color, baseLevel + clamp(Math.max(follow, punch)) * (1 - baseLevel));
       }
 
       if (mode === 'ripple') {
-        let color = scaleHex(sourceColor(lighting.paletteSource, spreadPosition + animation.phase * 0.25, energy, time, lighting, visualConfig), baseLevel);
+        let color = scaleHex(sourceColor(lighting.paletteSource, spreadPosition + animation.phase * 0.25, drive, time, lighting, visualConfig), baseLevel);
         let peak = baseLevel;
         const width = clamp(lighting.rippleWidth, 0.03, 0.6);
         for (const ripple of animation.ripples) {
@@ -699,8 +760,9 @@
           color = mixHex(color, rippleColor, clamp(strength));
           peak = Math.max(peak, strength);
         }
+        const body = baseLevel + clamp(drive) * response * (1 - baseLevel);
         const lit = baseLevel + Math.max(0, peak - baseLevel) * response;
-        return scaleHex(color, Math.max(baseLevel, lit));
+        return scaleHex(color, Math.max(body, lit));
       }
 
       if (mode === 'ambient-fusion') {
@@ -708,15 +770,15 @@
         const sampled = Array.isArray(visualConfig?.__lightingBackgroundColors)
           && visualConfig.__lightingBackgroundColors.length > 0;
         const visualizerColor = sourceColor('visualizer', spreadPosition + animation.phase * 0.08, bar, time, lighting, visualConfig);
-        const backgroundColor = sourceColor('background', sampled ? clamp(position) : spreadPosition + animation.phase, energy, time, lighting, visualConfig);
+        const backgroundColor = sourceColor('background', sampled ? clamp(position) : spreadPosition + animation.phase, drive, time, lighting, visualConfig);
         const color = mixHex(visualizerColor, backgroundColor, clamp(lighting.fusionMix));
-        const factor = baseLevel + clamp(bar * 0.72 + energy * 0.28) * clamp(lighting.intensity) * (1 - baseLevel);
+        const factor = baseLevel + clamp(bar * 0.35 + drive * 0.65) * clamp(lighting.intensity) * (1 - baseLevel);
         return scaleHex(color, factor * (1 + animation.flash * clamp(lighting.flashStrength, 0, 1.5) * 0.7));
       }
 
       if (mode === 'device-flow') {
-        const color = sourceColor(lighting.paletteSource, spreadPosition + animation.phase, energy, time, lighting, visualConfig);
-        const factor = baseLevel + energy * response * (1 - baseLevel);
+        const color = sourceColor(lighting.paletteSource, spreadPosition + animation.phase, drive, time, lighting, visualConfig);
+        const factor = baseLevel + clamp(drive) * response * (1 - baseLevel);
         return scaleHex(color, factor * (1 + animation.flash * clamp(lighting.flashStrength, 0, 1.5) * 0.55));
       }
 

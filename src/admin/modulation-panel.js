@@ -125,6 +125,7 @@
     'lighting.rainbowBaseBrightness': ['Rainbow Taban Parlaklığı', 0.02, 1],
     'lighting.rainbowSpeed': ['Rainbow Akış Hızı', 0.05, 3],
     'lighting.rainbowSpread': ['Rainbow Renk Yayılımı', 0.1, 4],
+    'lighting.responseCurve': ['Işık Eğrisi', 1, 2.6],
     'lighting.rippleSpeed': ['Dalga Hızı', 0.05, 3],
     'lighting.rippleWidth': ['Dalga Genişliği', 0.03, 0.6],
     'lighting.saturation': ['Renk Doygunluğu', 0, 1.5],
