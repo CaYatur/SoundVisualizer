@@ -49,15 +49,30 @@
     return el('div', { class: 'lighting-tagged' }, [ctrl, backends(tags)]);
   }
 
+  /* Bu üçü küçük resim anahtarına giren defaults.js'te yok. Motor varsayılanı
+     burada durur; yoksa sıfırlama düğmesi hiç çıkmıyor. */
+  const RENDER_DEFAULTS = { responseCurve: 1, normalize: 0, squelch: 0.3, saturation: 1.5 };
+  const boot = window.SV && window.SV.DEFAULT_CONFIG && window.SV.DEFAULT_CONFIG.lighting;
+  if (boot && Math.abs(Number(boot.saturation) - 0.92) < 0.001) boot.saturation = 1.5;
+
   /* Tek ayar sıfırlama: admin appendGrouped ile aynı data-path + ctrl-reset.
      Rozet sayımı sectionPaths yapraklarına dayandığı için her denetim yolu şart. */
   function attachPath(ctrl, key) {
     const path = key.indexOf('.') >= 0 ? key : 'lighting.' + key;
     const el = P().el;
     ctrl.setAttribute('data-path', path);
+    const fromFile = P().defaultAt && P().defaultAt(path);
+    const known = Object.prototype.hasOwnProperty.call(RENDER_DEFAULTS, key) && key === 'saturation'
+      ? RENDER_DEFAULTS[key]
+      : (fromFile !== undefined ? fromFile : RENDER_DEFAULTS[key]);
     if (P().isModified && P().isModified(path)) ctrl.classList.add('modified');
+    else if (known !== undefined && fromFile === undefined) {
+      const lighting = P().cfg && P().cfg() && P().cfg().lighting;
+      const cur = lighting ? lighting[key] : undefined;
+      if (cur != null && Number(cur) !== known) ctrl.classList.add('modified');
+    }
     const lbl = ctrl.querySelector('label.lbl');
-    if (lbl && P().resetPath && P().defaultAt && P().defaultAt(path) !== undefined) {
+    if (lbl && known !== undefined) {
       lbl.appendChild(el('button', {
         class: 'ctrl-reset',
         type: 'button',
@@ -66,7 +81,13 @@
         onclick: (e) => {
           e.preventDefault();
           e.stopPropagation();
-          P().resetPath(path);
+          if (key !== 'saturation' && fromFile !== undefined && P().resetPath) P().resetPath(path);
+          else {
+            const lighting = P().cfg().lighting || (P().cfg().lighting = {});
+            lighting[key] = known;
+            P().push(true);
+            P().rerender();
+          }
         },
       }));
     }
@@ -77,15 +98,18 @@
     const cfg = P().cfg();
     const lighting = cfg.lighting || (cfg.lighting = window.SV.defaultConfig().lighting);
     /* Kayıtlı 0.75 / 0.04, eğri yokken motorun kendi kısma varsayılanıydı.
-       Panelde de eski doğrusal yanıt görünsün. Elle seçilmiş eğriye dokunulmaz. */
+       Panelde dengeleme 0, gürültü kapısı %30 görünsün. Elle seçilmiş eğriye dokunulmaz. */
     if (lighting.responseCurve == null && lighting.normalize != null && lighting.squelch != null) {
       const norm = Number(lighting.normalize);
       const gate = Number(lighting.squelch);
       if (Number.isFinite(norm) && Number.isFinite(gate)
         && Math.abs(norm - 0.75) < 0.001 && Math.abs(gate - 0.04) < 0.001) {
         lighting.normalize = 0;
-        lighting.squelch = 0;
+        lighting.squelch = 0.3;
       }
+    }
+    if (lighting.saturation == null || Math.abs(Number(lighting.saturation) - 0.92) < 0.001) {
+      lighting.saturation = 1.5;
     }
     const apply = (rebuild) => {
       P().push(!!rebuild);
@@ -210,7 +234,7 @@
         text: 'Işık eğrisi 1 iken parlaklık sesle doğru orantılıdır (eski yanıt). Yükseldikçe orta seviyeler kararır.',
       }));
       nodes.push(wrap(rangeRow('normalize', 'Seviye Dengeleme', 0, 1, 0.01, true, 0), [WDL, ORGB]));
-      nodes.push(wrap(rangeRow('squelch', 'Gürültü Kapısı', 0, 0.45, 0.01, true, 0), [WDL, ORGB]));
+      nodes.push(wrap(rangeRow('squelch', 'Gürültü Kapısı', 0, 0.45, 0.01, true, 0.3), [WDL, ORGB]));
       if (lighting.mode !== 'threshold-background-burst') {
         nodes.push(wrap(rangeRow('intensity', 'Ses Tepkisi', 0, 1, 0.01, true), [WDL, ORGB]));
         nodes.push(wrap(rangeRow('smoothing', 'Yumuşatma', 0, 0.95, 0.01, true), [WDL, ORGB]));
