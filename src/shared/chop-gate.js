@@ -21,7 +21,7 @@
   }
 
   function createState() {
-    return { peak: 0.35, gate: 0, target: 0, below: 0, seen: false };
+    return { peak: 0.35, gate: 0, target: 0, below: 0, seen: false, punch: 0, kick: 1 };
   }
 
   /* Ham tayf varsa yumuşatılmış ölçere düşülmez. Seviye zaman alanının
@@ -89,6 +89,14 @@
     } else {
       /* Eşikler arasındaki kare tutma süresini biriktirmez. */
       state.below = 0;
+    }
+    state.punch *= Math.exp(-d / 0.2);
+    /* Kapı her yön değiştirdiğinde bir darbe: görüntü zoom, dönüş, kayma ve
+       renk ayrımıyla yerine çarpar, sonra yaklaşık bir vuruş boyunca oturur.
+       İlk ses gelişi darbe sayılmaz; sahne zaten açıktır. */
+    if (state.seen && target !== state.target) {
+      state.punch = 1;
+      state.kick = -(state.kick || 1);
     }
     state.target = target;
     if (edge <= 0.001) state.gate = target;
