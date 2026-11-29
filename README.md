@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **71 visualizer modes**, layers and **44 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **71 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4791%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4801%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -57,7 +57,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 <div align="center">
 
-| **71** visualizer modes | **51** backgrounds | **44** GPU effects | **18** scene transitions |
+| **71** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
 | **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
@@ -257,7 +257,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
   or generate new ones. **60 CaYaDev presets** of our own are built in, free for any MilkDrop player
   under CC BY 4.0. [→ MilkDrop](#milkdrop)
 - **A compositor, not a single effect.** Unlimited layers, 17 blend modes, masks, an A/B
-  crossfader, 44 GPU effects per layer or on the whole frame, and a modulation matrix that routes
+  crossfader, 45 GPU effects per layer or on the whole frame, and a modulation matrix that routes
   LFOs, envelopes and live audio analysis to any setting. [→ Layers](#layers-masks-and-effects)
 - **Bring other apps and the web in.** A **Spout / Syphon input** puts TouchDesigner, Resolume, OBS
   or a camera app on a layer over the GPU, and a **web page layer** adds alerts, chat, a scoreboard or
@@ -649,7 +649,7 @@ decay sliders, four wave styles, and bass-driven zoom and rotation for the class
 - **One broken layer no longer takes the frame with it**, and layers hidden under
   an opaque MilkDrop layer are not drawn at all.
 
-**Post-processing — 44 GPU effects**, orderable, each with its own opacity, toggleable, and
+**Post-processing — 45 GPU effects**, orderable, each with its own opacity, toggleable, and
 available per layer as well as on the composite. An effect on a single layer keeps that layer's
 transparency, so the layers below stay visible.
 
@@ -664,7 +664,8 @@ transparency, so the layers below stay visible.
   Kaleidoscope · Mirror
 - **Colour and light** — Gradient Map · Levels & Curve · God Rays · Star Filter · Tonemap (ACES /
   AgX) · 3D LUT (.cube)
-- **Live hits** — Flash · Strobe (also as momentary effects held from the Live page)
+- **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Chop.
+  Audio Chop reads the raw band, so a gap inside a run of hits cuts that layer, or the whole frame, to black and opens on the next hit. Adapt follows the song's own loudness. Turn adapt down and set the threshold for a fixed cut. The listened band, hold and edge are on the effect.
 
 Any parameter of any effect can be driven by the modulation matrix.
 
@@ -1527,7 +1528,7 @@ Creates and edits.
   pixelate, kaleido, mirror, grade, vignette, trails, edge, zoomblur, ripple, posterize, flash, strobe, blur,
   radialblur, motionblur, tiltshift, dof, sharpen, emboss, dither, halftone, ascii, hatch, paint,
   vhs, datamosh, slitscan, lens, twirl, polar, gradientmap, levels, threshold, solarize, godrays,
-  badtv and starfilter. `sv_add_modulation_route` and `sv_remove_modulation_route` edit routes.
+  badtv, starfilter and chop. `sv_add_modulation_route` and `sv_remove_modulation_route` edit routes.
 - Presets: `sv_save_preset` writes a file in the preset store. Shader text with no kind is saved as
   a Studio visualizer (`kind` `visualizer`, `engine` `shader`). Any other save with no kind is
   MilkDrop. `engine` is `shader` or `variation`; `glsl`, `shadertoy`, `isf` and `frag` are read as
@@ -2340,7 +2341,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4791 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4801 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
