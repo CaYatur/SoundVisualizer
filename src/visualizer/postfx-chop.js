@@ -39,20 +39,41 @@
     chop: {
       label: 'Ses Kesiği',
       listens: true,
-      hint: 'Şarkı kesildiğinde görüntü simsiyah kesilir ve ses dönünce açılır. Uyarlama, eşiği parçanın kendi yüksekliğine göre kaydırır. Anlık kesim için uyarlamayı kapatıp eşiği elle koyun.',
+      hint: 'Şarkı kesildiğinde görüntü simsiyah kesilir. Ses dönünce kare zoom, dönüş, kayma ve renk ayrımıyla yerine çarpar; açık kaldığı sürece tünel gibi akar. Uyarlama, eşiği parçanın kendi yüksekliğine göre kaydırır. Hareket 0 ise yalnız karartma kalır.',
+      displaces: true,
       params: [
         p('depth', 'Kesik Derinliği', 0, 1, 0.01, 1),
+        p('motion', 'Kesik Hareketi', 0, 1, 0.01, 0.85),
         p('adapt', 'Kesik Uyarlaması', 0, 1, 0.01, 1),
         p('threshold', 'Eşik', 0.02, 0.8, 0.01, 0.2),
         p('hold', 'Kesik Tutması', 0, 0.25, 0.005, 0.03),
         p('edge', 'Kesik Yumuşaklığı', 0, 1, 0.01, 0),
       ],
-      audio: ['depth'],
-      frag: `uniform float depth, uGate;
+      audio: ['depth', 'motion'],
+      frag: `uniform float depth, motion, uGate, uPunch, uKick;
 void main(){
-  vec3 c = texture(uTex, vUV).rgb;
   float g = clamp(uGate, 0.0, 1.0) * clamp(depth, 0.0, 1.0);
-  outColor = vec4(c * (1.0 - g), 1.0);
+  float m = clamp(motion, 0.0, 1.0) * clamp(depth, 0.0, 1.0);
+  float p = clamp(uPunch, 0.0, 1.0) * m;
+  float k = clamp(uKick, -1.0, 1.0);
+  float fly = (1.0 - g) * m;
+  float push = fly * (0.12 + 0.07 * sin(uTime * 2.6));
+  float ang = k * p * 0.16 + k * fly * 0.045 * sin(uTime * 1.15);
+  vec2 from = vUV - 0.5;
+  float s = sin(ang);
+  float co = cos(ang);
+  vec2 rot = vec2(co * from.x - s * from.y, s * from.x + co * from.y);
+  float z = 1.0 - p * 0.58 - push;
+  vec2 slide = vec2(k * (p * 0.24 + fly * 0.04 * sin(uTime * 1.9)), -p * p * 0.09);
+  vec2 uv = rot * z + slide + 0.5;
+  vec2 off = vec2(k, 0.28) * (p * 0.06 + fly * 0.016);
+  vec3 c;
+  c.r = texture(uTex, clamp(uv + off, 0.0, 1.0)).r;
+  c.g = texture(uTex, clamp(uv, 0.0, 1.0)).g;
+  c.b = texture(uTex, clamp(uv - off, 0.0, 1.0)).b;
+  c += vec3(p * p * 0.62);
+  c = c * (1.0 - g);
+  outColor = vec4(c, 1.0);
 }`,
       bind(gl, owner, fx, u) {
         if (!fx._chop) fx._chop = G.createState();
@@ -64,6 +85,8 @@ void main(){
           edge: params.edge,
         });
         gl.uniform1f(u('uGate'), gate);
+        gl.uniform1f(u('uPunch'), fx._chop.punch || 0);
+        gl.uniform1f(u('uKick'), fx._chop.kick || 1);
       },
     },
   });
