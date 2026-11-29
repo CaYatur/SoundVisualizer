@@ -2953,6 +2953,10 @@
                 }),
               ]));
               if (def) {
+                if (def.listens) {
+                  f.audioBand = f.audioBand || 'level';
+                  out.push(miniSelect('Dinlenen Bant', BAND_LABELS, () => f.audioBand || 'level', (v) => { f.audioBand = v; }));
+                }
                 for (const p of def.params || []) {
                   f.params = f.params || {};
                   if (f.params[p.name] == null) f.params[p.name] = p.default;
@@ -2960,12 +2964,14 @@
                     min: p.min, max: p.max, step: p.step, def: p.default,
                   }));
                 }
+                if (def.hint) out.push(el('div', { class: 'studio-note dim-hint', text: tr(def.hint) }));
                 if (def.lutFile) out.push(lutFileRow(f, rerender));
                 /* Efekt zinciriyle aynı bağ: motor zaten fx.audio ve audioBand okuyor. */
                 if (def.audio && def.audio.length) {
                   f.audio = f.audio || {};
                   out.push(foldable('Sese Bağla', () => {
-                    const audioKids = [miniSelect('Bant', BAND_LABELS, () => f.audioBand || 'bass', (v) => { f.audioBand = v; })];
+                    const audioKids = [];
+                    if (!def.listens) audioKids.push(miniSelect('Bant', BAND_LABELS, () => f.audioBand || 'bass', (v) => { f.audioBand = v; }));
                     for (const name of def.audio) {
                       const p = (def.params || []).find((x) => x.name === name);
                       if (!p) continue;
@@ -3252,6 +3258,10 @@
 
       const kids = [itemHeader(list, i, (i + 1) + '. ' + def.label, rerender, enableBox)];
 
+      if (def.listens) {
+        fx.audioBand = fx.audioBand || 'level';
+        kids.push(miniSelect('Dinlenen Bant', BAND_LABELS, () => fx.audioBand || 'level', (v) => { fx.audioBand = v; }));
+      }
       for (const p of def.params) {
         if (fx.params[p.name] == null) fx.params[p.name] = p.default;
         kids.push(
@@ -3261,13 +3271,15 @@
           })
         );
       }
+      if (def.hint) kids.push(el('div', { class: 'studio-note dim-hint', text: tr(def.hint) }));
 
       if (def.lutFile) kids.push(lutFileRow(fx, rerender));
 
       if (def.audio && def.audio.length) {
         kids.push(
           foldable('Sese Bağla', () => {
-            const out = [miniSelect('Bant', BAND_LABELS, () => fx.audioBand || 'bass', (v) => { fx.audioBand = v; })];
+            const out = [];
+            if (!def.listens) out.push(miniSelect('Bant', BAND_LABELS, () => fx.audioBand || 'bass', (v) => { fx.audioBand = v; }));
             for (const name of def.audio) {
               const p = def.params.find((x) => x.name === name);
               if (!p) continue;
