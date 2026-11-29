@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4777%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4791%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1260,6 +1260,10 @@ projector, a TV forced into a stretched mode — draws every circle as an ellips
 - Brightness, audio reactivity, smoothing, update rate, LED layout, palette source, per-band colours
   and sensitivity, flash threshold, strength and decay, ripple speed, direction and width, and
   colour spread are all configurable.
+- **Level balance** pulls a quiet song and a loud song toward the same range. The **noise gate**
+  treats room hiss as silence. Beat flashes follow how fast the sound rises, so a bass note that
+  stays loud does not swallow the next hit. Bar spectrum maps **32** log-spaced columns, and
+  brightness uses a square-law curve so the middle of a slider looks like the middle.
 - The installer registers the Windows background-lighting identity, so lights keep running when the
   app is not focused. Place the app near the top of **Dynamic Lighting → Background light control**.
 
@@ -2336,7 +2340,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4777 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4791 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
