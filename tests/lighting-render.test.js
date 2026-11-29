@@ -183,19 +183,31 @@ test('seviye dengeleme kısık parçayı hedefe çekiyor', () => {
   assert.ok(level > 0.45, 'kısık seviye dengelenmedi: ' + level);
 });
 
-test('algısal parlaklık ortayı doğrusalın altına indiriyor ve taşırmıyor', () => {
+test('ışık eğrisi 1 doğrusal, yükseldikçe ortayı kararır', () => {
   const r = R.createRenderer();
-  const mid = r.scaleHex('#ffffff', 0.5);
-  const channel = parseInt(mid.slice(1, 3), 16);
-  assert.ok(channel > 40 && channel < 80, 'orta parlaklık: ' + mid);
+  const fresh = r.normalizeLighting({});
+  assert.strictEqual(fresh.responseCurve, 1);
+  assert.strictEqual(fresh.normalize, 0);
+  assert.strictEqual(fresh.squelch, 0);
+  assert.strictEqual(r.scaleHex('#ffffff', 0.5), '#808080');
   assert.strictEqual(r.scaleHex('#ffffff', 1), '#ffffff');
   assert.strictEqual(r.scaleHex('#000000', 2), '#000000');
-  const hot = r.scaleHex('#ff8844', 1.35);
+  const curved = r.scaleHex('#ffffff', 0.5, 2.2);
+  const channel = parseInt(curved.slice(1, 3), 16);
+  assert.ok(channel > 40 && channel < 80, 'eğri 2.2 ortayı karartmalı: ' + curved);
+  const hot = r.scaleHex('#ff8844', 1.35, 2.2);
   const red = parseInt(hot.slice(1, 3), 16);
   const green = parseInt(hot.slice(3, 5), 16);
   const blue = parseInt(hot.slice(5, 7), 16);
   assert.ok(green > 136 && blue > 68, 'taşma diğer kanalları da açmalı: ' + hot);
   assert.ok(red >= green && green >= blue, 'ton sırası bozuldu: ' + hot);
+  const migrated = r.normalizeLighting({ normalize: 0.75, squelch: 0.04 });
+  assert.strictEqual(migrated.normalize, 0);
+  assert.strictEqual(migrated.squelch, 0);
+  const kept = r.normalizeLighting({ normalize: 0.75, squelch: 0.04, responseCurve: 2.2 });
+  assert.strictEqual(kept.normalize, 0.75);
+  assert.strictEqual(kept.squelch, 0.04);
+  assert.strictEqual(kept.responseCurve, 2.2);
 });
 
 test('ana parlaklık gamayı ikinci kez uygulamıyor', () => {
@@ -205,6 +217,7 @@ test('ana parlaklık gamayı ikinci kez uygulamıyor', () => {
   const half = r.scaleMaster('#ffffff', 0.5);
   const direct = r.scaleHex('#ffffff', 0.5);
   assert.strictEqual(half, direct);
+  assert.strictEqual(r.scaleMaster('#ffffff', 0.5, 2.2), r.scaleHex('#ffffff', 0.5, 2.2));
 });
 
 test('32 sütun şerit boyunca ayrılıyor', () => {
@@ -326,6 +339,66 @@ test('bar spektrumu üç banda düşmeden konuma göre değişiyor', () => {
   const right = r.renderPixel('spectrum-bars', 1, bars, lighting, {}, state);
   assert.notStrictEqual(left, right);
   assert.ok(parseInt(left.slice(1, 3), 16) > parseInt(right.slice(1, 3), 16), left + ' / ' + right);
+});
+
+function channelOf(hex) {
+  return parseInt(String(hex).slice(1, 3), 16);
+}
+
+function showLighting(r, extra) {
+  return r.normalizeLighting(Object.assign({
+    mode: 'beat-pulse',
+    normalize: 0,
+    squelch: 0,
+    responseCurve: 1,
+    smoothing: 0,
+    bandResponse: 'instant',
+    bandThreshold: 0.6,
+    bandHardness: 0.63,
+    bandSeparation: 0.78,
+    bassGain: 1.9,
+    midGain: 1.6,
+    trebleGain: 1.05,
+    intensity: 1,
+    baseLevel: 0.02,
+    flashThreshold: 0.52,
+    flashStrength: 1.5,
+    flashDecay: 0.87,
+    paletteSource: 'custom',
+    color: '#ffffff',
+    color2: '#ffffff',
+  }, extra || {}));
+}
+
+function pulseChannel(r, lighting, frame) {
+  r.resetAnimation('beat-pulse');
+  const state = r.updateAnimation(frame, lighting, {}, 2000);
+  return channelOf(r.renderPixel('beat-pulse', 0.5, null, lighting, {}, state));
+}
+
+test('mid, tiz ve otomatik seçim seçilen bandı izler', () => {
+  const r = R.createRenderer();
+  const midHeavy = { level: 0.7, bass: 0.22, mid: 0.82, treble: 0.08 };
+  const bassHeavy = { level: 0.7, bass: 0.9, mid: 0.08, treble: 0.05 };
+  const trebleHeavy = { level: 0.55, bass: 0.16, mid: 0.1, treble: 0.88 };
+  const midOn = showLighting(r, { triggerBand: 'mid' });
+  const midLit = pulseChannel(r, midOn, midHeavy);
+  const midDark = pulseChannel(r, midOn, bassHeavy);
+  assert.ok(midLit > 180, 'orta seçiliyken orta zayıf: ' + midLit);
+  assert.ok(midDark < 90, 'orta seçiliyken bas hâlâ sürüyor: ' + midDark);
+  const trebleOn = showLighting(r, { triggerBand: 'treble' });
+  const trebleLit = pulseChannel(r, trebleOn, trebleHeavy);
+  const trebleDark = pulseChannel(r, trebleOn, bassHeavy);
+  assert.ok(trebleLit > 180, 'tiz seçiliyken tiz zayıf: ' + trebleLit);
+  assert.ok(trebleDark < 80, 'tiz seçiliyken bas hâlâ sürüyor: ' + trebleDark);
+  const auto = showLighting(r, { triggerBand: 'auto' });
+  const bassOnly = showLighting(r, { triggerBand: 'bass' });
+  const autoMid = pulseChannel(r, auto, midHeavy);
+  const bassOnMid = pulseChannel(r, bassOnly, midHeavy);
+  assert.ok(autoMid > bassOnMid + 40, 'otomatik seçim basa kilitli: ' + autoMid + ' / ' + bassOnMid);
+  const autoTreble = pulseChannel(r, auto, trebleHeavy);
+  const bassOnTreble = pulseChannel(r, bassOnly, trebleHeavy);
+  assert.ok(autoTreble > bassOnTreble + 40, 'otomatik seçim tizi kaçırdı: ' + autoTreble + ' / ' + bassOnTreble);
 });
 
 test('dynamic-lighting artık kendi kopyasını taşımıyor', () => {

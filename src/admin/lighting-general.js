@@ -76,6 +76,17 @@
     const el = P().el;
     const cfg = P().cfg();
     const lighting = cfg.lighting || (cfg.lighting = window.SV.defaultConfig().lighting);
+    /* Kayıtlı 0.75 / 0.04, eğri yokken motorun kendi kısma varsayılanıydı.
+       Panelde de eski doğrusal yanıt görünsün. Elle seçilmiş eğriye dokunulmaz. */
+    if (lighting.responseCurve == null && lighting.normalize != null && lighting.squelch != null) {
+      const norm = Number(lighting.normalize);
+      const gate = Number(lighting.squelch);
+      if (Number.isFinite(norm) && Number.isFinite(gate)
+        && Math.abs(norm - 0.75) < 0.001 && Math.abs(gate - 0.04) < 0.001) {
+        lighting.normalize = 0;
+        lighting.squelch = 0;
+      }
+    }
     const apply = (rebuild) => {
       P().push(!!rebuild);
       if (rebuild) P().rerender();
@@ -193,8 +204,13 @@
         { value: 'per-device', label: 'Her Aygıtta Baştan Başla' },
         { value: 'uniform', label: 'Tüm LED\'lerde Aynı Ton' },
       ]), [WDL, ORGB]));
-      nodes.push(wrap(rangeRow('normalize', 'Seviye Dengeleme', 0, 1, 0.01, true, 0.75), [WDL, ORGB]));
-      nodes.push(wrap(rangeRow('squelch', 'Gürültü Kapısı', 0, 0.45, 0.01, true, 0.04), [WDL, ORGB]));
+      nodes.push(wrap(rangeRow('responseCurve', 'Işık Eğrisi', 1, 2.6, 0.05, false, 1), [WDL, ORGB]));
+      nodes.push(el('div', {
+        class: 'lighting-mode-help',
+        text: 'Işık eğrisi 1 iken parlaklık sesle doğru orantılıdır (eski yanıt). Yükseldikçe orta seviyeler kararır.',
+      }));
+      nodes.push(wrap(rangeRow('normalize', 'Seviye Dengeleme', 0, 1, 0.01, true, 0), [WDL, ORGB]));
+      nodes.push(wrap(rangeRow('squelch', 'Gürültü Kapısı', 0, 0.45, 0.01, true, 0), [WDL, ORGB]));
       if (lighting.mode !== 'threshold-background-burst') {
         nodes.push(wrap(rangeRow('intensity', 'Ses Tepkisi', 0, 1, 0.01, true), [WDL, ORGB]));
         nodes.push(wrap(rangeRow('smoothing', 'Yumuşatma', 0, 0.95, 0.01, true), [WDL, ORGB]));
@@ -285,6 +301,10 @@
         { value: 'level', label: 'Genel Ses Seviyesi' },
         { value: 'auto', label: 'En Güçlü Frekansı Otomatik Seç' },
       ]), [WDL, ORGB]));
+      nodes.push(el('div', {
+        class: 'lighting-mode-help',
+        text: 'Seçilen bant ışığı o frekanstan sürer. Otomatik seçim bas, orta ve tizi eşit tartıp en güçlüsünü izler.',
+      }));
       nodes.push(wrap(rangeRow('flashThreshold', 'Patlama Eşiği', 0.02, 0.98, 0.01, true), [WDL, ORGB]));
       nodes.push(wrap(rangeRow('flashStrength', 'Patlama Gücü', 0, 1.5, 0.01), [WDL, ORGB]));
       nodes.push(wrap(rangeRow('flashDecay', 'Patlama Sönümleme', 0.45, 0.995, 0.005), [WDL, ORGB]));
