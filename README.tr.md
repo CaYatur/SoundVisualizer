@@ -21,7 +21,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4791%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4805%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1430,6 +1430,10 @@ anamorfik bir projektör, uzatma kipine zorlanmış bir TV — her çemberi elip
 - Parlaklık, ses tepkisi, yumuşatma, güncelleme hızı, LED yerleşimi, palet kaynağı, bant başına renk ve
   hassasiyet, flaş eşiği, gücü ve sönümü, dalgacık hızı, yönü ve genişliği, ve renk yayılımı
   ayarlanabiliyor.
+- **Seviye dengeleme** kısık parçayla yüksek parçayı aynı aralığa çeker. **Gürültü kapısı** oda
+  hışırtısını sessizlik sayar. Vuruş flaşları sesin ne kadar hızlı yükseldiğine bakar; yüksek kalan
+  bir bas sonraki vuruşu yutmaz. Bar tayfı **32** logaritmik sütun eşler. Parlaklık kare yasasına
+  uyar, kaydırıcının ortası göze de orta gelir.
 - Kurulum programı Windows arka plan aydınlatma kimliğini kaydediyor; uygulama odakta değilken de
   ışıklar çalışıyor. Uygulamayı **Dynamic Lighting → Arka plan ışık denetimi**'nde üst sıralara koyun.
 
@@ -2521,7 +2525,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4791 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4805 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

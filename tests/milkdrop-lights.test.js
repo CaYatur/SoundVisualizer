@@ -134,7 +134,12 @@ test('ölçer karesi: kaynak milkdrop ise palet MilkDrop\'tan, her ışık çık
   assert.match(V, /const lightsOut = !!cfg\.lighting\?\.enabled \|\| !!cfg\.openrgb\?\.enabled \|\| !!cfg\.artnet\?\.enabled\s*\|\| !!cfg\.sacn\?\.enabled \|\| !!cfg\.wled\?\.enabled;/);
   assert.match(V, /if \(lightSrc === 'milkdrop' && lightsOut\) \{\s*backgroundColors = stack\.milkdropColors\(8\);\s*if \(!backgroundColors\.length\) backgroundColors = stack\.palette\(cfg\);/);
   // Arkaplan kaynağı eskisi gibi yalnız Dynamic Lighting istediğinde okunuyor
-  assert.match(V, /\} else if \(!!cfg\.lighting\?\.enabled && lightSrc === 'background'\) \{\s*backgroundColors = stack\.palette\(cfg\);/);
+  assert.match(V, /const wantsBackground = generalOut && \(lightSrc === 'background'/);
+  assert.match(V, /lightMode === 'background-sync'/);
+  assert.match(V, /lightMode === 'threshold-background-burst'/);
+  assert.match(V, /lightMode === 'ambient-fusion'/);
+  assert.match(V, /\} else if \(wantsBackground\) \{\s*backgroundColors = stack\.palette\(cfg\);/);
+  assert.match(V, /LR\.spectrumColumns\(audio\.rawSpectrum\(\), audio\.binHz, 32\)/);
   assert.match(V, /window\.api\.sendAudioMeter\(\{[\s\S]*?\bbackgroundColors,/);
 });
 
@@ -169,6 +174,7 @@ test('Dynamic Lighting ve OpenRGB aynı yoldan: kareden gelen palet çizime gidi
   const OR = bare(read('src/main/openrgb.js'));
   assert.match(OR, /const renderConfig = withSampledColors\(visualConfig, frame\);/);
   assert.match(OR, /renderer\.renderPixel\(lighting\.mode, position, bars, lighting, renderConfig, st\)/);
+  assert.match(OR, /renderer\.scaleMaster\(hex, gain\)/);
 });
 
 test('Art-Net palet kipi MilkDrop renklerini soldan sağa dağıtıyor', () => {

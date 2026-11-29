@@ -16,9 +16,10 @@
  * durumunu alır. Ortak durum olsaydı iki tüketici aynı karede zamanlayıcıyı
  * iki kez ilerletir, dalgalar ve parlamalar hızlanırdı.
  *
- * Taşıma sırasında hiçbir satır değiştirilmedi ve bu doğrulandı:
- * tests/lighting-render.test.js, taşımadan ÖNCE alınan çıktı anlık
- * görüntüsüyle karşılaştırıyor. Fark çıkarsa renk hesabı bozulmuş demektir.
+ * Renk hesabı kasıtlı olarak yenilendi. Anlık görüntü artık bu hesabın
+ * sözleşmesidir; sessiz kaymayı test yakalar. Davranış testleri vuruşun
+ * sürekli basta da sürmesini, bantların şerit boyunca ayrılmasını, seviye
+ * dengelemesini ve algısal parlaklığı ayrıca kilitler.
  */
 (function () {
   const STATIC_MODES = new Set(['single-color', 'per-device', 'per-led']);
@@ -51,6 +52,9 @@
       thresholdBurst: 0,
       thresholdPrevious: 0,
       thresholdLastAt: 0,
+      agcPeak: 0.62,
+      agcGain: 1,
+      agcApplied: 1,
     };
 
     function clamp(value, min = 0, max = 1) {
@@ -96,6 +100,8 @@
         flowSpeed: 0.45,
         audioAcceleration: 0.8,
         bandResponse: 'instant',
+        normalize: 0.75,
+        squelch: 0.04,
         bandAttack: 0.92,
         bandRelease: 0.38,
         bandThreshold: 0.08,
@@ -122,6 +128,28 @@
       };
     }
 
+    function onsetCtor() {
+      if (typeof require === 'function') {
+        try { return require('./onset.js').Onset; } catch (e) { /* sayfa bağlamı */ }
+      }
+      const g = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+      return g && g.SVOnset ? g.SVOnset.Onset : null;
+    }
+
+    const Onset = onsetCtor();
+
+    function makeOnset(refractory) {
+      if (!Onset) return { push() { return 0; }, reset() {}, refractory };
+      return new Onset({ refractory, floor: 0.28, gate: 0.012, tau: 0.42, ratio: 1.22 });
+    }
+
+    const onsets = {
+      bass: makeOnset(0.09),
+      mid: makeOnset(0.09),
+      treble: makeOnset(0.048),
+      level: makeOnset(0.09),
+    };
+
     function resetAnimation(mode) {
       animation.lastFrameAt = 0;
       animation.lastTickAt = 0;
@@ -136,6 +164,10 @@
       animation.thresholdBurst = 0;
       animation.thresholdPrevious = 0;
       animation.thresholdLastAt = 0;
+      animation.agcPeak = 0.62;
+      animation.agcGain = 1;
+      animation.agcApplied = 1;
+      for (const key of Object.keys(onsets)) onsets[key].reset();
     }
 
     function parseHex(hex) {
@@ -158,9 +190,31 @@
       return rgbHex(left.map((value, index) => value * (1 - t) + right[index] * t));
     }
 
+    /* Algısal parlaklık. İstenen 0..1 değer PWM'e 2,2 kuvvetiyle iner; böylece
+       kaydırıcının ortası göze de orta gelir. 1'in üstü kanalları ayrı ayrı
+       tavana yapıştırmaz: taşan pay üç kanalı birlikte beyaza yaklaştırır,
+       ton kaymaz. */
     function scaleHex(color, factor) {
       const rgb = parseHex(color);
-      return rgbHex(rgb.map((value) => value * Math.max(0, Number(factor) || 0)));
+      let x = Math.max(0, Number(factor) || 0);
+      let over = 0;
+      if (x > 1) {
+        over = 1 - Math.exp(-(x - 1) * 1.6);
+        x = 1;
+      }
+      const linear = Math.pow(x, 2.2);
+      const lift = over * 0.42;
+      return rgbHex(rgb.map((value) => (value <= 0 ? 0 : value + (255 - value) * lift) * linear));
+    }
+
+    /* Ana parlaklık, gama uygulanmış rengin ÜSTÜNE biner. Baytı bir kez daha
+       kuvvetlemek ortayı karartırdı; önce algıya dönülür, çarpılır, yeniden kodlanır. */
+    function scaleMaster(color, master) {
+      const m = clamp(master, 0, 1);
+      if (m >= 0.999) return color;
+      const rgb = parseHex(color);
+      const inv = 1 / 2.2;
+      return rgbHex(rgb.map((value) => Math.pow(Math.pow(Math.max(0, value) / 255, inv) * m, 2.2) * 255));
     }
 
     function saturateHex(color, saturation) {
@@ -227,7 +281,8 @@
       if (source === 'milkdrop') source = 'background';
       if (source === 'visualizer') {
         const visualizer = visualConfig?.visualizer || {};
-        if (visualizer.rainbow) {
+        const colorMode = visualizer.colorMode || (visualizer.rainbow ? 'rainbow' : '');
+        if (visualizer.rainbow || colorMode === 'rainbow') {
           return hslToHex(position * 320 + time * 12, clamp(0.85 * saturation), clamp(0.55 + value * 0.12, 0.12, 0.8));
         }
         return saturateHex(mixHex(visualizer.color || lighting.color, visualizer.color2 || lighting.color2, mod(position, 1)), saturation);
@@ -278,7 +333,26 @@
       return clamp(Math.pow(normalized, Math.max(0.18, exponent)));
     }
 
-    function updateBandEnvelope(key, target, lighting) {
+    /* Kare katsayısını 24 Hz'deki hisse kilitler, sonra süreyi üstel uygular.
+       Böylece 24 Hz ile 60 Hz aynı saldırı ve bırakmayı üretir. */
+    function followAmount(prev, target, dt, amount) {
+      const a = clamp(amount, 0, 1);
+      if (a >= 0.999) return target;
+      if (a <= 0) return prev;
+      const tau = -(1 / 24) / Math.log(1 - a);
+      const k = 1 - Math.exp(-Math.max(0.001, dt) / tau);
+      return prev + (target - prev) * k;
+    }
+
+    function followRemain(prev, target, dt, remain) {
+      const s = clamp(remain, 0, 0.96);
+      if (s <= 0.001) return target;
+      const tau = -(1 / 24) / Math.log(s);
+      const k = 1 - Math.exp(-Math.max(0.001, dt) / tau);
+      return prev + (target - prev) * k;
+    }
+
+    function updateBandEnvelope(key, target, lighting, dt) {
       const profile = lighting.bandResponse || 'instant';
       if (profile === 'instant') {
         animation.bandEnvelope[key] = target;
@@ -288,25 +362,34 @@
       const release = profile === 'punchy' ? clamp(lighting.bandRelease, 0.08, 0.65) : clamp(lighting.bandRelease, 0.03, 0.45);
       const previous = animation.bandEnvelope[key] || 0;
       const amount = target >= previous ? attack : release;
-      const next = previous + (target - previous) * amount;
+      const next = followAmount(previous, target, dt, amount);
       animation.bandEnvelope[key] = next;
       return next;
     }
 
-    function separatedBands(raw, lighting) {
+    /* Ayrıştırma bandı sıfırlamaz. Eşit güçte rakipler payı en fazla yarıya
+       indirir; baskın bant neredeyse olduğu gibi kalır. */
+    function keepShare(self, others, separation) {
+      const rival = Math.max(others[0] || 0, others[1] || 0, 0);
+      const dominance = self / (self + rival + 1e-4);
+      const keep = 1 - separation * (1 - dominance);
+      return clamp(self * keep);
+    }
+
+    function separatedBands(raw, lighting, dt) {
       const threshold = clamp(lighting.bandThreshold, 0, 0.8);
       const hardness = clamp(lighting.bandHardness);
       const separation = clamp(lighting.bandSeparation);
       const bassRaw = shapeBand(raw.bass * clamp(lighting.bassGain, 0, 3), threshold, hardness);
       const midRaw = shapeBand(raw.mid * clamp(lighting.midGain, 0, 3), threshold, hardness);
       const trebleRaw = shapeBand(raw.treble * clamp(lighting.trebleGain, 0, 3), threshold, hardness);
-      const bass = clamp(bassRaw - Math.max(midRaw, trebleRaw) * separation * 0.38);
-      const mid = clamp(midRaw - Math.max(bassRaw, trebleRaw) * separation * 0.28);
-      const treble = clamp(trebleRaw - Math.max(bassRaw, midRaw) * separation * 0.34);
+      const bass = keepShare(bassRaw, [midRaw, trebleRaw], separation);
+      const mid = keepShare(midRaw, [bassRaw, trebleRaw], separation);
+      const treble = keepShare(trebleRaw, [bassRaw, midRaw], separation);
       return {
-        bass: updateBandEnvelope('bass', bass, lighting),
-        mid: updateBandEnvelope('mid', mid, lighting),
-        treble: updateBandEnvelope('treble', treble, lighting),
+        bass: updateBandEnvelope('bass', bass, lighting, dt),
+        mid: updateBandEnvelope('mid', mid, lighting, dt),
+        treble: updateBandEnvelope('treble', treble, lighting, dt),
       };
     }
 
@@ -316,24 +399,63 @@
       return [0.08, 0.5, 0.9][index];
     }
 
+    function gateValue(value, floor) {
+      const x = clamp(value);
+      if (!(floor > 0)) return x;
+      if (x <= floor) return 0;
+      return clamp((x - floor) / (1 - floor));
+    }
+
+    /* Tepe izleyici. Yükseliş hızlı, iniş yavaş: bir vuruş kazancı düşürür,
+       kısık bir parça kazancı birkaç saniyede açar. Sessizlikte kazanç 1'de kalır. */
+    function balanceInput(frame, lighting, dt) {
+      const amount = clamp(lighting.normalize, 0, 1);
+      const floor = clamp(lighting.squelch, 0, 0.45);
+      const level = gateValue(frame && frame.level, floor);
+      const peakK = level >= animation.agcPeak ? (1 - Math.exp(-dt / 0.05)) : (1 - Math.exp(-dt / 1.35));
+      animation.agcPeak += (Math.max(level, 0.02) - animation.agcPeak) * peakK;
+      if (animation.agcPeak < 0.02) animation.agcPeak = 0.02;
+      let goal = 0.64 / animation.agcPeak;
+      if (level <= floor && animation.agcPeak <= 0.1) goal = 1;
+      goal = clamp(goal, 0.45, 4.5);
+      const gainK = 1 - Math.exp(-dt / 0.45);
+      animation.agcGain += (goal - animation.agcGain) * gainK;
+      const g = 1 + (animation.agcGain - 1) * amount;
+      animation.agcApplied = g;
+      const shaped = {
+        level: clamp(level * g),
+        bass: clamp(gateValue(frame && frame.bass, floor) * g),
+        mid: clamp(gateValue(frame && frame.mid, floor) * g),
+        treble: clamp(gateValue(frame && frame.treble, floor) * g),
+      };
+      let bars = null;
+      if (Array.isArray(frame && frame.bars) && frame.bars.length) {
+        bars = frame.bars.map((value) => clamp(gateValue(value, floor) * g));
+      }
+      return { shaped, bars, floor, gain: g };
+    }
+
+    function readOnset(name, value, dt, refractory) {
+      const detector = onsets[name] || onsets.bass;
+      if (refractory != null && refractory >= 0) detector.refractory = refractory;
+      return detector.push(value, dt);
+    }
+
     function updateAnimation(frame, lighting, visualConfig, now) {
+      if (animation.mode && lighting.mode && animation.mode !== lighting.mode) resetAnimation(lighting.mode);
       const dt = animation.lastTickAt ? clamp((now - animation.lastTickAt) / 1000, 0.001, 0.15) : 1 / 24;
       animation.lastTickAt = now;
+      const balanced = balanceInput(frame, lighting, dt);
+      const shaped = balanced.shaped;
       const smoothing = clamp(lighting.smoothing, 0, 0.96);
       for (const key of ['level', 'bass', 'mid', 'treble']) {
-        const target = clamp(frame?.[key]);
-        animation.smooth[key] = animation.smooth[key] * smoothing + target * (1 - smoothing);
+        animation.smooth[key] = followRemain(animation.smooth[key] || 0, shaped[key], dt, smoothing);
       }
 
-      const rawBands = {
-        level: clamp(frame?.level),
-        bass: clamp(frame?.bass),
-        mid: clamp(frame?.mid),
-        treble: clamp(frame?.treble),
-      };
+      const rawBands = shaped;
       const profile = lighting.bandResponse || 'instant';
       const bandInput = profile === 'smooth' ? animation.smooth : rawBands;
-      const separated = separatedBands(bandInput, lighting);
+      const separated = separatedBands(bandInput, lighting, dt);
       const bands = {
         level: profile === 'instant' ? rawBands.level : animation.smooth.level,
         bass: separated.bass,
@@ -343,25 +465,33 @@
 
       let thresholdInput = 0;
       let thresholdExcess = 0;
+      let onsetStrength = 0;
       if (lighting.mode === 'threshold-background-burst') {
-        thresholdInput = triggerValue(lighting.thresholdBurstSource || 'bass', rawBands);
+        const source = lighting.thresholdBurstSource || 'bass';
+        thresholdInput = triggerValue(source, rawBands);
         const threshold = clamp(lighting.thresholdBurstThreshold, 0.01, 0.99);
         thresholdExcess = clamp((thresholdInput - threshold) / Math.max(0.01, 1 - threshold));
         const decay = clamp(lighting.thresholdBurstDecay, 0.45, 0.995);
         animation.thresholdBurst *= Math.pow(decay, dt * 30);
 
         const burstMode = lighting.thresholdBurstMode || 'hybrid';
-        const crossed = thresholdInput >= threshold && animation.thresholdPrevious < threshold;
-        const sharpRise = thresholdInput >= threshold && thresholdInput - animation.thresholdPrevious > 0.035;
-        const cooldown = clamp(lighting.thresholdBurstCooldown, 0, 1000);
-        if ((burstMode === 'pulse' || burstMode === 'hybrid')
-          && (crossed || sharpRise)
-          && now - animation.thresholdLastAt >= cooldown) {
-          animation.thresholdBurst = Math.max(animation.thresholdBurst, Math.max(0.18, thresholdExcess));
+        const cooldown = Math.max(0.02, clamp(lighting.thresholdBurstCooldown, 0, 1000) / 1000);
+        if (source === 'auto') {
+          onsetStrength = Math.max(
+            readOnset('bass', rawBands.bass, dt, cooldown),
+            readOnset('mid', rawBands.mid, dt, cooldown),
+            readOnset('treble', rawBands.treble, dt, Math.min(cooldown, 0.048))
+          );
+        } else {
+          const key = onsets[source] ? source : 'bass';
+          onsetStrength = readOnset(key, thresholdInput, dt, key === 'treble' ? Math.min(cooldown, 0.048) : cooldown);
+        }
+        if ((burstMode === 'pulse' || burstMode === 'hybrid') && onsetStrength > 0 && thresholdInput >= threshold) {
+          animation.thresholdBurst = Math.max(animation.thresholdBurst, Math.max(onsetStrength, 0.18));
           animation.thresholdLastAt = now;
         }
         if (burstMode === 'proportional') animation.thresholdBurst = thresholdExcess;
-        else if (burstMode === 'hybrid') animation.thresholdBurst = Math.max(animation.thresholdBurst, thresholdExcess);
+        else if (burstMode === 'hybrid') animation.thresholdBurst = Math.max(animation.thresholdBurst, thresholdExcess * 0.85);
         animation.thresholdPrevious = thresholdInput;
       }
 
@@ -372,6 +502,10 @@
           * (1 + bands.bass * clamp(gradient.audioReactivity, 0, 2) * 2.4 + bands.level * clamp(gradient.audioReactivity, 0, 2) * 0.9);
       } else if (lighting.mode === 'device-flow') {
         speed = clamp(lighting.flowSpeed, 0, 3) * (1 + bands.level * clamp(lighting.audioAcceleration, 0, 3));
+      } else if (lighting.mode === 'rainbow') {
+        speed = clamp(lighting.rainbowSpeed, 0.05, 3) * (1 + bands.level * clamp(lighting.audioAcceleration, 0, 3) * 0.45);
+      } else if (lighting.mode === 'threshold-background-burst') {
+        speed = 0.16;
       } else {
         speed *= 1 + bands.level * clamp(lighting.audioAcceleration, 0, 3) * 0.45;
       }
@@ -379,12 +513,23 @@
 
       animation.flash *= Math.pow(clamp(lighting.flashDecay, 0.45, 0.995), dt * 30);
       const trigger = triggerValue(lighting.triggerBand, bands);
-      const rise = trigger - animation.previousTrigger;
       const threshold = clamp(lighting.flashThreshold, 0.02, 0.98);
-      const hit = trigger >= threshold && rise > 0.02 && now - animation.lastBeatAt > 110;
-      if (hit) {
-        const normalized = clamp((trigger - threshold) / Math.max(0.02, 1 - threshold) + rise * 1.8);
-        animation.flash = Math.max(animation.flash, normalized * clamp(lighting.flashStrength, 0, 1.5));
+      if (lighting.mode !== 'threshold-background-burst') {
+        const bandName = lighting.triggerBand || 'bass';
+        if (bandName === 'auto') {
+          onsetStrength = Math.max(
+            readOnset('bass', bands.bass, dt, 0.09),
+            readOnset('mid', bands.mid, dt, 0.09),
+            readOnset('treble', bands.treble, dt, 0.048)
+          );
+        } else {
+          const key = onsets[bandName] ? bandName : 'bass';
+          onsetStrength = readOnset(key, trigger, dt, key === 'treble' ? 0.048 : 0.09);
+        }
+      }
+      const hit = onsetStrength > 0 && (trigger >= threshold || onsetStrength > 0.72);
+      if (hit && lighting.mode !== 'threshold-background-burst') {
+        animation.flash = Math.max(animation.flash, onsetStrength * clamp(lighting.flashStrength, 0, 1.5));
         animation.lastBeatAt = now;
         if (lighting.mode === 'ripple') {
           let direction = lighting.rippleDirection || 'forward';
@@ -395,7 +540,7 @@
           animation.ripples.push({
             position: direction === 'reverse' ? 1 : 0,
             direction: direction === 'reverse' ? -1 : 1,
-            strength: Math.max(0.45, normalized),
+            strength: Math.max(0.45, onsetStrength),
             colorPosition: dominantPosition(bands),
           });
           if (animation.ripples.length > 6) animation.ripples.shift();
@@ -412,11 +557,14 @@
         animation.ripples = animation.ripples.filter((ripple) => ripple.position > -0.35 && ripple.position < 1.35 && ripple.strength > 0.03);
       }
 
+      if (!animation.mode) animation.mode = lighting.mode || '';
       return {
         dt,
         bands,
         rawBands,
+        bars: balanced.bars,
         hit,
+        onsetStrength,
         thresholdInput,
         thresholdExcess,
         thresholdBurst: animation.thresholdBurst,
@@ -433,20 +581,32 @@
       return totalLamps <= 1 ? 0.5 : globalIndex / (totalLamps - 1);
     }
 
+    function bandAt(position, bands) {
+      const b = Math.max(0, 1 - Math.abs(position - 0.12) * 3);
+      const m = Math.max(0, 1 - Math.abs(position - 0.5) * 2.2);
+      const t = Math.max(0, 1 - Math.abs(position - 0.88) * 3);
+      const w = b + m + t + 1e-4;
+      return clamp((bands.bass * b + bands.mid * m + bands.treble * t) / w);
+    }
+
     function renderPixel(mode, position, bars, lighting, visualConfig, state) {
       const { bands, time } = state;
+      const columns = state && Array.isArray(state.bars) && state.bars.length ? state.bars : bars;
       const baseLevel = clamp(lighting.baseLevel, 0, 0.75);
       const energy = clamp(bands.level * 0.45 + bands.bass * 0.3 + bands.mid * 0.15 + bands.treble * 0.1);
       const spreadPosition = position * clamp(lighting.spread, 0.1, 4);
+      const response = clamp(lighting.intensity);
 
       if (mode === 'visualizer-sync') {
-        const value = clamp(bands.mid * (1 - position) + bands.treble * position + bands.bass * 0.2);
-        const color = sourceColor('visualizer', spreadPosition + animation.phase * 0.12, value, time, lighting, visualConfig);
-        return scaleHex(color, baseLevel + value * clamp(lighting.intensity) * (1 - baseLevel));
+        const value = Array.isArray(columns) && columns.length > 3
+          ? sampleArray(columns, position)
+          : bandAt(position, bands);
+        const color = sourceColor(lighting.paletteSource || 'visualizer', spreadPosition + animation.phase * 0.12, value, time, lighting, visualConfig);
+        return scaleHex(color, baseLevel + value * response * (1 - baseLevel));
       }
 
       if (mode === 'spectrum-bars') {
-        const raw = sampleArray(bars, position);
+        const raw = sampleArray(columns, position);
         const contrast = clamp(lighting.spectrumContrast);
         const value = clamp(Math.pow(raw * gainForPosition(position, lighting), 1.65 - contrast * 1.25));
         const color = sourceColor(lighting.paletteSource, spreadPosition + animation.phase * 0.08, value, time, lighting, visualConfig);
@@ -475,7 +635,7 @@
         const audio = triggerValue(lighting.rainbowAudioBand || 'level', bands);
         const ordered = lighting.rainbowStyle !== 'single';
         const huePosition = ordered ? position * clamp(lighting.rainbowSpread, 0.1, 4) : 0;
-        const hue = (animation.phase * 360 * clamp(lighting.rainbowSpeed, 0.05, 3)) + huePosition * 360;
+        const hue = animation.phase * 360 + huePosition * 360;
         const color = hslToHex(hue, clamp(0.92 * lighting.saturation, 0, 1), 0.55);
         const brightness = clamp(lighting.rainbowBaseBrightness, 0.02, 1)
           + clamp(audio) * clamp(lighting.rainbowAudioBrightness, 0, 1.5);
@@ -524,7 +684,7 @@
         const ambient = sourceColor(lighting.paletteSource, spreadPosition + animation.phase * 0.2, trigger, time, lighting, visualConfig);
         const tone = sourceColor(lighting.paletteSource, tonePosition + animation.phase * 0.08, trigger, time, lighting, visualConfig);
         const color = mixHex(ambient, tone, clamp(animation.flash * 1.4));
-        return scaleHex(color, baseLevel + clamp(animation.flash + trigger * 0.14) * (1 - baseLevel));
+        return scaleHex(color, baseLevel + clamp(animation.flash * response + trigger * 0.22 * response) * (1 - baseLevel));
       }
 
       if (mode === 'ripple') {
@@ -539,11 +699,12 @@
           color = mixHex(color, rippleColor, clamp(strength));
           peak = Math.max(peak, strength);
         }
-        return scaleHex(color, Math.max(baseLevel, peak));
+        const lit = baseLevel + Math.max(0, peak - baseLevel) * response;
+        return scaleHex(color, Math.max(baseLevel, lit));
       }
 
       if (mode === 'ambient-fusion') {
-        const bar = sampleArray(bars, position);
+        const bar = sampleArray(columns, position);
         const sampled = Array.isArray(visualConfig?.__lightingBackgroundColors)
           && visualConfig.__lightingBackgroundColors.length > 0;
         const visualizerColor = sourceColor('visualizer', spreadPosition + animation.phase * 0.08, bar, time, lighting, visualConfig);
@@ -555,8 +716,8 @@
 
       if (mode === 'device-flow') {
         const color = sourceColor(lighting.paletteSource, spreadPosition + animation.phase, energy, time, lighting, visualConfig);
-        const factor = baseLevel + clamp(0.32 + energy * clamp(lighting.intensity) * 0.68) * (1 - baseLevel);
-        return scaleHex(color, factor * (1 + animation.flash * clamp(lighting.flashStrength, 0, 1.5) * 0.35));
+        const factor = baseLevel + energy * response * (1 - baseLevel);
+        return scaleHex(color, factor * (1 + animation.flash * clamp(lighting.flashStrength, 0, 1.5) * 0.55));
       }
 
       return lighting.color;
@@ -575,6 +736,7 @@
       rgbHex,
       mixHex,
       scaleHex,
+      scaleMaster,
       saturateHex,
       hslToHex,
       samplePalette,
@@ -590,13 +752,46 @@
      da MilkDrop, #589) çizime o veriliyor. Dynamic Lighting ve OpenRGB AYNI
      yoldan geçiyor: OpenRGB kareden gelen renkleri hiç almıyordu ve
      arkaplana bağlı kiplerde ayardaki gradyanı çiziyordu. */
+  /* Logaritmik güç sütunları. Her sütun kendi frekans penceresinin RMS'idir.
+     Tiz kutular dar kaldığı için merkeze göre dördüncü-kök kadar kaldırılır;
+     düz bir tayf şeridin sağında solunda kaybolmaz. Dar pencereler aynı FFT
+     kutusuna düşse bile eğim onları birbirinin kopyası yapmaz. */
+  function spectrumColumns(spec, binHz, count) {
+    const n = count > 1 ? count | 0 : 32;
+    const out = new Array(n);
+    const nyq = binHz > 0 && spec && spec.length ? binHz * spec.length : 0;
+    const fHi = Math.min(16000, nyq > 0 ? nyq * 0.96 : 16000);
+    const log0 = Math.log(30);
+    const log1 = Math.log(Math.max(31, fHi));
+    for (let i = 0; i < n; i++) {
+      if (!spec || !spec.length || !(binHz > 0)) { out[i] = 0; continue; }
+      const f0 = Math.exp(log0 + (log1 - log0) * (i / n));
+      const f1 = Math.exp(log0 + (log1 - log0) * ((i + 1) / n));
+      let i0 = Math.max(1, Math.floor(f0 / binHz));
+      let i1 = Math.min(spec.length - 1, Math.ceil(f1 / binHz));
+      if (i1 < i0) i1 = Math.min(spec.length - 1, i0);
+      let power = 0;
+      const bins = Math.max(1, i1 - i0 + 1);
+      for (let k = i0; k <= i1; k++) {
+        const v = Number(spec[k]) || 0;
+        power += v * v;
+      }
+      const rms = Math.sqrt(power / bins);
+      const center = Math.sqrt(Math.max(1, f0 * f1));
+      const tilt = Math.pow(center / 200, 0.3);
+      const lifted = rms * tilt * 1.35;
+      out[i] = lifted < 0 ? 0 : lifted > 1 ? 1 : lifted;
+    }
+    return out;
+  }
+
   function withSampledColors(visualConfig, frame) {
     return frame && Array.isArray(frame.backgroundColors) && frame.backgroundColors.length
       ? Object.assign({}, visualConfig, { __lightingBackgroundColors: frame.backgroundColors })
       : visualConfig;
   }
 
-  const api = { createRenderer, DYNAMIC_MODES, STATIC_MODES, withSampledColors };
+  const api = { createRenderer, DYNAMIC_MODES, STATIC_MODES, withSampledColors, spectrumColumns };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVLightingRender = api;
 })();
