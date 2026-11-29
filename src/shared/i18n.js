@@ -373,6 +373,11 @@
     'Sessizlikte Işık': 'Idle Light Level',
     'Seviye Dengeleme': 'Level Balance',
     'Gürültü Kapısı': 'Noise Gate',
+    'Işık Eğrisi': 'Light Curve',
+    'Işık eğrisi 1 iken parlaklık sesle doğru orantılıdır (eski yanıt). Yükseldikçe orta seviyeler kararır.':
+      'At 1 the light curve is proportional to the sound (the previous response). Higher values darken the middle levels.',
+    'Seçilen bant ışığı o frekanstan sürer. Otomatik seçim bas, orta ve tizi eşit tartıp en güçlüsünü izler.':
+      'The selected band drives the light from that frequency. Auto weighs bass, mid and treble equally and follows the strongest.',
     'Renk Doygunluğu': 'Color Saturation',
     'Renk Yayılımı': 'Color Spread',
     'Görselleştirici Bar Renkleri': 'Visualizer Bar Colors',
