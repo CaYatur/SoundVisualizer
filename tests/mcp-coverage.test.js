@@ -129,7 +129,7 @@ test('write kipi sv_patch_config ile yayın anahtarını ve gücü değiştireme
 test('MCP efekt listesi görüntü motorunun efektleriyle aynı', () => {
   const window = {};
   const sandbox = vm.createContext({ window, console, Math, Float32Array, Uint8Array, performance: { now: () => 0 } });
-  for (const f of ['src/visualizer/postfx.js', 'src/visualizer/postfx-extra.js']) {
+  for (const f of ['src/visualizer/postfx.js', 'src/visualizer/postfx-extra.js', 'src/shared/chop-gate.js', 'src/visualizer/postfx-chop.js']) {
     vm.runInContext(read(f), sandbox, { filename: f });
   }
   // vm bağlamının dizisi başka bir Array prototipinden: JSON ile bu bağlama al
