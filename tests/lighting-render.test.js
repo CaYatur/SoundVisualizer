@@ -188,7 +188,7 @@ test('ışık eğrisi 1 doğrusal, yükseldikçe ortayı kararır', () => {
   const fresh = r.normalizeLighting({});
   assert.strictEqual(fresh.responseCurve, 1);
   assert.strictEqual(fresh.normalize, 0);
-  assert.strictEqual(fresh.squelch, 0);
+  assert.strictEqual(fresh.squelch, 0.3);
   assert.strictEqual(r.scaleHex('#ffffff', 0.5), '#808080');
   assert.strictEqual(r.scaleHex('#ffffff', 1), '#ffffff');
   assert.strictEqual(r.scaleHex('#000000', 2), '#000000');
@@ -203,7 +203,7 @@ test('ışık eğrisi 1 doğrusal, yükseldikçe ortayı kararır', () => {
   assert.ok(red >= green && green >= blue, 'ton sırası bozuldu: ' + hot);
   const migrated = r.normalizeLighting({ normalize: 0.75, squelch: 0.04 });
   assert.strictEqual(migrated.normalize, 0);
-  assert.strictEqual(migrated.squelch, 0);
+  assert.strictEqual(migrated.squelch, 0.3);
   const kept = r.normalizeLighting({ normalize: 0.75, squelch: 0.04, responseCurve: 2.2 });
   assert.strictEqual(kept.normalize, 0.75);
   assert.strictEqual(kept.squelch, 0.04);

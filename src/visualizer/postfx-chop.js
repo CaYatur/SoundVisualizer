@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 'use strict';
-/* Ses kesiği efekti.
+/* Ses vurgusu efekti. Kalıcı kesik değil: vuruşta kısa kararma ve hareket.
  *
  * Küçük resim sayfası bu dosyayı yüklemez: orada efekt zinciri boştur ve
  * dosya anahtara girerse her mod resmi eskirdi. Çizen sayfalar (canlı,
@@ -31,29 +31,29 @@
   const origEntry = P.defaultChainEntry;
   P.defaultChainEntry = function (type) {
     const entry = origEntry(type);
-    if (entry && type === 'chop') entry.audioBand = 'level';
+    if (entry && (type === 'chop' || type === 'blackhit')) entry.audioBand = 'level';
     return entry;
   };
 
   P.register({
     chop: {
-      label: 'Ses Kesiği',
+      label: 'Ses Vurgusu',
       listens: true,
-      hint: 'Şarkı kesildiğinde görüntü simsiyah kesilir. Ses dönünce kare zoom, dönüş, kayma ve renk ayrımıyla yerine çarpar; açık kaldığı sürece tünel gibi akar. Uyarlama, eşiği parçanın kendi yüksekliğine göre kaydırır. Hareket 0 ise yalnız karartma kalır.',
+      hint: 'Sese göre kısa hareket vurguları vurur: zoom, dönüş, kayma ve renk ayrımı. Kararma yalnız vuruş anında olur ve seçilen sürede söner; iki saniyeden uzun kalmaz. Sessizlik görüntüyü siyah tutmaz. Hareket 0 ise yalnız kısa kararma kalır.',
       displaces: true,
       params: [
-        p('depth', 'Kesik Derinliği', 0, 1, 0.01, 1),
-        p('motion', 'Kesik Hareketi', 0, 1, 0.01, 0.85),
-        p('adapt', 'Kesik Uyarlaması', 0, 1, 0.01, 1),
+        p('depth', 'Vurgu Kararması', 0, 1, 0.01, 0.55),
+        p('motion', 'Vurgu Hareketi', 0, 1, 0.01, 0.85),
+        p('adapt', 'Vurgu Uyarlaması', 0, 1, 0.01, 1),
         p('threshold', 'Eşik', 0.02, 0.8, 0.01, 0.2),
-        p('hold', 'Kesik Tutması', 0, 0.25, 0.005, 0.03),
-        p('edge', 'Kesik Yumuşaklığı', 0, 1, 0.01, 0),
+        p('hold', 'Vurgu Süresi', 0, 2, 0.01, 0.08),
+        p('edge', 'Vurgu Yumuşaklığı', 0, 1, 0.01, 0),
       ],
       audio: ['depth', 'motion'],
       frag: `uniform float depth, motion, uGate, uPunch, uKick;
 void main(){
   float g = clamp(uGate, 0.0, 1.0) * clamp(depth, 0.0, 1.0);
-  float m = clamp(motion, 0.0, 1.0) * clamp(depth, 0.0, 1.0);
+  float m = clamp(motion, 0.0, 1.0);
   float p = clamp(uPunch, 0.0, 1.0) * m;
   float k = clamp(uKick, -1.0, 1.0);
   float fly = (1.0 - g) * m;
@@ -87,6 +87,35 @@ void main(){
         gl.uniform1f(u('uGate'), gate);
         gl.uniform1f(u('uPunch'), fx._chop.punch || 0);
         gl.uniform1f(u('uKick'), fx._chop.kick || 1);
+      },
+    },
+    blackhit: {
+      label: 'Anlık Karartma',
+      listens: true,
+      hint: 'Vuruşların arasındaki kısa boşlukta görüntü anında kararır ve ses dönünce hemen açılır. Süre boşluğun kendisidir; uzun sessizlikte siyah kalmaz. Hassasiyet, ne kadar sığ bir boşluğun kararacağını seçer.',
+      params: [
+        p('depth', 'Karartma Derinliği', 0, 1, 0.01, 1),
+        p('sensitivity', 'Hassasiyet', 0, 1, 0.01, 0.7),
+        p('adapt', 'Karartma Uyarlaması', 0, 1, 0.01, 1),
+        p('edge', 'Karartma Yumuşaklığı', 0, 1, 0.01, 0),
+      ],
+      audio: ['depth'],
+      frag: `uniform float depth, sensitivity, adapt, edge, uGate;
+void main(){
+  float g = clamp(uGate, 0.0, 1.0) * clamp(depth, 0.0, 1.0);
+  vec3 c = texture(uTex, vUV).rgb;
+  c = c * (1.0 - g);
+  outColor = vec4(c, 1.0);
+}`,
+      bind(gl, owner, fx, u) {
+        if (!fx._dip) fx._dip = G.createDipState();
+        const params = fx.params || {};
+        const gate = G.dip(fx._dip, G.bandEnergy(owner._chopAudio, fx.audioBand || 'level'), owner._chopDt || 1 / 60, {
+          sensitivity: params.sensitivity,
+          adapt: params.adapt,
+          edge: params.edge,
+        });
+        gl.uniform1f(u('uGate'), gate);
       },
     },
   });

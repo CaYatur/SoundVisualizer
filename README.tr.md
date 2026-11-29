@@ -820,8 +820,8 @@ saydamlığını koruyor; alttaki katmanlar görünür kalıyor.
   Kaleydoskop · Ayna
 - **Renk ve ışık** — Gradyan Eşleme · Seviyeler ve Eğri · Işık Huzmeleri · Yıldız Süzgeci · Ton
   Eşleme (ACES / AgX) · 3B LUT (.cube)
-- **Canlı vuruşlar** — Flaş · Strobe (Canlı sayfasından basılı tutulan anlık efekt olarak da) · Ses Kesiği.
-  Ses Kesiği ham bandı okur; bir vuruş dizisinin içindeki boşluk o katmanı ya da tüm kareyi simsiyah keser, sonraki vuruşta açar. Uyarlama eşiği parçanın kendi yüksekliğine kaydırır. Sabit kesim için uyarlamayı kapatıp eşiği elle koyun. Dinlenen bant, tutma ve yumuşaklık efektin üzerindedir.
+- **Canlı vuruşlar** — Flaş · Strobe (Canlı sayfasından basılı tutulan anlık efekt olarak da) · Ses Vurgusu.
+  Ses Vurgusu ham bandı okur; bant sıçrayınca kısa bir hareket vurgusu vurur (zoom, dönüş, kayma, renk ayrımı). Kararma yalnız vurgu süresi kadar kalır ve iki saniyeyi geçmez. Sessizlik görüntüyü siyah tutmaz. Uyarlama eşiği parçanın kendi yüksekliğine kaydırır. Dinlenen bant, süre ve yumuşaklık efektin üzerindedir. Anlık Karartma bunun yalnız siyah yapan eşidir: vuruşların arasındaki kısa boşlukta anında kararır, ses dönünce açılır. Uzun sessizlikte siyah kalmaz. Hassasiyet ne kadar sığ bir boşluğun kararacağını seçer.
 
 Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
 

@@ -80,13 +80,16 @@
       /* Eğri anahtarı yokken 0.75 / 0.04 motorun kendi kısma varsayılanıydı
          ve kayda geçmiş olabilir. Eğri elle seçilmediyse o çift eski doğrusal
          yanıta döner. Başka bir dengeleme veya kapı değeri korunur. */
+      /* Eski kurulum doygunluğu 0.92 yazıyordu. O değer artık varsayılan değil. */
+      const sat = Number(src.saturation);
+      if (!Number.isFinite(sat) || Math.abs(sat - 0.92) < 0.001) src.saturation = 1.5;
       if (src.responseCurve == null) {
         const norm = Number(src.normalize);
         const gate = Number(src.squelch);
         if (Number.isFinite(norm) && Number.isFinite(gate)
           && Math.abs(norm - 0.75) < 0.001 && Math.abs(gate - 0.04) < 0.001) {
           src.normalize = 0;
-          src.squelch = 0;
+          src.squelch = 0.3;
         }
       }
       return {
@@ -105,7 +108,7 @@
         paletteSource: 'visualizer',
         colorSpeed: 0.45,
         spread: 1,
-        saturation: 1,
+        saturation: 1.5,
         baseLevel: 0.14,
         bassGain: 1.15,
         midGain: 1,
@@ -124,7 +127,7 @@
         audioAcceleration: 0.8,
         bandResponse: 'instant',
         normalize: 0,
-        squelch: 0,
+        squelch: 0.3,
         responseCurve: 1,
         bandAttack: 0.92,
         bandRelease: 0.38,
