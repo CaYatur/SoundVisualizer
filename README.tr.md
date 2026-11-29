@@ -1430,6 +1430,10 @@ anamorfik bir projektör, uzatma kipine zorlanmış bir TV — her çemberi elip
 - Parlaklık, ses tepkisi, yumuşatma, güncelleme hızı, LED yerleşimi, palet kaynağı, bant başına renk ve
   hassasiyet, flaş eşiği, gücü ve sönümü, dalgacık hızı, yönü ve genişliği, ve renk yayılımı
   ayarlanabiliyor.
+- **Seviye dengeleme** kısık parçayla yüksek parçayı aynı aralığa çeker. **Gürültü kapısı** oda
+  hışırtısını sessizlik sayar. Vuruş flaşları sesin ne kadar hızlı yükseldiğine bakar; yüksek kalan
+  bir bas sonraki vuruşu yutmaz. Bar tayfı **32** logaritmik sütun eşler. Parlaklık kare yasasına
+  uyar, kaydırıcının ortası göze de orta gelir.
 - Kurulum programı Windows arka plan aydınlatma kimliğini kaydediyor; uygulama odakta değilken de
   ışıklar çalışıyor. Uygulamayı **Dynamic Lighting → Arka plan ışık denetimi**'nde üst sıralara koyun.
 

@@ -1423,6 +1423,10 @@ projector, a TV forced into a stretched mode — draws every circle as an ellips
 - Brightness, audio reactivity, smoothing, update rate, LED layout, palette source, per-band colours
   and sensitivity, flash threshold, strength and decay, ripple speed, direction and width, and
   colour spread are all configurable.
+- **Level balance** pulls a quiet song and a loud song toward the same range. The **noise gate**
+  treats room hiss as silence. Beat flashes follow how fast the sound rises, so a bass note that
+  stays loud does not swallow the next hit. Bar spectrum maps **32** log-spaced columns, and
+  brightness uses a square-law curve so the middle of a slider looks like the middle.
 - The installer registers the Windows background-lighting identity, so lights keep running when the
   app is not focused. Place the app near the top of **Dynamic Lighting → Background light control**.
 
