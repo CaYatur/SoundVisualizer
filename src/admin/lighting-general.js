@@ -130,8 +130,8 @@
       return attachPath(el('div', { class: 'ctrl' }, [el('div', { class: 'row' }, [el('label', { class: 'lbl', text: label }), input])]), key);
     };
 
-    const rangeRow = (key, label, min, max, step, percent) => {
-      const current = Number(lighting[key]);
+    const rangeRow = (key, label, min, max, step, percent, fallback) => {
+      const current = Number(lighting[key] == null ? fallback : lighting[key]);
       const value = el('span', { class: 'val', text: percent ? Math.round(current * 100) + '%' : String(current) });
       const input = el('input', {
         type: 'range', min, max, step, value: current,
@@ -193,6 +193,8 @@
         { value: 'per-device', label: 'Her Aygıtta Baştan Başla' },
         { value: 'uniform', label: 'Tüm LED\'lerde Aynı Ton' },
       ]), [WDL, ORGB]));
+      nodes.push(wrap(rangeRow('normalize', 'Seviye Dengeleme', 0, 1, 0.01, true, 0.75), [WDL, ORGB]));
+      nodes.push(wrap(rangeRow('squelch', 'Gürültü Kapısı', 0, 0.45, 0.01, true, 0.04), [WDL, ORGB]));
       if (lighting.mode !== 'threshold-background-burst') {
         nodes.push(wrap(rangeRow('intensity', 'Ses Tepkisi', 0, 1, 0.01, true), [WDL, ORGB]));
         nodes.push(wrap(rangeRow('smoothing', 'Yumuşatma', 0, 0.95, 0.01, true), [WDL, ORGB]));

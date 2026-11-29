@@ -371,6 +371,8 @@
     'Tüm Aygıtlarda Kesintisiz': 'Continuous Across All Devices',
     'Her Aygıtta Baştan Başla': 'Restart on Each Device',
     'Sessizlikte Işık': 'Idle Light Level',
+    'Seviye Dengeleme': 'Level Balance',
+    'Gürültü Kapısı': 'Noise Gate',
     'Renk Doygunluğu': 'Color Saturation',
     'Renk Yayılımı': 'Color Spread',
     'Görselleştirici Bar Renkleri': 'Visualizer Bar Colors',

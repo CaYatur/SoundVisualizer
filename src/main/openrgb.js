@@ -335,7 +335,7 @@ function send(cfg, rawLighting, frame, visualConfig) {
         lighting, d, i, { lampCount: count }, globalIndex, totalLeds, devices.length
       );
       const hex = renderer.renderPixel(lighting.mode, position, bars, lighting, renderConfig, st);
-      colors[i] = renderer.scaleHex(hex, gain);
+      colors[i] = renderer.scaleMaster(hex, gain);
       globalIndex++;
     }
     try {

@@ -688,12 +688,23 @@
       const lightSrc = cfg.lighting?.paletteSource;
       const lightsOut = !!cfg.lighting?.enabled || !!cfg.openrgb?.enabled || !!cfg.artnet?.enabled
         || !!cfg.sacn?.enabled || !!cfg.wled?.enabled;
+      const generalOut = !!cfg.lighting?.enabled || !!cfg.openrgb?.enabled;
+      const lightMode = cfg.lighting && cfg.lighting.mode;
+      const wantsBackground = generalOut && (lightSrc === 'background'
+        || lightMode === 'background-sync'
+        || lightMode === 'threshold-background-burst'
+        || lightMode === 'ambient-fusion');
       let backgroundColors = [];
       if (lightSrc === 'milkdrop' && lightsOut) {
         backgroundColors = stack.milkdropColors(8);
         if (!backgroundColors.length) backgroundColors = stack.palette(cfg);
-      } else if (!!cfg.lighting?.enabled && lightSrc === 'background') {
+      } else if (wantsBackground) {
         backgroundColors = stack.palette(cfg);
+      }
+      let lightBars;
+      const LR = window.SVLightingRender;
+      if (generalOut && LR && audio.rawSpectrum && audio.binHz) {
+        lightBars = LR.spectrumColumns(audio.rawSpectrum(), audio.binHz, 32);
       }
       let matrixPixels = null;
       let matrixSampleCols = 0;
@@ -717,6 +728,7 @@
         treble: audio.treble,
         time: now / 1000,
         backgroundColors,
+        bars: lightBars,
         ready: audio.ready,
         // İlk ölçüm bitene kadar null: denetim açılıştaki ilk saniyeyi "0 fps" sanıyordu
         fps: fpsMeasured ? drawFps : null,
