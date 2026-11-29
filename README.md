@@ -816,8 +816,8 @@ transparency, so the layers below stay visible.
   Kaleidoscope · Mirror
 - **Colour and light** — Gradient Map · Levels & Curve · God Rays · Star Filter · Tonemap (ACES /
   AgX) · 3D LUT (.cube)
-- **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Chop.
-  Audio Chop reads the raw band, so a gap inside a run of hits cuts that layer, or the whole frame, to black and opens on the next hit. Adapt follows the song's own loudness. Turn adapt down and set the threshold for a fixed cut. The listened band, hold and edge are on the effect.
+- **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Accent.
+  Audio Accent reads the raw band and throws a short motion hit (zoom, spin, slide, color split) when that band jumps. Any darkening lasts only for the accent length and never past two seconds. Silence does not hold the picture black. Adapt follows the song's own loudness. The listened band, length and edge are on the effect. Instant Black is the black-only partner: the picture snaps black in the short hole between hits and opens on the next sample of sound. A long silence does not stay black. Sensitivity chooses how shallow a hole still qualifies.
 
 Any parameter of any effect can be driven by the modulation matrix.
 
