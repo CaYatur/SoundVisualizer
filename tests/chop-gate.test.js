@@ -89,6 +89,24 @@ test('yumuşak kenar bir karede yarım kalır', () => {
   assert.ok(gate > 0.12 && gate < 0.6, String(gate));
 });
 
+test('kesik açılıp kapanınca hareket darbesi vurur', () => {
+  const s = G.createState();
+  const opt = { adapt: 0, threshold: 0.2, hold: 0, edge: 0 };
+  run(Array(4).fill(0.85), 1 / 60, opt, s);
+  assert.ok(s.punch < 0.05, 'ilk geliş darbe sayılmamalı: ' + s.punch);
+  const closed = run(Array(4).fill(0.02), 1 / 60, opt, s);
+  assert.strictEqual(closed[closed.length - 1], 1);
+  assert.ok(s.punch > 0.4, 'kapanış darbesi söndü: ' + s.punch);
+  const kick = s.kick;
+  const opened = G.step(s, 0.9, 1 / 60, opt);
+  assert.strictEqual(opened, 0);
+  assert.ok(s.punch > 0.9, 'açılış darbesi yok: ' + s.punch);
+  assert.notStrictEqual(s.kick, kick);
+  const fx = read('src/visualizer/postfx-chop.js');
+  assert.match(fx, /Kesik Hareketi/);
+  assert.match(fx, /uPunch/);
+});
+
 test('ham tayf basi tizden ayırır', () => {
   const raw = new Uint8Array(512);
   raw[3] = 255;
