@@ -497,7 +497,11 @@
      da yazılır ve katman hemen açılır. Yığın kapalıyken ve liste boşken
      klasik alan yeter; sentez onu çizer.
   */
-  const OVERLAY_VIS = { text: 1, nowplaying: 1 };
+  const OVERLAY_VIS = { text: 1, nowplaying: 1, shape: 1 };
+  /* Değişmeyen kareyi atlayabilen mod (şekil, #1177) yalnız katman efekti yokken
+     atlar: efekt zinciri sonucu katman tuvaline yerinde yazıyor, atlanan karede
+     efekt bir öncekinin üstüne binerdi. */
+  const hasLayerFx = (l) => Array.isArray(l.postfx) && l.postfx.some((f) => f && f.enabled !== false);
   function liveVisualizerLayers(cfg) {
     const list = cfg && Array.isArray(cfg.layers) ? cfg.layers : [];
     return list.filter((l) => l && l.kind === 'visualizer' && !OVERLAY_VIS[l.type]);
@@ -2484,6 +2488,7 @@
            clear+return GL'yi hic acmiyordu. AudioEngine sifir tamponlarla
            baslar; gercek kare gelince ayni yol canli sinyali surer. */
         this._shareLead(e);
+        if ('keepFrame' in e.mode) e.mode.keepFrame = !hasLayerFx(l);
         e.mode.draw(audio, lcfg, t, dt);
         return;
       }

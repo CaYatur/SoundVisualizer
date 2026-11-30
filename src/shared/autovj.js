@@ -127,7 +127,8 @@
      spektrum çizerine dönüştürüyordu — geri alınamayan bir veri kaybı.
      (Kodun geri kalanı bu ayrımı zaten yapıyor, bkz. layers.js:271.) */
   function isTextLayer(l) {
-    return !!l && l.kind === 'visualizer' && l.type === 'text';
+    // Şekil katmanı (#1177) da kullanıcının çizimi: spektruma çevrilmez
+    return !!l && l.kind === 'visualizer' && (l.type === 'text' || l.type === 'shape');
   }
 
   /* Değiştirilebilir görselleştirici katmanları. Metin dışlanır, kapalı

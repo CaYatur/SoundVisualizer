@@ -164,7 +164,7 @@
       if (!known && ref) return false;
       const cur = P().cfg();
       const skip = (l) => !l || l.kind !== 'visualizer' || l.locked || l.enabled === false
-        || l.type === 'text' || l.type === 'nowplaying';
+        || l.type === 'text' || l.type === 'nowplaying' || l.type === 'shape';
       const layers = Array.isArray(cur.layers) ? cur.layers.filter((l) => !skip(l)) : [];
       if (layers.length) {
         const l = layers[0];
@@ -332,7 +332,7 @@
     } else if (type === 'shader') {
       out.push(['vis', tt('Görselleştirici (ana)')], ['bg', tt('Arkaplan (ana)')]);
       for (const l of layerList()) {
-        if (l.kind === 'background' || (l.kind === 'visualizer' && l.type !== 'text' && l.type !== 'nowplaying')) {
+        if (l.kind === 'background' || (l.kind === 'visualizer' && l.type !== 'text' && l.type !== 'nowplaying' && l.type !== 'shape')) {
           out.push(['layer:' + l.id, tt('Katman') + ': ' + lname(l)]);
         }
       }

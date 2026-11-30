@@ -338,7 +338,8 @@ test('görselleştirici listesi panelin tür seçicisiyle aynı kaynaktan', () =
   /* Dört tür bilerek dışlanıyor: 'none' ekranı boşaltır, 'text' ve
      'nowplaying' görselleştirici değil, 'custom' preset seçilmemişse hiçbir
      şey çizmez. */
-  const EXCLUDED = ['none', 'text', 'nowplaying', 'custom'];
+  // 'shape' (#1177) metin gibi kullanıcının çizimi, görselleştirici değil
+  const EXCLUDED = ['none', 'text', 'nowplaying', 'shape', 'custom'];
   assert.deepStrictEqual(all.filter((v) => A.VISUALIZERS.indexOf(v) < 0), EXCLUDED);
 });
 
