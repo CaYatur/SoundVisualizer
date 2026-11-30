@@ -1295,6 +1295,9 @@ input[type=range].sv-automated { accent-color: var(--danger); }
 .tl-panel.tl-full > .tl-actions { order: 1; }
 .tl-panel.tl-full > .tl-editor { order: 2; flex: 1 1 auto; min-height: 160px; display: flex; flex-direction: column; }
 .tl-panel.tl-full > .tl-editor .tl-body { flex: 1 1 auto; height: auto !important; min-height: 120px; }
+/* Görüntü bölümünün çerçevesi ses bölümünde yoktu: başlıklar ve rozetler iki bölümde 1 px
+   kayıyordu, görüntü bölümü ayrı bir kutu gibi duruyordu. Zaman sayfasındaki gibi çerçevesiz. */
+.tl-panel.tl-full > .tl-editor { border: 0; border-top: 1px solid rgb(var(--fg-rgb) / .06); border-radius: 0; background: none; box-shadow: none; }
 .tl-panel.tl-full > .tla { order: 2; max-height: 45%; overflow: hidden; }
 .tl-panel.tl-full > .settings-io-note { order: 3; }
 body.tl-full-open { overflow: hidden; }

@@ -3594,11 +3594,23 @@
     const el = p.el;
     const tl = ensureTransport().tl;
     const box = el('div', { class: 'tl-heads' });
-    box.appendChild(el('div', { class: 'tl-head-ruler', text: tl.tracks.length ? tt('Parçalar') : '' }));
+    box.appendChild(el('div', { class: 'tl-head-ruler', text: tt('Görüntü') }));
+    let vNo = 0;
+    let oNo = 0;
     tl.tracks.forEach((trk) => {
       const picked = selection && selection.trackId === trk.id;
-      const color = el('input', { class: 'tl-swatch', type: 'color', title: 'Parça rengi', value: trk.color || (trk.kind === 'clip' ? '#4f8cff' : '#e11d2a') });
-      color.addEventListener('change', () => { trk.color = color.value; commit(); draw(); });
+      /* Rozet (ses şeritlerindeki A1/A2 ile aynı yerde ve genişlikte): klip parçası
+         V1, V2…; otomasyon parçası O1, O2…. Rozetin rengi parça rengi; tıklayınca
+         renk seçici açılır (eski küçük renk noktasının yerine). Adlar ve M/S/kilit
+         düğmeleri böylece görsel ve ses başlıklarında aynı sütunda. */
+      const tc = trk.color || (trk.kind === 'clip' ? '#4f8cff' : '#e11d2a');
+      const color = el('input', { class: 'tl-swatch', type: 'color', title: 'Parça rengi', value: tc, 'aria-label': tt('Parça rengi') });
+      color.addEventListener('change', () => { trk.color = color.value; commit(); refreshHeads(); draw(); });
+      const badge = el('label', { class: 'tl-vbadge', title: tt('Parça rengi') }, [
+        el('span', { text: trk.kind === 'automation' ? 'O' + (++oNo) : 'V' + (++vNo) }),
+        color,
+      ]);
+      if (badge.style && typeof badge.style.setProperty === 'function') badge.style.setProperty('--tc', tc);
       const name = el('input', { class: 'txt tl-trackname', type: 'text', value: trk.name, title: trk.name });
       name.addEventListener('change', () => {
         trk.name = name.value.trim() || trk.name;
@@ -3620,7 +3632,7 @@
       const head = el('div', { class: 'tl-head' + (picked ? ' sel' : '') + (trk.kind === 'automation' ? ' auto' : ''),
         // Üst üste binen sahneler (#957): üstteki parça önde, alttakiler arkada çalışır
         title: trk.kind === 'clip' ? tt('Üstteki parça önde görünür; alttaki parçaların sahneleri arkasında çalışmaya devam eder. Susturulan parça atlanır, solo varsa yalnız solo parçalar.') : '' }, [
-        color,
+        badge,
         name,
         tog('M', 'Sustur', 'muted', 'm'),
         tog('S', 'Solo: yalnız solo parçalar çalar', 'solo', 's'),
