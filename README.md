@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4803%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4810%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1025,7 +1025,11 @@ one playhead drives every screen together, and offline export plays the same sho
   solo and a level meter; clips have trim, gain, fade in/out (linear, equal power, exponential) and
   mute. <kbd>S</kbd> splits at the playhead, <kbd>J</kbd> joins two pieces of the same source,
   <kbd>Shift</kbd>+<kbd>Delete</kbd> closes the gap, <kbd>Alt</kbd>+click adds a volume point
-  (right-click removes it), and **ducking** lowers a track while another one plays. Editing never
+  (right-click removes it), and **ducking** lowers a track while another one plays (amount,
+  threshold, attack, release and hold; the resulting gain curve is drawn on the lane and **Bake to
+  Automation** turns it into editable volume points). Two clips that overlap on one lane crossfade
+  at equal power, the lane settings show the master loudness in LUFS (short-term and integrated,
+  EBU R128), and <kbd>Z</kbd> zooms to the selection. Editing never
   changes the source file and every edit is one undo step. Audio is stored in a separate
   `timeline.audioTracks` list, so older versions open the file with the visual timeline intact.
 - **Export uses the timeline audio** — when **Include timeline** is on and the exported timeline has
@@ -2341,7 +2345,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4803 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4810 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

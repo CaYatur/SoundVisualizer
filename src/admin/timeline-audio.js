@@ -208,6 +208,7 @@
     if (!ctx) return;
     if (playing && ctx.state === 'suspended') ctx.resume().catch(() => {});
     sendNow(list, t, playing);
+    lufsTick(playing);
     const d = currentDesc();
     const now = ctx.currentTime;
     const seen = new Set();
@@ -237,6 +238,56 @@
       else if (performance.now() > v.stopAt && !v.audio.paused) v.audio.pause();
       if (!d.sources.some((s) => s.clipId === id)) dropVoice(id);
     }
+  }
+
+  /* Kısma eğrisi çizim önbelleği: şeritler ya da dalga verisi değişince yenilenir */
+  let duckCache = { sig: '', map: new Map() };
+  function duckCurveOf(list, trackId) {
+    const sig = JSON.stringify(list.map((t) => [t.id, t.duck, t.mute, t.clips.map((c) => [c.src, c.start, c.in, c.dur, c.gain, c.fadeIn, c.fadeOut, c.mute])]))
+      + '|' + Array.from(peaks.values()).filter((v) => v && v.data).length;
+    if (sig !== duckCache.sig) duckCache = { sig, map: new Map() };
+    if (!duckCache.map.has(trackId)) duckCache.map.set(trackId, A().duckGainCurve(list, trackId, peaksOf, 50));
+    return duckCache.map.get(trackId);
+  }
+  const automationDbOf = (t, time) => A().automationDbAt(t.volume, time);
+
+  /* ANA ÇIKIŞ GÜRLÜĞÜ (#1173): ITU-R BS.1770 ölçeri (SVAnalysis.LoudnessMeter)
+     ana çıkışın sol/sağ örnekleriyle beslenir. Analizcinin penceresi tur
+     aralığından uzun (4096 örnek ≈ 85 ms); her turda yalnız yeni örnekler
+     itilir. Entegre değer oynatma süresince birikir; tıklayınca sıfırlanır. */
+  let lufsEl = null;
+  let lufs = null; // { meter, l, r, bufL, bufR, last }
+  function lufsSetup() {
+    if (lufs || !ctx || !master) return lufs;
+    const AN = window.SVAnalysis;
+    if (!AN || !AN.LoudnessMeter) return null;
+    const split = ctx.createChannelSplitter(2);
+    const l = ctx.createAnalyser();
+    const r = ctx.createAnalyser();
+    l.fftSize = 4096;
+    r.fftSize = 4096;
+    master.connect(split);
+    split.connect(l, 0);
+    split.connect(r, 1);
+    lufs = { meter: new AN.LoudnessMeter({ sampleRate: ctx.sampleRate }), l, r, bufL: new Float32Array(4096), bufR: new Float32Array(4096), last: 0 };
+    return lufs;
+  }
+  function lufsTick(playing) {
+    if (!playing) { if (lufs) lufs.last = 0; return; }
+    const m = lufsSetup();
+    if (!m) return;
+    const now = ctx.currentTime;
+    const n = m.last ? Math.min(4096, Math.round((now - m.last) * ctx.sampleRate)) : 0;
+    m.last = now;
+    if (n <= 0) return;
+    m.l.getFloatTimeDomainData(m.bufL);
+    m.r.getFloatTimeDomainData(m.bufR);
+    m.meter.push(m.bufL, m.bufR, 4096 - n, 4096);
+  }
+  function lufsText() {
+    if (!lufs) return '—';
+    const f = (v) => (isFinite(v) ? v.toFixed(1) : '—');
+    return tr('Kısa') + ' ' + f(lufs.meter.shortTerm) + ' · ' + tr('Entegre') + ' ' + f(lufs.meter.integrated);
   }
 
   function levelOf(an) {
@@ -305,6 +356,9 @@
     if (root) { setTimeout(paintAll); return root; }
     masterBar = el('span', { class: 'tla-meter master', title: tr('Ana çıkış seviyesi (kırmızı: kırpılma; sıfırlamak için tıklayın)') }, [el('i'), el('b')]);
     masterBar.addEventListener('click', () => { masterBar.classList.remove('clip'); });
+    lufsEl = el('button', { class: 'btn small tla-lufs', type: 'button', title: tr('Ana çıkışın gürlüğü (EBU R128). Sıfırlamak için tıklayın.') });
+    lufsEl.textContent = lufsText();
+    lufsEl.addEventListener('click', () => { if (lufs) lufs.meter.reset(); lufsEl.textContent = lufsText(); });
     headCell = el('div', { class: 'tla-headcell' }, [
       el('span', { class: 'tla-title', text: tr('Ses') }),
       iconBtn('plus', 'Ses Şeridi Ekle', () => addTrack(), 'tla-add'),
@@ -558,6 +612,17 @@
     s.t.clips = s.t.clips.filter((c) => c.id !== a.id && c.id !== b.id).concat([j]);
     return applyOp({ tracks: list, ids: [j.id] }, true);
   }
+  /* Kısmayı otomasyona işle (#1173): tek geri alma adımı. Anahtar şeridin
+     dalga verisi henüz yüklenmediyse işlenmez (eksik eğri yazılmasın). */
+  function bakeDuckOf(trackId) {
+    const r = A().bakeDuck(clone(), trackId, peaksOf);
+    if (r.error === 'NOT_READY') { note(tr('Anahtar şeridin dalga verisi henüz hazır değil; birkaç saniye sonra yeniden deneyin.')); return false; }
+    if (!r.tracks) return false;
+    write(r.tracks);
+    showSide();
+    return true;
+  }
+
   function removeSel(ripple) {
     const ids = picked();
     if (!ids.length) {
@@ -823,13 +888,25 @@
       duck.value = trk.duck ? trk.duck.key : '';
       duck.addEventListener('change', () => upd((x) => { x.duck = duck.value ? Object.assign({}, x.duck || {}, { key: duck.value }) : null; }));
       g.appendChild(row('Kısma: anahtar şerit', duck));
-      if (trk.duck) g.appendChild(row('Kısma miktarı (dB)', num(trk.duck.amount, -60, 0, 1, (v) => upd((x) => { x.duck.amount = v; }))));
+      if (trk.duck) {
+        const dk = A().makeDuck(trk.duck);
+        const setDuck = (k, v) => upd((x) => { x.duck = Object.assign({}, A().makeDuck(x.duck) || {}, { [k]: v }); });
+        g.appendChild(row('Kısma miktarı (dB)', num(dk.amount, -60, 0, 1, (v) => setDuck('amount', v))));
+        // Eşik zarf tepe değeri (0..1); dB olarak gösterilir
+        const thDb = Math.round(A().gainToDb(dk.threshold) * 10) / 10;
+        g.appendChild(row('Kısma eşiği (dB)', num(thDb, -60, 0, 1, (v) => setDuck('threshold', Math.max(0.001, A().dbToGain(v))))));
+        g.appendChild(row('Saldırı (ms)', num(dk.attack * 1000, 1, 5000, 5, (v) => setDuck('attack', v / 1000))));
+        g.appendChild(row('Bırakma (ms)', num(dk.release * 1000, 1, 10000, 10, (v) => setDuck('release', v / 1000))));
+        g.appendChild(row('Tutma (ms)', num(dk.hold * 1000, 0, 10000, 10, (v) => setDuck('hold', v / 1000))));
+      }
       // Bütün ses bölümü için: çıkış aygıtı ve ana çıkış ölçeri
       if (sinkEl) g.appendChild(row('Ses çıkış aygıtı', sinkEl));
       if (masterBar) g.appendChild(row('Ana çıkış', masterBar));
+      if (lufsEl) g.appendChild(row('Gürlük (LUFS)', lufsEl));
       box.appendChild(g);
       box.appendChild(el('div', { class: 'tl-actions' }, [
         btn('Ses Dosyası Ekle', 'Oynatma kafasına ses dosyası (MP3, WAV, FLAC, OGG, M4A, Opus)', () => addAudio()),
+        trk.duck ? btn('Otomasyona İşle', 'Kısma eğrisini bu şeridin ses otomasyonuna yaz ve kısmayı kaldır (sonra elle düzeltilebilir)', () => bakeDuckOf(trk.id)) : null,
         btn('Şeridi Sil', 'Ses şeridini ve kliplerini sil', () => removeTrack(trk.id), 'danger'),
       ]));
       sideShown = 'track:' + trk.id;
@@ -1030,6 +1107,36 @@
         if (drag && drag.moved && drag.h.kind === 'move' && drag.h.c && c.id === drag.h.c.id) { ghost = { c, t, ti }; continue; }
         drawClip(c2, c, t, y0, w, false);
       }
+      // Çakışma geçişi (#1173): çakışan aralıkta çapraz iki eğri (eşit güç)
+      const xfs = A().overlapFades(t);
+      for (const c of t.clips) {
+        const xf = xfs.get(c.id);
+        if (!xf || !(xf.in > 0)) continue;
+        const bx = box(y0);
+        const xa = xOf(c.start);
+        const xb = xOf(c.start + xf.in);
+        if (xb < 0 || xa > w || xb - xa < 2) continue;
+        c2.save();
+        c2.fillStyle = alpha('--accent-rgb', 0.12) || fg(0.08);
+        c2.fillRect(xa, bx.top, xb - xa, bx.hh);
+        c2.strokeStyle = alpha('--accent-rgb', 0.9) || fg(0.8);
+        c2.lineWidth = 1.25;
+        c2.beginPath();
+        for (let k = 0; k <= 12; k++) {
+          const u = k / 12;
+          const x = xa + (xb - xa) * u;
+          const y = bx.top + bx.hh - Math.sin(u * Math.PI / 2) * bx.hh;
+          if (k) c2.lineTo(x, y); else c2.moveTo(x, y);
+        }
+        for (let k = 0; k <= 12; k++) {
+          const u = k / 12;
+          const x = xa + (xb - xa) * u;
+          const y = bx.top + bx.hh - Math.cos(u * Math.PI / 2) * bx.hh;
+          if (k) c2.lineTo(x, y); else c2.moveTo(x, y);
+        }
+        c2.stroke();
+        c2.restore();
+      }
       // Ses otomasyonu: noktalar ve çizgi (+12 üstte, -60 altta)
       if (t.volume.length) {
         const yOf = (db) => y0 + 4 + ((12 - db) / 72) * (LANE_H - 8);
@@ -1042,6 +1149,30 @@
         c2.stroke();
         c2.fillStyle = alpha('--warn-rgb', 1) || fg(1);
         for (const pt of t.volume) c2.fillRect(xOf(pt.t) - 3, yOf(pt.db) - 3, 6, 6);
+      }
+      // Kısma: ortaya çıkan kazanç eğrisi kesikli çizgi (otomasyonla aynı ölçek)
+      if (t.duck) {
+        const dc = duckCurveOf(list, t.id);
+        if (dc && dc.gains.length) {
+          const yOf = (db) => y0 + 4 + ((12 - db) / 72) * (LANE_H - 8);
+          const t0 = Math.max(0, tOf(0));
+          const t1 = tOf(w);
+          const step = Math.max(1, Math.floor(dc.rate * (t1 - t0) / Math.max(1, w / 2)));
+          c2.save();
+          c2.strokeStyle = alpha('--accent-rgb', 0.85) || fg(0.7);
+          c2.setLineDash([4, 3]);
+          c2.lineWidth = 1.25;
+          c2.beginPath();
+          let first = true;
+          for (let i = Math.max(0, Math.floor(t0 * dc.rate)); i < dc.gains.length && i / dc.rate <= t1; i += step) {
+            const db = automationDbOf(t, i / dc.rate) + A().gainToDb(dc.gains[i]);
+            const x = xOf(i / dc.rate);
+            const y = yOf(Math.max(-60, Math.min(12, db)));
+            if (first) { c2.moveTo(x, y); first = false; } else c2.lineTo(x, y);
+          }
+          c2.stroke();
+          c2.restore();
+        }
       }
     });
     if (extra) {
@@ -1080,6 +1211,7 @@
       if (lvl >= 0.999) node.classList.add('clip'); // kırpılma: tıklanana dek kalır
     };
     if (masterMeter) set(masterBar, levelOf(masterMeter), masterHold);
+    if (lufsEl && lufsEl.isConnected) { const tx = lufsText(); if (lufsEl.textContent !== tx) lufsEl.textContent = tx; }
     for (const [id, b] of trackBus) set(headsEl.querySelector('.tla-meter[data-track="' + id + '"]'), levelOf(b.meter), b);
   }
   const masterHold = { hold: 0 };
@@ -1367,5 +1499,16 @@
     clipStamp: () => (board ? boardStamp : 0),
     paste: pasteAt,
     clearSelection: clearSel,
+    // Seçili ses kliplerinin zaman aralığı (Z: seçime yakınlaştır) ya da null
+    selRange: () => {
+      const ids = picked();
+      if (!ids.length) return null;
+      let a = Infinity;
+      let b = -Infinity;
+      for (const t of A().normalize(tracks())) for (const c of t.clips) if (ids.indexOf(c.id) >= 0) { a = Math.min(a, c.start); b = Math.max(b, c.start + c.dur); }
+      return b > a ? { start: a, end: b } : null;
+    },
+    bakeDuck: bakeDuckOf,
+    _lufs: () => (lufs ? { short: lufs.meter.shortTerm, integrated: lufs.meter.integrated } : null),
   };
 })();
