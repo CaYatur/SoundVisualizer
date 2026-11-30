@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const { contextBridge, ipcRenderer, clipboard, sharedTexture } = require('electron');
+const { contextBridge, ipcRenderer, clipboard, sharedTexture, webUtils } = require('electron');
 
 /* Söz saati çıpası panel dinleyiciyi geç kurabilir. Son çıpa burada durur. */
 function createLateEvent() {
@@ -74,6 +74,15 @@ contextBridge.exposeInMainWorld('api', {
   logoLibRead: (id) => ipcRenderer.invoke('logo-lib:read', id),
   logoLibRemove: (id) => ipcRenderer.invoke('logo-lib:remove', id),
   logoLibImport: () => ipcRenderer.invoke('logo-lib:import'),
+  // Yazı tipleri (#1176)
+  fontLibList: () => ipcRenderer.invoke('font-lib:list'),
+  fontLibImport: (paths) => ipcRenderer.invoke('font-lib:import', Array.isArray(paths) ? paths.filter((p) => typeof p === 'string') : null),
+  fontLibRemove: (id) => ipcRenderer.invoke('font-lib:remove', id),
+  fontLibUsage: (id) => ipcRenderer.invoke('font-lib:usage', id),
+  fontSysList: (refresh) => ipcRenderer.invoke('font-sys:list', !!refresh),
+  // Sürükle-bırak: dosyanın yolu (Electron 32+ File.path yok)
+  pathForFile: (f) => { try { return (webUtils && webUtils.getPathForFile(f)) || ''; } catch { return ''; } },
+  onFontsChanged: (cb) => { const h = () => cb(); ipcRenderer.on('fonts-changed', h); return () => ipcRenderer.removeListener('fonts-changed', h); },
   mediaLibList: () => ipcRenderer.invoke('media-lib:list'),
   mediaLibRemove: (id) => ipcRenderer.invoke('media-lib:remove', id),
   mediaLibImport: () => ipcRenderer.invoke('media-lib:import'),

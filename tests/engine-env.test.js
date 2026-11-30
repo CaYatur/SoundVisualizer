@@ -26,6 +26,8 @@ const ALLOWED = new Map([
   ['src/shared/i18n.js', /.*/],
   ['src/visualizer/modes/media.js', /createElement\('video'\)/],
   ['src/visualizer/modes/source.js', /querySelector/],
+  // Kitaplık yazı tipleri (#1176): Worker kabuğu document.fonts'u self.fonts'a bağlar
+  ['src/shared/font-runtime.js', /^document\.fonts$/],
 ]);
 
 test('motor betikleri sayfadan yalnız tuval istiyor', () => {

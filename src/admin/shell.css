@@ -771,3 +771,26 @@ body[data-preview-mode] #previewStage { box-shadow: 0 0 0 3px var(--ok); }
 /* Program monitörü: üzerine gelince büyür (çubuk tek satır kalır) */
 .sv-pvw-mon { transition: transform .12s ease; transform-origin: center left; }
 .sv-pvw-mon:hover { transform: scale(2.6); position: relative; z-index: 60; box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / .35); }
+
+/* Yazı tipi seçici (#1176) */
+.fp-ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fp-btn { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.fp-warn { font-size: 11.5px; line-height: 1.35; color: var(--warn-text, var(--text)); }
+.fp-warn[hidden] { display: none; }
+.fp-menu { width: 340px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 6px; }
+.fp-menu.drop { box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb) / .7), 0 18px 50px rgb(var(--shadow-rgb) / .55); }
+.fp-head { display: flex; gap: 6px; align-items: center; }
+.fp-search { flex: 1; min-width: 0; }
+.fp-list { position: relative; height: 340px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.fp-spacer { width: 1px; }
+.fp-rows { position: absolute; left: 0; right: 0; top: 0; }
+.fp-hd { display: flex; align-items: flex-end; padding: 0 10px 4px; box-sizing: border-box; font-size: 11.5px; font-weight: 600; color: var(--muted2); }
+.fp-note { display: flex; align-items: center; padding: 0 10px; box-sizing: border-box; font-size: 12px; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 6px 0 10px; box-sizing: border-box; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.fp-row:hover, .fp-row:focus-visible { background: rgb(var(--accent-rgb) / .22); color: var(--text-strong); }
+.fp-row.on { color: var(--accent-text); }
+.fp-name { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-meta { flex: none; font-size: 11px; color: var(--muted2); font-family: system-ui, sans-serif; }
+.fp-del { flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted2); cursor: pointer; font: 600 15px/1 system-ui, sans-serif; }
+.fp-del:hover { background: rgb(var(--fg-rgb) / .12); color: var(--text-strong); }
+.fp-status { min-height: 16px; padding: 0 4px; font-size: 11.5px; color: var(--muted2); }
