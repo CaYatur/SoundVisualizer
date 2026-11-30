@@ -73,7 +73,7 @@
         if (!st) { st = {}; this.state.set(s.id, st); }
         const r = S().reactState(s, audio, t, dt, st);
         this._one(ctx, s, W, H, minDim, pal, r);
-        const b = S().bounds(Object.assign({}, s, { rotation: s.rotation + r.rotation }), W, H, r.scale);
+        const b = S().bounds(Object.assign({}, s, { rotation: s.rotation + r.rotation, x: s.x + (r.dx * Math.min(W, H)) / Math.max(1, W), y: s.y + (r.dy * Math.min(W, H)) / Math.max(1, H) }), W, H, r.scale * Math.max(1, r.sx));
         if (b) boxes.push(b);
       }
       const u = S().unionBounds(boxes);
@@ -105,9 +105,9 @@
       if (!(hw > 0) && s.type !== 'path') return;
       const strokePx = s.strokeWidth * minDim;
       ctx.save();
-      ctx.translate(s.x * W, s.y * H);
+      ctx.translate(s.x * W + r.dx * minDim, s.y * H + r.dy * minDim);
       ctx.rotate(((s.rotation + r.rotation) * Math.PI) / 180);
-      if (r.scale !== 1) ctx.scale(r.scale, r.scale);
+      if (r.scale !== 1 || r.sx !== 1) ctx.scale(r.scale * r.sx, r.scale);
       ctx.globalAlpha = Math.max(0, Math.min(1, s.opacity * r.opacity));
       ctx.globalCompositeOperation = COMPOSITE[s.blend] || 'source-over';
       // Gölge yalnız bulanıklık açıkken (kayma tek başına sert bir kopya çiziyordu)

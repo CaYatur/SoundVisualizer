@@ -1013,6 +1013,8 @@
     if (c.oscOut && c.oscOut.enabled === true && c.oscOut.analysis !== false) return true;
     if (c.visualizer && READING_MODES.has(c.visualizer.type)) return true;
     if (Array.isArray(c.layers) && c.layers.some((l) => l && READING_MODES.has(l.type))) return true;
+    // Şekil tepkisi (#1177) davul tetiğini ya da çözümleme kaynağını okuyorsa
+    if (Array.isArray(c.layers) && c.layers.some((l) => l && l.type === 'shape' && l.enabled !== false && l.settings && READING_SOURCE.test(JSON.stringify(l.settings.shape || {})))) return true;
     return !!c.modulation && READING_SOURCE.test(JSON.stringify(c.modulation));
   }
 

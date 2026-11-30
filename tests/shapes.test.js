@@ -25,7 +25,7 @@ test('normalize: varsayılanlar, sınırlar, bilinmeyen değerler ve en çok 64 
   assert.strictEqual(s.fill, 'solid');
   assert.strictEqual(s.dash, 'solid');
   assert.strictEqual(s.fillColor, 'theme:0');
-  assert.strictEqual(s.react, 'none');
+  assert.deepStrictEqual(s.reacts, []);
   assert.strictEqual(s.sides, 24);
   assert.strictEqual(s.opacity, 1);
   assert.strictEqual(S.normalizeShape({ fillColor: '#ABC' }).fillColor, '#ABC');
@@ -106,21 +106,81 @@ test('kutu: dönüş, ölçek, kenar ve gölge payı; birleşim', () => {
   assert.strictEqual(S.unionBounds([]), null);
 });
 
-test('sese tepki: nabız vuruşta büyür ve söner; bas ölçekler; salınım t ile belirlenimci', () => {
-  const p = S.normalizeShape({ react: 'pulse', reactAmount: 1 });
+test('sese tepki: kaynak motorun tablosundan (audio.mod); nabız tetikte büyür ve süreyle söner', () => {
+  const p = S.normalizeShape({ reacts: [{ effect: 'pulse', source: 'onsetTrig', amount: 1, smooth: 0.3 }] });
   const st = {};
-  const hit = S.reactState(p, { beat: true }, 0, 1 / 60, st);
-  near(hit.scale, 1.18, 1e-9);
+  // Eski hata: kare `beat` taşımıyordu, nabız hiç atmıyordu. Tetik motorun onsetTrig'inden.
+  const hit = S.reactState(p, { mod: { onsetTrig: 1 } }, 0, 1 / 60, st);
+  near(hit.scale, 1.25, 1e-9);
   let last = hit.scale;
-  for (let i = 0; i < 30; i++) last = S.reactState(p, { beat: false }, 0, 1 / 60, st).scale;
+  for (let i = 0; i < 60; i++) last = S.reactState(p, { mod: { onsetTrig: 0 } }, 0, 1 / 60, st).scale;
   near(last, 1, 1e-9);
-  const bass = S.normalizeShape({ react: 'bass', reactAmount: 1 });
-  near(S.reactState(bass, { bass: 1 }, 0, 0.016, {}).scale, 1.35, 1e-9);
-  const wob = S.normalizeShape({ react: 'wobble', reactAmount: 1 });
-  assert.deepStrictEqual(S.reactState(wob, { level: 0.5 }, 1.25, 0.016, {}), S.reactState(wob, { level: 0.5 }, 1.25, 0.016, {}));
-  assert.deepStrictEqual(S.reactState(S.normalizeShape({}), { bass: 1, beat: true }, 0, 0.016, {}), { scale: 1, opacity: 1, rotation: 0 });
-  assert.strictEqual(S.isReactive([S.normalizeShape({}), bass]), true);
-  assert.strictEqual(S.isReactive([S.normalizeShape({}), Object.assign({}, bass, { visible: false })]), false);
+  // Kick tetiği ve davul kaynakları da motordan
+  const kick = S.normalizeShape({ reacts: [{ effect: 'pulse', source: 'kickTrig', amount: 1 }] });
+  assert.ok(S.reactState(kick, { mod: { kickTrig: 1 } }, 0, 1 / 60, {}).scale > 1.2);
+  assert.strictEqual(S.reactState(kick, { bass: 1 }, 0, 1 / 60, {}).scale, 1, 'tetik yokken nabız yok');
+  // Sürekli kaynakta nabız: eşiği yukarı geçişte bir kez (histerezis)
+  const lv = S.normalizeShape({ reacts: [{ effect: 'pulse', source: 'level', amount: 1, smooth: 0 }] });
+  const s2 = {};
+  assert.ok(S.reactState(lv, { mod: { level: 0.8 } }, 0, 1 / 60, s2).scale > 1.2);
+  for (let i = 0; i < 20; i++) S.reactState(lv, { mod: { level: 0.8 } }, 0, 1 / 60, s2);
+  near(S.reactState(lv, { mod: { level: 0.8 } }, 0, 1 / 60, s2).scale, 1, 1e-9);
+});
+
+test('sese tepki: sürekli izleme kare hızından bağımsız; etkiler doğru alana gider; belirlenimci', () => {
+  const sc = S.normalizeShape({ reacts: [{ effect: 'scale', source: 'bass', amount: 1, smooth: 0.5 }] });
+  const run = (fps, secs) => { const st = {}; let o; for (let i = 0; i < fps * secs; i++) o = S.reactState(sc, { mod: { bass: 1 } }, i / fps, 1 / fps, st); return o.scale; };
+  near(run(30, 0.5), run(60, 0.5), 0.01);
+  near(run(60, 1), 1.5, 0.01);
+  // Düşüş yumuşak: kaynak sıfıra inince bir kare sonra hâlâ büyük
+  const st = {};
+  for (let i = 0; i < 60; i++) S.reactState(sc, { mod: { bass: 1 } }, 0, 1 / 60, st);
+  assert.ok(S.reactState(sc, { mod: { bass: 0 } }, 0, 1 / 60, st).scale > 1.4);
+  const fx = (effect, mod) => { const sh = S.normalizeShape({ reacts: [{ effect, source: 'level', amount: 1, smooth: 0 }] }); const st2 = {}; let o; for (let i = 0; i < 30; i++) o = S.reactState(sh, { mod }, 0.3, 1 / 60, st2); return o; };
+  assert.ok(fx('rotate', { level: 1 }).rotation > 40);
+  assert.ok(fx('stretch', { level: 1 }).sx > 1.5);
+  assert.ok(fx('lift', { level: 1 }).dy < -0.07);
+  assert.ok(fx('opacity', { level: 0 }).opacity < 0.05);
+  near(fx('opacity', { level: 1 }).opacity, 1, 1e-6);
+  const sh1 = fx('shake', { level: 1 });
+  assert.deepStrictEqual(sh1, fx('shake', { level: 1 }));
+  assert.ok(Math.abs(sh1.dx) <= 0.025 && Math.abs(sh1.dy) <= 0.025);
+  // Üç tepki birlikte; dördüncü atılır
+  const many = S.normalizeShape({ reacts: [{}, {}, {}, {}] });
+  assert.strictEqual(many.reacts.length, S.MAX_REACTS);
+  assert.deepStrictEqual(S.reactState(S.normalizeShape({}), { mod: { bass: 1, onsetTrig: 1 } }, 0, 0.016, {}), { scale: 1, sx: 1, opacity: 1, rotation: 0, dx: 0, dy: 0 });
+  assert.strictEqual(S.isReactive([S.normalizeShape({}), sc]), true);
+  assert.strictEqual(S.isReactive([Object.assign({}, sc, { visible: false })]), false);
+});
+
+test('sese tepki: eski tek alanlı kayıt listeye çevrilir; motor yoksa ses bantlarına düşer', () => {
+  assert.deepStrictEqual(S.normalizeShape({ react: 'pulse', reactAmount: 0.7 }).reacts, [{ effect: 'pulse', source: 'onsetTrig', amount: 0.7, smooth: 0.3 }]);
+  assert.deepStrictEqual(S.normalizeShape({ react: 'bass' }).reacts[0].effect, 'scale');
+  assert.deepStrictEqual(S.normalizeShape({ react: 'level' }).reacts[0].effect, 'opacity');
+  assert.deepStrictEqual(S.normalizeShape({ react: 'none' }).reacts, []);
+  assert.strictEqual(S.sourceValue({ bass: 0.4 }, 'bass'), 0.4);
+  assert.strictEqual(S.sourceValue({ bass: 0.4, mod: { bass: 0.9 } }, 'bass'), 0.9);
+  assert.strictEqual(S.sourceValue({}, 'kickTrig'), 0);
+  // Motor tabloyu karenin ses nesnesine koyuyor; çözümleme, şekil davul tetiği okuyunca açılıyor
+  assert.match(read('src/shared/modulation.js'), /if \(audio && typeof audio === 'object'\) \{ try \{ audio\.mod = v; \}/);
+  const A = require('../src/shared/analysis.js');
+  const layer = (source) => ({ layers: [{ kind: 'visualizer', type: 'shape', settings: { shape: { items: [{ reacts: [{ effect: 'pulse', source }] }] } } }] });
+  assert.strictEqual(A.neededBy(layer('kickTrig')), true);
+  assert.strictEqual(A.neededBy(layer('bass')), false);
+});
+
+test('modülasyon motoru: kare tablosu ses nesnesine yazılır, vuruş tetiği aynı algılayıcıdan', () => {
+  const M = require('../src/shared/modulation.js');
+  const mod = new M.Modulator();
+  const audio = { bass: 0, mid: 0, treble: 0, level: 0 };
+  let fired = false;
+  for (let i = 0; i < 120; i++) {
+    audio.bass = i % 30 === 0 ? 1 : 0.05;
+    mod.update({}, audio, i / 60, 1 / 60);
+    assert.strictEqual(audio.mod, mod.values);
+    if (audio.mod.onsetTrig === 1) fired = true;
+  }
+  assert.ok(fired, 'vuruş tetiği en az bir kez');
 });
 
 test('renk çözümü: tema konumu paletten, hex olduğu gibi', () => {

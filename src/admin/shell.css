@@ -820,3 +820,9 @@ body[data-preview-mode] #previewStage { box-shadow: 0 0 0 3px var(--ok); }
 .shape-align .btn.icon-only { width: auto; min-width: 0; }
 .shape-ic svg { display: block; }
 .shape-menu { min-width: 236px; }
+.shape-react-head { margin: 6px 12px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted2); }
+.shape-react-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 12px 10px; }
+.shape-react { margin: 0 12px 10px; padding: 6px 0 4px; border-radius: 12px; background: var(--sv-well); box-shadow: var(--sv-well-line); }
+.shape-react-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 2px 12px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.shape-react-title .btn.icon-only { width: 30px; min-width: 30px; padding: 0; justify-content: center; }
+.shape-react-add { margin: 0 12px 10px; }

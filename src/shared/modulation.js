@@ -488,6 +488,10 @@
         this.triggers.hatTrig = 0;
       }
 
+      /* Kaynak tablosu karenin ses nesnesinde de (#1177): katmanlar (şekil tepkisi)
+         aynı bas, vuruş algılayıcısı ve davul tetiklerini kendi hesaplarıyla değil
+         buradan okur. Canlı pencere, önizleme ve dışa aktarıcı aynı değeri görür. */
+      if (audio && typeof audio === 'object') { try { audio.mod = v; } catch (e) { /* salt okunur */ } }
       return v;
     }
 

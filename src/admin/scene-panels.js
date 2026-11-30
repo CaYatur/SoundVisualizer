@@ -1356,14 +1356,14 @@
       SH.makeShape('rect', { name: 'Çerçeve', x: 0.5, y: 0.5, w: 1.62, h: 0.9, radius: 0.06, fill: 'none', strokeWidth: 0.008, strokeColor: 'theme:0' }),
     ] },
     { label: 'Rozet', icon: 'star', make: (SH) => [
-      SH.makeShape('ellipse', { name: 'Rozet', x: 0.86, y: 0.18, w: 0.22, h: 0.22, fill: 'radial', strokeWidth: 0.008, strokeColor: SH.CUSTOM.light, react: 'pulse', reactAmount: 0.6 }),
+      SH.makeShape('ellipse', { name: 'Rozet', x: 0.86, y: 0.18, w: 0.22, h: 0.22, fill: 'radial', strokeWidth: 0.008, strokeColor: SH.CUSTOM.light, reacts: [{ effect: 'pulse', source: 'onsetTrig', amount: 0.6 }] }),
       SH.makeShape('star', { name: 'Yıldız', x: 0.86, y: 0.18, w: 0.12, h: 0.12, fill: 'solid', fillColor: SH.CUSTOM.light }),
     ] },
     { label: 'Ayraç', icon: 'minus', make: (SH) => [
       SH.makeShape('line', { name: 'Ayraç', x: 0.5, y: 0.5, w: 0.8, strokeWidth: 0.006, cap: 'round' }),
     ] },
     { label: 'İşaretçi Ok', icon: 'arrow-right', make: (SH) => [
-      SH.makeShape('arrow', { name: 'Ok', x: 0.5, y: 0.5, w: 0.3, strokeWidth: 0.016, head: 'triangle', react: 'bass', reactAmount: 0.4 }),
+      SH.makeShape('arrow', { name: 'Ok', x: 0.5, y: 0.5, w: 0.3, strokeWidth: 0.016, head: 'triangle', reacts: [{ effect: 'scale', source: 'bass', amount: 0.4 }] }),
     ] },
   ];
   function shapeKids(l, rerender) {
@@ -1531,10 +1531,56 @@
       miniSlider('Gölge Saydamlığı', () => g('shadowOpacity'), set('shadowOpacity'), { min: 0, max: 1, step: 0.01, percent: true, def: 0.6 }),
       el('div', { class: 'studio-note dim-hint', text: tr('Gölge, bulanıklık sıfırdan büyükken çizilir.') }),
     ], 'shape-shadow-' + l.id));
+    /* Sese tepki: şekil başına en çok 3 tepki. Kaynaklar modülasyon motorunun kare
+       tablosundan (bantlar, spektrum, vuruş algılayıcısı, davul tetikleri). Eski tek
+       alanlı kayıt ilk düzenlemede listeye çevrilir. */
+    const REACT_EFFECTS = [['pulse', 'Nabız (tetikte büyü)'], ['scale', 'Ölçek'], ['opacity', 'Saydamlık'], ['rotate', 'Dönüş'], ['wobble', 'Salınım'], ['shake', 'Titreşim'], ['stretch', 'Yatay Esneme'], ['lift', 'Yükselme']];
+    const REACT_SOURCES = [['bass', 'Bas'], ['mid', 'Orta'], ['treble', 'Tiz'], ['level', 'Genel Düzey'], ['onset', 'Vuruş Zarfı'], ['onsetTrig', 'Vuruş (tetik)'],
+      ['kickTrig', 'Bas Davul (tetik)'], ['snareTrig', 'Trampet (tetik)'], ['hatTrig', 'Hi-hat (tetik)'],
+      ['band0', 'Spektrum 1 (en alçak)'], ['band1', 'Spektrum 2'], ['band2', 'Spektrum 3'], ['band3', 'Spektrum 4'], ['band4', 'Spektrum 5'], ['band5', 'Spektrum 6'], ['band6', 'Spektrum 7'], ['band7', 'Spektrum 8 (en tiz)']];
+    const REACT_PRESETS = [
+      ['Vuruşta Nabız', { effect: 'pulse', source: 'onsetTrig', amount: 0.8, smooth: 0.3 }],
+      ['Bas Davulla Nabız', { effect: 'pulse', source: 'kickTrig', amount: 0.9, smooth: 0.25 }],
+      ['Basla Büyü', { effect: 'scale', source: 'bass', amount: 0.6, smooth: 0.35 }],
+      ['Düzeyle Parla', { effect: 'opacity', source: 'level', amount: 1, smooth: 0.3 }],
+      ['Salınım', { effect: 'wobble', source: 'level', amount: 0.7, smooth: 0.4 }],
+      ['Tizle Titreşim', { effect: 'shake', source: 'treble', amount: 0.6, smooth: 0.2 }],
+      ['Ortayla Esne', { effect: 'stretch', source: 'mid', amount: 0.5, smooth: 0.35 }],
+    ];
+    const reactsOf = () => {
+      if (!Array.isArray(s.reacts)) { s.reacts = n.reacts.map((r) => Object.assign({}, r)); delete s.react; delete s.reactAmount; }
+      return s.reacts;
+    };
     out.push(foldable('Sese Tepki', () => {
-      const k = [miniSelect('Sese Tepki', [['none', 'Yok'], ['pulse', 'Vuruşta Nabız'], ['bass', 'Basla Büyü'], ['wobble', 'Salınım'], ['level', 'Düzeyle Parla']], () => n.react, set('react'), rerender)];
-      if (n.react !== 'none') k.push(miniSlider('Tepki Miktarı', () => g('reactAmount'), set('reactAmount'), { min: 0, max: 2, step: 0.05, fmt: (v) => (+v).toFixed(2), def: 0.5 }));
-      k.push(el('div', { class: 'studio-note dim-hint', text: tr('Daha ince ayar için Modülasyon matrisinde bu şeklin alanlarını hedef olarak seçebilirsiniz.') }));
+      const k = [];
+      const list = n.reacts;
+      const room = list.length < SH.MAX_REACTS;
+      const presets = el('div', { class: 'shape-react-presets' }, REACT_PRESETS.map(([label, r]) => el('button', {
+        class: 'btn ghost small', type: 'button', text: tr(label), disabled: room ? null : true,
+        title: room ? tr('Bu tepkiyi ekle') : tr('Bir şekilde en çok 3 tepki olabilir.'),
+        onclick: () => { reactsOf().push(Object.assign({}, r)); commit(); },
+      })));
+      k.push(el('div', { class: 'shape-react-head', text: tr('Hazır tepkiler') }));
+      k.push(presets);
+      if (!list.length) k.push(el('div', { class: 'studio-note dim-hint', text: tr('Şekil şu an sese tepki vermiyor. Yukarıdan hazır bir tepki seçin ya da "Tepki Ekle" ile kendiniz kurun.') }));
+      list.forEach((r, i) => {
+        const card = el('div', { class: 'shape-react' }, [
+          el('div', { class: 'shape-react-title' }, [
+            el('span', { text: tr('Tepki') + ' ' + (i + 1) }),
+            el('button', { class: 'btn ghost small icon-only danger', type: 'button', icon: 'trash', title: tr('Tepkiyi kaldır'), 'aria-label': tr('Tepkiyi kaldır'),
+              onclick: () => { reactsOf().splice(i, 1); commit(); } }),
+          ]),
+        ]);
+        const setR = (key) => (v) => { const rs = reactsOf(); if (rs[i]) rs[i][key] = v; };
+        card.appendChild(miniSelect('Etki', REACT_EFFECTS, () => r.effect, setR('effect'), rerender));
+        card.appendChild(miniSelect('Kaynak', REACT_SOURCES, () => r.source, setR('source'), rerender));
+        card.appendChild(miniSlider('Miktar', () => r.amount, setR('amount'), { min: 0, max: 2, step: 0.05, fmt: (v) => (+v).toFixed(2), def: 0.5 }));
+        card.appendChild(miniSlider(r.effect === 'pulse' ? 'Sönüm' : 'Yumuşatma', () => r.smooth, setR('smooth'), { min: 0, max: 0.95, step: 0.05, percent: true, def: 0.3 }));
+        k.push(card);
+      });
+      k.push(el('button', { class: 'btn small shape-react-add', type: 'button', icon: 'plus', text: tr('Tepki Ekle'), disabled: room ? null : true,
+        onclick: () => { reactsOf().push({ effect: 'scale', source: 'bass', amount: 0.5, smooth: 0.3 }); commit(); } }));
+      k.push(el('div', { class: 'studio-note dim-hint', text: tr('Kaynaklar modülasyon motorunun ortak değerleridir: aynı vuruş algılayıcısı ve davul tetikleri. Daha ince ayar için Modülasyon matrisinde şeklin alanlarını hedef seçebilirsiniz.') }));
       return k;
     }, 'shape-react-' + l.id));
     return out;

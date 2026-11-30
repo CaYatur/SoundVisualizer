@@ -27,7 +27,35 @@
   const CAPS = ['butt', 'round', 'square'];
   const JOINS = ['miter', 'round', 'bevel'];
   const HEADS = ['triangle', 'open', 'none'];
-  const REACTS = ['none', 'pulse', 'bass', 'wobble', 'level'];
+  const REACTS = ['none', 'pulse', 'bass', 'wobble', 'level']; // eski tek alanlı kayıt
+  /* Tepki etkileri ve kaynakları. Kaynaklar modülasyon motorunun kare tablosundan
+     (audio.mod, src/shared/modulation.js): bantlar, spektrum kutuları, paylaşılan
+     vuruş algılayıcısı ve davul tetikleri. Şekil kendi ses hesabını yapmaz. */
+  const EFFECTS = ['pulse', 'scale', 'opacity', 'rotate', 'wobble', 'shake', 'stretch', 'lift'];
+  const SOURCES = ['bass', 'mid', 'treble', 'level', 'onset', 'onsetTrig', 'kickTrig', 'snareTrig', 'hatTrig',
+    'band0', 'band1', 'band2', 'band3', 'band4', 'band5', 'band6', 'band7'];
+  const TRIGGERS = { onsetTrig: 1, kickTrig: 1, snareTrig: 1, hatTrig: 1 };
+  const MAX_REACTS = 3;
+  // Eski tek alanlı tepki → yeni liste (aynı his)
+  const LEGACY = {
+    pulse: { effect: 'pulse', source: 'onsetTrig' },
+    bass: { effect: 'scale', source: 'bass' },
+    wobble: { effect: 'wobble', source: 'level' },
+    level: { effect: 'opacity', source: 'level' },
+  };
+  function normalizeReacts(o) {
+    let list = Array.isArray(o.reacts) ? o.reacts : null;
+    if (!list) {
+      const old = LEGACY[o.react];
+      list = old ? [Object.assign({ amount: num(o.reactAmount, 0.5) }, old)] : [];
+    }
+    return list.slice(0, MAX_REACTS).filter((r) => r && typeof r === 'object').map((r) => ({
+      effect: pick(r.effect, EFFECTS, 'scale'),
+      source: pick(r.source, SOURCES, 'bass'),
+      amount: clamp(num(r.amount, 0.5), 0, 2),
+      smooth: clamp(num(r.smooth, 0.3), 0, 0.95),
+    }));
+  }
   const BLENDS = ['normal', 'add', 'screen', 'multiply', 'overlay'];
   const MAX_ITEMS = 64;
   // Özel renge geçince başlangıç renkleri (panel bunları kullanır; tema dışı sabit renk panelde yok)
@@ -97,8 +125,7 @@
       shadowOpacity: clamp(num(o.shadowOpacity, 0.6), 0, 1),
       opacity: clamp(num(o.opacity, 1), 0, 1),
       blend: pick(o.blend, BLENDS, 'normal'),
-      react: pick(o.react, REACTS, 'none'),
-      reactAmount: clamp(num(o.reactAmount, 0.5), 0, 2),
+      reacts: normalizeReacts(o),
     };
   }
 
@@ -218,35 +245,75 @@
     return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   }
 
-  /* SESE TEPKİ. state: şekil başına { pulse } (kareler arası). Döner
-     { scale, opacity, rotation } çarpan/ek. Belirlenimci: yalnız ses karesi
-     ve `t`; dışa aktarma kare kare aynı. */
-  function reactState(s, audio, t, dt, state) {
-    const out = { scale: 1, opacity: 1, rotation: 0 };
-    if (!s || s.react === 'none' || !(s.reactAmount > 0)) return out;
+  /* Kaynağın bu karedeki değeri: önce motorun tablosu (audio.mod), yoksa ses
+     motorunun kendi bantları (eski gömme, testler). Tetikler 0/1. */
+  function sourceValue(audio, id) {
     const a = audio || {};
-    const amt = s.reactAmount;
+    const m = a.mod;
+    if (m && Number.isFinite(m[id])) return m[id];
+    if (id === 'bass' || id === 'mid' || id === 'treble' || id === 'level') return num(a[id], 0);
+    if (id === 'onset') return num(a.bass, 0);
+    return 0;
+  }
+
+  // Belirlenimci gürültü (titreşim): yalnız zaman ve tohum
+  function noise(t, seed) {
+    const x = Math.sin(t * 12.9898 + seed * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  /* SESE TEPKİ. state: şekil başına tepki durumları (kareler arası). Döner
+     { scale, sx, opacity, rotation, dx, dy }: ölçek çarpanı, yatay esneme çarpanı,
+     saydamlık çarpanı, dönüş eki (derece), kayma (kısa kenarın oranı).
+     Sürekli kaynaklar `smooth` ile kare hızından bağımsız izlenir (yükselişte
+     hızlı, düşüşte yumuşak); nabız tetikte 1'e çıkar ve süreyle söner. Yalnız
+     ses karesi, `t` ve `dt`: dışa aktarma kare kare aynı. */
+  function reactState(s, audio, t, dt, state) {
+    const out = { scale: 1, sx: 1, opacity: 1, rotation: 0, dx: 0, dy: 0 };
+    const list = s && Array.isArray(s.reacts) ? s.reacts : [];
+    if (!list.length) return out;
     const st = state || {};
+    if (!Array.isArray(st.v)) { st.v = []; st.env = []; st.arm = []; }
     const step = clamp(num(dt, 1 / 60), 0, 0.1);
-    if (s.react === 'pulse') {
-      // Önce sönüm, sonra vuruş: vuruş karesinde tam nabız
-      st.pulse = Math.max(0, num(st.pulse, 0) - step / 0.22);
-      if (a.beat) st.pulse = 1;
-      const e = st.pulse * st.pulse;
-      out.scale = 1 + 0.18 * amt * e;
-    } else if (s.react === 'bass') {
-      out.scale = 1 + 0.35 * amt * clamp(num(a.bass, 0), 0, 1.4);
-    } else if (s.react === 'wobble') {
-      const lv = clamp(num(a.level, 0), 0, 1.4);
-      out.rotation = Math.sin(num(t, 0) * 7) * 14 * amt * (0.25 + lv);
-      out.scale = 1 + 0.06 * amt * lv;
-    } else if (s.react === 'level') {
-      out.opacity = clamp(0.15 + 0.85 * clamp(num(a.level, 0) * (0.6 + amt), 0, 1), 0, 1);
-    }
+    const time = num(t, 0);
+    list.forEach((r, k) => {
+      if (!(r.amount > 0)) return;
+      const raw = clamp(sourceValue(audio, r.source), 0, 1.5);
+      const amt = r.amount;
+      if (r.effect === 'pulse') {
+        // Tetik kaynağında doğrudan; sürekli kaynakta eşiği yukarı geçiş (histerezisle)
+        let hit = false;
+        if (TRIGGERS[r.source]) hit = raw > 0.5;
+        else {
+          if (raw > 0.55 && st.arm[k] !== false) { hit = true; st.arm[k] = false; }
+          if (raw < 0.4) st.arm[k] = true;
+        }
+        const decay = 0.12 + r.smooth * 0.5; // sn
+        st.env[k] = Math.max(0, num(st.env[k], 0) - step / decay);
+        if (hit) st.env[k] = 1;
+        const e = st.env[k];
+        out.scale *= 1 + 0.25 * amt * e * (2 - e);
+        return;
+      }
+      // Sürekli: yükseliş 30 ms, düşüş smooth'a bağlı (20..500 ms)
+      const prev = num(st.v[k], 0);
+      const tau = raw > prev ? 0.03 : 0.02 + r.smooth * 0.48;
+      const v = prev + (raw - prev) * (1 - Math.exp(-step / tau));
+      st.v[k] = v;
+      if (r.effect === 'scale') out.scale *= 1 + 0.5 * amt * v;
+      else if (r.effect === 'opacity') out.opacity *= clamp(1 - Math.min(1, amt) * (1 - clamp(v * (0.6 + amt * 0.4), 0, 1)), 0, 1);
+      else if (r.effect === 'rotate') out.rotation += 45 * amt * v;
+      else if (r.effect === 'wobble') out.rotation += Math.sin(time * 7) * 16 * amt * (0.15 + v);
+      else if (r.effect === 'shake') {
+        out.dx += (noise(time * 30, k + 1) - 0.5) * 0.05 * amt * v;
+        out.dy += (noise(time * 30, k + 7) - 0.5) * 0.05 * amt * v;
+      } else if (r.effect === 'stretch') out.sx *= 1 + 0.6 * amt * v;
+      else if (r.effect === 'lift') out.dy -= 0.08 * amt * v;
+    });
     return out;
   }
 
-  const isReactive = (list) => (list || []).some((s) => s && s.visible !== false && s.react && s.react !== 'none' && s.reactAmount > 0);
+  const isReactive = (list) => (list || []).some((s) => s && s.visible !== false && Array.isArray(s.reacts) && s.reacts.some((r) => r && r.amount > 0));
 
   // Değişmeyen çizimi atlamak için imza (sırası ve her alanı)
   function signature(list) {
@@ -264,9 +331,9 @@
   }
 
   const api = {
-    TYPES, FILLS, DASHES, CAPS, JOINS, HEADS, REACTS, BLENDS, MAX_ITEMS, PRESETS, CUSTOM,
+    TYPES, FILLS, DASHES, CAPS, JOINS, HEADS, REACTS, EFFECTS, SOURCES, MAX_REACTS, BLENDS, MAX_ITEMS, PRESETS, CUSTOM,
     normalizeShape, normalizeShapes, makeShape, cornerRadii, polygonPoints, arrowGeometry, dashPattern,
-    gradientEnds, halfSize, bounds, unionBounds, reactState, isReactive, signature, resolveColor, newId,
+    gradientEnds, halfSize, bounds, unionBounds, reactState, isReactive, sourceValue, normalizeReacts, signature, resolveColor, newId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVShapes = api;
