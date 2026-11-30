@@ -43,10 +43,15 @@ test('boş yapılandırmadan gelen ilk yama normalize ile tam bir köprü ayarı
    satır içi akıp "YouTube Küçük Resmi" düğmesinin metni kırılıyor, düğme
    öbürüne yapışıyordu (ekran görüntüsüyle doğrulandı). */
 test('kayıt satırı kendi başına flex: sarar, düğmeler kırılmaz', () => {
+  /* v4 (pages.css) satırı ızgaraya aldı: kayıt düğmesi ve süre üstte, diğer düğmeler
+     altta, sütunlar minmax(0, 1fr) — düğme taşmaz. studio.css'teki eski flex bildirimi
+     hiç uygulanmıyordu (sonraki kural eziyordu); ölü bildirim temizliğinde kalktı. */
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'admin', 'studio.css'), 'utf8');
-  const m = css.match(/\.rec-row \{([^}]*)\}/);
+  const pages = fs.readFileSync(path.join(__dirname, '..', 'src', 'admin', 'pages.css'), 'utf8');
+  const m = pages.match(/\.rec-row \{([^}]*)\}/);
   assert.ok(m, '.rec-row kuralı yok');
-  assert.match(m[1], /display:\s*flex/);
-  assert.match(m[1], /flex-wrap:\s*wrap/);
+  assert.match(m[1], /display:\s*grid/);
+  assert.match(m[1], /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\) auto/);
+  assert.match(pages, /\.rec-row > \.btn \{[^}]*min-width:\s*0/);
   assert.match(css, /\.rec-row \.btn \{[^}]*white-space:\s*nowrap/);
 });
