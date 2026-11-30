@@ -198,6 +198,14 @@
     return def !== undefined ? attachDefault(ctrl, get, (v) => { set(v); }, def) : ctrl;
   }
 
+  /* Yazı tipi seçici (#1176): içe aktarılan, sistem ve genel aileler; eksik
+     yazı tipi uyarısı. inherit: Çalan Parça'nın "Metin Katmanıyla Aynı" seçeneği. */
+  function fontCtl(label, get, set, weight, inherit) {
+    const FP = window.SVFontPicker;
+    if (!FP) return miniSelect(label, NP_FONT_LABELS.slice(inherit ? 0 : 1), () => get().font, (v) => set({ font: v, fontId: '' }));
+    return FP.control({ label, get, weight, inherit: !!inherit, set: (v) => { set(v); P().push(true); if (P().rerender) P().rerender(); } });
+  }
+
   /* Yeni görselleştirici katmanı fabrika değerleriyle başlasın. Katman
      yazmadığı alanlarda sahnenin görselleştiricisini miras alıyor
      (layers.js layerConfig); sahnede Parlama 0.8 gibi bir değer varsa yeni
@@ -1041,7 +1049,8 @@
         b.np.uppercase = null; b.np.barHeight = null; b.np.barSegments = null;
         b.np.barRadius = null; b.np.barBackOpacity = null;
       }, rerender));
-    out.push(miniSelect('Yazı Tipi', NP_FONT_LABELS, () => b.get('font', ''), (v) => b.set('font', v)));
+    out.push(fontCtl('Yazı Tipi', () => ({ font: b.get('font', '') || '', fontId: b.get('fontId', '') || '' }),
+      (v) => { b.set('font', v.font); b.set('fontId', v.fontId || null); }, () => b.get('weight', null) || b.style.weight || 700, true));
     out.push(miniSlider('Kalınlık', () => (b.get('weight', null) == null ? b.style.weight : b.get('weight')),
       (v) => b.set('weight', Math.round(v / 100) * 100),
       { min: 100, max: 900, step: 100, fmt: (v) => String(Math.round(v / 100) * 100), def: b.style.weight }));
@@ -1104,9 +1113,20 @@
   function textTypeKids(txt) {
     const weightDef = txt.source === 'now' ? 800 : 700;
     return [
-      miniSelect('Yazı Tipi', TEXT_FONT_LABELS, () => txt.font || TEXT_FONT_LABELS[0][0], (v) => { txt.font = v; }, null, TEXT_FONT_LABELS[0][0]),
-      miniSlider('Kalınlık', () => (txt.weight == null ? weightDef : txt.weight), (v) => { txt.weight = Math.round(v / 100) * 100; },
-        { min: 100, max: 900, step: 100, fmt: (v) => String(Math.round(v / 100) * 100), def: weightDef }),
+      fontCtl('Yazı Tipi', () => ({ font: txt.font || TEXT_FONT_LABELS[0][0], fontId: txt.fontId || '' }), (v) => {
+        txt.font = v.font || TEXT_FONT_LABELS[0][0];
+        if (v.fontId) txt.fontId = v.fontId; else delete txt.fontId;
+      }, () => txt.weight || weightDef),
+      // Değişken yazı tipinde (wght ekseni) 10'luk adım ve eksenin aralığı
+      (() => {
+        const vf = window.SVFontPicker && window.SVFontPicker.libFace(txt.fontId);
+        const varW = !!(vf && vf.variable && vf.weightMax > vf.weightMin);
+        const lo = varW ? vf.weightMin : 100;
+        const hi = varW ? vf.weightMax : 900;
+        const rnd = (v) => (varW ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100);
+        return miniSlider('Kalınlık', () => (txt.weight == null ? weightDef : txt.weight), (v) => { txt.weight = Math.max(lo, Math.min(hi, rnd(v))); },
+          { min: lo, max: hi, step: varW ? 10 : 100, fmt: (v) => String(rnd(v)), def: weightDef });
+      })(),
       miniSlider('Yazı Saydamlığı', () => (txt.opacity == null ? 1 : txt.opacity), (v) => { txt.opacity = v; },
         { min: 0, max: 1, step: 0.01, percent: true, def: 1 }),
       miniSlider('Kontur', () => (txt.outline == null ? 0 : txt.outline), (v) => { txt.outline = v; },

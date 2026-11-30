@@ -326,6 +326,8 @@
       logo = await loadLogo(cfg.logo.src);
     }
     await preloadLayerLogos();
+    // Kitaplık yazı tipleri (#1176): ilk kare yazı tipi hazır olmadan çizilmez
+    if (window.SVFontRuntime) { try { await window.SVFontRuntime.ensure(cfg, 8000); } catch { /* yedek yığın */ } }
   }
 
   /* MEDYA KATMANLARI (#539). Dışa aktarıcı medya modunu hiç yüklemiyordu:

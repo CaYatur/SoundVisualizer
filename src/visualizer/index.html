@@ -8,7 +8,7 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: sv-logo:; connect-src 'self' sv-logo: sv-media:; media-src 'self' sv-media: blob: data:; style-src 'self' 'unsafe-inline';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: sv-logo:; connect-src 'self' sv-logo: sv-media: sv-font:; font-src 'self' sv-font:; media-src 'self' sv-media: blob: data:; style-src 'self' 'unsafe-inline';" />
     <title>Görselleştirme</title>
     <link rel="stylesheet" href="visualizer.css" />
   </head>
@@ -53,6 +53,8 @@
     <script src="../shared/chop-gate.js"></script>
     <script src="postfx-chop.js"></script>
     <script src="mapper.js"></script>
+    <script src="../shared/font-meta.js"></script>
+    <script src="../shared/font-runtime.js"></script>
     <script src="../shared/logo-runtime.js"></script>
     <script src="../shared/logo-swap.js"></script>
     <script src="../shared/reveal.js"></script>

@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4810%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4823%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -970,6 +970,14 @@ OBS overlay and video export draw.
   same live and in video export.
 - **Broadcast text styles** — Clean, Lower Third, Label, Bold Screen and Thin, for text layers and
   the Now Playing card. A text layer can show fixed text or the playing track's title and artist.
+- **Your own fonts** — import TTF, OTF, WOFF or WOFF2 files (or drop them on the font picker). The
+  file is checked by its content, copied into the app's font library and detected again by hash if
+  you add it twice. The picker lists recent fonts, imported fonts, the fonts installed on the
+  computer (read once, then cached) and generic families, each name drawn in its own font, with
+  search. Variable fonts expose their weight range. Imported fonts load in the preview, every
+  output window and the video exporter (the first exported frame waits for them), and travel in
+  full backups. A font that is missing on another computer falls back to a system font and the
+  panel says so; the text never goes blank.
 - **Layouts as files** — export a layout and import it on another installation. The file carries
   placement and style, never your logo, the track details you typed or lyrics.
 - **Checked pixel by pixel** — `npm run parity` composites 23 cases through the live path and the
@@ -2345,7 +2353,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4810 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4823 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

@@ -765,6 +765,8 @@
     /* Sahne / şablon / kip: yığın güncellendi; sessizlik çizimi atlasa bile
        açık ekran yeni seçimi bir karede göstersin (önizlemedeki drawOnce gibi). */
     needsPaint = true;
+    // Kitaplık yazı tipleri (#1176): yüklenene dek metin yedek yığınla çizilir
+    if (window.SVFontRuntime) window.SVFontRuntime.sync(cfg);
     applyMedia();
     applyScene();
     applyLogo();

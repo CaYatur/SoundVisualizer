@@ -101,6 +101,7 @@ contextBridge.exposeInMainWorld('api', {
   // Doku listesi değişti (yedekte birincilin paketi geldi ya da rol bitti)
   onMilkdropTexturesChanged: (cb) => ipcRenderer.on('milkdrop-textures-changed', () => cb()),
   logoLibRead: (id) => ipcRenderer.invoke('logo-lib:read', id),
+  onFontsChanged: (cb) => { const h = () => cb(); ipcRenderer.on('fonts-changed', h); return () => ipcRenderer.removeListener('fonts-changed', h); },
   lyricsLibSnapshot: () => ipcRenderer.invoke('lyrics-lib:snapshot'),
   lyricsLibRead: (id) => ipcRenderer.invoke('lyrics-lib:read', id),
   onLyricsLib: (cb) => ipcRenderer.on('lyrics-lib', (e, items) => cb(items)),

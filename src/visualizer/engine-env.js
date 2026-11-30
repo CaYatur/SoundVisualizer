@@ -71,6 +71,8 @@
       throw new Error('Worker ortamında bu öğe yok: ' + tag);
     },
     querySelector() { return null; },
+    // Yazı tipi kümesi (#1176): Worker'ın kendi FontFaceSet'i (self.fonts)
+    fonts: g.fonts || null,
   };
 
   /* Görsel: sayfada çözülür, kopyasız gelir. Dönen nesne bir tuval, çünkü drawImage ve
