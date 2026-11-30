@@ -1961,6 +1961,26 @@
     draw();
   }
 
+  /* Seçime yakınlaştır (Z, #1173): seçili görsel klipler ve ses klipleri
+     görünür alanı kenarlarda küçük bir payla doldurur. Seçim yoksa false. */
+  function zoomToSelection() {
+    let a = Infinity;
+    let b = -Infinity;
+    for (const p of pickedClips()) { a = Math.min(a, p.clip.start); b = Math.max(b, p.clip.start + p.clip.dur); }
+    const AU = window.SVTimelineAudio;
+    const ar = AU && AU.selRange ? AU.selRange() : null;
+    if (ar) { a = Math.min(a, ar.start); b = Math.max(b, ar.end); }
+    if (!(b > a)) return false;
+    const cfg = tlCfg();
+    const w = canvas && canvas.clientWidth ? canvas.clientWidth : 800;
+    const span = (b - a) * 1.1;
+    const nz = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.max(1, w - HEAD_W) / span));
+    cfg.zoom = nz;
+    cfg.scroll = Math.max(0, a - (b - a) * 0.05);
+    draw();
+    return true;
+  }
+
   function fitAll() {
     const cfg = tlCfg();
     const w = canvas && canvas.clientWidth ? canvas.clientWidth : 800;
@@ -2583,6 +2603,7 @@
     ['← →', 'Seçili klibi ya da kafayı bir ızgara adımı kaydır (Shift: bir ölçü, Alt: bir kare)'],
     ['↑ ↓', 'Seçili klibi üst / alt klip parçasına taşı'],
     ['Del / Backspace', 'Seçili klibi, anahtarı ya da işareti sil'],
+    ['Shift+Del', 'Seçili ses klibini sil ve arkadaki boşluğu kapat'],
     ['Ctrl+X / C / V', 'Kes / kopyala / kafaya yapıştır'],
     ['Ctrl+D', 'Çoğalt'],
     ['S / Ctrl+K', 'Oynatma kafasında böl'],
@@ -2592,6 +2613,7 @@
     ['Shift+L', 'Döngü aç / kapat'],
     ['+ / −', 'Yakınlaştır / uzaklaştır'],
     ['Shift+Z / 0', 'Hepsini sığdır'],
+    ['Z', 'Seçime yakınlaştır'],
     ['Ctrl+A / Esc', 'Tüm klipleri seç / seçimi bırak'],
     ['R', 'Seçili otomasyon şeridinde kaydı aç / kapat'],
     ['F', 'Tam pencere aç / kapat'],
@@ -2683,6 +2705,7 @@
     else if (!mod && (k === '+' || k === '=')) zoomBy(1.25);
     else if (!mod && (k === '-' || k === '_')) zoomBy(1 / 1.25);
     else if (!mod && (k === '0' || (low === 'z' && e.shiftKey))) fitAll();
+    else if (!mod && low === 'z' && !e.shiftKey) { if (!zoomToSelection()) done = false; }
     else if (!mod && low === 'm') { addMarkerAtPlayhead(); refreshAll(); }
     else if (!mod && low === 'i') setLoopEdge('in');
     else if (!mod && low === 'o') setLoopEdge('out');
