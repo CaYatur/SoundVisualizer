@@ -27,69 +27,65 @@
 input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; cursor: pointer; }
 .dim-hint { font-size: 11px; color: var(--muted2); }
 
-.switch.small { width: 32px; height: 18px; }
-.switch.small .track::after { width: 12px; height: 12px; }
-.switch.small input:checked + .track::after { left: 16px; }
+
+
+
 .switch.disabled, .switch.small.disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
 
 /* ============================ STUDIO ============================ */
 .studio { display: flex; flex-direction: column; gap: 10px; }
 .studio-toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
-.studio-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; }
+.studio-body { display: grid; }
 @media (max-width: 1180px) { .studio-body { grid-template-columns: 1fr; } }
 
 .studio-sidebar {
-  background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius-sm);
-  padding: 8px; max-height: 520px; overflow-y: auto;
+  border-radius: var(--radius-sm);
+  overflow-y: auto;
 }
-.studio-list { display: flex; flex-direction: column; gap: 3px; }
+.studio-list { display: flex; flex-direction: column; }
 .studio-group {
-  font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--muted2); margin: 8px 0 3px; padding-left: 2px;
+  margin: 8px 0 3px; padding-left: 2px;
 }
 .studio-group:first-child { margin-top: 0; }
 .studio-empty { font-size: 11px; color: var(--muted2); padding: 4px 6px; }
 
 .studio-item {
-  display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
-  background: var(--card2); border: 1px solid var(--line); border-radius: 8px;
-  padding: 7px 9px; cursor: pointer; color: var(--muted); font: inherit; font-size: 11.5px;
+  align-items: center; gap: 6px; 
+  cursor: pointer; font: inherit; font-size: 11.5px;
   transition: .14s;
 }
 .studio-item:hover { color: var(--text); border-color: var(--line2); }
 .studio-item.active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-grad));
-  color: var(--on-accent); border-color: transparent;
+  border-color: transparent;
 }
 .si-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .si-tag {
   /* Saydamlık yerine ikincil yazı rengi: %70 saydamlıkta 3.7:1'e iniyordu (#770) */
-  font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted2);
-  border: 1px solid currentColor; border-radius: 4px; padding: 1px 4px; flex: none;
+  border-radius: 4px; flex: none;
 }
 .studio-item.active .si-tag { color: inherit; }
 
 .studio-main { min-width: 0; }
-.studio-editor { display: flex; flex-direction: column; gap: 9px; }
-.studio-hint { color: var(--muted); font-size: 12px; line-height: 1.6; padding: 18px 4px; }
+
+.studio-hint { font-size: 12px; line-height: 1.6; }
 .studio-hint .dim { color: var(--muted2); font-size: 11.5px; margin-top: 6px; }
 
-.studio-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 262px; gap: 10px; }
+.studio-editor-grid { display: grid; gap: 10px; }
 @media (max-width: 1400px) { .studio-editor-grid { grid-template-columns: 1fr; } }
-.studio-code-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.studio-code-col { display: flex; flex-direction: column; min-width: 0; }
 .studio-side-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
 .studio-status {
-  font-size: 11px; padding: 5px 9px; border-radius: 7px;
-  background: var(--card2); border: 1px solid var(--line); color: var(--muted);
+  font-size: 11px; padding: 5px 9px; 
+  color: var(--muted);
   white-space: pre-wrap; word-break: break-word;
 }
 .studio-status.ok { color: var(--ok); border-color: rgb(var(--ok-rgb) / .28); }
 .studio-status.err { color: var(--danger-text); border-color: rgb(var(--danger-rgb) / .3); background: rgb(var(--danger-rgb) / .1); }
 
 .studio-note {
-  font-size: 11px; color: var(--muted); line-height: 1.55;
-  background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  font-size: 11px; line-height: 1.55;
+  border-radius: 8px; padding: 8px 10px;
 }
 .studio-note.media-fault {
   color: var(--danger-text);
@@ -114,7 +110,7 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
   background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px;
 }
 .studio-param .p-in { flex: 1 1 70px; }
-.studio-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
 
 /* --- kod editörü --- */
 .code-editor {
@@ -170,7 +166,7 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 }
 .map-vel { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; }
 .map-signal {
-  font: 11px 'Cascadia Code', 'Consolas', monospace; color: var(--muted2);
+  font: 11px 'Cascadia Code', 'Consolas', monospace; 
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;
 }
 
@@ -204,16 +200,12 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 .gen-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
   margin-top: 6px;
   align-items: stretch;
 }
 .gen-actions .btn {
-  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
   text-align: center;
   line-height: 1.25;
 }
@@ -308,7 +300,7 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
   flex: 1; font-size: 12px; font-weight: 600; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.btn.tiny { padding: 3px 7px; font-size: 11px; line-height: 1.1; flex: none; }
+.btn.tiny { line-height: 1.1; flex: none; }
 /* Eşit hücreler (#622): esnek satırda sığmayan son düğme tek başına tam
    genişliğe yayılıyordu */
 .add-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 5px; }
@@ -317,12 +309,12 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 /* katlanır alt bölüm */
 .fold { margin-top: 4px; }
 .fold-head {
-  width: 100%; text-align: left; background: transparent; border: 0;
-  color: var(--muted); font: inherit; font-size: 11px; font-weight: 600;
-  padding: 4px 2px; cursor: pointer; letter-spacing: .02em;
+  text-align: left; 
+  font: inherit; 
+  cursor: pointer; 
 }
-.fold-head:hover { color: var(--text); }
-.fold-body { display: none; padding-left: 6px; border-left: 1px solid var(--line); }
+
+.fold-body { display: none; }
 .fold-body.open { display: block; }
 
 /* formül doğruluk rozeti */
@@ -330,18 +322,17 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 /* ======================== TEMPO / OTOMATİK VJ ======================== */
 .autovj-panel { display: flex; flex-direction: column; gap: 8px; }
 .bpm-box {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
-  background: var(--bg2); border: 1px solid var(--line);
-  border-radius: 10px; padding: 9px 11px;
+  flex-wrap: wrap; align-items: center; 
+  border-radius: 10px; 
 }
 .beat-dot {
   width: 11px; height: 11px; border-radius: 50%; flex: none;
   background: var(--off); transition: background .06s, box-shadow .06s;
 }
 .beat-dot.hit { background: var(--accent2); box-shadow: 0 0 12px var(--accent2); }
-.bpm-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 84px; }
+.bpm-value { font-variant-numeric: tabular-nums; }
 .bpm-box > .btn { margin-left: auto; }
-.bpm-conf { flex: 1 1 40px; height: 4px; background: var(--card2); border-radius: 3px; overflow: hidden; }
+.bpm-conf { background: var(--card2); border-radius: 3px; overflow: hidden; }
 .bpm-conf i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-grad)); transition: width .25s; }
 
 /* Otomatik VJ durum satırı: kullanıcı çalıştığını buradan görür. Eskiden
@@ -681,7 +672,6 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 .md-thumb-box.failed img { display: none; }
 .md-thumb-box.pending {
   background: repeating-linear-gradient(135deg, rgb(var(--fg-rgb) / .08) 0 6px, rgb(var(--fg-rgb) / .02) 6px 12px);
-  animation: md-thumb-wait 1.6s ease-in-out infinite;
 }
 @keyframes md-thumb-wait { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
@@ -857,7 +847,7 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 /* Dar panelde (1024 px) üç düğme + süre yan yana sığmayınca düğme kendi
    içinde alt satıra kırılıp öbürüne yapışıyordu. Düğmeler kırılmaz, satır
    kırılır; satırlar arasında boşluk var, süre sağda kalır. */
-.rec-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; justify-content: flex-start; }
+.rec-row { flex-wrap: wrap; justify-content: flex-start; }
 .rec-row .btn { white-space: nowrap; flex: 0 0 auto; }
 .rec-time {
   margin-left: auto;
@@ -868,9 +858,7 @@ input.p-in[type='color'] { padding: 2px; height: 28px; width: 46px; flex: none; 
 }
 .rec-status { word-break: break-all; }
 .btn.danger {
-  background: var(--danger);
   border-color: transparent;
-  color: var(--on-solid);
 }
 
 
