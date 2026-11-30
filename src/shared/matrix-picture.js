@@ -85,7 +85,7 @@
   }
 
   const SKIP_KIND = { logo: 1, text: 1, nowplaying: 1 };
-  const SKIP_TYPE = { text: 1, nowplaying: 1 };
+  const SKIP_TYPE = { text: 1, nowplaying: 1, shape: 1 };
 
   /* Öndeki görsel. Logo, yazı ve çalan parça atlanır. Liste arkadan öne. */
   function pictureEntry(entries) {

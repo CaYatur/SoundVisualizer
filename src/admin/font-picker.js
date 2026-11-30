@@ -235,6 +235,14 @@
     const r = o.anchor && o.anchor.getBoundingClientRect ? o.anchor.getBoundingClientRect() : { left: 80, bottom: 80 };
     if (window.SVSceneShell && window.SVSceneShell.placeMenu) window.SVSceneShell.placeMenu(menu, r.left, r.bottom + 4);
     else { menu.style.left = r.left + 'px'; menu.style.top = r.bottom + 4 + 'px'; document.body.appendChild(menu); }
+    // Ekran kenarına yapışmasın: her yanda en az 12 px (ortak yerleştirici 8 px bırakıyor)
+    try {
+      const mr = menu.getBoundingClientRect();
+      const left = Math.max(12, Math.min(mr.left, window.innerWidth - mr.width - 12));
+      const top = Math.max(12, Math.min(mr.top, window.innerHeight - mr.height - 12));
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+    } catch { /* ölçü yok */ }
     build();
     Promise.all([loadLib(false), loadSys(false)]).then(() => { if (menu.isConnected) build(); });
     // Seçili satıra kaydır

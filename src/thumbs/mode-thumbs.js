@@ -72,6 +72,16 @@
         manual: { title: 'Midnight Signal', artist: 'CaYaDev', album: 'Live Set', duration: 214 },
       });
     }
+    // Şekil (#1177): ayarı olmayan katman boş; alt bant, daire ve yıldızdan küçük bir örnek
+    if (type === 'shape' && window.SVShapes) {
+      const SH = window.SVShapes;
+      layer.settings = Object.assign({}, layer.settings, { shape: { items: [
+        SH.makeShape('rect', { x: 0.5, y: 0.78, w: 1.2, h: 0.16, radius: 0.4, fill: 'linear', gradAngle: 0 }),
+        SH.makeShape('ellipse', { x: 0.28, y: 0.36, w: 0.34, h: 0.34, fill: 'radial', strokeWidth: 0.012 }),
+        SH.makeShape('star', { x: 0.72, y: 0.36, w: 0.36, h: 0.36, fill: 'solid', fillColor: 'theme:1', strokeWidth: 0.008, strokeColor: '#ffffff' }),
+      ] } });
+      cfg.shape = layer.settings.shape;
+    }
     return cfg;
   }
 

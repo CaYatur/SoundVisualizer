@@ -1140,7 +1140,7 @@
 
   /* RAF KİLİDİ. Seçili katmana uymayan raf görünür kalıyor (ne olduğu görülsün) ama içerik
      etkisiz (`inert`), üstünde neden ve çıkış yolu yazıyor. Eski davranış ayarı açıksa kilit yok. */
-  const OVERLAY_VIS = { text: 1, nowplaying: 1 };
+  const OVERLAY_VIS = { text: 1, nowplaying: 1, shape: 1 };
   function shelfLock() {
     if (shelfTab !== 'vis' && shelfTab !== 'bg' && shelfTab !== 'milkdrop' && shelfTab !== 'studio') return null;
     const l = selected();
