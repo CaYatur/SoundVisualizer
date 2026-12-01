@@ -55,6 +55,9 @@ contextBridge.exposeInMainWorld('api', {
   requestConfig: () => ipcRenderer.invoke('request-config'),
   onConfig: (cb) => ipcRenderer.on('config', (e, config) => cb(config)),
   onConfigPatch: (cb) => ipcRenderer.on('config-patch', (e, patch) => cb(patch)),
+  // Sarma kopyası eşlemi (#1174): ayardaki video adresi → kopya anahtarı
+  mediaProxyMap: () => ipcRenderer.invoke('media-proxy:map'),
+  onMediaProxies: (cb) => ipcRenderer.on('media-proxies', (e, map) => cb(map)),
   /* Gösteri saati çıpası. Yalnızca DURUM DEĞİŞTİĞİNDE gelir; zaman her
      karede yeniden yollanmaz, pencere çıpadan kapalı formülle hesaplar. */
   onShowClock: (cb) => ipcRenderer.on('show-clock', (e, anchor) => cb(anchor)),

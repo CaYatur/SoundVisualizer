@@ -92,7 +92,9 @@ test('video sesi kısma anahtarı: video çalarken müzik şeridi kısılır', (
 test('panel, dışa aktarma ve denetçi bağlantıları', () => {
   const panel = read('src/admin/timeline-audio.js');
   assert.match(panel, /function mixTracks\(\)/);
-  assert.match(panel, /const list = mixTracks\(\);/);
+  // Çalınan karışım video sesini de içerir; Önizleme'de Program'ın çizelgesinden (#1173)
+  assert.match(panel, /function playMix\(\) \{\n\s+const c = playTl\(\);\n\s+return c && A\(\) && A\(\)\.allTracks \? A\(\)\.allTracks\(c\) : playTracks\(\);/);
+  assert.match(panel, /const list = playMix\(\);/);
   assert.match(panel, /v\.audio\.playbackRate = rate/);
   assert.match(panel, /const want = s\.offset \+ local \* rate;/);
   assert.match(panel, /audio\.preservesPitch = true;/);

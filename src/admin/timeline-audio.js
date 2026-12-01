@@ -54,6 +54,33 @@
     const c = tlc();
     return c && A() && A().allTracks ? A().allTracks(c) : tracks();
   }
+  /* DUYULAN SES PROGRAM'DAN (#1173, #1167). Önizleme modunda panelin `cfg`'si taslaktır:
+     düzenleme arayüzü (şerit, denetçi, kayıt) onu gösterir ve yazar, ama çalınan karışım,
+     video katmanı sesi ve ana sürece giden "çalan parça" seyircinin gördüğü Program
+     kopyasından gelir. Taslaktaki ses düzenlemesi Sahneye Gönder'e kadar duyulmaz
+     (karar: önizleme sesi varsayılan olarak sessiz). Mod kapalıyken ikisi aynı nesne. */
+  function programCfg() {
+    const S = window.SVPanel;
+    try {
+      if (S && typeof S.draftOn === 'function' && S.draftOn() && typeof S.programView === 'function') return S.programView() || null;
+      return S && typeof S.cfg === 'function' ? S.cfg() : null;
+    } catch { return null; }
+  }
+  function playTl() {
+    const S = window.SVPanel;
+    const draft = !!(S && typeof S.draftOn === 'function' && S.draftOn());
+    if (!draft) return tlc();
+    const c = programCfg();
+    return c && c.timeline ? c.timeline : null;
+  }
+  function playTracks() {
+    const c = playTl();
+    return c && Array.isArray(c.audioTracks) ? c.audioTracks : [];
+  }
+  function playMix() {
+    const c = playTl();
+    return c && A() && A().allTracks ? A().allTracks(c) : playTracks();
+  }
   /* Yazma: normalleştirilmiş kopya yapılandırmaya, geçmişe tek adım. */
   function write(list) {
     const c = tlc();
@@ -208,7 +235,7 @@
     return pv ? Object.assign({ from: 'preview' }, pv) : null;
   }
   function soundLayers() {
-    const c = window.SVPanel && typeof window.SVPanel.cfg === 'function' ? window.SVPanel.cfg() : null;
+    const c = programCfg();
     if (!c || c.isBlackout) return [];
     return (Array.isArray(c.layers) ? c.layers : []).filter((l) => l && l.kind === 'media' && l.enabled !== false && !l.muted
       && l.settings && l.settings.media && l.settings.media.soundOn === true && l.settings.media.source === 'file' && l.settings.media.file);
@@ -274,7 +301,7 @@
   }
 
   function currentDesc() {
-    const list = mixTracks();
+    const list = playMix();
     const sig = JSON.stringify(list);
     if (sig !== sigCache || !desc) {
       sigCache = sig;
@@ -305,8 +332,8 @@
     const core = A();
     const p = P();
     if (!core || !p || !p.transport) return;
-    const list = tracks();
-    if (!list.length && !voices.size && !lastNow && !mixTracks().length) return;
+    const list = playTracks();
+    if (!list.length && !voices.size && !lastNow && !playMix().length) return;
     let trn;
     try { trn = p.transport(); } catch { return; }
     const t = trn ? trn.time : 0;
