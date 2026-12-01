@@ -654,6 +654,53 @@ source on the timeline, encode it with a keyframe every second or so (for exampl
 `ffmpeg -i in.mp4 -c:v libx264 -g 30 -crf 18 out.mp4`). A built-in proxy that does this
 automatically is still open in #1174.
 
+## Shapes, fonts and clip loops (2026-12-01)
+
+AMD Ryzen 9 8940HX, Windows 11, the app from source with an isolated profile. Each number comes from
+the running app over the debugging port; the probes are listed with each result.
+
+**Shape layer, 50 shapes (#1177).** The probe built a separate shape mode on a 1920×1080 canvas.
+It drew the preview's live audio frames 60 times a second for 4 seconds and timed each `draw`.
+The 50 shapes were a mix of rectangles, ellipses, stars, polygons, arrows and lines, with gradients,
+strokes and some shadows.
+
+| Shapes | Time per frame | One core at 60 fps |
+|---|---:|---:|
+| 50, each with an audio reaction | 0.303 ms | 1.82 % |
+| 50, static | 0.041 ms | 0.25 % |
+
+The target is under 3 % of one core. A static layer does not redraw when nothing changed; the
+remaining cost is the change check. In the panel preview (780×439) the reactive layer took
+0.295 ms per frame, 1.33 % of one core at the preview's 45 fps.
+
+**System font list (#1176).** This machine has 538 files in the Windows font folder, which give
+375 faces the picker can use.
+
+| | Time |
+|---|---:|
+| First read | 220 ms |
+| Refresh (files read again) | 80 ms |
+| From the cache | 1 ms |
+
+The list is read in the main process. The panel's longest stall while it was read was 1 ms. The
+picker draws only the visible rows. A machine with more than 500 faces was not available, so the
+2-second target for 500+ fonts is estimated from this run rather than measured.
+
+**Variable font width (#1176).** Bahnschrift has a `wdth` axis from 75 % to 100 %. The same text
+measured 0.367 of the frame width at Normal and 0.250 at Condensed. That is a ratio of 0.68,
+consistent with the 75 % end of the axis. The face registers with `stretch: 75% 100%`.
+
+**Clip loop without a black frame (#1174).** A 2-second, 30 fps synthetic video (`testsrc2`,
+brightened) played as a looping timeline clip for 8 seconds in the panel preview. The probe read
+the clip layer's own canvas on every display frame.
+
+| Display frames | Loop wraps | Distinct frames | Dark frames (under half the median brightness) |
+|---:|---:|---:|---:|
+| 600 | 4 | 358 | 0 |
+
+The layer holds the last frame while the player seeks back (`_hold` in
+`src/visualizer/modes/media.js`), so a wrap does not show an empty frame.
+
 ## Exports that must not change
 
 `npm run golden` exports every built-in template and every scene of the settings you give it, and writes a hash of every frame. Compare a later run with `--baseline`. A difference is either a bug or a written decision.
