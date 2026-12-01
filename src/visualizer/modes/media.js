@@ -14,6 +14,36 @@
    Video dosyaları sv-media:// özel protokolü üzerinden okunur: sayfa file://
    veya http:// olsun fark etmez, CSP tek bir kaynağa izin vermekle yetinir. */
 (function () {
+  /* SARMA KOPYASI EŞLEMİ (#1174, src/main/media-proxy.js): ayardaki video adresi → kopyanın
+     anahtarı. Varsa canlı oynatma adrese `?p=<anahtar>` ekler; ana süreç o adresle kısa anahtar
+     kareli kopyayı verir. Eşlem değişince (kopya hazır, silindi) kaynak anahtarı değişir ve
+     katman videoyu yeni adresle baştan açar; açık oynatıcının altında dosya değişmez. */
+  /* Açık katmanlar: eşlem değişince kopya anahtarı farklılaşan dosya katmanı yeniden kurulur.
+     Çizelge ve yığın `apply`'ı yalnız ayar değişince çağırıyor; eşlem ayar değil. */
+  const liveLayers = new Set();
+  function proxiesChanged() {
+    for (const L of liveLayers) {
+      const m = L._m;
+      if (!m || m.source !== 'file' || L.offline) continue;
+      if ((L._px || '') === proxyKeyOf(m.file)) continue;
+      L.key = null;
+      try { L.apply(m); } catch { /* katman kapanmış */ }
+    }
+  }
+  if (typeof window !== 'undefined' && !window.SVMediaProxies) {
+    window.SVMediaProxies = {};
+    const api = window.api;
+    const take = (m) => { window.SVMediaProxies = m && typeof m === 'object' ? m : {}; proxiesChanged(); };
+    if (api && typeof api.mediaProxyMap === 'function') {
+      api.mediaProxyMap().then(take, () => {});
+      if (typeof api.onMediaProxies === 'function') api.onMediaProxies(take);
+    }
+  }
+  const proxyKeyOf = (file) => {
+    const m = typeof window !== 'undefined' ? window.SVMediaProxies : null;
+    const k = m && file ? m[file] : '';
+    return typeof k === 'string' && /^[0-9a-f]{24}$/.test(k) ? k : '';
+  };
   /* getUserMedia reddi çoğu zaman yalnızca konsola düşüyordu. Adı bilinen
      hatalar panele düz cümle olarak gider. */
   function cameraFaultText(err) {
@@ -306,6 +336,7 @@
 
   class MediaLayer {
     constructor() {
+      liveLayers.add(this);
       this.video = document.createElement('video');
       this.video.muted = true;
       this.video.playsInline = true;
@@ -334,7 +365,10 @@
     apply(m) {
       const cfg = m || {};
       this._m = cfg;
-      const key = [cfg.enabled ? '1' : '0', cfg.source, cfg.deviceId || '', cfg.deviceLabel || '', cfg.file || '', cfg.screenId || '', cfg.screenFps || '', cfg.loop ? 1 : 0].join('|');
+      // Kopya anahtarı da kaynağın parçası: kopya hazır olunca video yeni adresle açılır (#1174)
+      const px = cfg.source === 'file' && !this.offline ? proxyKeyOf(cfg.file) : '';
+      this._px = px;
+      const key = [cfg.enabled ? '1' : '0', cfg.source, cfg.deviceId || '', cfg.deviceLabel || '', cfg.file || '', cfg.screenId || '', cfg.screenFps || '', cfg.loop ? 1 : 0, px].join('|');
       if (key === this.key) return;
       this.key = key;
       this._source = cfg.source === 'file' ? 'file' : (cfg.source === 'screen' ? 'screen' : 'webcam');
@@ -666,7 +700,10 @@
       const http = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
       let token = '';
       try { token = new URLSearchParams(location.search).get('token') || ''; } catch { /* */ }
-      return overlayMediaSrc(file, http, token);
+      const url = overlayMediaSrc(file, http, token);
+      // Sarma kopyası (#1174): yalnız uygulama pencerelerinde (sv-media), yayın sayfası özgün dosya
+      const px = !this.offline && !http ? proxyKeyOf(file) : '';
+      return px && /^sv-media:/.test(url) ? url + (url.indexOf('?') >= 0 ? '&' : '?') + 'p=' + px : url;
     }
 
     stop() {
@@ -1143,6 +1180,7 @@
     }
 
     dispose() {
+      liveLayers.delete(this);
       this.stop();
       this._keyCanvas = null;
       this._keySig = '';

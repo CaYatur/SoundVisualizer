@@ -4186,6 +4186,7 @@ function applyIncomingConfig(config, opts) {
   if (stack) stack.ensureStack(config); // MCP ve uzak yol da katman listesinde kalsın (#905)
   opts = redundancyGuard(config, opts); // yedek izlerken görüntü birincilden (#540)
   noteLyricsFile(config);
+  scheduleProxyMap(); // ayara yeni video girdiyse kopyası pencerelere bildirilir (#1174)
   const save = !(opts && opts.save === false);
   const prevSee = wantsTransparent();
   const prevCover = wantsCoverTaskbar();
@@ -7972,6 +7973,71 @@ let mediaCollectJob = null;
 function mediaReport() {
   return mediaCollect.report(PreshowRefs.collect(currentConfig || {}, { all: true }), (id) => mediaUrl.fromMediaUrl(String(id || '')) || '');
 }
+/* SARMA KOPYASI (#1174, media-proxy.js). Panel bir video adresi verir; yalnız şimdiki ayarda
+   duran ya da kitaplıktaki dosya için çalışır (yol panelden serbestçe gelmez). */
+let mediaProxy = null;
+function mediaProxyApi() {
+  if (!mediaProxy) {
+    mediaProxy = require('./media-proxy').createMediaProxy({
+      dir: () => path.join(app.getPath('userData'), 'media-proxies'),
+      ffmpeg: () => resolveFfmpeg(),
+      onEvent: (e) => {
+        notifyAdmin('media-proxy', { url: mediaUrl.toMediaUrl(e.src), state: e.state, progress: e.progress });
+        if (e.state === 'ready') scheduleProxyMap(true);
+      },
+    });
+  }
+  return mediaProxy;
+}
+/* Kopya EŞLEMİ: ayardaki video adresi (metnin kendisi) → kopyanın anahtarı. Çiziciler adrese
+   `?p=<anahtar>` ekleyip kopyayı ayrı adresle açar; özgün adres hep özgün dosyayı verir. Böylece
+   açık bir oynatıcının parça istekleri arasında dosya değişmez (aynı adresin bir isteği özgün,
+   sonraki kopya olsaydı oynatıcı iki dosyayı karıştırırdı). Dosya değişince anahtar uymaz. */
+let proxyMapSig = '';
+let proxyMapNow = {};
+let proxyMapTimer = null;
+function proxyMap() {
+  const out = {};
+  const api = mediaProxyApi();
+  for (const s of linkMediaLib.videoRefs(currentConfig || {})) {
+    const raw = mediaUrl.fromMediaUrl(s);
+    if (!raw || !path.isAbsolute(raw) || !api.ready(raw)) continue;
+    const k = api.keyOf(raw);
+    if (k) out[s] = k;
+  }
+  return out;
+}
+function scheduleProxyMap(now) {
+  if (proxyMapTimer) clearTimeout(proxyMapTimer);
+  proxyMapTimer = setTimeout(() => {
+    proxyMapTimer = null;
+    let map = {};
+    try { map = proxyMap(); } catch { map = {}; }
+    const sig = JSON.stringify(map);
+    if (sig === proxyMapSig) return;
+    proxyMapSig = sig;
+    proxyMapNow = map;
+    sendToVisualizers('media-proxies', map);
+    notifyAdmin('media-proxies', map);
+  }, now ? 0 : 500);
+}
+function proxySource(url) {
+  const raw = typeof url === 'string' ? mediaUrl.fromMediaUrl(url) : null;
+  if (!raw || !path.isAbsolute(raw)) throw Object.assign(new Error('bad-url'), { code: 'bad-url' });
+  if (!isConfiguredMedia(currentConfig, raw, mediaUrl) && !mediaLibrary.ownsPath(mediaLibDir(), raw)) throw Object.assign(new Error('not-allowed'), { code: 'not-allowed' });
+  return raw;
+}
+const proxyFail = (e) => ({ ok: false, error: (e && e.code) || 'failed' });
+ipcMain.handle('media-proxy:status', (e, url) => { try { return Object.assign({ ok: true }, mediaProxyApi().status(proxySource(url))); } catch (x) { return proxyFail(x); } });
+ipcMain.handle('media-proxy:analyze', async (e, url) => { try { return Object.assign({ ok: true }, await mediaProxyApi().analyze(proxySource(url))); } catch (x) { return proxyFail(x); } });
+ipcMain.handle('media-proxy:build', async (e, url) => { try { return Object.assign({ ok: true }, await mediaProxyApi().build(proxySource(url))); } catch (x) { return proxyFail(x); } });
+ipcMain.handle('media-proxy:cancel', () => ({ ok: mediaProxyApi().cancel() }));
+ipcMain.handle('media-proxy:remove', (e, url) => { try { const ok = mediaProxyApi().remove(proxySource(url)); scheduleProxyMap(true); return { ok }; } catch (x) { return proxyFail(x); } });
+ipcMain.handle('media-proxy:usage', () => Object.assign({ ok: true }, mediaProxyApi().usage()));
+ipcMain.handle('media-proxy:clear', () => { const removed = mediaProxyApi().clear(); scheduleProxyMap(true); return { ok: true, removed }; });
+// Çizicilerin ilk eşlemi (açılışta; sonra 'media-proxies' olayıyla)
+ipcMain.handle('media-proxy:map', () => { try { proxyMapNow = proxyMap(); proxyMapSig = JSON.stringify(proxyMapNow); } catch { /* boş */ } return proxyMapNow; });
+
 ipcMain.handle('media:report', () => {
   const items = mediaReport();
   return { items, total: items.reduce((n, x) => n + x.size, 0), missing: items.filter((x) => !x.exists).length };
@@ -11577,7 +11643,13 @@ app.whenReady().then(async () => {
       if (!raw || (!isConfiguredMedia(currentConfig, raw, mediaUrl) && !inLibrary && !inExport && !picked)) {
         return new Response('forbidden', { status: 403 });
       }
-      return serveMediaFile(raw, request.headers.get('range'));
+      /* Sarma kopyası (#1174): yalnız `?p=<anahtar>` adresi (çizici eşlemden ekler) ve anahtar
+         dosyanın şimdiki hâline uyuyorsa. Özgün adres hep özgün dosya: açık oynatıcının parça
+         istekleri arasında dosya değişmez. Dışa aktarma kendi ara kopyasını kullanır. */
+      let pk = '';
+      try { pk = new URL(request.url).searchParams.get('p') || ''; } catch { pk = ''; }
+      const proxy = pk && !inExport && mediaProxyApi().keyOf(raw) === pk ? mediaProxyApi().ready(raw) : null;
+      return serveMediaFile(proxy || raw, request.headers.get('range'));
     } catch {
       return new Response('error', { status: 500 });
     }

@@ -651,8 +651,23 @@ veryfast), two keyframe intervals.
 The cost is the decoder: a seek decodes from the previous keyframe, so the time grows with the
 distance to it. Camera files and most web exports use long keyframe intervals. For scrubbing a 4K
 source on the timeline, encode it with a keyframe every second or so (for example
-`ffmpeg -i in.mp4 -c:v libx264 -g 30 -crf 18 out.mp4`). A built-in proxy that does this
-automatically is still open in #1174.
+`ffmpeg -i in.mp4 -c:v libx264 -g 30 -crf 18 out.mp4`).
+
+The app now does this on request. In the clip inspector, **Seek Copy** inspects the file
+(resolution and the longest keyframe interval) and recommends a copy when the source is 1440p or
+taller and the interval is 2 s or more. **Create Copy** encodes the file at the same resolution with
+a keyframe every second (`src/main/media-proxy.js`). While the copy exists, live playback opens it
+under its own address (`?p=<key>`). The original address always serves the original file, so an
+open player never switches files between range requests. Export keeps its own intermediate. The
+same 8.3 s GOP file:
+
+| Source | First frame, median | First frame, max | Copy encode time (20 s clip) |
+|---|---:|---:|---:|
+| original (`-g 250`) | 210 ms | 419 ms | – |
+| seek copy | 54 ms | 78 ms | 4.9 s |
+
+Removing or recreating the copy while the clip is open switches the open layer between the two
+addresses without restarting the app.
 
 ## Shapes, fonts and clip loops (2026-12-01)
 
