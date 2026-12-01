@@ -96,7 +96,8 @@ function main() {
   const gh = (a) => spawnSync('gh', a, { cwd: ROOT, encoding: 'utf8' });
   const rel = gh(['api', 'repos/{owner}/{repo}/releases/tags/' + tag]);
   if (rel.status !== 0) { console.error('Release yok (' + tag + '): önce masaüstü sürümü yayımlanmalı.'); process.exit(1); }
-  const up = gh(['release', 'upload', tag, named + '#Android — APK', sumFile + '#Android — SHA-256', '--clobber']);
+  // Etiket masaüstü dosyalarıyla aynı biçimde: "<dosya> (<açıklama>)" (scripts/release-assets.js --check)
+  const up = gh(['release', 'upload', tag, named + '#' + name + ' (Android — APK)', sumFile + '#' + name + '.sha256 (Android — SHA-256)', '--clobber']);
   if (up.status !== 0) { console.error(up.stderr); process.exit(1); }
   console.log('Yüklendi.');
 }

@@ -44,6 +44,13 @@ test('masaüstünün yayın betiği Android etiketini reddeder ve APK yolunu sö
   assert.match(r.stderr, /android\/tools\/release-apk\.js v\d/);
 });
 
+test('masaüstü denetimi APK dosyasını beklenmeyen dosya saymaz, etiketini aynı biçimde bekler', () => {
+  const src = fs.readFileSync(path.join(root, 'scripts/release-assets.js'), 'utf8');
+  assert.ok(src.includes('ANDROID_ASSETS') && src.includes("'-android.apk'") && src.includes("'Android — APK'"));
+  const apk = fs.readFileSync(path.join(root, 'android/tools/release-apk.js'), 'utf8');
+  assert.ok(apk.includes("' (Android — APK)'") && apk.includes("'.sha256 (Android — SHA-256)'"));
+});
+
 test('APK betiği Release açmaz, Latest\'e dokunmaz, geliştirme imzasını reddeder', () => {
   const src = fs.readFileSync(path.join(root, 'android/tools/release-apk.js'), 'utf8');
   assert.ok(!/release', 'create'/.test(src), 'Release açmak ayrı onay');
