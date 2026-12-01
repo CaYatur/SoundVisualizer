@@ -658,6 +658,16 @@
     write(list);
     if (sideShown) showSide();
   }
+  /* FADER KAYDI (#1173). Otomasyon yazmaya hazırlanan şeritler (oturumluk,
+     kayda geçmez). Çalarken hazır şeridin kaydırıcısı oynatılınca konum ses
+     otomasyonuna yazılır: yazılan dB = kaydırıcı − şerit kazancı (duyulan düzey
+     kaydırıcının gösterdiği). Bırakınca tek geri alma adımı; şerit kazancı
+     değişmez. Durdurulmuşken kaydırıcı eskisi gibi şerit kazancını ayarlar. */
+  const recArmed = new Set();
+  let recPass = null; // { id, t0, samples, orig, gain }
+  function playingNow() {
+    try { const t = P().transport(); return !!(t && t.playing); } catch { return false; }
+  }
   function headTime() {
     try { return Math.max(0, P().transport().time || 0); } catch { return 0; }
   }
@@ -896,6 +906,15 @@
       const upd = (fn) => { const l = clone(); const x = l.find((q) => q.id === t.id); if (x) { fn(x); write(l); } };
       const name = el('input', { class: 'txt tl-trackname', type: 'text', value: t.name, title: t.name, 'aria-label': tr('Parça adı') });
       name.addEventListener('change', () => upd((x) => { x.name = name.value.trim() || x.name; }));
+      // Otomasyon yazma hazırlığı (oturumluk; kayda geçmez)
+      const recTog = (tr0) => {
+        const on = recArmed.has(tr0.id);
+        const b = el('button', { class: 'tl-tog a' + (on ? ' on' : ''), type: 'button', title: tr('Otomasyon yaz: çalarken şerit kaydırıcısının hareketi ses otomasyonuna kaydedilir'), 'aria-label': tr('Otomasyon yaz'), 'aria-pressed': on ? 'true' : 'false' });
+        const ic = icon('record');
+        if (ic && ic.nodeType) b.appendChild(ic); else b.textContent = 'A';
+        b.addEventListener('click', (e) => { e.stopPropagation(); if (recArmed.has(tr0.id)) recArmed.delete(tr0.id); else recArmed.add(tr0.id); sigCache = ''; paintAll(); });
+        return b;
+      };
       const tog = (txt, title, key, cls, ico) => {
         const b = el('button', { class: 'tl-tog ' + cls + (t[key] ? ' on' : ''), type: 'button', title: tr(title), 'aria-label': tr(title), 'aria-pressed': t[key] ? 'true' : 'false' });
         const ic = ico ? icon(ico) : null;
@@ -913,16 +932,44 @@
         vol.title = tr('Şerit ses düzeyi') + ': ' + fmtDb(v);
         const c = tlc();
         const x = c && Array.isArray(c.audioTracks) ? c.audioTracks.find((q) => q.id === t.id) : null;
-        if (x) { x.gain = v; sigCache = ''; }
+        if (!x) return;
+        // Kayıt: hazır şerit ve çizelge çalıyor — kazanç değil otomasyon yazılır
+        if (recArmed.has(t.id) && playingNow()) {
+          const now = headTime();
+          if (!recPass || recPass.id !== t.id) recPass = { id: t.id, t0: now, samples: [], orig: (x.volume || []).slice(), gain: Number(x.gain) || 0 };
+          recPass.samples.push({ t: now, db: v - recPass.gain });
+          // Duyulan: kayıt aralığı yazılmış gibi (çalma anında güncellenir)
+          x.volume = A().mergeRecorded(recPass.orig, recPass.samples, recPass.t0, now, 0);
+          sigCache = '';
+          vol.classList.add('rec-writing');
+          return;
+        }
+        x.gain = v;
+        sigCache = '';
       };
       vol.addEventListener('input', live);
-      vol.addEventListener('change', () => upd((x) => { x.gain = Number(vol.value); }));
+      vol.addEventListener('change', () => {
+        if (recPass && recPass.id === t.id) {
+          const pass = recPass;
+          recPass = null;
+          vol.classList.remove('rec-writing');
+          const end = pass.samples.length ? pass.samples[pass.samples.length - 1].t : pass.t0;
+          const pts = A().mergeRecorded(pass.orig, pass.samples, pass.t0, end, 0.25);
+          // Kaydırıcı şerit kazancına döner: kazanç değişmedi
+          vol.value = String(pass.gain);
+          volFill(vol);
+          upd((x) => { x.volume = pts; x.gain = pass.gain; });
+          if (P().toast) P().toast(tr('Ses otomasyonu kaydedildi:') + ' ' + pts.length, 'ok');
+          return;
+        }
+        upd((x) => { x.gain = Number(vol.value); });
+      });
       vol.addEventListener('dblclick', () => { vol.value = '0'; volFill(vol); upd((x) => { x.gain = 0; }); });
       const meter = el('span', { class: 'tla-meter', 'data-track': t.id, title: tr('Parça seviyesi') }, [el('i'), el('b')]);
       meter.addEventListener('click', (e) => { e.stopPropagation(); meter.classList.remove('clip'); });
       const head = el('div', { class: 'tl-head tla-head' + (t.id === selTrack && !selClip ? ' sel' : '') + (t.locked ? ' locked' : ''), style: 'height:' + lh + 'px' },
         [el('span', { class: 'tla-badge', text: laneLabel(i), 'aria-hidden': 'true' }), name, el('span', { class: 'tla-mix' }, [vol, meter]),
-          tog('M', 'Sustur', 'mute', 'm'), tog('S', 'Solo: yalnız solo parçalar çalar', 'solo', 's'), tog('L', 'Kilitle: klipler seçilmez, taşınmaz, kırpılmaz, silinmez', 'locked', 'l', 'lock')]);
+          tog('M', 'Sustur', 'mute', 'm'), tog('S', 'Solo: yalnız solo parçalar çalar', 'solo', 's'), recTog(t), tog('L', 'Kilitle: klipler seçilmez, taşınmaz, kırpılmaz, silinmez', 'locked', 'l', 'lock')]);
       head.addEventListener('mousedown', (e) => {
         if (e.target && e.target.closest && e.target.closest('input, button, select')) return;
         selTrack = t.id;
@@ -1564,7 +1611,7 @@
   let headSig = '';
   function headsChanged() {
     const list = A().normalize(tracks());
-    const sig = JSON.stringify([selTrack, selClip, selIds.length, sinkNote, list.map((t) => [t.id, t.name, t.mute, t.solo, t.locked, t.gain, t.pan, t.duck, t.clips.length])])
+    const sig = JSON.stringify([selTrack, selClip, selIds.length, sinkNote, list.map((t) => [t.id, t.name, t.mute, t.solo, t.locked, t.gain, t.pan, t.duck, t.clips.length, recArmed.has(t.id)])])
       + JSON.stringify(list.map((t) => t.clips.find((c) => c.id === selClip) || 0));
     // Görsel bir öğe seçildi: ses seçimi kalkar (Seçim paneli tek bir şeyi gösterir)
     try {
