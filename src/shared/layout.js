@@ -757,6 +757,32 @@
     return false;
   }
 
+  /* ŞEKİL BİRİMLERİ (#1177, düzen editöründe şekil başına tutamaç). Bir şekil katmanı
+     düzen editöründe tek kutu değil, birim başına bir kutu olarak açılır: grupsuz her şekil
+     bir birim, aynı gruptaki şekiller tek birim (denetçideki gibi birlikte taşınır). Birimin
+     vekil katmanı `settings.shape.items` alanında GERÇEK şekil nesnelerine başvurur; mevcut
+     taşıma/ölçekleme (shiftShapes, scaleShapes) onları yerinde değiştirir. */
+  function shapeUnits(layer) {
+    const items = layer && layer.settings && layer.settings.shape && Array.isArray(layer.settings.shape.items) ? layer.settings.shape.items : [];
+    const out = [];
+    const byGroup = new Map();
+    items.forEach((it, i) => {
+      if (!it || typeof it !== 'object') return;
+      const g = typeof it.group === 'string' && it.group ? it.group : '';
+      if (g && byGroup.has(g)) { byGroup.get(g).items.push(it); return; }
+      const id = typeof it.id === 'string' && it.id ? it.id : String(i);
+      const u = { key: g ? 'g:' + g : 's:' + id, group: g, index: i, items: [it] };
+      if (g) byGroup.set(g, u);
+      out.push(u);
+    });
+    return out;
+  }
+  /* Birimin vekil katmanı: düzen editörünün bütün yolları (kutu, taşıma, ölçekleme, alanlar)
+     bunun üstünde çalışır. `id` editörün öğe kimliği (katman kimliğiyle çakışmaz). */
+  function shapeProxy(layer, unit, id) {
+    return { id, kind: 'visualizer', type: 'shape', name: layer && layer.name, settings: { shape: { items: unit.items } } };
+  }
+
   const api = {
     SAFE, PLATFORM_ZONES, platformZones, KINDS, canResize, resizeBy, frameGuides, elementGuides, mergeGuides, snapBox,
     kindOf: kindOf2, sectionOf, moveBy, getField, setField, fallbackBox, normBox, visibleFraction, reachClamp, intoFrame,
@@ -764,6 +790,7 @@
     LAYOUT_TYPE, LAYOUT_VERSION, exportLayout, importLayout,
     STYLES, applyStyle, styleIdOf, TEXT_SOURCES, textSourceOf, setTextSource,
     revealOf, revealHolder,
+    shapeUnits, shapeProxy,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVLayout = api;

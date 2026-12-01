@@ -127,8 +127,9 @@ test('ok tuşu ve hizalama geri al adımı bırakıyor; sürükleme kare başın
 test('çoklu seçim, hizalama ve dağıtma; göster ve kilitle katmanın kendi alanlarına', () => {
   assert.match(ED, /if \(ev\.shiftKey \|\| ev\.ctrlKey \|\| ev\.metaKey\) \{ select\(id, true\); return; \}/);
   assert.match(ED, /LY\(\)\.distributeDeltas\(boxes, mode === 'dist-y' \? 'y' : 'x'\) : LY\(\)\.alignDeltas\(boxes, mode\)/);
-  assert.match(ED, /if \(e\.hidden\) \{ e\.layer\.enabled = true; e\.layer\.muted = false; \} else e\.layer\.enabled = false;/);
-  assert.match(ED, /else if \(key === 'locked'\) e\.layer\.locked = !e\.layer\.locked;/);
+  // Şekil biriminde (#1177) bayrak gerçek katmana yazılır: real = e.parent || e.layer
+  assert.match(ED, /if \(e\.hidden\) \{ real\.enabled = true; real\.muted = false; \} else real\.enabled = false;/);
+  assert.match(ED, /else if \(key === 'locked'\) real\.locked = !real\.locked;/);
   // Kılavuz anahtarları işaret kutusu değil, basılı kalan düğme
   assert.doesNotMatch(ED, /type: 'checkbox'/);
   assert.match(ED, /class: 'lay-chip' \+ \(on \? ' active' : ''\), icon, text: label, 'aria-pressed'/);
