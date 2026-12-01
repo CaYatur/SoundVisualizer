@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4878%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4887%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -974,12 +974,16 @@ OBS overlay and video export draw.
   Rectangles (rounded corners), circles and ellipses, lines, arrows (filled or open heads, one or
   both ends), polygons and stars; solid, linear or radial gradient fills from the theme palette or
   your own colours; stroke width, dash pattern, cap and join; soft shadow, opacity and blend mode.
-  One layer holds a list of shapes with names, visibility, ordering, duplicate and six-way
-  alignment to the safe area, plus ready-made designs (lower third, frame, badge, divider, pointer
-  arrow). Each shape can carry up to three audio reactions (pulse, scale, opacity, rotation, wobble,
+  One layer holds a list of shapes with names, visibility and ordering, plus ready-made designs
+  (lower third, frame, badge, divider, pointer arrow) that arrive as groups. Select several shapes
+  with Ctrl or Shift, align them to the safe area or to the selection, distribute three or more
+  evenly, group and ungroup, duplicate, nudge with the arrow keys, and copy and paste them as JSON
+  between layers, scenes or installations. In the Layout Editor a shape layer is one box: drag it
+  to move every shape, pull its corner to scale them together. Each shape can carry up to three audio reactions (pulse, scale, opacity, rotation, wobble,
   shake, stretch, lift) driven by the modulation engine's shared sources: bass, mid, treble, level,
   eight spectrum bands, the beat detector and kick, snare and hi-hat triggers, with ready-made
-  reactions one click away. Any shape field can also be a modulation target. Static shapes are not redrawn while nothing changes.
+  reactions one click away. Every numeric field of every shape (position, size, rotation, opacity,
+  corner, stroke, shadow) is listed as a modulation target. Static shapes are not redrawn while nothing changes.
   Older versions skip the layer instead of failing.
 - **Your own fonts** — import TTF, OTF, WOFF or WOFF2 files (or drop them on the font picker). The
   file is checked by its content, copied into the app's font library and detected again by hash if
@@ -2389,7 +2393,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4878 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4887 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

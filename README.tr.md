@@ -20,7 +20,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4878%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4887%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -981,12 +981,16 @@ OBS katmanı ve video dışa aktarımı onu çizer.
   Dikdörtgen (yuvarlak köşeli), daire ve elips, çizgi, ok (dolu ya da açık baş, tek ya da iki uç),
   çokgen ve yıldız; tema paletinden ya da kendi renklerinizle düz, doğrusal ya da dairesel
   degrade dolgu; kenar kalınlığı, çizgi deseni, uç ve birleşim; yumuşak gölge, saydamlık ve
-  karışım kipi. Bir katman adlandırılabilen, gizlenebilen, sıralanabilen, çoğaltılabilen ve güvenli
-  alana altı yönde hizalanabilen bir şekil listesi taşır; hazır tasarımlar da var (alt bant,
-  çerçeve, rozet, ayraç, işaretçi ok). Her şekil en çok üç sese tepki taşır (nabız, ölçek, saydamlık, dönüş, salınım,
+  karışım kipi. Bir katman adlandırılabilen, gizlenebilen ve sıralanabilen bir şekil listesi taşır;
+  hazır tasarımlar (alt bant, çerçeve, rozet, ayraç, işaretçi ok) grup olarak gelir. Ctrl ya da
+  Shift ile birden çok şekil seçip güvenli alana ya da seçime hizalayın, üç ve fazlasını eşit
+  dağıtın, gruplayın ve grubu çözün, çoğaltın, ok tuşlarıyla kaydırın; JSON olarak kopyalayıp başka
+  katmana, sahneye ya da kuruluma yapıştırın. Düzen Editöründe şekil katmanı tek kutudur:
+  sürükleyince bütün şekiller taşınır, köşesinden çekince birlikte ölçeklenir. Her şekil en çok üç sese tepki taşır (nabız, ölçek, saydamlık, dönüş, salınım,
   titreşim, esneme, yükselme); kaynakları modülasyon motorunun ortak değerleridir: bas, orta, tiz,
   düzey, sekiz spektrum bandı, vuruş algılayıcısı ve kick, trampet, hi-hat tetikleri; hazır
-  tepkiler tek tıkla eklenir. Her şekil alanı modülasyon hedefi de olabilir. Değişmeyen
+  tepkiler tek tıkla eklenir. Her şeklin her sayısal alanı (konum, boyut, dönüş, saydamlık, köşe,
+  kenar, gölge) modülasyon hedefi olarak listelenir. Değişmeyen
   şekil yeniden çizilmez. Eski sürümler katmanı hata vermeden atlar.
 - **Kendi yazı tipleriniz** — TTF, OTF, WOFF ya da WOFF2 dosyası içe aktarın (ya da seçiciye
   sürükleyip bırakın). Dosya içeriğinden denetlenir, uygulamanın yazı tipi kitaplığına kopyalanır,
@@ -2404,7 +2408,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4878 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4887 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

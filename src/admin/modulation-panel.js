@@ -352,6 +352,30 @@
     }
   }
 
+  /* Şekil katmanı (#1177): her şeklin sayısal alanları ayrı hedef
+     (layers.N.settings.shape.items.K.alan). Yalnız şeklin taşıdığı alanlar:
+     olmayan yol otomasyonda "eksik" sayılır. Aralıklar shapes.js sınırları. */
+  const SHAPE_TARGETS = [
+    ['x', 'Yatay', 0, 1], ['y', 'Dikey', 0, 1], ['w', 'Genişlik', 0, 1.5], ['h', 'Yükseklik', 0, 1.5],
+    ['rotation', 'Dönüş', -180, 180], ['opacity', 'Saydamlık', 0, 1], ['radius', 'Köşe Yuvarlaklığı', 0, 1],
+    ['strokeWidth', 'Kenar Kalınlığı', 0, 0.05], ['gradAngle', 'Gradyan Açısı', -180, 180],
+    ['shadowBlur', 'Gölge Yumuşaklığı', 0, 0.1], ['shadowOpacity', 'Gölge Saydamlığı', 0, 1],
+    ['inner', 'İç Yarıçap', 0.05, 0.95],
+  ];
+  function shapeTargets(l, i, g, out) {
+    if (!l || l.kind !== 'visualizer' || l.type !== 'shape') return;
+    const items = l.settings && l.settings.shape && Array.isArray(l.settings.shape.items) ? l.settings.shape.items : [];
+    const names = { rect: 'Dikdörtgen', ellipse: 'Daire / Elips', line: 'Çizgi', arrow: 'Ok', polygon: 'Çokgen', star: 'Yıldız', path: 'Şekil' };
+    items.forEach((s, k) => {
+      if (!s || typeof s !== 'object') return;
+      const sg = g + ' · ' + (s.name || ((names[s.type] || 'Şekil') + ' ' + (k + 1)));
+      for (const [key, label, min, max] of SHAPE_TARGETS) {
+        if (typeof s[key] !== 'number') continue;
+        out.push({ path: 'layers.' + i + '.settings.shape.items.' + k + '.' + key, label, group: sg, min, max, keys: 'şekil shape' });
+      }
+    });
+  }
+
   function targetCatalog(cfg) {
     const out = [];
     for (const r of ROOTS) {
@@ -385,6 +409,7 @@
       out.push({ path: 'layers.' + i + '.transform.x', label: 'Yatay', group: g, min: -1, max: 1 });
       out.push({ path: 'layers.' + i + '.transform.y', label: 'Dikey', group: g, min: -1, max: 1 });
       layerSettings(l, i, g, out);
+      shapeTargets(l, i, g, out);
     });
     return out.map(enrich);
   }
