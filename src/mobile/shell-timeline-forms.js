@@ -247,6 +247,13 @@
   function firstTarget(core, type) { const o = targetOptions(core, type); return o.length ? o[0][0] : ''; }
 
   // ---- Otomasyon hedefleri (masaüstü: targetCatalog) ----
+  const VIDEO_CLIP_TARGETS = [
+    ['x', 'Klip Konum X', -1, 1],
+    ['y', 'Klip Konum Y', -1, 1],
+    ['scale', 'Klip Ölçeği', 0.1, 4],
+    ['rotate', 'Klip Dönüşü', -180, 180],
+    ['speed', 'Klip Hızı (rampa)', 0, 4],
+  ];
   function targetCatalog(core) {
     const c = core.cfg();
     const out = [];
@@ -259,7 +266,14 @@
       if (trk.kind !== 'clip') return;
       const tname = trk.name || (core.tr('Parça') + ' ' + (ti + 1));
       out.push({ path: 'tl.track.' + trk.id + '.opacity', label: core.tr('Parça Opaklığı') + ': ' + tname, group: 'Zaman Çizelgesi', min: 0, max: 1 });
-      for (const cl of trk.clips) out.push({ path: 'tl.clip.' + cl.id + '.opacity', label: core.tr('Klip Opaklığı') + ': ' + core.clipLabel(cl) + ' · ' + core.fmt(cl.start), group: 'Zaman Çizelgesi', min: 0, max: 1 });
+      for (const cl of trk.clips) {
+        const tail = ': ' + core.clipLabel(cl) + ' · ' + core.fmt(cl.start);
+        out.push({ path: 'tl.clip.' + cl.id + '.opacity', label: core.tr('Klip Opaklığı') + tail, group: 'Zaman Çizelgesi', min: 0, max: 1 });
+        // Video klibinin dönüşüm ve hız rampası hedefleri (masaüstüyle aynı yollar ve aralıklar, #1174)
+        if (cl.type === 'video') {
+          for (const [k, lab, mn, mx] of VIDEO_CLIP_TARGETS) out.push({ path: 'tl.clip.' + cl.id + '.' + k, label: core.tr(lab) + tail, group: 'Zaman Çizelgesi', min: mn, max: mx });
+        }
+      }
     });
     return out;
   }

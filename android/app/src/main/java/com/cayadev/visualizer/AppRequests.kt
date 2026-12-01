@@ -88,6 +88,22 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                 reply.ok(JSONObject().put("key", com.cayadev.visualizer.link.LinkUpload.start(app, uri, kind, args.optString("name").take(120), use)))
             }
             "linkUploadCancel" -> { com.cayadev.visualizer.link.LinkUpload.cancel(args.optString("key")); reply.ok() }
+            // PC'nin kitaplık yazı tipi telefona (#1176; motor /font-list ve /font-file'dan okur)
+            "linkFontFetch" -> {
+                val face = args.optJSONObject("face")
+                if (face == null) { reply.fail("bad-args"); return }
+                com.cayadev.visualizer.link.LinkFonts.start(app, face) { r, e -> if (r != null) reply.ok(r) else reply.fail(e ?: "failed") }
+            }
+            // Telefonun yazı tipi kitaplığı: bütün kayıtlar (yedekten gelen, yüz bilgisi eksik olanlar dahil)
+            "fontLibList" -> LyricsHub.run({ r, e -> if (r != null) reply.ok(r) else reply.fail("fonts", e ?: "") }) {
+                com.cayadev.visualizer.store.FontStore.all(app.filesDir)
+            }
+            // Yedekten gelen kaydın yüz bilgisi (sayfa dosyayı font-meta.js ile okudu)
+            "fontMetaSet" -> {
+                val id = args.optString("id")
+                val meta = args.optJSONObject("meta") ?: JSONObject()
+                Thread { if (com.cayadev.visualizer.store.FontStore.setMeta(app.filesDir, id, meta)) reply.ok() else reply.fail("bad-font") }.start()
+            }
             // PC'nin ayarındaki video telefona (hedef PC'yken motor kendi kopyasıyla çizer)
             "linkMediaFetch" -> com.cayadev.visualizer.link.LinkDownload.start(app, args.optString("id"), args.optString("file")) { r, e ->
                 if (r != null) reply.ok(r) else reply.fail(e ?: "failed")

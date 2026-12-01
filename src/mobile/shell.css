@@ -710,6 +710,13 @@ html.sv-export-page #comp { left: 50% !important; top: 42% !important; width: au
 #sv-shell .tl-dock.wide .tl-aname { display: block; }
 #sv-shell .tl-amini { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; padding: 0; }
 #sv-shell .tl-amini.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* Otomasyon yaz (#1173): dar şeritte yer yok (M/S sığıyor); orada seçim panelinden açılır,
+   hazır şeridin eğrisi tehlike rengiyle çizilir. Vurgu rengi kırmızı temalarda karışmasın
+   diye dolgu değil çerçeve. */
+#sv-shell .tl-amini.rec { display: none; }
+#sv-shell .tl-dock.wide .tl-amini.rec { display: block; }
+#sv-shell .tl-amini.rec.on { background: none; border-color: var(--danger); color: var(--danger-text); box-shadow: inset 0 0 0 1px var(--danger); }
+#sv-shell input[type="range"].rec-writing::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--danger) var(--p), var(--line2) var(--p)); }
 #sv-shell .tl-acanvas-host { flex: 1; min-width: 0; position: relative; }
 #sv-shell .tl-acanvas { display: block; width: 100%; touch-action: pan-y; }
 #sv-shell .tl-abar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; flex-wrap: wrap; }
@@ -718,3 +725,25 @@ html.sv-export-page #comp { left: 50% !important; top: 42% !important; width: au
 #sv-shell .tl-apanel { display: flex; flex-direction: column; gap: 6px; padding: 6px 12px 10px; border-top: 1px solid var(--line); }
 #sv-shell .tl-apanel[hidden] { display: none; }
 #sv-shell .tl-apanel-head { display: flex; align-items: center; gap: 8px; }
+
+/* Şekil katmanı düzenleyicisi (#1177, src/mobile/shell-shapes.js). Satırlar ve düğmeler kenara
+   dayanmaz: kart içi 12px, dokunma hedefi en az 44px. */
+#sv-shell .shape-ed { display: flex; flex-direction: column; gap: 10px; }
+#sv-shell .shape-list { display: flex; flex-direction: column; gap: 6px; }
+#sv-shell .shape-row { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 0; border-radius: 14px; border: 1px solid transparent; }
+#sv-shell .shape-row.sel { background: var(--card2); border-color: var(--accent); }
+#sv-shell .shape-row.off .shape-name, #sv-shell .shape-row.off .shape-ic { opacity: .45; }
+#sv-shell .shape-pick { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: none; border: 0; color: var(--text); font: inherit; font-size: 14px; text-align: left; }
+#sv-shell .shape-ic { width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--card2); color: var(--text); }
+#sv-shell .shape-row.sel .shape-ic { background: var(--card); }
+#sv-shell .shape-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sv-shell .shape-tag { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+#sv-shell .shape-tools { padding-top: 2px; }
+#sv-shell .shape-tools .btn { flex: 1 1 140px; }
+#sv-shell .shape-align { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+#sv-shell .shape-align .iconbtn { width: auto; height: 44px; background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+#sv-shell .shape-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#sv-shell .shape-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; }
+#sv-shell .shape-chip:disabled { opacity: .45; }
+#sv-shell .shape-react-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
+#sv-shell .shape-react-title .iconbtn { width: 44px; height: 44px; color: var(--danger-text); }

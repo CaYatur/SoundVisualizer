@@ -55,7 +55,7 @@
     if (src) return h('img', { class: cls || 'thumb', src, alt: '', decoding: 'async' });
     const key = thumbKey(l.kind, l.type);
     if (key) return h('img', { class: cls || 'thumb', src: THUMB_DIR + key + '.webp', alt: '', loading: 'lazy', decoding: 'async' });
-    const name = l.kind === 'visualizer' && l.type === 'text' ? 'text' : (KIND_ICONS[l.kind] || (l.kind === 'background' ? 'background' : 'bars'));
+    const name = l.kind === 'visualizer' && l.type === 'text' ? 'text' : l.kind === 'visualizer' && l.type === 'shape' ? 'ellipse' : (KIND_ICONS[l.kind] || (l.kind === 'background' ? 'background' : 'bars'));
     return h('div', { class: (cls || 'thumb') + ' icon', 'aria-hidden': 'true' }, [icon(name)]);
   }
 
@@ -408,6 +408,10 @@
     // Metin ve şarkı sözü: masaüstündeki bütün ayarlar (src/mobile/shell-text.js)
     if (l.kind === 'visualizer' && l.type === 'text' && window.SVShellText) {
       return (head.length ? [U.card(head)] : []).concat(window.SVShellText.controls(current, set, ctx));
+    }
+    // Şekil katmanı: masaüstündeki bütün ayarlar (src/mobile/shell-shapes.js, #1177)
+    if (l.kind === 'visualizer' && l.type === 'shape' && window.SVShellShapes) {
+      return (head.length ? [U.card(head)] : []).concat(window.SVShellShapes.controls(current, set, ctx));
     }
     if (l.type === 'custom') return [U.card(head.concat(studioControls(l, set, c, def, ctx, opts)))];
     const parts = l.kind === 'visualizer' ? visualizerControls(l, set, c, def, ctx, opts) : backgroundControls(l, set, c, def, ctx);
@@ -1190,7 +1194,7 @@
   // KATMAN EKLE
   // =====================================================================
   const CATS = [
-    ['visualizer', 'Görselleştirici'], ['background', 'Arkaplan'], ['studio', 'Studio Shader'], ['milkdrop', 'MilkDrop'], ['media', 'Medya'], ['text', 'Metin'],
+    ['visualizer', 'Görselleştirici'], ['background', 'Arkaplan'], ['studio', 'Studio Shader'], ['milkdrop', 'MilkDrop'], ['media', 'Medya'], ['text', 'Metin'], ['shape', 'Şekil'],
   ];
   let addCat = 'visualizer';
   function studioPresetInUse(id) {
@@ -1216,7 +1220,8 @@
         const items = () => {
           if (addCat === 'visualizer' || addCat === 'background') {
             // Studio kendi bölümünde: katman bir presetle eklenir, presetsiz katman boş çizilir
-            return MC().layerPairs(addCat).filter(([id]) => id !== 'custom' && !(addCat === 'visualizer' && (id === 'milkdrop' || id === 'text')))
+            // Metin ve şekil kendi bölümlerinde (şekil katmanı boş eklenince hiçbir şey çizmez)
+            return MC().layerPairs(addCat).filter(([id]) => id !== 'custom' && !(addCat === 'visualizer' && (id === 'milkdrop' || id === 'text' || id === 'shape')))
               .map(([id, label]) => ({ what: { kind: addCat, type: id }, label, l: { kind: addCat, type: id } }));
           }
           if (addCat === 'studio') {
@@ -1228,6 +1233,12 @@
           if (addCat === 'text') {
             return LF().TEXT_ADD_PRESETS.map((p, i) => ({ what: { kind: 'text', preset: i }, label: p.label, l: { kind: 'visualizer', type: 'text' } }))
               .concat([{ what: { kind: 'nowplaying' }, label: 'Çalan Parça', l: { kind: 'nowplaying', type: 'nowplaying' } }]);
+          }
+          if (addCat === 'shape') {
+            // Şekil katmanı (#1177): alt bant çubuğuyla ya da hazır bir tasarımla başlar
+            const SS = window.SVShellShapes;
+            return [{ what: { shape: 'basic' }, label: 'Şekil', l: { kind: 'visualizer', type: 'shape' }, icon: 'ellipse' }]
+              .concat(SS ? SS.DESIGNS.map((d) => ({ what: { shape: d.id }, label: d.label, l: { kind: 'visualizer', type: 'shape' }, icon: d.icon })) : []);
           }
           if (addCat === 'media') {
             // Kitaplık ya da telefondan aktar; ekle düğmesi seçim sayfasını açar
@@ -1306,6 +1317,16 @@
             if (!it) return;
             const made = mediaFromChoice(pick.what.media, it);
             if (!made) return;
+            own(() => A().config.patch({ layers: layers().concat([made]) }));
+            ctx.pop();
+            ctx.push(editPage(made.id));
+            return;
+          }
+          if (pick.what.shape && window.SVShellShapes) {
+            // Masaüstündeki "Şekil" düğmesiyle aynı kayıt (görselleştirici fabrika ayarı gerekmez)
+            const LS = window.SVLayers;
+            if (!LS || !LS.normalizeLayer) return;
+            const made = LS.normalizeLayer({ name: tr(pick.label), kind: 'visualizer', type: 'shape', settings: { shape: { items: window.SVShellShapes.designItems(pick.what.shape) } } });
             own(() => A().config.patch({ layers: layers().concat([made]) }));
             ctx.pop();
             ctx.push(editPage(made.id));

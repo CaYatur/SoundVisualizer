@@ -688,8 +688,11 @@
     if (b) {
       committed = await request('importCommit', {
         ids: on.has('presets') ? b.presetIds : [], textures: on.has('textures') ? b.textures : [],
-        libs: ['logos', 'lyrics', 'videos'].filter((k) => on.has(k)).map((k) => (k === 'videos' ? 'media' : k)),
+        libs: ['logos', 'lyrics', 'videos'].filter((k) => on.has(k)).map((k) => (k === 'videos' ? 'media' : k))
+          // Yazı tipleri (#1176): kendi bölümü yok; metni taşıyan ayar bölümleriyle gelir
+          .concat(['settings', 'scenes', 'timeline'].some((k) => on.has(k)) ? ['fonts'] : []),
       });
+      if (committed && committed.libraries && committed.libraries.fonts > 0) fillFontMeta();
     }
     /* Masaüstü kitaplıklarından gelen videolar (store/LibraryRestore.kt): sahnelerdeki eski
        yollar telefondaki adrese eşlenir (masaüstündeki remapMedia; yedek çoğu kez Windows'tan,
@@ -828,6 +831,7 @@
     lookupLyrics(nowPlaying);
     emitLowPower();
     syncAwake();
+    fontsLater();
   }
   /* Ekranı açık tut (masaüstündeki power.keepAwake, varsayılan açık): görselleştirici
      izlenirken telefon kararmasın. Dışa aktarım sayfasında her zaman açık. */
@@ -855,7 +859,10 @@
     profile.save(config);
     if (p.power) syncAwake();
     if (p.lyricsLookup || p.layers || p.text) lookupLyrics(nowPlaying);
+    fontsLater();
   }
+  // Açılışta bağlantı durumu henüz kurulmamış olabilir (pc ve pcFonts aşağıda tanımlı)
+  function fontsLater() { try { if (pc.state === 'connected') scheduleFonts(); } catch (e) { /* henüz kurulmadı */ } }
   if (typeof document !== 'undefined' && document.addEventListener) {
     // Arka plana geçerken ve sayfa kapanırken bekleyen kayıt hemen yazılır
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') profile.flush(); });
@@ -886,7 +893,87 @@
   const pcMedia = { byId: {}, byRef: {}, loaded: false, busy: false, again: false, failed: {} };
   const uploadWait = new Map(); // gönderim anahtarı → { resolve, reject, url }
   function localMedia(v) { return PR() && PR().localizeMedia ? PR().localizeMedia(v, pcMedia) : v; }
+  /* PC'NİN YAZI TİPLERİ (#1176, docs/PHONE-LINK.md "Fonts"). Metin kitaplık yazı tipini kimlikle
+     anar; dosya PC'de. Bağlantı açıkken çizilen ayarın (hedef PC'yken PC'ninki, değilse telefonun)
+     kullandığı her kimlik telefonun yazı tipi kitaplığında yoksa, o ailenin PC'deki BÜTÜN yüzleri
+     indirilir (kalınlık kaydırıcısı kalın dosyayı da seçebilsin; link/LinkFonts.kt). Motor onları
+     /font-list ve /font-file'dan okur (src/shared/font-runtime.js, OBS sayfasıyla aynı yol).
+     Eski PC işlemi tanımıyorsa sessizce vazgeçilir; bulunamayan kimlik bir daha istenmez. */
+  const pcFonts = { busy: false, again: false, failed: {}, timer: 0 };
+  function scheduleFonts() {
+    clearTimeout(pcFonts.timer);
+    pcFonts.timer = setTimeout(() => { syncFonts().catch(() => {}); }, 400);
+  }
+  async function syncFonts() {
+    const FR = window.SVFontRuntime;
+    if (!native || !FR || !FR.usedIds || pc.state !== 'connected') return;
+    if (pcFonts.busy) { pcFonts.again = true; return; }
+    pcFonts.busy = true;
+    try {
+      do {
+        pcFonts.again = false;
+        const drawn = pc.on && pc.cfg ? Object.assign({}, pc.cfg, { scenes: null }) : config;
+        const used = Array.from(FR.usedIds(drawn || {}));
+        if (!used.length) break;
+        const local = await FR.fetchList(true);
+        const have = new Set((local || []).map((f) => f && f.id));
+        const missing = used.filter((id) => !have.has(id) && !pcFonts.failed[id]);
+        if (!missing.length) break;
+        // Hata olayı yok (eski PC 'font.list'i tanımaz): doğrudan istek
+        const r = await request('linkRequest', { op: 'font.list', args: {} }).catch(() => null);
+        if (!r || r.ok === false || !r.result || !Array.isArray(r.result.items)) { for (const id of missing) pcFonts.failed[id] = 'no-list'; break; }
+        const items = r.result.items.filter((f) => f && typeof f.id === 'string');
+        const fam = (f) => String(f.family || '').toLowerCase();
+        const fams = new Set(items.filter((f) => missing.indexOf(f.id) >= 0).map(fam));
+        for (const id of missing) if (!items.some((f) => f.id === id)) pcFonts.failed[id] = 'missing';
+        let got = 0;
+        for (const f of items) {
+          if (!fams.has(fam(f)) || have.has(f.id) || pcFonts.failed[f.id] || pc.state !== 'connected') continue;
+          try { await request('linkFontFetch', { face: f }); got++; } catch (e) { pcFonts.failed[f.id] = String((e && e.message) || 'failed'); }
+        }
+        if (got) await FR.refresh();
+      } while (pcFonts.again && pc.state === 'connected');
+    } finally { pcFonts.busy = false; }
+  }
+  /* Masaüstü yedeğinden gelen yazı tiplerinin kaydında yüz bilgisi yok (masaüstü onu dosyadan
+     okuyor). Sayfa dosyayı /font-file'dan alıp ortak ayrıştırıcıyla (src/shared/font-meta.js)
+     okur ve kayda yazar. TTF/OTF okunur; WOFF ve WOFF2 sıkıştırılmış, burada açılamaz: aile adı
+     dosya adından, kalınlık ekinden (Bold, Light…) çıkarılır. Açılışta ve geri yüklemeden sonra. */
+  const WEIGHT_WORDS = [[/thin|hairline/i, 100], [/extra.?light|ultra.?light/i, 200], [/light/i, 300], [/medium/i, 500], [/semi.?bold|demi.?bold/i, 600], [/extra.?bold|ultra.?bold/i, 800], [/black|heavy/i, 900], [/bold/i, 700]];
+  function metaFromName(name, id) {
+    const base = String(name || id || '').replace(/\.[A-Za-z0-9]{2,6}$/, '');
+    const m = /^(.*?)[\s_-]+((?:extra|ultra|semi|demi)?[\s_-]?(?:thin|hairline|light|regular|book|medium|bold|black|heavy)?[\s_-]?(?:italic|oblique)?)$/i.exec(base);
+    const tail = m && m[2] ? m[2] : '';
+    const family = (m && m[1] && tail ? m[1] : base).replace(/[_]+/g, ' ').trim() || String(id);
+    let weight = 400;
+    for (const [re, w] of WEIGHT_WORDS) if (re.test(tail)) { weight = w; break; }
+    return { family, style: tail, weight, weightMin: weight, weightMax: weight, italic: /italic|oblique/i.test(tail), variable: false };
+  }
+  let fontFill = null;
+  function fillFontMeta() {
+    if (!native || fontFill) return fontFill;
+    fontFill = (async () => {
+      const M = window.SVFontMeta;
+      const all = await request('fontLibList').catch(() => null);
+      let n = 0;
+      for (const it of Array.isArray(all) ? all : []) {
+        if (!it || !it.id || it.family) continue;
+        let meta = null;
+        try {
+          const r = await fetch('/font-file?id=' + encodeURIComponent(it.id), { cache: 'no-store' });
+          const f = r.ok && M && M.faces ? M.faces(new Uint8Array(await r.arrayBuffer()))[0] : null;
+          if (f && f.family) meta = { family: f.family, style: f.style || '', weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: !!f.italic, variable: !!f.variable };
+        } catch (e) { /* okunamadı: addan */ }
+        try { await request('fontMetaSet', { id: it.id, meta: meta || metaFromName(it.name, it.id) }); n++; } catch (e) { /* kayıt yok */ }
+      }
+      const FR = window.SVFontRuntime;
+      if (n && FR && FR.refresh) await FR.refresh();
+    })().catch(() => {}).finally(() => { fontFill = null; });
+    return fontFill;
+  }
+  if (native && typeof setTimeout === 'function') setTimeout(() => { fillFontMeta(); }, 2500);
   async function syncPcMedia() {
+    scheduleFonts();
     if (!pc.on || !pc.cfg || !native || !PR() || !PR().missingMedia) return;
     if (pcMedia.busy) { pcMedia.again = true; return; }
     pcMedia.busy = true;
@@ -1053,7 +1140,7 @@
     // Bağlanınca "PC'ye gönder" kaldığı yerden; kopunca bilgisayarın sesi beklenmez
     if (st !== was && (st === 'connected' || was === 'connected')) {
       if (st !== 'connected') { watching = false; clearPcPresets(); }
-      else schedulePcPresets();
+      else { schedulePcPresets(); pcFonts.failed = {}; scheduleFonts(); }
       syncAudio();
     }
   }

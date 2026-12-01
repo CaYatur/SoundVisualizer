@@ -30,12 +30,34 @@
   /* Masaüstünden gelen yazı tipi (#1176): içe aktarılan kitaplık yazı tipi (fontId) ya
      da bilgisayarda yüklü bir aile listede yoksa başa eklenir ve korunur; telefonda genel
      bir aile seçilince kitaplık kimliği de kalkar (eski kimlik başka aileyi işaret etmesin). */
-  function fontOptions(cur, fontId) {
+  /* Telefonun yazı tipi kitaplığı (PC bağlantısıyla ya da masaüstü yedeğiyle gelen, #1176):
+     aile başına bir seçenek, kimliği normal kalınlığa en yakın yüz. CSS dizisi → kimlik. */
+  function libraryFonts() {
+    const FR = window.SVFontRuntime;
+    const M = window.SVFontMeta;
+    const out = new Map();
+    if (!FR || !FR.list || !M || !M.cssFamily) return out;
+    const best = new Map();
+    const have = FR.list();
+    // Sahne henüz kitaplık yazı tipi kullanmıyorsa liste hiç istenmemiş olabilir: sonraki açılışa hazır
+    if (!have.length && FR.fetchList) FR.fetchList(false).catch(() => {});
+    for (const f of have) {
+      if (!f || !f.id || !f.family) continue;
+      const k = String(f.family).toLowerCase();
+      const cur = best.get(k);
+      const d = (x) => Math.abs((Number(x.weight) || 400) - 400) + (x.italic ? 1000 : 0);
+      if (!cur || d(f) < d(cur)) best.set(k, f);
+    }
+    for (const f of best.values()) out.set(M.cssFamily(f.family), f);
+    return out;
+  }
+  function fontOptions(cur, fontId, lib) {
+    const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
     const opts = FONTS.slice();
+    for (const [css, f] of lib || []) if (css !== cur) opts.push([css, f.family + ' · ' + tr('İçe aktarılan')]);
     if (cur && !FONTS.some((f) => f[0] === cur)) {
       const m = /^\s*(["'])(.*?)\1/.exec(cur);
       const fam = m ? m[2] : String(cur).split(',')[0].trim();
-      const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
       opts.unshift([cur, fontId ? fam + ' · ' + tr('İçe aktarılan') : fam]);
     }
     return opts;
@@ -164,7 +186,13 @@
       }
     }
     const curFont = t.font || FONTS[0][0];
-    out.push(U.select({ label: 'Yazı Tipi', options: fontOptions(curFont, t.fontId), value: curFont, def: FONTS[0][0], onChange: (v) => puts(v === curFont ? { font: v } : { font: v, fontId: null }) }));
+    // Kitaplık yazı tipi seçilince kimliği de yazılır (motor dosyayı kimlikle yükler); genel aile kimliği kaldırır
+    const lib = libraryFonts();
+    out.push(U.select({ label: 'Yazı Tipi', options: fontOptions(curFont, t.fontId, lib), value: curFont, def: FONTS[0][0], onChange: (v) => {
+      if (v === curFont) { puts({ font: v }); return; }
+      const f = lib.get(v);
+      puts({ font: v, fontId: f ? f.id : null });
+    } }));
     out.push(U.slider({ label: 'Kalınlık', min: 100, max: 900, step: 100, value: t.weight == null ? weightDef : t.weight, def: weightDef, onInput: (v) => put('weight', Math.round(v / 100) * 100) }));
     out.push(U.slider({ label: 'Yazı Saydamlığı', min: 0, max: 1, step: 0.01, percent: true, value: t.opacity == null ? 1 : t.opacity, def: 1, onInput: (v) => put('opacity', v) }));
     out.push(U.slider({ label: 'Kontur', min: 0, max: 1, step: 0.02, value: t.outline == null ? 0.2 : t.outline, def: 0.2, onInput: (v) => put('outline', v) }));

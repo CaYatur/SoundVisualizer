@@ -31,11 +31,11 @@ object BackupReader {
     /** full-backup.js: `textures/` + sıra + `-` + slug (ASCII, kısa). */
     val TEXTURE = Regex("^textures/(\\d{1,6}-[a-z0-9_.-]{1,60})$")
     /** full-backup.js: kitaplık dosyaları `libs/<kitaplık>/<dosya>` (özgün ad, kayıt backup.json'da). */
-    val LIB = Regex("^libs/(logos|media|lyrics)/([^/\\\\:\\u0000]{1,200})$")
+    val LIB = Regex("^libs/(logos|media|lyrics|fonts)/([^/\\\\:\\u0000]{1,200})$")
     /** Kitaplık dışı sahne videoları: `media/<sıra>-<slug>`. */
     val MEDIA = Regex("^media/(\\d{1,6}-[a-z0-9._-]{1,120})$")
-    /** Masaüstü kitaplıklarının sınırları (logo-library.js, media-library.js, lyrics-library.js). */
-    val LIB_MAX = mapOf("logos" to 24L * 1024 * 1024, "media" to 512L * 1024 * 1024, "lyrics" to 1024L * 1024)
+    /** Masaüstü kitaplıklarının sınırları (logo-library.js, media-library.js, lyrics-library.js, font-meta.js). */
+    val LIB_MAX = mapOf("logos" to 24L * 1024 * 1024, "media" to 512L * 1024 * 1024, "lyrics" to 1024L * 1024, "fonts" to 32L * 1024 * 1024)
     const val MEDIA_MAX = 2048L * 1024 * 1024
     const val MAX_META = 64 * 1024 * 1024
     const val MAX_PRESET = 8 * 1024 * 1024

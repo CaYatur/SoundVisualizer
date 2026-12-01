@@ -103,6 +103,25 @@
     }
   }
 
+  /* Canlı girişi kısma (#1175, PC'nin audio.duckInput ayarı). Telefonun kendi ses yolu tek
+     kaynaklı (çizelge sesi seçilince mikrofon kapanır); kısma yalnız bilgisayarda anlamlı.
+     Sürüklerken PC'ye yazılmaz; bırakınca tek yazım. */
+  const DUCK = { enabled: false, amount: -18, attack: 0.08, release: 0.6, hold: 0.25 };
+  function duckCard(c, ctx) {
+    const d = Object.assign({}, DUCK, (c.audio && c.audio.duckInput) || {});
+    const put = (part) => {
+      const now = cfg();
+      const cur = Object.assign({}, DUCK, (now.audio && now.audio.duckInput) || {}, part);
+      A().config.patch({ audio: Object.assign({}, now.audio || {}, { duckInput: cur }) });
+    };
+    return U.card([
+      U.toggle({ label: 'Video ya da Çizelge Çalarken Canlı Girişi Kıs', value: !!d.enabled, onChange: (on) => { put({ enabled: !!on }); setTimeout(() => ctx.refresh(), 0); } }),
+      d.enabled ? U.slider({ label: 'Kısma Miktarı', min: -40, max: 0, step: 1, value: Number(d.amount), def: DUCK.amount, format: (v) => Math.round(v) + ' dB', onChange: (v) => put({ amount: Math.round(v) }) }) : null,
+      d.enabled ? U.slider({ label: 'Geri Dönüş Süresi', min: 0.05, max: 3, step: 0.05, value: Number(d.release), def: DUCK.release, format: (v) => (+v).toFixed(2) + ' ' + tr('sn'), onChange: (v) => put({ release: Math.round(v * 100) / 100 }) }) : null,
+      h('div', { class: 'hint', text: 'Zaman çizelgesi ya da video çalarken bilgisayarın canlı girişi görselleştiriciye kısılarak gider. Yalnız çözümlemeyi etkiler, duyulan sese dokunmaz.' }),
+    ]);
+  }
+
   function render(body, ctx) {
     wire();
     page.ctx = ctx;
@@ -168,6 +187,7 @@
         h('div', { class: 'hint', text: st.audioSend ? 'Şu an PC\'nin girişi bu telefon (Ses → PC\'ye gönder).' : 'Telefonun sesini PC\'ye vermek için Ses → PC\'ye gönder.' }),
       ]));
     }
+    body.appendChild(duckCard(c, ctx));
 
     // ---- Kayıt ve dışa aktarma
     body.appendChild(h('div', { class: 'section-label', text: 'Kayıt ve dışa aktarma' }));

@@ -104,6 +104,8 @@ object WebShell {
                adı DNS'te arıyor ve sayfaya "ERR_NAME_NOT_RESOLVED" hatası düşüyordu. */
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 MediaRange.serve(appContext, request)?.let { return it }
+                // Yazı tipi kitaplığı (#1176): font-runtime.js'in /font-list ve /font-file yolları
+                FontServe.serve(appContext, request)?.let { return it }
                 loader.shouldInterceptRequest(request.url)?.let { return it }
                 if (request.url.host == HOST) {
                     // Simge yok, bu bir hata değil: 204 tarayıcı günlüğüne hata düşürmüyor
@@ -196,6 +198,8 @@ object WebShell {
         "web/src/mobile/shell-controls.js",
         "web/src/mobile/shell-nowplaying.js",
         "web/src/mobile/shell-text.js",
+        // Şekil katmanının düzenleyicisi (#1177; shell-layers.js kullanır)
+        "web/src/mobile/shell-shapes.js",
         "web/src/mobile/shell-layers.js",
         "web/src/mobile/dynamic-theme.js",
         "web/src/mobile/shell-scene.js",
