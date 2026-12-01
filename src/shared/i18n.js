@@ -5101,6 +5101,7 @@
     'Katman kapalı.': 'Layer is off.',
     '+ ve − ile boyutlandırın': 'resize with + and −',
     'Boyutlandırmak için sürükleyin': 'Drag to resize',
+    'Döndürmek için sürükleyin (Shift: 15° adım)': 'Drag to rotate (Shift: 15° steps)',
     'Boyut: kutunun sağ alt köşesinden sürükleyin ya da kutu seçiliyken + ve − tuşlarına basın (Shift ile on kat).': 'Size: drag the box by its bottom-right corner, or press + and − while it is selected (ten times with Shift).',
     'Başlatılıyor…': 'Starting…',
     'Gönderici seçilmedi.': 'No sender selected.',
