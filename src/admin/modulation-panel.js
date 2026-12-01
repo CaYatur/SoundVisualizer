@@ -190,6 +190,7 @@
     'media.kenBurns': ['Ken Burns (Yavaş Yakınlaşma ve Kayma)'],
     'media.kenBurnsPeriod': ['Ken Burns Döngüsü'],
     'media.saturate': ['Doygunluk'],
+    'media.soundVolume': ['Ses Düzeyi'],
     // MilkDrop kartı: ölçüyle otomatik geçiş aralığı
     'milkdrop.autoNextBars': ['Aralık', 1, 64],
     // Yazı katmanı

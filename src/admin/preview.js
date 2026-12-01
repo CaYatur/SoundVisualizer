@@ -456,7 +456,22 @@
     return { level: audio.level, bass: audio.bass, mid: audio.mid, treble: audio.treble };
   }
 
+  /* Video katmanı sesi (#1175): çıkış penceresi açık değilken panel sesi önizlemedeki
+     videonun konumunu izler. Döner { t, rate, paused } ya da null. */
+  function mediaTime(layerId) {
+    if (!stack || !stack.mediaOf) return null;
+    const c = window.SVPanel && window.SVPanel.cfg ? window.SVPanel.cfg() : null;
+    const l = c && Array.isArray(c.layers) ? c.layers.find((x) => x && x.id === layerId) : null;
+    if (!l) return null;
+    const inst = stack.mediaOf(l);
+    const v = inst && inst.video;
+    if (!v || !(v.readyState >= 1)) return null;
+    const m = (l.settings && l.settings.media) || {};
+    return { t: v.currentTime, rate: v.playbackRate || 1, paused: !!v.paused || m.reverse === true };
+  }
+
   window.SVPreview = {
+    mediaTime,
     init,
     setConfig,
     drawOnce,

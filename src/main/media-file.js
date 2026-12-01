@@ -135,9 +135,20 @@ function configuredMediaPaths(cfg, fromMediaUrl) {
       if (m) add(m.file);
     }
   }
-  // Çizelge ses klipleri (#1171)
-  const ats = cfg && cfg.timeline && Array.isArray(cfg.timeline.audioTracks) ? cfg.timeline.audioTracks : [];
-  for (const t of ats) for (const c of (t && Array.isArray(t.clips) ? t.clips : [])) if (c) add(c.src);
+  /* Çizelge ses klipleri (#1171) ve görsel parçalardaki video klipleri (#1175: klip sesi
+     paneldeki ses öğesiyle çalar, sesi ve dalga biçimi bu yoldan okunur). Etkin çizelge
+     ve bankadaki diğer çizelgeler: dışa aktarma bankadan bir çizelge seçebilir. */
+  const tls = [];
+  if (cfg && cfg.timeline && typeof cfg.timeline === 'object') {
+    tls.push(cfg.timeline);
+    if (Array.isArray(cfg.timeline.bank)) for (const b of cfg.timeline.bank) if (b && typeof b === 'object') tls.push(b);
+  }
+  for (const tl of tls) {
+    for (const t of Array.isArray(tl.audioTracks) ? tl.audioTracks : []) for (const c of (t && Array.isArray(t.clips) ? t.clips : [])) if (c) add(c.src);
+    for (const t of Array.isArray(tl.tracks) ? tl.tracks : []) {
+      for (const c of (t && Array.isArray(t.clips) ? t.clips : [])) if (c && c.type === 'video' && typeof c.ref === 'string') add(c.ref);
+    }
+  }
   return out;
 }
 

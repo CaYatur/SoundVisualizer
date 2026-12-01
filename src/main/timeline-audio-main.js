@@ -66,6 +66,29 @@ function peaks(ff, file) {
   return job;
 }
 
+/* Dosyada ses akışı var mı: ffmpeg'in akış listesi (stderr). Yol + boyut + zamanla
+   önbellekte. Okunamazsa null (bilinmiyor; karışım dener). */
+const audioCache = new Map();
+function hasAudioStream(ff, file) {
+  let key;
+  try { key = keyOf(file); } catch { return Promise.resolve(null); }
+  if (audioCache.has(key)) return Promise.resolve(audioCache.get(key));
+  return new Promise((resolve) => {
+    let err = '';
+    let p;
+    try { p = spawn(ff, ['-hide_banner', '-i', file], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }); } catch { return resolve(null); }
+    p.stderr.on('data', (d) => { if (err.length < 20000) err += d.toString(); });
+    p.on('error', () => resolve(null));
+    p.on('close', () => {
+      if (!/Stream #\d+:\d+/.test(err)) return resolve(null);
+      const has = /Stream #\d+:\d+[^\n]*: Audio:/.test(err);
+      if (audioCache.size > 64) audioCache.delete(audioCache.keys().next().value);
+      audioCache.set(key, has);
+      resolve(has);
+    });
+  });
+}
+
 const TEMP_PREFIX = 'sv-tl-mix-';
 let tempDir = null;
 function cleanup() {
@@ -106,6 +129,14 @@ async function mixdown(ff, tracks, opts) {
   }
   const missing = Array.from(files.values()).filter((f) => !f || !fs.existsSync(f));
   if (missing.length) return { ok: false, error: 'missing', missing };
+  /* Ses akışı olmayan kaynak (sesi açık bırakılmış sessiz video, #1175) karışımdan
+     çıkar: ffmpeg [n:a] bulamayınca bütün dışa aktarma düşerdi. */
+  const silent = new Set();
+  for (const [src, f] of files) if ((await hasAudioStream(ff, f)) === false) silent.add(src);
+  if (silent.size) {
+    for (const t of list) t.clips = t.clips.filter((c) => !silent.has(c.src));
+    for (const s of silent) files.delete(s);
+  }
   const pk = new Map();
   for (const [src, f] of files) pk.set(src, await peaks(ff, f));
   const desc = A.mixDescription(list, { from: 0, to: o.to, peaksOf: (s) => pk.get(s) });
@@ -164,4 +195,5 @@ async function silence(ff, seconds) {
   return { ok: true, file: out, duration: sec };
 }
 
-module.exports = { peaks, mixdown, silence, cleanup, sweepStale, isDiskFull, TEMP_PREFIX, PEAK_RATE, isTemp: (f) => !!(tempDir && f && path.resolve(f).startsWith(path.resolve(tempDir))) };
+module.exports = {
+  hasAudioStream, peaks, mixdown, silence, cleanup, sweepStale, isDiskFull, TEMP_PREFIX, PEAK_RATE, isTemp: (f) => !!(tempDir && f && path.resolve(f).startsWith(path.resolve(tempDir))) };

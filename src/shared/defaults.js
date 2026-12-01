@@ -1279,6 +1279,11 @@
       inPoint: 0,
       outPoint: 0,
       loopBeats: 0,
+      /* Videonun sesi (#1175): varsayılan KAPALI (eski davranış). Açıkken ses yalnız
+         denetim panelinden çalar ve ilk çıkış penceresinin video konumunu izler; çıkış
+         pencereleri sessiz kalır (birden çok ekran sesi katlamaz). */
+      soundOn: false,
+      soundVolume: 1, // 0..1
     },
 
     // ------------------------------------------------------------------

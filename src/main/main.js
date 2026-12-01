@@ -10377,6 +10377,13 @@ ipcMain.on('timeline-audio:now', async (e, info) => {
   if (timelineNow) lookupTimelineLyrics(raw, timelineNow, tag);
 });
 
+/* Video klibinde ses akışı var mı (#1175): denetçi "bu videoda ses yok" der, karışım
+   sessiz videoyu atlar (ffmpeg [n:a] bulamayınca bütün dışa aktarma düşerdi). */
+ipcMain.handle('timeline-audio:has-audio', async (e, src) => {
+  const raw = mediaUrl.fromMediaUrl(String(src || ''));
+  if (!raw || !isConfiguredMedia(currentConfig, raw, mediaUrl)) return null;
+  return timelineAudio.hasAudioStream(resolveFfmpeg(), raw);
+});
 ipcMain.handle('timeline-audio:peaks', async (e, src) => {
   const raw = mediaUrl.fromMediaUrl(String(src || ''));
   if (!raw || !(timelineAudioPicked.has(path.resolve(raw)) || isConfiguredMedia(currentConfig, raw, mediaUrl))) return null;
@@ -10493,7 +10500,8 @@ async function startExportJob(opts, bench, extra) {
    seçilen çizelgenin sesini zaten işe taşıyor. */
 function exportJobTimelineAudio(jobCfg) {
   const A = require('../shared/timeline-audio.js');
-  const ats = jobCfg && jobCfg.export && jobCfg.export.includeTimeline === true && jobCfg.timeline ? jobCfg.timeline.audioTracks : null;
+  // Ses şeritleri + video klip sesi (#1175)
+  const ats = jobCfg && jobCfg.export && jobCfg.export.includeTimeline === true && jobCfg.timeline ? A.allTracks(jobCfg.timeline) : null;
   return A.hasAudio(ats) ? ats : null;
 }
 

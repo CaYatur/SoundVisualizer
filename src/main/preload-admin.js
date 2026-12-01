@@ -164,6 +164,7 @@ contextBridge.exposeInMainWorld('api', {
   // Zaman çizelgesi sesi (#1171)
   pickTimelineAudio: () => ipcRenderer.invoke('timeline-audio:pick'),
   timelineAudioPeaks: (src) => ipcRenderer.invoke('timeline-audio:peaks', src),
+  timelineAudioHasAudio: (src) => ipcRenderer.invoke('timeline-audio:has-audio', src),
   timelineAudioNow: (info) => ipcRenderer.send('timeline-audio:now', info),
   // İç çözümleme karesi (#1213): zaman çizelgesi sesi görselleştiriciye yakalamasız
   timelineAudioFrame: (frame) => ipcRenderer.send('timeline-audio:frame', frame),

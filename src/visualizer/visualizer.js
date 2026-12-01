@@ -657,6 +657,7 @@
       if (showT >= 0 && stack.syncTimeline) stack.syncTimeline(cfg.timeline, showT);
       if (!outputFrozen) stack.draw(audio, mcfg, t, dt);
       needsPaint = false;
+      reportMediaTimes(mcfg);
       drawCount++;
       applyMapping(mcfg);
     }
@@ -756,6 +757,31 @@
   // --------------------------------------------------------------------------
   // Yapılandırma uygula (ses yakalama ANA SÜREÇTE yönetilir)
   // --------------------------------------------------------------------------
+  /* VİDEO KATMANI SESİ (#1175). Sesi açık video katmanının oynatma konumu her 250 ms'de
+     panele gider (genel pencere iletisi); ses yalnız panelden çalar ve bu konumu izler.
+     Birden çok çıkış penceresi bildirir; panel en küçük ekran kimliğini seçer. Dışa
+     aktarıcı ve yayın katmanında bu köprü yok (sessiz kalır). */
+  let mediaTimeAt = 0;
+  function reportMediaTimes(c) {
+    const now = performance.now();
+    if (now - mediaTimeAt < 250 || !window.api || typeof window.api.sendMessage !== 'function' || !stack.mediaOf) return;
+    mediaTimeAt = now;
+    const list = c && Array.isArray(c.layers) ? c.layers : [];
+    for (const l of list) {
+      if (!l || l.kind !== 'media' || l.enabled === false) continue;
+      const m = l.settings && l.settings.media;
+      if (!m || m.soundOn !== true || m.source !== 'file') continue;
+      const inst = stack.mediaOf(l);
+      const v = inst && inst.video;
+      if (!v || !(v.readyState >= 1)) continue;
+      window.api.sendMessage({
+        type: 'media-time', layer: String(l.id || ''), src: String(m.file || ''),
+        t: v.currentTime, rate: v.playbackRate || 1, paused: !!v.paused || m.reverse === true,
+        at: Date.now(), disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID),
+      });
+    }
+  }
+
   function applyConfig(newCfg) {
     cfg = window.SV.deepMerge(window.SV.defaultConfig(), newCfg);
     /* Düşük güç kipi (#458): yalnız bu pencerenin çizdiği kopya. Web çıkışı da bu
