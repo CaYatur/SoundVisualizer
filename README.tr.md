@@ -20,7 +20,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4859%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4872%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1747,6 +1747,12 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
 - **Gösteri Öncesi Denetim** (Gösteri kategorisi) — ekranlar, ses, her çıkışın kare
   hızı ve yenileme hızı, sahnenin kullandığı dosyalar (nerede kullanıldığı ve düzeltmesiyle), yedek,
   yetki ve disk; 3 saniyede bir yenilenir.
+  - Dosyalara zaman çizelgesinin video ve ses klipleri (bankadaki çizelgelerdekiler de) ve içe
+    aktarılan yazı tipleri dahil. **Klasörde Ara…** taşınan dosyaları bir klasörde ve alt
+    klasörlerinde adıyla bulur, bütün başvuruları tek seferde yeniden bağlar; geri alınabilir.
+  - **Medya Raporu** gösterinin kullandığı her video ve ses dosyasını boyutu, durumu ve nerede
+    kullanıldığıyla listeler; **Topla…** hepsini tek klasöre kopyalar (çakışan adlar numaralanır,
+    hiçbir dosyanın üzerine yazılmaz, iptal yarım kopyayı siler) ve başvuruları kopyalara çevirebilir.
 - **İki makineyle sıcak yedek** — yedek aynı görüntüyü sürekli çizer; birincilin
   süreci ölünce ~0,4–0,5 sn'de, takılır ya da ağ koparsa kayıp eşiğinde (1,5 sn) yetkiyi alır. Ekran
   kararmaz; seyirciye gideni görüntü anahtarlayıcısı seçer.
@@ -2397,7 +2403,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4859 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4872 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

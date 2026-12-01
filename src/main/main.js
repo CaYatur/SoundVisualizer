@@ -7545,9 +7545,10 @@ const presetFpCache = new Map();
 let localInvBusy = null;
 
 // Sahnelerin başvurduğu video adresleri (kapalı katmanlar dahil)
+// Video ve (#1178) çizelge ses dosyaları: yedek ve gösteri paketi gösterinin kullandığı her dosyayı taşısın
 function showMediaRefs(cfg) {
   const out = [];
-  for (const r of PreshowRefs.collect(cfg, { all: true })) if (r.kind === 'media' && out.indexOf(r.id) < 0) out.push(r.id);
+  for (const r of PreshowRefs.collect(cfg, { all: true })) if ((r.kind === 'media' || r.kind === 'audio') && out.indexOf(r.id) < 0) out.push(r.id);
   return out;
 }
 
@@ -7805,6 +7806,10 @@ function preshowMissing(cfg) {
     } else if (r.kind === 'logo') {
       if (libIds.has(r.id)) continue;
       out.push(Object.assign({}, r, { name: r.id, reason: 'absent', path: '', reveal: '', revealFile: false }));
+    } else if (r.kind === 'font') {
+      // İçe aktarılan yazı tipi kitaplıkta değil (#1176/#1178): metin yedek yazı tipiyle çizilir
+      if (fontLibrary.fileInfo(fontLibDir(), r.id)) continue;
+      out.push(Object.assign({}, r, { name: r.id, reason: 'absent', path: '', reveal: '', revealFile: false }));
     } else {
       const raw = mediaUrl.fromMediaUrl(r.id);
       if (raw && fs.existsSync(raw)) continue;
@@ -7870,6 +7875,58 @@ async function preshowCheck() {
   });
 }
 ipcMain.handle('preshow:check', () => preshowCheck());
+
+/* EKSİK MEDYA VE TOPLAMA (#1178). Yalnız gösterinin (o anki yapılandırmanın)
+   başvurduğu dosyalar raporlanır ve kopyalanır; panelden gelen yol kabul edilmez. */
+const mediaCollect = require('./media-collect');
+let mediaCollectJob = null;
+function mediaReport() {
+  return mediaCollect.report(PreshowRefs.collect(currentConfig || {}, { all: true }), (id) => mediaUrl.fromMediaUrl(String(id || '')) || '');
+}
+ipcMain.handle('media:report', () => {
+  const items = mediaReport();
+  return { items, total: items.reduce((n, x) => n + x.size, 0), missing: items.filter((x) => !x.exists).length };
+});
+// Eksik dosyaları seçilen klasörde (alt klasörleriyle) ad eşleşmesiyle arar
+ipcMain.handle('media:find-in-folder', async () => {
+  const missing = mediaReport().filter((x) => !x.exists && x.path);
+  if (!missing.length) return { ok: true, found: [], missing: 0 };
+  const r = await dialog.showOpenDialog(adminWin, { title: trUi('Eksik Dosyaları Ara', 'Find Missing Files'), properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const res = await mediaCollect.scan(r.filePaths[0]);
+  const found = [];
+  for (const m of missing) {
+    const hit = PreshowRefs.matchMissing(m.path, res.files);
+    if (hit) found.push({ kind: m.kind, id: m.id, name: m.name, to: mediaUrl.toMediaUrl(hit), path: hit });
+  }
+  return { ok: true, found, missing: missing.length, truncated: res.truncated, folder: r.filePaths[0] };
+});
+// Kullanılan dosyaları bir klasöre kopyala; dönen eşlemeyle panel başvuruları çevirebilir
+ipcMain.handle('media:collect', async () => {
+  if (mediaCollectJob) return { ok: false, error: 'busy' };
+  const items = mediaReport().filter((x) => x.exists);
+  if (!items.length) return { ok: false, error: 'empty' };
+  const r = await dialog.showOpenDialog(adminWin, { title: trUi('Medyayı Bu Klasöre Topla', 'Collect Media Into This Folder'), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const dest = r.filePaths[0];
+  // Aynı dosya iki kez başvurulmuş olabilir: bir kez kopyalanır
+  const uniq = [];
+  const seenPath = new Set();
+  for (const it of items) { const k = path.resolve(it.path).toLowerCase(); if (!seenPath.has(k)) { seenPath.add(k); uniq.push(it); } }
+  const signal = { cancelled: false };
+  mediaCollectJob = signal;
+  try {
+    const res = await mediaCollect.collect(uniq, dest, PreshowRefs.uniqueName, (p) => notifyAdmin('media-collect-progress', p), signal);
+    // Başvuru eşlemesi: aynı dosyaya giden bütün kimlikler yeni adrese
+    const byPath = new Map(res.copied.map((c) => [path.resolve(c.from).toLowerCase(), c.to]));
+    const map = items.filter((it) => byPath.has(path.resolve(it.path).toLowerCase()))
+      .map((it) => ({ kind: it.kind, from: it.id, to: mediaUrl.toMediaUrl(byPath.get(path.resolve(it.path).toLowerCase())) }));
+    return { ok: res.ok, cancelled: res.cancelled, copied: res.copied.length, failed: res.failed, map, folder: dest };
+  } finally {
+    mediaCollectJob = null;
+  }
+});
+ipcMain.handle('media:collect-cancel', () => { if (mediaCollectJob) mediaCollectJob.cancelled = true; return true; });
 // Eksik dosyayı/klasörü göster: yalnız son denetimin verdiği yollar
 ipcMain.handle('preshow:reveal', (e, p) => {
   if (typeof p !== 'string' || !preshowPaths.has(p)) return false;
