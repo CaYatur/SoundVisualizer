@@ -10379,6 +10379,12 @@ ipcMain.on('timeline-audio:now', async (e, info) => {
 
 /* Video klibinde ses akışı var mı (#1175): denetçi "bu videoda ses yok" der, karışım
    sessiz videoyu atlar (ffmpeg [n:a] bulamayınca bütün dışa aktarma düşerdi). */
+/* Video klibinin film şeridi (#1174): yalnız yapılandırmadaki (çizelgedeki) video. */
+ipcMain.handle('timeline-video:strip', async (e, src) => {
+  const raw = mediaUrl.fromMediaUrl(String(src || ''));
+  if (!raw || !isConfiguredMedia(currentConfig, raw, mediaUrl)) return null;
+  return require('./video-strip').strip(resolveFfmpeg(), raw);
+});
 ipcMain.handle('timeline-audio:has-audio', async (e, src) => {
   const raw = mediaUrl.fromMediaUrl(String(src || ''));
   if (!raw || !isConfiguredMedia(currentConfig, raw, mediaUrl)) return null;
