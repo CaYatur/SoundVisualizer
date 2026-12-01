@@ -24,7 +24,7 @@ function fakeAudio(log) {
   const node = () => ({ connect() {}, disconnect() {} });
   class Ctx {
     constructor(ch, len, rate) { this.currentTime = 0; this.state = 'running'; this.dims = [ch, len, rate]; this.destination = node(); log.ctxs.push(this); }
-    createBufferSource() { const n = Object.assign(node(), { start: (...a) => { n.started = a; }, stop: () => { n.stopped = true; } }); log.sources.push(n); return n; }
+    createBufferSource() { const n = Object.assign(node(), { playbackRate: { value: 1 }, start: (...a) => { n.started = a; }, stop: () => { n.stopped = true; } }); log.sources.push(n); return n; }
     createGain() { const pts = []; const g = Object.assign(node(), { gain: param(pts), pts }); log.gains.push(g); return g; }
     createChannelSplitter() { return node(); }
     createChannelMerger() { return node(); }
@@ -53,6 +53,13 @@ function load(over) {
       timelineAudio: {
         import: (uri) => { files['/files/tla-1-new.mp3'] = 7; return Promise.resolve({ url: '/files/tla-1-new.mp3', name: 'new.mp3', from: uri }); },
         write: (name, data, first) => { log.writes.push({ name, data, first }); return Promise.resolve({}); },
+        // Video klip sesi (#1175): uygulama ses izini medya klasörüne çıkarır
+        extract: (url) => {
+          log.extracts = (log.extracts || []).concat(url);
+          if (/silent/.test(url)) return Promise.resolve({ none: true });
+          files['/files/tla-vid-1.m4a'] = 30;
+          return Promise.resolve({ url: '/files/tla-vid-1.m4a', bytes: 1 });
+        },
       },
     },
   };
@@ -242,4 +249,46 @@ test('uygulama: içe aktarma medya klasörüne, karışım yalnız sabit adla ve
   const order = ['web/src/shared/timeline-audio.js', 'web/src/mobile/shell-timeline-audio.js', 'web/src/mobile/shell-timeline.js', 'web/src/mobile/shell-export.js'].map((p) => shell.indexOf('"' + p + '"'));
   assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], 'sıra: ' + order);
   assert.ok(read('docs/android/HOST.md').includes('timelineAudio.import'));
+});
+
+test('video klip sesi (#1175): ses izi uygulamadan çıkarılır, video okunmaz; sessiz video eksik sayılmaz; hız sese de', async () => {
+  const { M, log } = load();
+  const V = 'https://appassets.androidplatform.net/files/lib-media/clip.mp4';
+  const S = 'https://appassets.androidplatform.net/content/silent';
+  const tl = { tracks: [{ id: 'v1', kind: 'clip', clips: [
+    { id: 'a', type: 'video', ref: V, start: 1, dur: 4, inPoint: 2, speed: 2, audio: { on: true, gain: -6 } },
+    { id: 'b', type: 'video', ref: S, start: 6, dur: 2, audio: { on: true } },
+    { id: 'c', type: 'video', ref: V, start: 9, dur: 1 },
+  ] }], audioTracks: [{ id: 't1', clips: [{ id: 'm', src: '/files/a.wav', start: 0, dur: 3 }] }] };
+  const tracks = TA.allTracks(tl);
+  assert.strictEqual(tracks.length, 2, 'ses şeridi + video sesi');
+  assert.strictEqual(await M.videoHasAudio(V), true);
+  assert.strictEqual(await M.videoHasAudio(S), false);
+  assert.strictEqual(M.status(S), 'none');
+  assert.deepStrictEqual(log.extracts.sort(), [S, V].sort(), 'video adresi uygulamaya gider, sayfa videoyu okumaz');
+  assert.deepStrictEqual(await M.check(tracks), [], 'sessiz video eksik değil');
+  await M.renderMix(tracks, { from: 0, to: 10 });
+  const vid = log.sources.find((n) => n.started && n.playbackRate.value === 2);
+  assert.ok(vid, 'hız 2 sese uygulanır');
+  // Çizelgede 4 sn → kaynaktan 8 sn; başlangıç ofseti kırpma başı
+  assert.deepStrictEqual(vid.started.slice(1), [2, 8]);
+  assert.strictEqual(log.sources.filter((n) => n.started).length, 2, 'sessiz video kaynak kurmaz; c klibinin sesi kapalı');
+});
+
+test('video klip sesi: telefon çalma, dışa aktarma ve denetçi masaüstündeki allTracks kuralını kullanır', () => {
+  const tl = read('src/mobile/shell-timeline.js');
+  assert.match(tl, /const tracks = TAC\(\) && TAC\(\)\.allTracks \? TAC\(\)\.allTracks\(c\) :/);
+  assert.match(tl, /const all = TAC\(\) && TAC\(\)\.allTracks \? TAC\(\)\.allTracks\(c\) : c\.audioTracks;/);
+  assert.match(read('src/mobile/shell-export.js'), /return C && C\.allTracks \? C\.allTracks\(t\) :/);
+  const f = read('src/mobile/shell-timeline-forms.js');
+  assert.match(f, /U\(\)\.toggle\(\{ label: 'Klip Sesi', value: au\.on === true/);
+  assert.match(f, /c\.audio = Object\.assign\(\{ on: false, gain: 0, fadeIn: 0, fadeOut: 0 \}, c\.audio \|\| \{\}, \{ \[k\]: v \}\);/);
+  assert.match(read('src/mobile/android-host.js'), /extract: \(url\) => request\('timelineAudioExtract', \{ url \}\)/);
+  assert.match(read('android/app/src/main/java/com/cayadev/visualizer/AppRequests.kt'), /"timelineAudioExtract" -> \{/);
+  const k = read('android/app/src/main/java/com/cayadev/visualizer/export/VideoAudio.kt');
+  assert.match(k, /require\(ContentPathHandler\.granted\(context, uri\)\) \{ "izin yok" \}/);
+  assert.match(k, /require\(f\.path\.startsWith\(media\.path \+ File\.separator\) && f\.isFile\) \{ "yok" \}/);
+  assert.match(k, /val base = "tla-vid-" \+ hex\(src\.key\)/);
+  const i18n = read('src/shared/i18n.js');
+  for (const k2 of ['Ses zaman çizelgesi sesine ve dışa aktarmaya girer.', 'Ses klibin hızında çalar; telefonda perde de değişir.']) assert.ok(i18n.includes("'" + k2 + "': '"), k2);
 });

@@ -69,17 +69,42 @@
     }
     return { rate: PEAK_RATE, data };
   }
+  /* VİDEO KLİP SESİ (#1175): video klibinin kaynağı uygulamanın video adresidir (kitaplık
+     `…/files/lib-media/…` ya da galeriden seçilen `…/content/<kod>`). Videonun tamamı okunmaz:
+     uygulama ses izini yeniden kodlamadan medya klasörüne çıkarır (export/VideoAudio.kt),
+     sayfa o küçük dosyayı çözer. Ses izi olmayan video "sessiz"dir, eksik sayılmaz. */
+  const VIDEO_ORIGIN = 'https://appassets.androidplatform.net';
+  const isVideoSrc = (src) => typeof src === 'string' && (src.indexOf(VIDEO_ORIGIN + '/files/') === 0 || src.indexOf(VIDEO_ORIGIN + '/content/') === 0);
+  function fetchDecode(url) {
+    return fetch(url).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(decode);
+  }
+  function videoAudio(src) {
+    const api = A();
+    if (!api || !api.timelineAudio || !api.timelineAudio.extract) return Promise.reject(new Error('unreachable'));
+    return api.timelineAudio.extract(src).then((r) => {
+      if (r && r.none) return null;
+      if (!r || !reachable(r.url)) throw new Error('unreachable');
+      return fetchDecode(r.url);
+    });
+  }
   function load(src) {
     let e = bufs.get(src);
     if (e) return e.p;
     e = { state: 'loading', buf: null, peaks: null, p: null };
     bufs.set(src, e);
-    const got = reachable(src)
-      ? fetch(src).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(decode)
-      : Promise.reject(new Error('unreachable'));
-    e.p = got.then((buf) => { e.buf = buf; e.peaks = peaksOf(buf); e.state = 'ok'; changed(); return buf; },
-      () => { e.state = 'missing'; changed(); return null; });
+    const got = isVideoSrc(src) ? videoAudio(src)
+      : reachable(src) ? fetchDecode(src)
+        : Promise.reject(new Error('unreachable'));
+    e.p = got.then((buf) => {
+      if (!buf) { e.state = 'none'; changed(); return null; }
+      e.buf = buf; e.peaks = peaksOf(buf); e.state = 'ok'; changed(); return buf;
+    }, () => { e.state = 'missing'; changed(); return null; });
     return e.p;
+  }
+  /* Klip denetçisi için: videoda ses var mı (true/false; bilinmiyorsa null) */
+  function videoHasAudio(src) {
+    if (!isVideoSrc(src)) return Promise.resolve(null);
+    return load(src).then(() => { const st = (bufs.get(src) || {}).state; return st === 'ok' ? true : st === 'none' ? false : null; });
   }
   function status(src) { if (!bufs.has(src)) load(src); return bufs.get(src).state; }
   const peaksFor = (src) => { const e = bufs.get(src); return e && e.peaks ? e.peaks : null; };
@@ -285,7 +310,11 @@
       out = mg;
     }
     out.connect(live && s.trackId ? trimNode(c, s.trackId) : mixBus(c));
-    src.start(Math.max(when, c.currentTime || 0), s.offset, s.dur);
+    /* Video klibinin hızı (#1175): kaynaktan `dur * rate` saniye tüketilir. Web Audio'da perde
+       korunmaz (masaüstünde dışa aktarma atempo ile korur); süre ve eşzaman aynıdır. */
+    const rate = s.rate > 0 ? s.rate : 1;
+    if (rate !== 1) src.playbackRate.value = rate;
+    src.start(Math.max(when, c.currentTime || 0), s.offset, s.dur * rate);
     return src;
   }
 
@@ -428,7 +457,7 @@
     const d = TA().mixDescription(tracks, { from: t, peaksOf: peaksFor });
     for (const s of d.sources) {
       const e = bufs.get(s.src);
-      if (!e || !e.buf) { load(s.src); continue; }
+      if (!e || !e.buf) { if (!e) load(s.src); continue; }
       live.nodes.push(schedule(c, e.buf, s, at0, true));
     }
     live.key = key;
@@ -528,12 +557,13 @@
     const d = TA().mixDescription(tracks, { from: o.from || 0, to: o.to, peaksOf: peaksFor });
     const srcs = Array.from(new Set(d.sources.map((s) => s.src)));
     return Promise.all(srcs.map(load)).then(() => {
-      const miss = srcs.filter((s) => !(bufs.get(s) || {}).buf);
+      // Ses izi olmayan video (state 'none') sessizdir, eksik değil
+      const miss = srcs.filter((s) => { const e = bufs.get(s) || {}; return !e.buf && e.state !== 'none'; });
       if (miss.length) { const e = new Error('missing'); e.missing = miss; throw e; }
       const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!C) throw new Error('no-offline-audio');
       const oc = new C(2, Math.max(1, Math.ceil(d.duration * MIX_RATE)), MIX_RATE);
-      for (const s of d.sources) schedule(oc, bufs.get(s.src).buf, s, 0);
+      for (const s of d.sources) { const b = bufs.get(s.src).buf; if (b) schedule(oc, b, s, 0); }
       return oc.startRendering();
     });
   }
@@ -925,7 +955,7 @@
 
   window.SVShellTimelineAudio = Object.freeze({
     ROW_H, MIX_NAME, MIX_RATE,
-    load, status, missing, check, reachable, importAudio, relink,
+    load, status, missing, check, reachable, importAudio, relink, videoHasAudio,
     renderMix, encodeWav, writeMix,
     preview: previewToggle, previewStop, previewing: () => ({ on: preview.on, busy: preview.busy }),
     onChange: (f) => { subs.add(f); return () => subs.delete(f); },

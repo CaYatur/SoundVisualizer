@@ -3494,6 +3494,8 @@
     'Ses yalnız bu panelden çalar; çıkış pencereleri sessiz kalır. Dışa aktarmaya ve görselleştiriciye girer.': 'The audio plays only from this panel; output windows stay silent. It goes into the export and drives the visualizer.',
     'Ses klibin hızında, perde korunarak çalar.': 'The audio follows the clip speed with the pitch preserved.',
     'Bu videoda ses akışı yok; klip sessiz kalır.': 'This video has no audio stream; the clip stays silent.',
+    'Ses zaman çizelgesi sesine ve dışa aktarmaya girer.': 'The audio joins the timeline sound and the export.',
+    'Ses klibin hızında çalar; telefonda perde de değişir.': 'The audio follows the clip speed; on the phone the pitch changes too.',
     'Nabız (tetikte büyü)': 'Pulse (grow on trigger)',
     'Yatay Esneme': 'Horizontal Stretch',
     'Genel Düzey': 'Overall Level',

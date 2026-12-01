@@ -1822,6 +1822,9 @@
       import: (uri) => request('timelineAudioImport', { uri }),
       write: (name, data, first) => request('mediaAppend', { name, data, first: !!first }),
       tags: (url) => request('timelineAudioTags', { url }),
+      /* Video klip sesi (#1175): videonun ses izi medya klasörüne çıkarılır →
+         { url: '/files/tla-vid-….m4a' } ya da { none: true } (videoda ses yok) */
+      extract: (url) => request('timelineAudioExtract', { url }),
     }),
     /** Seçilen şarkının adı, sanatçısı, albümü, süresi ve kapağı. */
     audioTags: (uri) => request('audioTags', { uri }),

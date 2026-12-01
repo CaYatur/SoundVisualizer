@@ -327,6 +327,14 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                     try { reply.ok(com.cayadev.visualizer.export.TimelineAudioFiles.tags(app, url)) } catch (e: Exception) { reply.fail("audio-tags", e.message ?: e.javaClass.simpleName) }
                 }.start()
             }
+            /* Video klip sesi (#1175, export/VideoAudio.kt): ses izi yeniden kodlanmadan medya
+               klasörüne çıkarılır; sayfa videonun tamamını okumaz. */
+            "timelineAudioExtract" -> {
+                val url = args.optString("url")
+                Thread {
+                    try { reply.ok(com.cayadev.visualizer.export.VideoAudio.extract(app, url)) } catch (e: Exception) { reply.fail("audio-extract", e.message ?: e.javaClass.simpleName) }
+                }.start()
+            }
             "mediaAppend" -> try {
                 reply.ok(com.cayadev.visualizer.export.TimelineAudioFiles.append(app, args.optString("name"), args.optString("data"), args.optBoolean("first")))
             } catch (e: Exception) {

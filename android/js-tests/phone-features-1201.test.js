@@ -34,7 +34,7 @@ test('ses şeridi: otomasyon yaz masaüstüyle aynı birleştirme; canlıda şer
   // Canlı çalma şeridin düzeltme kazancından geçer; çevrimdışı karışım doğrudan
   assert.match(s, /out\.connect\(live && s\.trackId \? trimNode\(c, s\.trackId\) : mixBus\(c\)\)/);
   assert.match(s, /live\.nodes\.push\(schedule\(c, e\.buf, s, at0, true\)\)/);
-  assert.match(s, /for \(const s of d\.sources\) schedule\(oc, bufs\.get\(s\.src\)\.buf, s, 0\);/);
+  assert.match(s, /for \(const s of d\.sources\) \{ const b = bufs\.get\(s\.src\)\.buf; if \(b\) schedule\(oc, b, s, 0\); \}/);
   // Kayıt bitince kazanç değişmez, tek yazım
   assert.match(s, /x\.volume = pts; x\.gain = pass\.gain;/);
   assert.match(s, /U\.toggle\(\{ label: 'Otomasyon yaz'/);

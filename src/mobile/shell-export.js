@@ -72,7 +72,13 @@
     return !!(prefs.timeline && TLi && TLi.clips > 0 && TLi.enabled);
   }
   const AUD = () => window.SVShellTimelineAudio;
-  function tlTracks() { const t = (A().config.get() || {}).timeline; return t && Array.isArray(t.audioTracks) ? t.audioTracks : []; }
+  /* Ses şeritleri + açık video klip sesleri (#1175): karışım, süre ve parça adları ikisinden */
+  function tlTracks() {
+    const t = (A().config.get() || {}).timeline;
+    if (!t || typeof t !== 'object') return [];
+    const C = window.SVTimelineAudioCore;
+    return C && C.allTracks ? C.allTracks(t) : (Array.isArray(t.audioTracks) ? t.audioTracks : []);
+  }
   function tlAudio() { const TLi = tlInfo(); return !!(timelineOn() && TLi.audioClips > 0 && AUD()); }
   function audioFrom() {
     if (tlAudio() && !override) return 'timeline';

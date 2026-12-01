@@ -166,9 +166,10 @@
     if (AUD() && AUD().syncSource) AUD().syncSource();
   }
   /* Ses çalma için: kafa, çalıyor mu, parçalar; `ref` çizelge nesnesi (değişince yeniden kurulur) */
+  /* Karışıma giren parçalar: ses şeritleri + açık video klip sesleri (#1175, masaüstündeki allTracks) */
   function audioState() {
     const c = tlCfg();
-    const tracks = Array.isArray(c.audioTracks) ? c.audioTracks : [];
+    const tracks = TAC() && TAC().allTracks ? TAC().allTracks(c) : (Array.isArray(c.audioTracks) ? c.audioTracks : []);
     if (!tracks.length) return { time: 0, playing: false, pc: pcOn(), tracks, ref: c };
     const t = syncTransportFromAnchor();
     return { time: t.time, playing: !!t.playing, pc: pcOn(), tracks, ref: c };
@@ -1561,7 +1562,8 @@
     for (const t of tl.tracks) if (t.kind === 'clip') clips += t.clips.length;
     /* Dışa aktarma (#1172): çizelgenin uzunluğu ve duyulur ses klibi sayısı (masaüstündeki
        hasAudio kuralı: sessiz ve solo dışı parça, sessiz ve kaynaksız klip sayılmaz). */
-    const ats = Array.isArray(c.audioTracks) ? c.audioTracks.filter((t) => t && Array.isArray(t.clips)) : [];
+    const all = TAC() && TAC().allTracks ? TAC().allTracks(c) : c.audioTracks; // + video klip sesi (#1175)
+    const ats = Array.isArray(all) ? all.filter((t) => t && Array.isArray(t.clips)) : [];
     const solo = ats.some((t) => t.solo && !t.mute);
     let audioClips = 0;
     for (const t of ats) if (!t.mute && (!solo || t.solo)) audioClips += t.clips.filter((k) => k && !k.mute && k.src).length;

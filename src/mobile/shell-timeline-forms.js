@@ -387,6 +387,33 @@
     time.push(U().color({ label: 'Renk', value: TE().clipColor(c, trk), onChange: (v) => { c.color = v; save(); rerender(); } }));
     if (c.color) time.push(h('button', { class: 'btn ghost', onclick: () => { c.color = ''; save(); rerender(); } }, [icon('reset'), h('span', { text: t('Parçadan al') })]));
     box.appendChild(U().card(time));
+    /* Video klibinin sesi (#1175, masaüstündeki denetçiyle aynı alanlar): varsayılan kapalı.
+       Açıkken zaman çizelgesi sesine ve dışa aktarmaya girer; ses izi uygulama tarafından
+       videodan çıkarılır (videonun tamamı okunmaz). */
+    if (c.type === 'video') {
+      const au = c.audio || {};
+      const setAu = (k, v, redraw) => {
+        c.audio = Object.assign({ on: false, gain: 0, fadeIn: 0, fadeOut: 0 }, c.audio || {}, { [k]: v });
+        save();
+        if (redraw) rerender();
+      };
+      const kids = [U().toggle({ label: 'Klip Sesi', value: au.on === true, def: false, onChange: (v) => setAu('on', !!v, true) })];
+      if (au.on === true) {
+        kids.push(U().slider({ label: 'Ses Kazancı (dB)', min: -60, max: 12, step: 0.5, value: au.gain || 0, def: 0, onChange: (v) => setAu('gain', v) }));
+        kids.push(U().slider({ label: 'Ses Girişi (sn)', min: 0, max: Math.max(1, Math.min(30, c.dur)), step: 0.05, value: au.fadeIn || 0, def: 0, onChange: (v) => setAu('fadeIn', v) }));
+        kids.push(U().slider({ label: 'Ses Çıkışı (sn)', min: 0, max: Math.max(1, Math.min(30, c.dur)), step: 0.05, value: au.fadeOut || 0, def: 0, onChange: (v) => setAu('fadeOut', v) }));
+        const hint = note(t('Ses zaman çizelgesi sesine ve dışa aktarmaya girer.'));
+        kids.push(hint);
+        if (Math.abs((c.speed || 1) - 1) > 1e-3) kids.push(note(t('Ses klibin hızında çalar; telefonda perde de değişir.')));
+        const AUD = window.SVShellTimelineAudio;
+        if (c.ref && AUD && AUD.videoHasAudio) {
+          AUD.videoHasAudio(c.ref).then((has) => {
+            if (has === false && hint.isConnected) hint.textContent = t('Bu videoda ses akışı yok; klip sessiz kalır.');
+          }).catch(() => {});
+        }
+      }
+      box.appendChild(U().card(kids));
+    }
     if (locked) box.appendChild(note(t('Parça kilitli: taşınamaz, silinemez.')));
     box.appendChild(h('div', { class: 'btn-row' }, [
       btn('cut', t('Böl'), () => { if (!core.splitAtPlayhead()) S.confirm(t('Oynatma kafası bu klibin içinde değil.'), t('Tamam')); }),
