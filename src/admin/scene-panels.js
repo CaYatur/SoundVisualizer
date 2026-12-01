@@ -1328,6 +1328,10 @@
      Sayısal alanlar modülasyon matrisinin de hedefi olabilir
      (layers.N.settings.shape.items.K.alan). */
   const shapeSel = {};
+  // Çoklu seçim (kimlik kümesi), yeniden çizimde odak ve uygulama içi pano (#1177)
+  const shapeMulti = {};
+  const shapeFocus = {};
+  const shapeClip = { data: null };
   const SHAPE_TYPE_LABELS = [['rect', 'Dikdörtgen'], ['ellipse', 'Daire / Elips'], ['line', 'Çizgi'], ['arrow', 'Ok'], ['polygon', 'Çokgen'], ['star', 'Yıldız']];
   const SHAPE_ICONS = { rect: 'box', ellipse: 'ellipse', line: 'minus', arrow: 'arrow-right', polygon: 'cube', star: 'star', 'path': 'pencil' };
   /* Şekil türünün kendi küçük çizimi (genel simge setinde dikdörtgen ve çokgen yok;
@@ -1375,20 +1379,224 @@
     const out = [];
     if (!SH) return out;
     const items = bag.items;
-    const sel = Math.max(0, Math.min(items.length - 1, shapeSel[l.id] == null ? 0 : shapeSel[l.id]));
+    /* SEÇİM (#1177): birincil şekil (denetçide düzenlenen) ve seçili şekiller
+       kümesi (kimlikle). Tıklama: tek şekil, şekil gruptaysa grubun hepsi;
+       Ctrl/Cmd: ekle-çıkar; Shift: birincilden aralık. İşlemler (hizala, dağıt,
+       çoğalt, sil, sıra, grup, kopyala) seçimin tamamına uygulanır. */
+    items.forEach((s) => { if (s && (typeof s.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(s.id))) s.id = SH.newId(); });
+    let sel = Math.max(0, Math.min(items.length - 1, shapeSel[l.id] == null ? 0 : shapeSel[l.id]));
+    const multi = shapeMulti[l.id] instanceof Set ? shapeMulti[l.id] : (shapeMulti[l.id] = new Set());
+    for (const id of Array.from(multi)) if (!items.some((s) => s.id === id)) multi.delete(id);
+    const groupOf = (s) => (s && typeof s.group === 'string' && s.group ? s.group : '');
+    // Seçim boşaldıysa (ilk açılış, silme) birincil şekil; gruptaysa tıklamadaki gibi grubun hepsi
+    if (items.length && !multi.has(items[sel].id)) {
+      multi.clear();
+      const g0 = groupOf(items[sel]);
+      (g0 ? items.filter((x) => groupOf(x) === g0) : [items[sel]]).forEach((x) => multi.add(x.id));
+    }
+    const selIdx = () => items.map((s, i) => i).filter((i) => multi.has(items[i].id));
+    const keepFocus = () => { shapeFocus[l.id] = true; };
     const commit = () => { P().push(true); rerender(); };
+    // Liste işlemleri: yeniden çizimden sonra odak listeye döner (klavye kısayolları sürsün)
+    const commitL = () => { keepFocus(); commit(); };
+    const setPrimary = (id) => { const k = items.findIndex((s) => s.id === id); shapeSel[l.id] = k >= 0 ? k : Math.max(0, Math.min(items.length - 1, sel)); };
     const typeLabel = (t) => (SHAPE_TYPE_LABELS.find((x) => x[0] === t) || [0, 'Şekil'])[1];
     const nameOf = (s, i) => (s && s.name) || (tr(typeLabel(s && s.type)) + ' ' + (i + 1));
+    const selectOnly = (ids, primaryId) => { multi.clear(); ids.forEach((id) => multi.add(id)); setPrimary(primaryId || ids[ids.length - 1]); };
     const add = (made) => {
       const room = SH.MAX_ITEMS - items.length;
-      if (room <= 0) { if (P().toast) P().toast(tr('Bir katmanda en çok 64 şekil olabilir.'), 'warn'); return; }
-      made.slice(0, room).forEach((m) => items.push(m));
-      shapeSel[l.id] = items.length - 1;
-      commit();
+      if (room <= 0) { if (P().toast) P().toast(tr('Bir katmanda en çok 64 şekil olabilir.'), 'warn'); return []; }
+      const put = made.slice(0, room);
+      put.forEach((m) => items.push(m));
+      selectOnly(put.map((m) => m.id));
+      commitL();
+      return put;
+    };
+    const clickRow = (e, i) => {
+      const s = items[i];
+      if (e.ctrlKey || e.metaKey) {
+        if (multi.has(s.id) && multi.size > 1) {
+          multi.delete(s.id);
+          if (items[sel] && items[sel].id === s.id) setPrimary(Array.from(multi).pop());
+        } else { multi.add(s.id); setPrimary(s.id); }
+      } else if (e.shiftKey && items[sel]) {
+        const a = Math.min(sel, i);
+        const b = Math.max(sel, i);
+        for (let k = a; k <= b; k++) multi.add(items[k].id);
+        setPrimary(s.id);
+      } else {
+        const g = groupOf(s);
+        selectOnly(g ? items.filter((x) => groupOf(x) === g).map((x) => x.id) : [s.id], s.id);
+      }
+      keepFocus();
+      rerender();
+    };
+
+    /* Kutular: konum genişliğe/yüksekliğe, boyut kısa kenara oranlı; önizlemenin
+       en-boy oranıyla (eskiden 1000x1000 kare varsayılıyordu ve 16:9'da sola
+       hizalanan şekil kenardan taşıyordu). Gölge kutuya katılmaz. */
+    const aspect = () => {
+      let a = 16 / 9;
+      try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sv-ar')); if (v > 0.1 && v < 10) a = v; } catch { /* varsayılan */ }
+      return a;
+    };
+    const boxOf = (idxs) => {
+      const A = aspect();
+      const W = 1000 * A;
+      const H = 1000;
+      const u = SH.unionBounds(idxs.map((i) => SH.bounds(Object.assign({}, SH.normalizeShape(items[i], i), { shadowBlur: 0, shadowX: 0, shadowY: 0 }), W, H)));
+      return u ? { x: u.x / W, y: u.y / H, w: u.w / W, h: u.h / H } : null;
+    };
+    // Birimler: seçimdeki her grup bir birim, grupsuz her şekil ayrı birim (birlikte taşınır)
+    const units = () => {
+      const map = new Map();
+      for (const i of selIdx()) {
+        const key = groupOf(items[i]) || ('#' + items[i].id);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(i);
+      }
+      return Array.from(map.entries()).map(([id, idxs]) => Object.assign({ id, idxs }, boxOf(idxs)));
+    };
+    const shiftIdx = (idxs, dx, dy) => {
+      for (const i of idxs) {
+        const s = items[i];
+        const n = SH.normalizeShape(s, i);
+        if (dx) s.x = Math.round(Math.max(-1, Math.min(2, n.x + dx)) * 10000) / 10000;
+        if (dy) s.y = Math.round(Math.max(-1, Math.min(2, n.y + dy)) * 10000) / 10000;
+      }
+    };
+    const SAFE = 0.05;
+    const alignSel = (mode) => {
+      const us = units().filter((u) => u.w > 0 && u.h > 0);
+      if (!us.length) return;
+      if (us.length === 1) {
+        // Tek birim (tek şekil ya da tek grup): güvenli alanın (%5) kenarlarına ve ortasına
+        const b = us[0];
+        const dx = mode === 'left' ? SAFE - b.x : mode === 'hcenter' ? 0.5 - (b.x + b.w / 2) : mode === 'right' ? 1 - SAFE - (b.x + b.w) : 0;
+        const dy = mode === 'top' ? SAFE - b.y : mode === 'vcenter' ? 0.5 - (b.y + b.h / 2) : mode === 'bottom' ? 1 - SAFE - (b.y + b.h) : 0;
+        shiftIdx(b.idxs, dx, dy);
+      } else {
+        const d = window.SVLayout.alignDeltas(us, mode);
+        us.forEach((u) => { if (d[u.id]) shiftIdx(u.idxs, d[u.id].dx, d[u.id].dy); });
+      }
+      commitL();
+    };
+    const distributeSel = (axis) => {
+      const us = units().filter((u) => u.w > 0 && u.h > 0);
+      if (us.length < 3) return;
+      const d = window.SVLayout.distributeDeltas(us, axis);
+      us.forEach((u) => { if (d[u.id]) shiftIdx(u.idxs, d[u.id].dx, d[u.id].dy); });
+      commitL();
+    };
+    // Kopyalar: yeni kimlik, kopyalanan grup kendi içinde yeni grup kimliğiyle kalır
+    const cloneAll = (list, offset) => {
+      const gmap = new Map();
+      return list.map((src) => {
+        const c = JSON.parse(JSON.stringify(src));
+        c.id = SH.newId();
+        if (groupOf(src)) { if (!gmap.has(src.group)) gmap.set(src.group, 'grp_' + SH.newId().replace(/^shp_/, '')); c.group = gmap.get(src.group); }
+        if (offset) {
+          const n0 = SH.normalizeShape(src);
+          c.x = Math.round(Math.min(2, n0.x + offset) * 10000) / 10000;
+          c.y = Math.round(Math.min(2, n0.y + offset) * 10000) / 10000;
+        }
+        return c;
+      });
+    };
+    const duplicateSel = () => {
+      const idxs = selIdx();
+      if (!idxs.length) return;
+      const room = SH.MAX_ITEMS - items.length;
+      if (room < idxs.length) { if (P().toast) P().toast(tr('Bir katmanda en çok 64 şekil olabilir.'), 'warn'); return; }
+      const copies = cloneAll(idxs.map((i) => items[i]), 0.03);
+      items.splice(idxs[idxs.length - 1] + 1, 0, ...copies);
+      selectOnly(copies.map((c) => c.id));
+      commitL();
+    };
+    const deleteSel = () => {
+      const idxs = selIdx();
+      if (!idxs.length) return;
+      const first = idxs[0];
+      for (let k = idxs.length - 1; k >= 0; k--) items.splice(idxs[k], 1);
+      multi.clear();
+      shapeSel[l.id] = Math.max(0, Math.min(items.length - 1, first - 1));
+      commitL();
+    };
+    // Sıra: seçilenler bir adım öne / arkaya (seçim bloğu dağılmaz)
+    const orderSel = (dir) => {
+      const primaryId = items[sel] && items[sel].id;
+      if (dir > 0) { for (let i = items.length - 2; i >= 0; i--) if (multi.has(items[i].id) && !multi.has(items[i + 1].id)) { const t = items[i]; items[i] = items[i + 1]; items[i + 1] = t; } }
+      else { for (let i = 1; i < items.length; i++) if (multi.has(items[i].id) && !multi.has(items[i - 1].id)) { const t = items[i]; items[i] = items[i - 1]; items[i - 1] = t; } }
+      setPrimary(primaryId);
+      commitL();
+    };
+    const canForward = () => items.some((s, i) => i < items.length - 1 && multi.has(s.id) && !multi.has(items[i + 1].id));
+    const canBack = () => items.some((s, i) => i > 0 && multi.has(s.id) && !multi.has(items[i - 1].id));
+    const groupSel = () => {
+      const idxs = selIdx();
+      if (idxs.length < 2) return;
+      const g = 'grp_' + SH.newId().replace(/^shp_/, '');
+      idxs.forEach((i) => { items[i].group = g; });
+      commitL();
+    };
+    const ungroupSel = () => {
+      selIdx().forEach((i) => { delete items[i].group; });
+      commitL();
+    };
+    const grouped = () => selIdx().some((i) => groupOf(items[i]));
+    const oneGroup = () => { const idxs = selIdx(); const g = idxs.length > 1 && groupOf(items[idxs[0]]); return !!g && idxs.every((i) => groupOf(items[i]) === g); };
+    /* Pano (#1177): seçili şekiller JSON olarak; başka bir şekil katmanına, başka
+       bir sahneye ya da başka bir kuruluma yapıştırılabilir. Pano okunamazsa
+       uygulama içi son kopya kullanılır. */
+    const CLIP_TYPE = 'sv-shapes';
+    const copySel = async () => {
+      const list = selIdx().map((i) => JSON.parse(JSON.stringify(items[i])));
+      if (!list.length) return;
+      const data = { type: CLIP_TYPE, version: 1, items: list };
+      shapeClip.data = data;
+      try { await navigator.clipboard.writeText(JSON.stringify(data)); } catch { /* uygulama içi kopya yeter */ }
+      if (P().toast) P().toast(tr('Şekiller kopyalandı:') + ' ' + list.length, 'ok');
+    };
+    const pasteShapes = async () => {
+      let data = null;
+      try {
+        const txt = await navigator.clipboard.readText();
+        const j = txt && txt.trim().startsWith('{') ? JSON.parse(txt) : null;
+        if (j && j.type === CLIP_TYPE && Array.isArray(j.items)) data = j;
+      } catch { /* pano yok */ }
+      if (!data) data = shapeClip.data;
+      if (!data || !Array.isArray(data.items) || !data.items.length) { if (P().toast) P().toast(tr('Panoda şekil yok.'), 'warn'); return; }
+      // Yalnız modelin alanları (normalizeShape): panodan gelen yabancı anahtar ayara girmez
+      const clean = SH.normalizeShapes(data.items);
+      // Aynı katmana yapıştırılırken üst üste binmesin
+      const same = clean.some((c) => items.some((s) => s.id === c.id));
+      const put = add(cloneAll(clean, same ? 0.03 : 0));
+      if (put.length && P().toast) P().toast(tr('Şekiller yapıştırıldı:') + ' ' + put.length, 'ok');
+    };
+    const onListKey = (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key;
+      let done = true;
+      if (k === 'Delete' || k === 'Backspace') deleteSel();
+      else if (mod && (k === 'd' || k === 'D')) duplicateSel();
+      else if (mod && (k === 'c' || k === 'C')) copySel();
+      else if (mod && (k === 'v' || k === 'V')) pasteShapes();
+      else if (mod && (k === 'g' || k === 'G')) { if (e.shiftKey) ungroupSel(); else groupSel(); }
+      else if (mod && (k === 'a' || k === 'A')) { selectOnly(items.map((s) => s.id), items[sel] && items[sel].id); keepFocus(); rerender(); }
+      else if (k.startsWith('Arrow') && items.length) {
+        const st = e.shiftKey ? 0.02 : 0.005;
+        const dx = k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0;
+        const dy = k === 'ArrowUp' ? -st : k === 'ArrowDown' ? st : 0;
+        shiftIdx(selIdx(), dx, dy);
+        commitL();
+      } else done = false;
+      if (done) { e.preventDefault(); e.stopPropagation(); }
     };
 
     // ---- Şekil listesi ----
-    const listBox = el('div', { class: 'shape-list', role: 'listbox', 'aria-label': tr('Şekiller') });
+    const listBox = el('div', { class: 'shape-list', role: 'listbox', 'aria-label': tr('Şekiller'), 'aria-multiselectable': 'true', tabindex: '0',
+      title: tr('Ctrl ya da Shift ile birden çok şekil seçin. Ok tuşları kaydırır; Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+G, Sil.') });
+    listBox.addEventListener('keydown', onListKey);
     if (!items.length) {
       listBox.appendChild(el('div', { class: 'shape-empty' }, [
         el('div', { class: 'shape-empty-title', text: tr('Henüz şekil yok') }),
@@ -1398,25 +1606,26 @@
     // Ekranda en üstteki şekil listenin başında (katman listesiyle aynı kural)
     for (let i = items.length - 1; i >= 0; i--) {
       const s = items[i];
-      const on = i === sel;
+      const on = multi.has(s.id);
       const vis = s.visible !== false;
       const eye = el('button', { class: 'shape-eye' + (vis ? '' : ' off'), type: 'button', icon: vis ? 'eye' : 'eye-off',
         title: tr(vis ? 'Gizle' : 'Göster'), 'aria-label': tr(vis ? 'Gizle' : 'Göster'),
-        onclick: (e) => { e.stopPropagation(); s.visible = !vis; commit(); } });
-      const row = el('div', { class: 'shape-row' + (on ? ' on' : '') + (vis ? '' : ' hidden-shape'), role: 'option', 'aria-selected': on ? 'true' : 'false', tabindex: '0',
-        onclick: () => { shapeSel[l.id] = i; rerender(); },
-        onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); shapeSel[l.id] = i; rerender(); } } }, [
+        onclick: (e) => { e.stopPropagation(); s.visible = !vis; commitL(); } });
+      const row = el('div', { class: 'shape-row' + (on ? ' on' : '') + (i === sel ? ' primary' : '') + (vis ? '' : ' hidden-shape'), role: 'option', 'aria-selected': on ? 'true' : 'false',
+        onclick: (e) => clickRow(e, i) }, [
         shapeIcon(s.type),
         el('span', { class: 'shape-nm', text: nameOf(s, i) }),
         // Tür yalnız ad elle verildiyse (varsayılan ad zaten türü söylüyor)
         s.name ? el('span', { class: 'shape-ty', text: tr(typeLabel(s.type)) }) : null,
+        groupOf(s) ? el('span', { class: 'shape-grp', icon: 'group', title: tr('Grupta'), 'aria-label': tr('Grupta') }) : null,
         eye,
       ]);
       listBox.appendChild(row);
     }
     out.push(listBox);
+    if (shapeFocus[l.id]) { shapeFocus[l.id] = false; requestAnimationFrame(() => { if (listBox.isConnected) listBox.focus({ preventScroll: true }); }); }
 
-    // ---- Ekle menüsü ve seçili şeklin araçları ----
+    // ---- Ekle menüsü ve seçimin araçları ----
     const addBtn = el('button', { class: 'btn small shape-add', type: 'button', icon: 'plus', text: tr('Şekil Ekle'),
       onclick: (e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -1424,21 +1633,58 @@
         menu.appendChild(el('div', { class: 'sv-mh', text: tr('Temel şekiller') }));
         SHAPE_TYPE_LABELS.forEach(([type, label]) => menu.appendChild(el('button', { type: 'button', onclick: () => { menu.remove(); add([SH.makeShape(type)]); } }, [shapeIcon(type), el('span', { text: tr(label) })])));
         menu.appendChild(el('div', { class: 'sv-mh', text: tr('Hazır tasarımlar') }));
-        SHAPE_DESIGNS.forEach((d) => menu.appendChild(el('button', { type: 'button', icon: d.icon, text: tr(d.label), onclick: () => { menu.remove(); add(d.make(SH)); } })));
+        // Hazır tasarımın parçaları grup olarak gelir: birlikte seçilir, taşınır, hizalanır
+        SHAPE_DESIGNS.forEach((d) => menu.appendChild(el('button', { type: 'button', icon: d.icon, text: tr(d.label), onclick: () => {
+          menu.remove();
+          const made = d.make(SH);
+          if (made.length > 1) { const g = 'grp_' + SH.newId().replace(/^shp_/, ''); made.forEach((m) => { m.group = g; }); }
+          add(made);
+        } })));
         if (window.SVSceneShell && window.SVSceneShell.placeMenu) window.SVSceneShell.placeMenu(menu, r.left, r.bottom + 6);
       } });
-    const tools = el('div', { class: 'shape-tools' }, [addBtn]);
-    if (items.length) {
-      const s0 = items[sel];
-      const ib = (icon, title, fn, off, cls) => el('button', { class: 'btn small icon-only' + (cls ? ' ' + cls : ''), type: 'button', icon, title: tr(title), 'aria-label': tr(title), disabled: off ? true : null, onclick: fn });
-      tools.appendChild(el('span', { class: 'shape-tools-gap' }));
-      tools.appendChild(ib('copy', 'Çoğalt', () => { const c = JSON.parse(JSON.stringify(s0)); c.id = SH.newId(); c.name = ''; const n0 = SH.normalizeShape(s0); c.x = Math.min(1, n0.x + 0.03); c.y = Math.min(1, n0.y + 0.03); items.splice(sel + 1, 0, c); shapeSel[l.id] = sel + 1; commit(); }));
-      tools.appendChild(ib('arrow-up', 'Öne getir', () => { items.splice(sel, 1); items.splice(sel + 1, 0, s0); shapeSel[l.id] = sel + 1; commit(); }, sel >= items.length - 1));
-      tools.appendChild(ib('arrow-down', 'Arkaya gönder', () => { items.splice(sel, 1); items.splice(sel - 1, 0, s0); shapeSel[l.id] = sel - 1; commit(); }, sel <= 0));
-      tools.appendChild(ib('trash', 'Sil', () => { items.splice(sel, 1); shapeSel[l.id] = Math.max(0, sel - 1); commit(); }, false, 'danger'));
-    }
+    const pasteBtn = el('button', { class: 'btn small icon-only', type: 'button', icon: 'paste', title: tr('Yapıştır (Ctrl+V)'), 'aria-label': tr('Yapıştır'), onclick: () => pasteShapes() });
+    const tools = el('div', { class: 'shape-tools' }, [addBtn, el('span', { class: 'shape-tools-gap' }), pasteBtn]);
+    const ib = (icon, title, fn, off, cls) => el('button', { class: 'btn small icon-only' + (cls ? ' ' + cls : ''), type: 'button', icon, title: tr(title), 'aria-label': tr(title), disabled: off ? true : null, onclick: fn });
     out.push(tools);
+    // Seçimin işlemleri: tam genişlikte eşit düğmeler (dar denetçide satır kırılıp tek düğme aşağı düşmesin)
+    if (items.length) {
+      const count = selIdx().length;
+      out.push(el('div', { class: 'shape-actions', role: 'toolbar', 'aria-label': tr('Seçili şekiller') }, [
+        ib('copy', 'Kopyala (Ctrl+C)', () => copySel()),
+        ib('layers', 'Çoğalt (Ctrl+D)', () => duplicateSel()),
+        oneGroup() || (grouped() && count < 2)
+          ? ib('ungroup', 'Grubu çöz (Ctrl+Shift+G)', () => ungroupSel())
+          : ib('group', 'Grupla (Ctrl+G)', () => groupSel(), count < 2),
+        ib('arrow-up', 'Öne getir', () => orderSel(1), !canForward()),
+        ib('arrow-down', 'Arkaya gönder', () => orderSel(-1), !canBack()),
+        ib('trash', count > 1 ? 'Seçilenleri sil' : 'Sil', () => deleteSel(), false, 'danger'),
+      ]));
+    }
     if (!items.length) return out;
+
+    // Hizalama ve dağıtma: tek birim güvenli alana, birden çok birim seçimin kutusuna
+    const nUnits = units().length;
+    out.push(el('div', { class: 'ctrl shape-align-row', 'data-anchor': 'Hizalama' }, [
+      el('div', { class: 'row' }, [el('label', { class: 'lbl', text: tr('Hizalama') }),
+        el('span', { class: 'shape-align-hint', text: nUnits > 1 ? tr('Seçime göre') : tr('Güvenli alana göre') })]),
+      el('div', { class: 'shape-align' }, [
+        ['align-left', 'Sola hizala', () => alignSel('left')],
+        ['align-hcenter', 'Yatayda ortala', () => alignSel('hcenter')],
+        ['align-right', 'Sağa hizala', () => alignSel('right')],
+        ['align-top', 'Üste hizala', () => alignSel('top')],
+        ['align-vcenter', 'Dikeyde ortala', () => alignSel('vcenter')],
+        ['align-bottom', 'Alta hizala', () => alignSel('bottom')],
+        ['dist-h', 'Yatayda eşit dağıt (en az 3)', () => distributeSel('x'), nUnits < 3],
+        ['dist-v', 'Dikeyde eşit dağıt (en az 3)', () => distributeSel('y'), nUnits < 3],
+      ].map(([icon, title, fn, off]) => el('button', { class: 'btn small icon-only', type: 'button', icon, title: tr(title), 'aria-label': tr(title), disabled: off ? true : null, onclick: fn }))),
+    ]));
+    const selCount = selIdx().length;
+    if (selCount > 1) {
+      out.push(el('div', { class: 'studio-note shape-multi-note' }, [
+        el('span', { text: tr('Seçili şekil:') + ' ' }), el('b', { text: String(selCount) }), el('span', { text: '. ' + tr('Ayarlar için listeden tek şekil seçin; araçlar seçimin hepsine uygulanır.') }),
+      ]));
+      return out;
+    }
 
     const s = items[sel];
     const n = SH.normalizeShape(s, sel);
@@ -1452,24 +1698,6 @@
       onchange: (e) => { s.name = String(e.target.value || '').trim().slice(0, 60); commit(); } });
     out.push(P().row(tr('Şekil adı'), nameIn));
     out.push(miniSelect('Tür', SHAPE_TYPE_LABELS, () => n.type, (v) => { s.type = v; if ((v === 'line' || v === 'arrow') && !(n.strokeWidth > 0)) s.strokeWidth = 0.012; }, rerender));
-
-    // Hizalama: güvenli alan (%5) kenarları ve orta
-    const W = 1;
-    const align = (fn) => () => { fn(); P().push(true); rerender(); };
-    const half = () => {
-      const b = SH.bounds(n, 1000, 1000);
-      return [b.w / 2000, b.h / 2000];
-    };
-    const SAFE = 0.05;
-    // Etiket üstte, düğmeler tam genişlikte: dar denetçide altı düğme tek satıra sığsın
-    out.push(el('div', { class: 'ctrl shape-align-row', 'data-anchor': 'Hizalama' }, [el('div', { class: 'row' }, [el('label', { class: 'lbl', text: tr('Hizalama') })]), el('div', { class: 'shape-align' }, [
-      ['align-left', 'Sola hizala', () => { s.x = SAFE + half()[0] * W; }],
-      ['align-hcenter', 'Yatayda ortala', () => { s.x = 0.5; }],
-      ['align-right', 'Sağa hizala', () => { s.x = 1 - SAFE - half()[0]; }],
-      ['align-top', 'Üste hizala', () => { s.y = SAFE + half()[1]; }],
-      ['align-vcenter', 'Dikeyde ortala', () => { s.y = 0.5; }],
-      ['align-bottom', 'Alta hizala', () => { s.y = 1 - SAFE - half()[1]; }],
-    ].map(([icon, title, fn]) => el('button', { class: 'btn small icon-only', type: 'button', icon, title: tr(title), 'aria-label': tr(title), onclick: align(fn) })))]));
 
     if (foldStates['shape-pos-' + l.id] == null) foldStates['shape-pos-' + l.id] = true;
     out.push(foldable('Konum ve Boyut', () => {
@@ -1752,6 +1980,15 @@
           }));
         }
         out.push(miniToggle('Döngüde Oynat', () => m.loop !== false, (v) => { m.loop = v; }));
+        /* Videonun sesi (#1175): varsayılan kapalı. Ses yalnız bu panelden çalar (çıkış
+           pencereleri sessiz) ve ilk çıkış penceresinin videosunu izler; görselleştiriciyi
+           de sürer. Geri oynatırken susar. */
+        out.push(miniToggle('Videonun Sesi', () => m.soundOn === true, (v) => { m.soundOn = v; }, rerender, { def: false }));
+        if (m.soundOn === true) {
+          out.push(miniSlider('Ses Düzeyi', () => (m.soundVolume == null ? 1 : m.soundVolume), (v) => { m.soundVolume = v; },
+            { min: 0, max: 1, step: 0.01, percent: true, def: 1, path: 'media.soundVolume' }));
+          out.push(el('div', { class: 'studio-note dim-hint', text: tr('Ses yalnız bu panelden, seçili çıkış aygıtında çalar; çıkış pencereleri sessiz kalır. Konumu ilk çıkış penceresindeki videoyu izler, yoksa önizlemeyi. Görselleştirici bu sese de tepki verir.') }));
+        }
         /* VİDEO TAŞIMA (#905): hız, bölge, vuruşa kilitli döngü ve konum. Ayarlar katmanda
            kalıcı; konum kaydırıcısı anlık (çıkışlara ve önizlemeye gidiyor, kaydedilmiyor). */
         const sec = (v) => (Math.round(v * 10) / 10).toFixed(1) + ' ' + tr('sn');

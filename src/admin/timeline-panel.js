@@ -540,6 +540,16 @@
           label: tt('Klip Opaklığı') + ': ' + name + ' — ' + tname + ' · ' + fmtTime(c.start) + '–' + fmtTime(c.start + c.dur),
           group: tt('Zaman Çizelgesi'), sub: tname, clipId: c.id, color: TE().clipColor(c, trk), keys: name + ' ' + tname + ' ' + (c.ref || ''), min: 0, max: 1,
         });
+        // Video klibinin dönüşüm anahtar kareleri (#1174)
+        if (c.type === 'video') {
+          for (const [k, lab, mn, mx] of [['x', 'Klip Konum X', -1, 1], ['y', 'Klip Konum Y', -1, 1], ['scale', 'Klip Ölçeği', 0.1, 4], ['rotate', 'Klip Dönüşü', -180, 180]]) {
+            out.push({
+              path: 'tl.clip.' + c.id + '.' + k,
+              label: tt(lab) + ': ' + name + ' — ' + tname + ' · ' + fmtTime(c.start) + '–' + fmtTime(c.start + c.dur),
+              group: tt('Zaman Çizelgesi'), sub: tname, clipId: c.id, color: TE().clipColor(c, trk), keys: name + ' ' + tname + ' ' + (c.ref || ''), min: mn, max: mx,
+            });
+          }
+        }
       }
     });
     // Aynı yol bir kez (yinelenen kimlik ya da iki kaynaktan gelen hedef)
@@ -1086,6 +1096,60 @@
   }
   function clipLabel(c) { return c.name || clipContentLabel(c); }
 
+  /* FİLM ŞERİDİ (#1174): video klibinin gövdesinde kaynaktan eşit aralıklı kareler.
+     Ana süreç ffmpeg ile üretir (src/main/video-strip.js); burada resimler bir kez
+     yüklenir, hazır olunca yeniden çizilir. Karenin kaynağı klibin kırpma başı, hızı,
+     döngüsü, geri oynatması ve donuk karesiyle hesaplanır (bileşimdeki kuralın aynısı). */
+  const strips = new Map(); // src → 'loading' | 'none' | { dur, frames: [{ t, img }] }
+  function stripOf(src) {
+    const s = strips.get(src);
+    if (s) return typeof s === 'object' ? s : null;
+    if (!window.api || !window.api.timelineVideoStrip) { strips.set(src, 'none'); return null; }
+    strips.set(src, 'loading');
+    window.api.timelineVideoStrip(src).then((r) => {
+      if (!r || !Array.isArray(r.frames) || !r.frames.length) { strips.set(src, 'none'); return; }
+      const out = { dur: r.dur, frames: r.frames.map((f) => { const img = new Image(); img.src = f.url; return { t: f.t, img }; }) };
+      let left = out.frames.length;
+      const done = () => { if (--left === 0) { strips.set(src, out); draw(); } };
+      for (const f of out.frames) { if (f.img.complete) done(); else { f.img.onload = done; f.img.onerror = done; } }
+    }).catch(() => strips.set(src, 'none'));
+    return null;
+  }
+  function stripSourceTime(c, local, dur) {
+    const a = Math.max(0, Math.min(dur, c.inPoint || 0));
+    let b = c.outPoint > 0 ? Math.min(dur, c.outPoint) : dur;
+    if (b - a < 0.05) b = dur;
+    const span = b - a;
+    if (c.freeze === true) return c.reverse === true ? b : a;
+    const s = Math.max(0, local) * (c.speed > 0 ? c.speed : 1);
+    if (c.reverse === true) return c.loop === false ? Math.max(a, b - s) : a + Math.max(0, span - (s % span));
+    return c.loop === false ? Math.min(b, a + s) : a + (s % span);
+  }
+  function drawStrip(c, x, top, cw, hh) {
+    const st = c.type === 'video' && c.ref ? stripOf(c.ref) : null;
+    if (!st || !st.frames.length) return;
+    const first = st.frames[0].img;
+    const ar = first.naturalWidth > 0 && first.naturalHeight > 0 ? first.naturalWidth / first.naturalHeight : 16 / 9;
+    const fh = hh;
+    const fw = Math.max(16, fh * ar);
+    const z = view().zoom;
+    const from = Math.max(x, 0);
+    const to = Math.min(x + cw, canvas.clientWidth || x + cw);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, top, cw, hh, 7);
+    ctx.clip();
+    ctx.globalAlpha = 0.55;
+    for (let px = x + Math.floor((from - x) / fw) * fw; px < to; px += fw) {
+      const local = (px - x + fw / 2) / z;
+      const t = stripSourceTime(c, local, st.dur);
+      let best = st.frames[0];
+      for (const f of st.frames) if (Math.abs(f.t - t) < Math.abs(best.t - t)) best = f;
+      if (best.img.complete && best.img.naturalWidth > 0) ctx.drawImage(best.img, px, top, fw, fh);
+    }
+    ctx.restore();
+  }
+
   function drawClipTrack(trk, y, w, fg, live) {
     for (const c of trk.clips) {
       const x = xOf(c.start);
@@ -1111,6 +1175,8 @@
       ctx.fillStyle = tint('--on-media-rgb', 0.18);
       ctx.fillRect(x, top, cw, 1);
       ctx.restore();
+      // Video klibinde film şeridi (#1174)
+      if (c.type === 'video' && cw > 30) drawStrip(c, x, top, cw, hh);
       /* Geçiş (fade) rampası ve tutamacı (#636 TL-2): klibin sol üstünden
          sürüklenerek ayarlanıyor. Rampanın solu kararık: geçiş o sürede
          tamamlanıyor. */
@@ -1189,7 +1255,17 @@
         ctx.font = '550 12px ' + UI_FONT;
         ctx.textBaseline = 'middle';
         const tall = hh >= 40 && cw > 80;
-        ctx.fillText(clipLabel(c), x + 8, tall ? top + 14 : top + hh / 2 + 0.5);
+        const ly = tall ? top + 14 : top + hh / 2 + 0.5;
+        // Film şeridinin üstünde etiket okunsun: arkasına koyu, yarı saydam zemin (#1174)
+        if (c.type === 'video' && c.ref && stripOf(c.ref)) {
+          const lw = Math.min(cw - 10, ctx.measureText(clipLabel(c)).width + 10);
+          ctx.fillStyle = tint('--shadow-rgb', 0.62);
+          ctx.beginPath();
+          ctx.roundRect(x + 3, ly - 9, lw, 18, 5);
+          ctx.fill();
+          ctx.fillStyle = onClip;
+        }
+        ctx.fillText(clipLabel(c), x + 8, ly);
         if (tall) {
           ctx.font = '500 11px ' + UI_FONT;
           ctx.fillStyle = tint('--on-media-rgb', 0.7);
@@ -1578,6 +1654,8 @@
       add('Yapıştır', 'Ctrl+V', () => pasteAtPlayhead(), lk);
       add('Çoğalt', 'Ctrl+D', () => duplicateSelection(), lk);
       add('Kafada böl', 'S', () => splitAtPlayhead(), lk);
+      if (c.type === 'video') add('Sonraki parçayla birleştir', '', () => { if (joinSelection()) refreshAll(); }, lk || !nextJoinable(trk, c));
+      add('Sil ve boşluğu kapat', 'Shift+Del', () => { if (rippleDeleteSelection()) refreshAll(); }, lk);
       sep();
       if (visualClip(c)) {
         add(['Geçiş türü: ', c.transType ? transLabel(c) : 'sahne varsayılanı', ' …'], '', () => {
@@ -1709,6 +1787,40 @@
   function selMarker() {
     if (!selection || selection.kind !== 'marker') return null;
     return ensureTransport().tl.markers.find((m) => m.id === selection.markerId) || null;
+  }
+
+  // Seçili video klibinin hemen ardındaki birleştirilebilir parça (#1174)
+  function nextJoinable(trk, c) {
+    if (!trk || !c) return null;
+    return trk.clips.find((x) => x !== c && TE().canJoinVideo(c, x)) || null;
+  }
+  function joinSelection() {
+    const trk = selTrack();
+    const c = selClip();
+    if (!trk || !c || trk.locked) return false;
+    const n = nextJoinable(trk, c);
+    if (!n || !TE().joinVideo(c, n)) return false;
+    trk.clips.splice(trk.clips.indexOf(n), 1);
+    multi = [];
+    commit();
+    applyClipsAt(ensureTransport().time);
+    return true;
+  }
+  /* Sil ve boşluğu kapat (#1174, Shift+Del): seçili klipler silinir, aynı parçada
+     arkadakiler sola kayar. Kilitli parça yerinde kalır. Tek geri al adımı. */
+  function rippleDeleteSelection() {
+    const picked = pickedClips().filter((p) => !p.trk.locked);
+    if (!picked.length) return false;
+    const byTrack = new Map();
+    for (const p of picked) { if (!byTrack.has(p.trk)) byTrack.set(p.trk, []); byTrack.get(p.trk).push(p.clip.id); }
+    let n = 0;
+    for (const [trk, ids] of byTrack) n += TE().rippleDelete(trk, ids);
+    if (!n) return false;
+    multi = [];
+    selection = null;
+    commit();
+    applyClipsAt(ensureTransport().time);
+    return true;
   }
 
   function deleteSelection() {
@@ -2603,7 +2715,7 @@
     ['← →', 'Seçili klibi ya da kafayı bir ızgara adımı kaydır (Shift: bir ölçü, Alt: bir kare)'],
     ['↑ ↓', 'Seçili klibi üst / alt klip parçasına taşı'],
     ['Del / Backspace', 'Seçili klibi, anahtarı ya da işareti sil'],
-    ['Shift+Del', 'Seçili ses klibini sil ve arkadaki boşluğu kapat'],
+    ['Shift+Del', 'Seçili klibi sil ve arkadaki boşluğu kapat'],
     ['Ctrl+X / C / V', 'Kes / kopyala / kafaya yapıştır'],
     ['Ctrl+D', 'Çoğalt'],
     ['S / Ctrl+K', 'Oynatma kafasında böl'],
@@ -2691,6 +2803,7 @@
     else if (mod && low === 'x') { if (cutSelection()) refreshAll(); }
     else if (mod && low === 'v') { if (pasteAtPlayhead()) refreshAll(); }
     else if ((!mod && low === 's') || (mod && low === 'k')) { if (splitAtPlayhead()) refreshAll(); }
+    else if ((k === 'Delete' || k === 'Backspace') && e.shiftKey && selection && selection.kind === 'clip') { if (rippleDeleteSelection()) refreshAll(); }
     else if (k === 'Delete' || k === 'Backspace') { if (deleteSelection()) refreshAll(); }
     else if ((k === 'ArrowLeft' || k === 'ArrowRight') && e.altKey && !e.shiftKey && !mod && (!selection || selection.kind === 'marker')) jumpMarker(k === 'ArrowLeft' ? -1 : 1);
     // İşaret seçiliyken Tab / Shift+Tab sıradaki işarete geçer
@@ -3959,6 +4072,74 @@
         grid.appendChild(p.row('Kırpma Başı (sn)', numInput(c.inPoint, 0, 1e6, 0.01, (v) => { c.inPoint = v; commit(); })));
         grid.appendChild(p.row('Hız', numInput(c.speed, 0.05, 20, 0.01, (v) => { c.speed = v; commit(); })));
       }
+      /* MİNİ VİDEO DÜZENLEYİCİ (#1174): görüntü ayarları. Klip bileşimde medya katmanına
+         çevrilir (timeline-compose.js videoLayer): önizleme, çıkış ve dışa aktarma aynı. */
+      if (c.type === 'video') {
+        const reapplyV = () => { commit(); applyClipsAt(ensureTransport().time); draw(); };
+        const tr0 = Object.assign({ x: 0, y: 0, scale: 1, rotate: 0, flipX: false, flipY: false }, c.transform || {});
+        const setTr = (k, v) => { c.transform = Object.assign({}, tr0, c.transform || {}, { [k]: v }); reapplyV(); };
+        const cr0 = Object.assign({ l: 0, t: 0, r: 0, b: 0 }, c.crop || {});
+        const setCr = (k, v) => { c.crop = Object.assign({}, cr0, c.crop || {}, { [k]: v }); reapplyV(); };
+        const chk = (label, on, fn) => {
+          const b = el('input', { type: 'checkbox', 'aria-label': tt(label) });
+          b.checked = !!on;
+          b.addEventListener('change', () => { fn(b.checked); reapplyV(); refreshInspector(); });
+          return p.row(label, b);
+        };
+        grid.appendChild(el('div', { class: 'tl-insp-sub', text: tt('Görüntü') }));
+        grid.appendChild(p.row('Sığdırma', select([['cover', tt('Doldur (kırp)')], ['contain', tt('Sığdır (kenar boşluğu)')], ['stretch', tt('Esnet')]], c.fit || 'cover', (v) => { c.fit = v; reapplyV(); })));
+        grid.appendChild(p.row('Konum X', numInput(tr0.x, -2, 2, 0.01, (v) => setTr('x', v))));
+        grid.appendChild(p.row('Konum Y', numInput(tr0.y, -2, 2, 0.01, (v) => setTr('y', v))));
+        grid.appendChild(p.row('Ölçek', numInput(tr0.scale, 0.05, 8, 0.01, (v) => setTr('scale', v))));
+        grid.appendChild(p.row('Dönüş (°)', numInput(tr0.rotate, -3600, 3600, 1, (v) => setTr('rotate', v))));
+        grid.appendChild(chk('Yatay Çevir', tr0.flipX, (v) => setTr('flipX', v)));
+        grid.appendChild(chk('Dikey Çevir', tr0.flipY, (v) => setTr('flipY', v)));
+        grid.appendChild(p.row('Kırp: Sol', numInput(cr0.l, 0, 0.95, 0.01, (v) => setCr('l', v))));
+        grid.appendChild(p.row('Kırp: Sağ', numInput(cr0.r, 0, 0.95, 0.01, (v) => setCr('r', v))));
+        grid.appendChild(p.row('Kırp: Üst', numInput(cr0.t, 0, 0.95, 0.01, (v) => setCr('t', v))));
+        grid.appendChild(p.row('Kırp: Alt', numInput(cr0.b, 0, 0.95, 0.01, (v) => setCr('b', v))));
+        grid.appendChild(p.row('Kırpma Sonu (sn, 0 = dosya sonu)', numInput(c.outPoint || 0, 0, 1e6, 0.01, (v) => { c.outPoint = v > 0 ? v : null; reapplyV(); })));
+        grid.appendChild(chk('Döngü', c.loop !== false, (v) => { c.loop = v; }));
+        grid.appendChild(chk('Geri Oynat', c.reverse === true, (v) => { c.reverse = v || undefined; }));
+        grid.appendChild(chk('Donuk Kare', c.freeze === true, (v) => { c.freeze = v || undefined; }));
+        grid.appendChild(el('div', { class: 'ctrl settings-io-note', text: tt('Konum, ölçek ve dönüş bir otomasyon parçasıyla anahtar karelenebilir (hedef: bu klibin Konum X/Y, Ölçek, Dönüş). Geri oynatma kare kare sarar; uzun ve seyrek anahtar kareli videolarda ileri oynatmadan daha az akıcıdır.') }));
+        const hasReset = c.transform || c.crop || c.fit || c.reverse || c.freeze || c.loop === false;
+        if (hasReset) grid.appendChild(p.row('', act(['reset', 'Görüntüyü Sıfırla'], 'Dönüşüm, kırpma, sığdırma, döngü ve oynatma ayarlarını varsayılana al', () => {
+          c.transform = undefined; c.crop = undefined; c.fit = undefined; c.reverse = undefined; c.freeze = undefined; c.loop = true; reapplyV(); refreshInspector();
+        })));
+      }
+      /* Video klibinin sesi (#1175): varsayılan kapalı. Açıkken çizelge ses karışımına
+         girer: yalnız bu panelden çalar (çıkış pencereleri sessiz), dışa aktarmaya girer,
+         görselleştiriciyi sürer ve kısma anahtarı olabilir. Hız sese de uygulanır. */
+      if (c.type === 'video') {
+        const au = c.audio || {};
+        const setAu = (k, v, redraw) => {
+          c.audio = Object.assign({ on: false, gain: 0, fadeIn: 0, fadeOut: 0 }, c.audio || {}, { [k]: v });
+          commit();
+          if (redraw) refreshInspector();
+        };
+        const on = el('input', { type: 'checkbox', 'aria-label': tt('Klip Sesi') });
+        on.checked = au.on === true;
+        on.addEventListener('change', () => setAu('on', on.checked, true));
+        grid.appendChild(el('div', { class: 'tl-insp-sub', text: tt('Ses') }));
+        grid.appendChild(p.row('Klip Sesi', on));
+        if (au.on === true) {
+          grid.appendChild(p.row('Ses Kazancı (dB)', numInput(au.gain || 0, -60, 12, 0.5, (v) => setAu('gain', v))));
+          grid.appendChild(p.row('Ses Girişi (sn)', numInput(au.fadeIn || 0, 0, 1e4, 0.05, (v) => setAu('fadeIn', v))));
+          grid.appendChild(p.row('Ses Çıkışı (sn)', numInput(au.fadeOut || 0, 0, 1e4, 0.05, (v) => setAu('fadeOut', v))));
+          const note = el('div', { class: 'ctrl settings-io-note', text: tt('Ses yalnız bu panelden çalar; çıkış pencereleri sessiz kalır. Dışa aktarmaya ve görselleştiriciye girer.') });
+          box.appendChild(note);
+          if (Math.abs((c.speed || 1) - 1) > 1e-3) box.appendChild(el('div', { class: 'ctrl settings-io-note', text: tt('Ses klibin hızında, perde korunarak çalar.') }));
+          if (c.ref && window.api && window.api.timelineAudioHasAudio) {
+            window.api.timelineAudioHasAudio(c.ref).then((has) => {
+              if (has === false && note.isConnected) {
+                note.classList.add('warn');
+                note.textContent = tt('Bu videoda ses akışı yok; klip sessiz kalır.');
+              }
+            }).catch(() => {});
+          }
+        }
+      }
       const col = el('input', { class: 'tl-swatch big', type: 'color', value: TE().clipColor(c, trk) });
       col.addEventListener('change', () => { c.color = col.value; commit(); draw(); });
       const colReset = act(['reset'], 'Rengi parçadan / türden al', () => { c.color = ''; commit(); refreshInspector(); draw(); });
@@ -3976,6 +4157,7 @@
       box.appendChild(el('div', { class: 'tl-actions' }, [
         act(['scissors', 'Böl'], 'Oynatma kafasında böl (S)', () => { if (!splitAtPlayhead()) p.toast('Oynatma kafası bu klibin içinde değil.', 'warn'); else refreshAll(); }),
         act(['copy', 'Çoğalt'], 'Hemen ardına bir kopya (Ctrl+D)', () => { if (duplicateSelection()) refreshAll(); }),
+        c.type === 'video' ? act(['redirect', 'Birleştir'], 'Aynı videonun hemen ardındaki parçasını bu klibe kat (bölmenin tersi)', () => { if (joinSelection()) refreshAll(); else p.toast(tt('Birleştirilecek bitişik parça yok (aynı video, aynı hız, kesintisiz).'), 'warn'); }) : null,
         act(['copy', 'Kopyala'], 'Panoya (Ctrl+C); Ctrl+V kafaya yapıştırır', () => { copySelection(); p.toast('Klip kopyalandı. Ctrl+V oynatma kafasına yapıştırır.', 'ok'); }),
         act(['trash', 'Sil'], 'Sil (Del)', () => { if (deleteSelection()) refreshAll(); }, 'danger'),
       ]));

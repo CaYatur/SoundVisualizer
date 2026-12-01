@@ -107,7 +107,10 @@ test('lider geçişin başladığı anı yalnız o seçimin geçişi için duyur
 test('paket: eksik preset/logo kütüphaneye yazılmıyor, katmanda kalıyor', () => {
   const load = MAIN.slice(MAIN.indexOf('function loadPackageOverlay() {'), MAIN.indexOf('function installPackage() {'));
   assert.doesNotMatch(load, /presetsStore\.save|logoLibrary\.importBytes|broadcastPresetDelta/);
-  assert.match(load, /red\.overlay = \{ presets, logos \};/);
+  assert.match(load, /red\.overlay = \{ presets, logos, fonts \};/);
+  // Yazı tipi (#1176) de kitaplığa yazılmaz, katmanda kalır
+  assert.doesNotMatch(load, /fontLibrary\.importBytes/);
+  assert.match(load, /fonts\.set\(String\(it\.id\), \{ file, name: it\.name \|\| it\.id \}\);/);
   assert.match(load, /logos\.set\(String\(it\.id\), \{ file, name: it\.name \|\| it\.id \}\);/);
   // Katman yalnız yedek birincilin kopyasını çizerken açık
   assert.match(MAIN, /function overlayOn\(\) \{\n  return red\.role === 'backup' && red\.isolated && red\.source === 'primary';\n\}/);

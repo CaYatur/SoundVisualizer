@@ -46,6 +46,11 @@
       in: Math.max(0, num(s.in, 0)),
       dur,
       srcDur: num(s.srcDur, 0) > 0 ? num(s.srcDur, 0) : 0,
+      /* Kaynağın çalma hızı (#1175: video klibin hızı sese de uygulanır). Çizelgede
+         `dur` saniye sürer, kaynaktan `dur * rate` saniye tüketir. Ses dosyası klibinde 1. */
+      rate: clamp(num(s.rate, 1), 0.05, 20),
+      // Sanal video sesi parçasında görsel klibin kimliği (seçim ve denetçi için)
+      ref: typeof s.ref === 'string' ? s.ref.slice(0, 80) : '',
       gain: clamp(num(s.gain, 0), MIN_DB, MAX_DB),
       fadeIn,
       fadeOut: clamp(num(s.fadeOut, 0), 0, dur - fadeIn),
@@ -231,7 +236,7 @@
       const i1 = Math.min(n, Math.ceil((c.start + c.dur) * rate));
       for (let i = i0; i < i1; i++) {
         const local = i / rate - c.start;
-        const j = Math.floor((c.in + local) * pk.rate);
+        const j = Math.floor((c.in + local * c.rate) * pk.rate);
         const v = j >= 0 && j < pk.data.length ? pk.data[j] * clipGainAt(c, local, xf) : 0;
         if (v > env[i]) env[i] = v;
       }
@@ -306,8 +311,9 @@
         sources.push({
           trackId: t.id, clipId: c.id, src: c.src,
           at: Math.round((s0 - from) * 1e6) / 1e6,
-          offset: Math.round((c.in + (s0 - c.start)) * 1e6) / 1e6,
+          offset: Math.round((c.in + (s0 - c.start) * c.rate) * 1e6) / 1e6,
           dur: Math.round((s1 - s0) * 1e6) / 1e6,
+          rate: c.rate,
           pan: t.pan,
           points,
         });
@@ -339,6 +345,62 @@
 
   /* ffmpeg karışımı: her kaynak bir giriş; atrim + volume ifadesi + denge + gecikme,
      sonra amix (normalize=0: kazançlar olduğu gibi toplanır). */
+  /* atempo tek basamakta 0,5..2 kabul eder (eski ffmpeg); dışındaki hız çarpanlara bölünür.
+     Perde korunur (panel de preservesPitch ile çalar). */
+  function atempoChain(rate) {
+    let r = num(rate, 1);
+    if (!(r > 0) || Math.abs(r - 1) < 1e-6) return '';
+    const parts = [];
+    while (r > 2) { parts.push(2); r /= 2; }
+    while (r < 0.5) { parts.push(0.5); r /= 0.5; }
+    parts.push(r);
+    return parts.map((f) => ',atempo=' + (Math.round(f * 1e6) / 1e6)).join('');
+  }
+
+  /* VİDEO KLİP SESİ (#1175). Görsel parçalardaki video kliplerinden sesi açık olanlar
+     tek bir sanal ses parçası olur (VIDEO_TRACK); karışım, çalma, dışa aktarma, kısma
+     ve çözümleme ses şeritleriyle AYNI yoldan geçer. Kayıtta ayrı parça yok: alan
+     klibin kendisinde (`clip.audio`), eski sürüm tanımaz ve video sessiz kalır.
+     Susturulan görsel parçanın klipleri sessizdir. */
+  const VIDEO_TRACK = '__video';
+  function videoAudioTrack(timeline) {
+    const tl = timeline && typeof timeline === 'object' ? timeline : {};
+    const clips = [];
+    for (const t of Array.isArray(tl.tracks) ? tl.tracks : []) {
+      if (!t || t.kind === 'automation' || t.muted) continue;
+      for (const c of Array.isArray(t.clips) ? t.clips : []) {
+        if (!c || c.type !== 'video' || !c.ref || !c.audio || c.audio.on !== true) continue;
+        const dur = Math.max(0.01, num(c.dur, 0));
+        clips.push({
+          id: 'v_' + String(c.id || ''),
+          ref: String(c.id || ''),
+          src: c.ref,
+          name: typeof c.name === 'string' ? c.name : '',
+          start: Math.max(0, num(c.start, 0)),
+          in: Math.max(0, num(c.inPoint, 0)),
+          dur,
+          rate: num(c.speed, 1) > 0 ? num(c.speed, 1) : 1,
+          gain: num(c.audio.gain, 0),
+          fadeIn: num(c.audio.fadeIn, 0),
+          fadeOut: num(c.audio.fadeOut, 0),
+          curve: 'equal',
+          mute: c.audio.mute === true,
+        });
+      }
+    }
+    if (!clips.length) return null;
+    const vd = tl.videoAudio && typeof tl.videoAudio === 'object' ? tl.videoAudio : {};
+    return makeTrack({ id: VIDEO_TRACK, name: 'Video sesi', clips, gain: num(vd.gain, 0), duck: vd.duck || null });
+  }
+  /* Karışıma giren bütün parçalar: ses şeritleri + video klip sesi. */
+  function allTracks(timeline) {
+    const tl = timeline && typeof timeline === 'object' ? timeline : {};
+    const list = normalize(tl.audioTracks);
+    const v = videoAudioTrack(tl);
+    if (v) list.push(v);
+    return list;
+  }
+
   function ffmpegFilter(desc, inputIndexOf) {
     const parts = [];
     const labels = [];
@@ -347,8 +409,9 @@
       const expr = volumeExpr(s.points);
       const [l, r] = panGains(s.pan);
       const delay = Math.max(0, Math.round(s.at * 1000));
-      parts.push('[' + idx + ':a]atrim=start=' + s.offset.toFixed(6) + ':duration=' + s.dur.toFixed(6) +
-        ',asetpts=PTS-STARTPTS,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo' +
+      const rate = s.rate > 0 ? s.rate : 1;
+      parts.push('[' + idx + ':a]atrim=start=' + s.offset.toFixed(6) + ':duration=' + (s.dur * rate).toFixed(6) +
+        ',asetpts=PTS-STARTPTS' + atempoChain(rate) + ',aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo' +
         // Küçük kareler: kazanç kare başına hesaplanır, 64 örnek (~1,3 ms) gecikmeyi önler
         ',asetnsamples=n=64:p=0' +
         ",volume='" + expr + "':eval=frame" +
@@ -544,6 +607,31 @@
     return { rate: r, gains: duckCurve(env, r, t.duck), ready };
   }
 
+  /* FADER KAYDI (#1173): çalarken kaydırılan şerit kaydırıcısının örnekleri
+     ({ t, db }, zamana göre) ses otomasyonuna yazılır. Kayıt aralığındaki
+     [t0, t1] eski noktalar silinir, örnekler `tol` dB içinde inceltilir; eski
+     otomasyon varsa aralığın iki ucuna eski değer konur (kayıttan önce ve sonra
+     eğri olduğu gibi kalır). Dönen yeni nokta listesi, zamana göre sıralı. */
+  function mergeRecorded(original, samples, t0, t1, tol) {
+    const orig = (Array.isArray(original) ? original : []).filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.db));
+    const rec = (Array.isArray(samples) ? samples : []).filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.db))
+      .map((p) => ({ t: Math.max(0, p.t), db: Math.max(MIN_DB, Math.min(MAX_DB, p.db)) }))
+      .sort((a, b) => a.t - b.t);
+    if (!rec.length) return orig.slice();
+    const a = Math.min(t0, rec[0].t);
+    const b = Math.max(t1, rec[rec.length - 1].t);
+    const EPS = 0.001;
+    const out = orig.filter((p) => p.t < a - EPS || p.t > b + EPS);
+    if (orig.length) {
+      const r1 = (v) => Math.round(v * 10) / 10;
+      if (a - EPS > 0) out.push({ t: Math.round((a - EPS) * 1e4) / 1e4, db: r1(automationDbAt(orig, a)) });
+      out.push({ t: Math.round((b + EPS) * 1e4) / 1e4, db: r1(automationDbAt(orig, b)) });
+    }
+    for (const p of simplifyPoints(rec, tol == null ? 0.25 : tol)) out.push({ t: Math.round(p.t * 1e4) / 1e4, db: Math.round(p.db * 10) / 10 });
+    out.sort((x, y) => x.t - y.t);
+    return out;
+  }
+
   /* Ramer-Douglas-Peucker: dB eğrisini `tol` dB içinde kalan en az noktaya indirir. */
   function simplifyPoints(points, tol) {
     const p = points || [];
@@ -681,8 +769,8 @@
   const api = {
     MIN_DB, MAX_DB, CURVES, EXTS, FADE_STEPS,
     dbToGain, makeClip, makeTrack, makeDuck, normalize, audibleTracks, hasAudio,
-    shape, clipGainAt, overlapFades, fadeCurve, automationDbAt, duckCurve, duckGainCurve, bakeDuck, simplifyPoints, gainToDb, trackEnvelope, mixDescription, gainAtPoints,
-    panGains, ffmpegFilter, volumeExpr, splitClip,
+    shape, clipGainAt, overlapFades, fadeCurve, automationDbAt, duckCurve, duckGainCurve, bakeDuck, simplifyPoints, mergeRecorded, gainToDb, trackEnvelope, mixDescription, gainAtPoints,
+    panGains, ffmpegFilter, volumeExpr, splitClip, atempoChain, VIDEO_TRACK, videoAudioTrack, allTracks,
     removeClips, nudgeClips, copyClips, pasteClips, duplicateClips, splitClips, allClipIds, moveClipsLane, canJoin, joinClips, trimStart, trimEnd,
     audioLength, isAudioFile, newId, clipAt, nowPlayingAt,
     AUDIO_FROM, exportAudioSource, exportAudioSummary,

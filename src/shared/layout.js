@@ -252,7 +252,99 @@
         return { x: num(s.x, 0.5) - z / 2, y: num(s.y, 0.5) - z / 2, w: z, h: z };
       },
     },
+    /* Şekil katmanı (#1177): katmanın bütün şekilleri birlikte. Alanlar sanal:
+       Yatay/Dikey şekillerin birleşik kutusunun merkezi (yazmak hepsini aynı
+       miktar kaydırır), boyutlandırma her şekli kutunun sol üst köşesine göre
+       ölçekler. Tek tek şekil denetçide düzenlenir. */
+    shape: {
+      section: 'shape',
+      custom: true,
+      fields: [
+        { key: 'x', label: 'Yatay', min: -1, max: 2, step: 0.005, def: 0.5 },
+        { key: 'y', label: 'Dikey', min: -1, max: 2, step: 0.005, def: 0.5 },
+      ],
+      get(s, key) {
+        const b = shapeBox(s);
+        if (!b) return 0.5;
+        return round(key === 'x' ? b.x + b.w / 2 : b.y + b.h / 2);
+      },
+      set(s, key, v) {
+        const d = v - this.get(s, key);
+        if (key === 'x') shiftShapes(s, d, 0); else shiftShapes(s, 0, d);
+      },
+      move(s, dx, dy) { shiftShapes(s, dx, dy); },
+      resize: 'scale',
+      resizeItems(s, startBox, startVals, k) { return scaleShapes(s, startBox, startVals, k); },
+      fallbackBox(s, aspect) { return shapeBox(s, aspect) || { x: 0.4, y: 0.4, w: 0.2, h: 0.2 }; },
+    },
   };
+
+  /* ŞEKİL YARDIMCILARI (#1177). Konum (x, y) karenin genişliğine / yüksekliğine,
+     boyut (w, h, kenar, gölge) kısa kenara oranlı (shared/shapes.js). Kutu
+     varsayılan 16:9 karede hesaplanır; düzen editörü gerçek kutuyu çiziciden alır. */
+  const DEF_ASPECT = 16 / 9;
+  function shapesMod() {
+    if (typeof window !== 'undefined' && window.SVShapes) return window.SVShapes;
+    try { return typeof require === 'function' ? require('./shapes') : null; } catch (e) { return null; }
+  }
+  function shapeItems(s) { return s && Array.isArray(s.items) ? s.items : []; }
+  function shapeBox(s, aspect) {
+    const SH = shapesMod();
+    const list = shapeItems(s);
+    if (!SH || !list.length) return null;
+    const a = aspect > 0 ? aspect : DEF_ASPECT;
+    const W = 1000 * a;
+    const H = 1000;
+    const u = SH.unionBounds(list.map((it, i) => SH.bounds(SH.normalizeShape(it, i), W, H)));
+    return u ? { x: u.x / W, y: u.y / H, w: u.w / W, h: u.h / H } : null;
+  }
+  function shiftShapes(s, dx, dy) {
+    for (const it of shapeItems(s)) {
+      if (!it || typeof it !== 'object') continue;
+      if (dx) it.x = round(clamp(num(it.x, 0.5) + dx, -1, 2));
+      if (dy) it.y = round(clamp(num(it.y, 0.5) + dy, -1, 2));
+    }
+  }
+  /* Boyutlandırma her karede BAŞLANGIÇ hâlinden uygulanır: ilk çağrıda şekillerin
+     konum ve ölçüleri `startVals` nesnesine bağlı olarak saklanır (aynı sürükleme
+     aynı nesneyi verir), sonra her çağrıda k ile yeniden hesaplanır. */
+  const SCALE_KEYS = ['w', 'h', 'strokeWidth', 'shadowBlur', 'shadowX', 'shadowY'];
+  const scaleStarts = new WeakMap();
+  function scaleShapes(s, startBox, startVals, k) {
+    const list = shapeItems(s);
+    const SH = shapesMod();
+    if (!list.length || !SH || !startBox) return 1;
+    const key = startVals && typeof startVals === 'object' ? startVals : {};
+    let snap = scaleStarts.get(key);
+    if (!snap || snap.length !== list.length) {
+      snap = list.map((it, i) => {
+        const n = SH.normalizeShape(it, i);
+        const o = { x: n.x, y: n.y };
+        SCALE_KEYS.forEach((f) => { o[f] = n[f]; });
+        return o;
+      });
+      scaleStarts.set(key, snap);
+    }
+    // En büyük şekil 4 kısa kenarı, en küçüğü görünür kalsın
+    let maxW = 0;
+    snap.forEach((o) => { maxW = Math.max(maxW, o.w, o.h); });
+    const kk = clamp(k, 0.02, maxW > 0 ? 4 / maxW : 50);
+    const ax = startBox.x;
+    const ay = startBox.y;
+    list.forEach((it, i) => {
+      const o = snap[i];
+      if (!it || !o) return;
+      it.x = round(clamp(ax + (o.x - ax) * kk, -1, 2));
+      it.y = round(clamp(ay + (o.y - ay) * kk, -1, 2));
+      it.w = round(clamp(o.w * kk, 0, 4));
+      if (o.h > 0) it.h = round(clamp(o.h * kk, 0, 4));
+      if (o.strokeWidth > 0) it.strokeWidth = Math.round(clamp(o.strokeWidth * kk, 0, 0.2) * 1e5) / 1e5;
+      if (o.shadowBlur > 0) it.shadowBlur = Math.round(clamp(o.shadowBlur * kk, 0, 0.2) * 1e5) / 1e5;
+      if (o.shadowX) it.shadowX = Math.round(clamp(o.shadowX * kk, -0.2, 0.2) * 1e5) / 1e5;
+      if (o.shadowY) it.shadowY = Math.round(clamp(o.shadowY * kk, -0.2, 0.2) * 1e5) / 1e5;
+    });
+    return kk;
+  }
 
   function round(v) { return Math.round(v * 10000) / 10000; }
 
@@ -278,6 +370,7 @@
     if (layer.kind === 'logo') return 'logo';
     if (layer.kind === 'visualizer' && layer.type === 'bars') return 'bars';
     if (layer.kind === 'visualizer' && layer.type === 'text') return 'text';
+    if (layer.kind === 'visualizer' && layer.type === 'shape') return 'shape';
     if (layer.kind === 'input') return 'input';
     if (layer.kind === 'web') return 'web';
     return null;
@@ -307,6 +400,12 @@
   function moveBy(layer, cfg, dx, dy) {
     const kind = kindOf2(layer);
     if (!kind) return null;
+    // Sanal alanlı türler (şekil) kendi bölümlerini doğrudan değiştirir
+    if (KINDS[kind].custom) {
+      const sec = sectionOf(layer, cfg, true);
+      KINDS[kind].move(sec, dx, dy);
+      return sec;
+    }
     // Katman ayarı genel ayarın üstüne biniyor: okunan değer birleşik hâl
     const merged = sectionOf(layer, cfg, false);
     const target = sectionOf(layer, cfg, true);
@@ -322,6 +421,7 @@
     const f = kind && KINDS[kind].fields.find((x) => x.key === key);
     if (!f) return null;
     const sec = sectionOf(layer, cfg, false);
+    if (KINDS[kind].custom) return KINDS[kind].get(sec, key);
     return num(sec[key], defaultOf(kind, f, sec));
   }
 
@@ -342,6 +442,7 @@
     if (!f) return false;
     const v = Number(value);
     if (!Number.isFinite(v)) return false;
+    if (KINDS[kind].custom) { KINDS[kind].set(sectionOf(layer, cfg, true), key, round(clamp(v, f.min, f.max))); return true; }
     sectionOf(layer, cfg, true)[key] = round(clamp(v, f.min, f.max));
     return true;
   }
@@ -361,6 +462,7 @@
     const kind = kindOf2(layer);
     const key = kind && KINDS[kind].resize;
     if (!key || !startBox || !(k > 0) || !Number.isFinite(k)) return null;
+    if (KINDS[kind].resizeItems) return KINDS[kind].resizeItems(sectionOf(layer, cfg, true), startBox, startVals, k);
     const f = KINDS[kind].fields.find((x) => x.key === key);
     const fx = KINDS[kind].fields.find((x) => x.key === 'x');
     const fy = KINDS[kind].fields.find((x) => x.key === 'y');
@@ -485,6 +587,7 @@
     // Kaynağın kendisi taşınmaz: düzen dosyası başka bir kurulumda açılır
     input: ['sender', 'app'],
     web: ['url', 'css'],
+    shape: [],
   };
   const MAX_ELEMENTS = 32;
   // Nesne değişmezinde `__proto__: 1` anahtar değil prototip atar: küme şart
@@ -561,6 +664,7 @@
         const spec = kind === 'bars' ? { kind: 'visualizer', type: 'bars' }
           : kind === 'text' ? { kind: 'visualizer', type: 'text' }
           : kind === 'nowplaying' ? { kind: 'nowplaying', type: 'nowplaying' }
+          : kind === 'shape' ? { kind: 'visualizer', type: 'shape' }
           : { kind: 'logo' };
         target = make(Object.assign(spec, { settings: {} }));
         if (!target) { skipped++; return; }

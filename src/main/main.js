@@ -1706,7 +1706,7 @@ function startVisualizerCapture() {
 function deliverAudioFrame(frame) {
   const now = Date.now();
   internalFeed.noteExternal(now);
-  sendAudioFrame(internalFeed.combine(frame, now, captureCarriesSelf()));
+  sendAudioFrame(internalFeed.combine(frame, now, captureCarriesSelf(), internalAudio.duckSettings(currentConfig)));
 }
 
 /* Zaman çizelgesi sesinin iç karesi (#1213), yalnız yönetim panelinden.
@@ -6145,6 +6145,12 @@ function syncStreamServer() {
         return p && p.kind === 'milkdrop' && typeof p.source === 'string' ? p.source : null;
       },
       logoFile: (id) => logoInfoForShow(id),
+      // Yayın sayfasının yazı tipleri (#1176): yalnız gösterinin kullandığı ailelerin yüzleri
+      fontList: () => showFontFaces(currentConfig),
+      fontBytes: async (id) => {
+        if (!showFontFaces(currentConfig).some((f) => f.id === id)) return null;
+        return fontBytesForShow(id);
+      },
       modeThumbFile: (kind, type) => remoteModeThumb(kind, type),
       onCommand: (msg, client) => applyRemoteCommand(msg, client),
       onPeerOpen: (client) => onPeerOpen(client),
@@ -6238,7 +6244,7 @@ const red = {
   /* Paketteki, bu makinede OLMAYAN presetler ve logolar (#812). Kütüphaneye
      eklenmez; yalnız birincilin kopyası çizilirken pencerelere görünür.
      `overlayShown`: pencerelere şu an duyurulmuş preset kimlikleri. */
-  overlay: { presets: new Map(), logos: new Map() }, overlayShown: new Set(),
+  overlay: { presets: new Map(), logos: new Map(), fonts: new Map() }, overlayShown: new Set(),
 };
 const showSpaceMod = require('./show-space');
 const showPackage = require('./show-package');
@@ -6723,6 +6729,40 @@ function packagedMedia() {
 function presetForShow(id) {
   return presetsStore.get(id) || isolatedPreset(id);
 }
+/* Yazı tipleri, yalıtılmış katman dahil (#1176). Yedek birincilin kopyasını
+   çizerken paketteki yazı tipleri kitaplıktaki gibi görünür; kendi kitaplığı
+   önce gelir (aynı kimlik). Yüz bilgisi dosya başına bir kez okunur. */
+const overlayFontMeta = new Map(); // dosya → yüz
+function overlayFontFaces() {
+  if (!overlayOn() || !red.overlay.fonts || !red.overlay.fonts.size) return [];
+  const out = [];
+  for (const [id, it] of red.overlay.fonts) {
+    if (fontLibrary.fileInfo(fontLibDir(), id)) continue;
+    if (!overlayFontMeta.has(it.file)) overlayFontMeta.set(it.file, fontLibrary.facesOfFile(it.file)[0] || null);
+    const f = overlayFontMeta.get(it.file);
+    out.push({
+      id, family: (f && f.family) || it.name || id, style: (f && f.style) || '',
+      weight: f ? f.weight : 400, weightMin: f ? f.weightMin : 400, weightMax: f ? f.weightMax : 400,
+      italic: !!(f && f.italic), variable: !!(f && f.variable), source: 'package',
+    });
+  }
+  return out;
+}
+function fontFacesForShow() {
+  return fontLibrary.listFonts(fontLibDir()).concat(overlayFontFaces());
+}
+function fontKnownForShow(id) {
+  if (fontLibrary.fileInfo(fontLibDir(), id)) return true;
+  return !!(overlayOn() && red.overlay.fonts && red.overlay.fonts.has(String(id || '')));
+}
+async function fontBytesForShow(id) {
+  const own = await fontLibrary.readBytes(fontLibDir(), id);
+  if (own || !overlayOn() || !red.overlay.fonts) return own;
+  const it = red.overlay.fonts.get(String(id || ''));
+  if (!it) return null;
+  try { return { buf: await fs.promises.readFile(it.file), mime: fontLibrary.mimeFor(it.file) }; } catch { return null; }
+}
+
 function logoInfoForShow(id) {
   const own = logoLibrary.fileInfo(logoLibDir(), id);
   if (own || !overlayOn()) return own;
@@ -7329,6 +7369,15 @@ async function buildPackageEntries(kinds) {
       entries.push({ kind: 'logos', id: it.id, name: it.name || it.id, ext: path.extname(info.file), size: h.size, sha256: h.sha256, src: info.file });
     } catch { /* okunamadı: pakete girmez */ }
   }
+  // Yazı tipleri (#1176): gösterinin kullandığı ailelerin yüzleri; yedekte metin aynı yazı tipiyle çizilsin
+  for (const f of (want.has('fonts') ? showFontFaces(currentConfig) : [])) {
+    const info = fontLibrary.fileInfo(fontLibDir(), f.id);
+    if (!info || !info.file) continue;
+    try {
+      const h = await cachedFileHash(info.file);
+      entries.push({ kind: 'fonts', id: f.id, name: String(f.family || f.id) + (f.style ? ' ' + f.style : ''), ext: path.extname(info.file), size: h.size, sha256: h.sha256, src: info.file });
+    } catch { /* okunamadı: pakete girmez */ }
+  }
   for (const raw of (want.has('media') ? Object.keys(showMediaPaths(currentConfig)) : [])) {
     if (!raw || !fs.existsSync(raw)) continue;
     try {
@@ -7479,8 +7528,9 @@ function loadPackageOverlay() {
   const presets = new Map();
   const logos = new Map();
   const textures = new Map();
+  const fonts = new Map();
   if (!man) {
-    red.overlay = { presets, logos };
+    red.overlay = { presets, logos, fonts };
     setPackageTextures(textures);
     return null;
   }
@@ -7507,6 +7557,16 @@ function loadPackageOverlay() {
         res.isolated.push({ kind: 'logo', id: it.id, name });
       } else if (showInventory.fileFp(own.file) === showInventory.fileFp(file)) res.same++;
       else res.conflicts.push({ kind: 'logo', id: it.id, name });
+    } else if (it.kind === 'fonts') {
+      // Yazı tipi (#1176): bu makinede yoksa ayrı alandan okunur, kitaplığa kendiliğinden girmez
+      const own = fontLibrary.fileInfo(fontLibDir(), it.id);
+      const name = String(it.name || it.id).slice(0, 120);
+      if (!own || !own.file) {
+        fonts.set(String(it.id), { file, name: it.name || it.id });
+        res.isolatedCount++;
+        res.isolated.push({ kind: 'font', id: it.id, name });
+      } else if (showInventory.fileFp(own.file) === showInventory.fileFp(file)) res.same++;
+      else res.conflicts.push({ kind: 'font', id: it.id, name });
     } else if (it.kind === 'media') res.media++;
     else if (it.kind === 'textures') {
       // Ad → dosya: depodaki adı küçük harfli ve özetli, motor özgün adla arıyor
@@ -7517,13 +7577,15 @@ function loadPackageOverlay() {
   setPackageTextures(textures);
   res.conflicts = res.conflicts.slice(0, 200);
   res.isolated = res.isolated.slice(0, 200);
-  red.overlay = { presets, logos };
+  red.overlay = { presets, logos, fonts };
   red.pkgResult = res;
   return res;
 }
 
 function installPackage() {
   if (!loadPackageOverlay()) return;
+  // Paketteki yazı tipleri pencerelerin listesine girsin
+  broadcastFonts();
   // Çizilen birincil kopyasının videoları pakettekine, presetleri katmana
   if (red.isolated && red.source === 'primary') {
     const show = primaryShowNow();
@@ -7545,9 +7607,22 @@ const presetFpCache = new Map();
 let localInvBusy = null;
 
 // Sahnelerin başvurduğu video adresleri (kapalı katmanlar dahil)
+/* Gösterinin kullandığı kitaplık yazı tiplerinin aileleri ve o ailelerin bütün
+   yüzleri (#1176). Kalınlık kaydırıcısı Bold dosyasını seçebilsin diye aile
+   bütün gelir; kitaplığın geri kalanı (adlar dahil) dışarı verilmez. */
+function showFontFaces(cfg) {
+  const ids = fontLibrary.usedFontIds(cfg || {});
+  if (!ids.size) return [];
+  const all = fontFacesForShow();
+  const fams = new Set(all.filter((f) => ids.has(f.id)).map((f) => String(f.family || '').toLowerCase()));
+  return all.filter((f) => fams.has(String(f.family || '').toLowerCase()))
+    .map((f) => ({ id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
+}
+
+// Video ve (#1178) çizelge ses dosyaları: yedek ve gösteri paketi gösterinin kullandığı her dosyayı taşısın
 function showMediaRefs(cfg) {
   const out = [];
-  for (const r of PreshowRefs.collect(cfg, { all: true })) if (r.kind === 'media' && out.indexOf(r.id) < 0) out.push(r.id);
+  for (const r of PreshowRefs.collect(cfg, { all: true })) if ((r.kind === 'media' || r.kind === 'audio') && out.indexOf(r.id) < 0) out.push(r.id);
   return out;
 }
 
@@ -7805,6 +7880,10 @@ function preshowMissing(cfg) {
     } else if (r.kind === 'logo') {
       if (libIds.has(r.id)) continue;
       out.push(Object.assign({}, r, { name: r.id, reason: 'absent', path: '', reveal: '', revealFile: false }));
+    } else if (r.kind === 'font') {
+      // İçe aktarılan yazı tipi kitaplıkta değil (#1176/#1178): metin yedek yazı tipiyle çizilir
+      if (fontKnownForShow(r.id)) continue;
+      out.push(Object.assign({}, r, { name: r.id, reason: 'absent', path: '', reveal: '', revealFile: false }));
     } else {
       const raw = mediaUrl.fromMediaUrl(r.id);
       if (raw && fs.existsSync(raw)) continue;
@@ -7870,6 +7949,58 @@ async function preshowCheck() {
   });
 }
 ipcMain.handle('preshow:check', () => preshowCheck());
+
+/* EKSİK MEDYA VE TOPLAMA (#1178). Yalnız gösterinin (o anki yapılandırmanın)
+   başvurduğu dosyalar raporlanır ve kopyalanır; panelden gelen yol kabul edilmez. */
+const mediaCollect = require('./media-collect');
+let mediaCollectJob = null;
+function mediaReport() {
+  return mediaCollect.report(PreshowRefs.collect(currentConfig || {}, { all: true }), (id) => mediaUrl.fromMediaUrl(String(id || '')) || '');
+}
+ipcMain.handle('media:report', () => {
+  const items = mediaReport();
+  return { items, total: items.reduce((n, x) => n + x.size, 0), missing: items.filter((x) => !x.exists).length };
+});
+// Eksik dosyaları seçilen klasörde (alt klasörleriyle) ad eşleşmesiyle arar
+ipcMain.handle('media:find-in-folder', async () => {
+  const missing = mediaReport().filter((x) => !x.exists && x.path);
+  if (!missing.length) return { ok: true, found: [], missing: 0 };
+  const r = await dialog.showOpenDialog(adminWin, { title: trUi('Eksik Dosyaları Ara', 'Find Missing Files'), properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const res = await mediaCollect.scan(r.filePaths[0]);
+  const found = [];
+  for (const m of missing) {
+    const hit = PreshowRefs.matchMissing(m.path, res.files);
+    if (hit) found.push({ kind: m.kind, id: m.id, name: m.name, to: mediaUrl.toMediaUrl(hit), path: hit });
+  }
+  return { ok: true, found, missing: missing.length, truncated: res.truncated, folder: r.filePaths[0] };
+});
+// Kullanılan dosyaları bir klasöre kopyala; dönen eşlemeyle panel başvuruları çevirebilir
+ipcMain.handle('media:collect', async () => {
+  if (mediaCollectJob) return { ok: false, error: 'busy' };
+  const items = mediaReport().filter((x) => x.exists);
+  if (!items.length) return { ok: false, error: 'empty' };
+  const r = await dialog.showOpenDialog(adminWin, { title: trUi('Medyayı Bu Klasöre Topla', 'Collect Media Into This Folder'), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const dest = r.filePaths[0];
+  // Aynı dosya iki kez başvurulmuş olabilir: bir kez kopyalanır
+  const uniq = [];
+  const seenPath = new Set();
+  for (const it of items) { const k = path.resolve(it.path).toLowerCase(); if (!seenPath.has(k)) { seenPath.add(k); uniq.push(it); } }
+  const signal = { cancelled: false };
+  mediaCollectJob = signal;
+  try {
+    const res = await mediaCollect.collect(uniq, dest, PreshowRefs.uniqueName, (p) => notifyAdmin('media-collect-progress', p), signal);
+    // Başvuru eşlemesi: aynı dosyaya giden bütün kimlikler yeni adrese
+    const byPath = new Map(res.copied.map((c) => [path.resolve(c.from).toLowerCase(), c.to]));
+    const map = items.filter((it) => byPath.has(path.resolve(it.path).toLowerCase()))
+      .map((it) => ({ kind: it.kind, from: it.id, to: mediaUrl.toMediaUrl(byPath.get(path.resolve(it.path).toLowerCase())) }));
+    return { ok: res.ok, cancelled: res.cancelled, copied: res.copied.length, failed: res.failed, map, folder: dest };
+  } finally {
+    mediaCollectJob = null;
+  }
+});
+ipcMain.handle('media:collect-cancel', () => { if (mediaCollectJob) mediaCollectJob.cancelled = true; return true; });
 // Eksik dosyayı/klasörü göster: yalnız son denetimin verdiği yollar
 ipcMain.handle('preshow:reveal', (e, p) => {
   if (typeof p !== 'string' || !preshowPaths.has(p)) return false;
@@ -7969,7 +8100,7 @@ ipcMain.handle('redundancy:use-primary-asset', (e, spec) => {
   if (red.role !== 'backup' || !spec || !red.pkgResult) return { ok: false };
   const root = redSpace().pkgRoot;
   const man = showPackage.currentManifest(root);
-  const kind = spec.kind === 'logo' ? 'logos' : 'presets';
+  const kind = spec.kind === 'logo' ? 'logos' : spec.kind === 'font' ? 'fonts' : 'presets';
   const it = man && man.items.find((x) => x && x.kind === kind && x.id === spec.id);
   if (!it) return { ok: false };
   const file = showPackage.currentFile(root, it);
@@ -7986,6 +8117,11 @@ ipcMain.handle('redundancy:use-primary-asset', (e, spec) => {
       broadcastPresetDelta([r.preset], []);
     }
     ok = !!r.ok;
+  } else if (kind === 'fonts') {
+    let bytes = null;
+    try { bytes = fs.readFileSync(file); } catch { /* */ }
+    ok = !!(bytes && fontLibrary.importBytes(fontLibDir(), { id: it.id, name: it.name, ext: path.extname(it.path), bytes }).ok);
+    if (ok) { if (red.overlay.fonts) red.overlay.fonts.delete(String(spec.id)); broadcastFonts(); }
   } else {
     let bytes = null;
     try { bytes = fs.readFileSync(file); } catch { /* */ }
@@ -10377,6 +10513,19 @@ ipcMain.on('timeline-audio:now', async (e, info) => {
   if (timelineNow) lookupTimelineLyrics(raw, timelineNow, tag);
 });
 
+/* Video klibinde ses akışı var mı (#1175): denetçi "bu videoda ses yok" der, karışım
+   sessiz videoyu atlar (ffmpeg [n:a] bulamayınca bütün dışa aktarma düşerdi). */
+/* Video klibinin film şeridi (#1174): yalnız yapılandırmadaki (çizelgedeki) video. */
+ipcMain.handle('timeline-video:strip', async (e, src) => {
+  const raw = mediaUrl.fromMediaUrl(String(src || ''));
+  if (!raw || !isConfiguredMedia(currentConfig, raw, mediaUrl)) return null;
+  return require('./video-strip').strip(resolveFfmpeg(), raw);
+});
+ipcMain.handle('timeline-audio:has-audio', async (e, src) => {
+  const raw = mediaUrl.fromMediaUrl(String(src || ''));
+  if (!raw || !isConfiguredMedia(currentConfig, raw, mediaUrl)) return null;
+  return timelineAudio.hasAudioStream(resolveFfmpeg(), raw);
+});
 ipcMain.handle('timeline-audio:peaks', async (e, src) => {
   const raw = mediaUrl.fromMediaUrl(String(src || ''));
   if (!raw || !(timelineAudioPicked.has(path.resolve(raw)) || isConfiguredMedia(currentConfig, raw, mediaUrl))) return null;
@@ -10493,7 +10642,8 @@ async function startExportJob(opts, bench, extra) {
    seçilen çizelgenin sesini zaten işe taşıyor. */
 function exportJobTimelineAudio(jobCfg) {
   const A = require('../shared/timeline-audio.js');
-  const ats = jobCfg && jobCfg.export && jobCfg.export.includeTimeline === true && jobCfg.timeline ? jobCfg.timeline.audioTracks : null;
+  // Ses şeritleri + video klip sesi (#1175)
+  const ats = jobCfg && jobCfg.export && jobCfg.export.includeTimeline === true && jobCfg.timeline ? A.allTracks(jobCfg.timeline) : null;
   return A.hasAudio(ats) ? ats : null;
 }
 
@@ -11446,11 +11596,11 @@ app.whenReady().then(async () => {
       if (u.hostname === 'meta') {
         headers.set('Content-Type', 'application/json');
         headers.set('Cache-Control', 'no-store');
-        const list = fontLibrary.listFonts(fontLibDir()).map((f) => ({ id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
+        const list = fontFacesForShow().map((f) => ({ id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
         return new Response(JSON.stringify(list), { status: 200, headers });
       }
       const id = decodeURIComponent((u.pathname || '').replace(/^\//, ''));
-      const entry = await fontLibrary.readBytes(fontLibDir(), id);
+      const entry = await fontBytesForShow(id);
       if (!entry || !entry.buf) return new Response('not found', { status: 404, headers });
       if (entry.mime) headers.set('Content-Type', entry.mime);
       headers.set('Cache-Control', 'private, max-age=300');

@@ -92,6 +92,8 @@
       id: typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.id) ? o.id : 'shp_' + (i == null ? newId() : i),
       type,
       name: typeof o.name === 'string' ? o.name.slice(0, 60) : '',
+      // Grup (#1177): aynı kimlikli şekiller panelde birlikte seçilir ve taşınır; çizimi etkilemez
+      group: typeof o.group === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(o.group) ? o.group : '',
       visible: o.visible !== false,
       x: clamp(num(o.x, 0.5), -1, 2),
       y: clamp(num(o.y, 0.5), -1, 2),

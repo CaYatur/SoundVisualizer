@@ -203,6 +203,68 @@
 
   /* Ana süreçteki karar: panel karesi ne zaman karışır, ne zaman tek başına
      gider. Saat dışarıdan verilir (test). */
+  /* CANLI GİRİŞİ KISMA (#1175). Zaman çizelgesi, video klibi ya da video katmanı
+     sesi çalarken (panelin iç karesi etkin) görselleştiricinin duyduğu dış
+     kaynak (mikrofon, sistem sesi, köprü) kısılır: görsel videonun sesine tepki
+     verir, sahnedeki canlı ses onu bastırmaz. Yalnız çözümlemeye uygulanır;
+     duyulan sese dokunulmaz. Parametreler çizelge kısmasıyla aynı anlamda
+     (shared/timeline-audio.js duckGainCurve): miktar dB, atak/bırakma saniye
+     (tek kutuplu yumuşatma, kare hızından bağımsız), tutma saniye. */
+  const DUCK_DEF = { amount: -18, attack: 0.08, release: 0.6, hold: 0.25 };
+  const cl = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : d; };
+  function duckSettings(cfg) {
+    const d = cfg && cfg.audio && cfg.audio.duckInput;
+    if (!d || d.enabled !== true) return null;
+    return {
+      amount: cl(d.amount, -60, 0, DUCK_DEF.amount),
+      attack: cl(d.attack, 0.005, 2, DUCK_DEF.attack),
+      release: cl(d.release, 0.01, 5, DUCK_DEF.release),
+      hold: cl(d.hold, 0, 5, DUCK_DEF.hold),
+    };
+  }
+  function createDucker() {
+    let g = 1;
+    let lastKey = -Infinity;
+    let lastAt = 0;
+    return {
+      /* keyOn: iç ses bu anda çalıyor; now ms; s: duckSettings (null = kapalı).
+         Dönen: dış kaynağa uygulanacak doğrusal kazanç (0..1). */
+      step(keyOn, now, s) {
+        const dt = lastAt ? Math.min(0.5, Math.max(0, (now - lastAt) / 1000)) : 0;
+        lastAt = now;
+        if (!s) { g = 1; lastKey = -Infinity; return g; }
+        if (keyOn) lastKey = now;
+        const ducked = keyOn || now - lastKey <= s.hold * 1000;
+        const target = ducked ? Math.pow(10, s.amount / 20) : 1;
+        const tau = target < g ? s.attack : s.release;
+        g += (target - g) * (dt > 0 ? 1 - Math.exp(-dt / tau) : 0);
+        return g;
+      },
+      gain() { return g; },
+    };
+  }
+  /* Kareyi kazançla ölçekler: zaman alanı 128 çevresinde, tayf baytı dB
+     ölçekli olduğu için kaydırılır (sıfır baytı "taban altı" kalır). */
+  function scaleFrame(f, g) {
+    if (!f || !f.freq || !(g < 0.9995)) return f;
+    const range = MAX_DB - MIN_DB;
+    const off = g > 1e-6 ? ((20 * Math.log10(g)) / range) * 255 : -256;
+    const freq = new Uint8Array(f.freq.length);
+    for (let i = 0; i < f.freq.length; i++) {
+      const x = f.freq[i];
+      if (!x) continue;
+      const v = x + off;
+      freq[i] = v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
+    }
+    const sc = (t) => {
+      if (!t) return t;
+      const out = new Uint8Array(t.length);
+      for (let i = 0; i < t.length; i++) out[i] = 128 + Math.round((t[i] - 128) * g);
+      return out;
+    };
+    return { freq, time: sc(f.time), left: sc(f.left), right: sc(f.right), sampleRate: f.sampleRate };
+  }
+
   function createInternalFeed(opts) {
     const freshMs = (opts && opts.freshMs) || FRESH_MS;
     const externalMs = (opts && opts.externalMs) || EXTERNAL_MS;
@@ -210,6 +272,7 @@
     let at = 0;
     let sinkDefault = true;
     let extAt = 0;
+    const ducker = createDucker();
     return {
       push(f, now, sink) {
         frame = f && f.freq ? f : null;
@@ -223,10 +286,16 @@
       externalFlowing(now) { return extAt > 0 && now - extAt <= externalMs; },
       /* Dış kaynaktan (yakalama, köprü, demo) gelen kare. carriesSelf:
          seçili yakalama kendi sesimizi zaten taşıyor (bkz. captureCarriesSelf). */
-      combine(ext, now, carriesSelf) {
-        if (!this.active(now) || carriesSelf) return ext;
-        return mixFrames(ext, frame);
+      /* duck: duckSettings(cfg) ya da null. Yakalama kendi sesimizi zaten
+         taşıyorsa kısma yok: kısmak videonun sesini de kısardı. */
+      combine(ext, now, carriesSelf, duck) {
+        const on = this.active(now);
+        if (carriesSelf) { ducker.step(false, now, null); return ext; }
+        const g = ducker.step(on, now, duck || null);
+        const e = g < 0.9995 ? scaleFrame(ext, g) : ext;
+        return on ? mixFrames(e, frame) : e;
       },
+      duckGain() { return ducker.gain(); },
       /* Panel karesi geldi: dış kaynak akıyorsa onun karesine karışacak,
          akmıyorsa (kaynak yok, durmuş) tek başına gönderilmeli. */
       deliverAlone(now) { return !!frame && !this.externalFlowing(now); },
@@ -266,6 +335,7 @@
     FFT_SIZE, BINS, MIN_DB, MAX_DB, FRESH_MS, EXTERNAL_MS, STALE_MS, DECAY_TAU,
     createFrameBuilder, mixFrames, captureCarriesSelf, planSelfExclusion,
     hasTimelineAudio, selfExclusionEnabled, createInternalFeed, decaySilence,
+    DUCK_DEF, duckSettings, createDucker, scaleFrame,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVInternalAudio = api;

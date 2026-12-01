@@ -39,7 +39,10 @@ test('dışa aktarım açıkça seçilir; canlı mod/hedef ve pasif çizelge ter
     assert.equal(job.timeline.manualBaseline,undefined);assert.equal(job.timeline.editTarget,undefined);
     if(C.exportEnabled(job)) {
       const tl=T.makeTimeline(job.timeline), frame=C.composeAt(job,tl,1.5);
-      assert.equal(frame.cfg.timelineComposition.units[0].localTime,5);
+      // #1174: yerel zaman geçen × hız (0,5 × 2 = 1); kırpma başı (4) medya ayarında, video 5. sn'de
+      const u0=frame.cfg.timelineComposition.units[0];
+      assert.equal(u0.localTime,1);
+      assert.equal(u0.layers[0].settings.media.inPoint,4);
       assert.equal(C.composeAt(job,tl,3).black,true);
       assert.deepEqual(M.jobMediaFiles(job),['/tmp/clip.mp4']);
     } else assert.deepEqual(M.jobMediaFiles(job),[]);

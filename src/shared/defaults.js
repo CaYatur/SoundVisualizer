@@ -29,6 +29,9 @@
       /* Sistem sesi kendi sürecimiz hariç yakalansın (#1213, Windows; zaman
          çizelgesi sesi zaten içeriden çözümleniyor, iki kez sayılmasın) */
       excludeSelf: true,
+      /* Çizelge / video sesi çalarken canlı girişi kıs (#1175): yalnız çözümleme;
+         dB, saniye (shared/internal-audio.js duckSettings) */
+      duckInput: { enabled: false, amount: -18, attack: 0.08, release: 0.6, hold: 0.25 },
       sensitivity: 0.25, // genel kazanç
       smoothing: 0.5, // zaman yumuşatma (0..0.95)
       bassBoost: 2.05, // düşük frekans vurgusu
@@ -1279,6 +1282,11 @@
       inPoint: 0,
       outPoint: 0,
       loopBeats: 0,
+      /* Videonun sesi (#1175): varsayılan KAPALI (eski davranış). Açıkken ses yalnız
+         denetim panelinden çalar ve ilk çıkış penceresinin video konumunu izler; çıkış
+         pencereleri sessiz kalır (birden çok ekran sesi katlamaz). */
+      soundOn: false,
+      soundVolume: 1, // 0..1
     },
 
     // ------------------------------------------------------------------
