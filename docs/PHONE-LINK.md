@@ -203,7 +203,7 @@ for a change made in the panel.
 | `updates.check` | the same as "Check now" on the desktop (also works while automatic checks are off) → the state above | edit |
 | `library.list` | `{ kind, q?, offset?, limit? }` `video`, `logo`, `lyrics` or `milkdrop` → `{ total, items:[{ id, name }] }` (no paths) | view |
 | `media.fetch` | `{ id, at }` a video id from `library.list`, or `{ file, at }` a video address that is already in this machine's settings → `{ id, name, size, at, data, done }` up to 256 KB of the file, base64 (see Videos) | view |
-| `font.list` | → `{ items:[{ id, name, family, style, weight, weightMin, weightMax, italic, variable, size, ext, axes }] }` the faces of the font library (see Fonts) | view |
+| `font.list` | `{ families? }` → `{ items:[{ id, name, family, style, weight, weightMin, weightMax, italic, variable, size, ext, axes }] }` the faces of the font library, plus the installed faces of the named families (see Fonts) | view |
 | `font.fetch` | `{ id, at }` a font id from `font.list` → `{ id, size, at, data, done, ext }` up to 256 KB of the file, base64 (see Fonts) | view |
 | `thumb.get` | `{ kind, type }` `visualizer` or `background` mode thumbnail → `{ type, data }` base64 | view |
 | `milkdrop.load` | `{ id }` a preset id from `library.list` | control |
@@ -325,11 +325,20 @@ desktop's font library, so without a copy the phone draws the fallback family.
 - `font.list` returns the faces of the desktop's font library (and, on a backup machine, the fonts of
   the installed show package): id, family, style, weight range, italic, variable, size and file
   extension. No path is sent.
+- Text can also use a font installed on the desktop (picked from the System group). It then has only
+  a CSS family and no `fontId`. `font.list { families: [...] }` (at most 16 names) adds the installed
+  faces of those families that the library does not have. Their ids start with `sys-` and come from
+  the file path. Only `.ttf` and `.otf` files are offered (a `.ttc` collection does not load as one
+  font face), and a face whose own embedding permission is restricted (OS/2 `fsType` bit `0x0002`) is
+  left out. The phone asks only for the first family of each `font` value in its settings, so the
+  fallback stack (Segoe UI, Roboto…) is never copied.
 - `font.fetch { id, at }` returns the file part by part in the same shape as `media.fetch`. Only an id
   from `font.list` is read; only `.ttf`, `.otf`, `.woff` and `.woff2`, at most 32 MB, 256 KB per part.
 - The phone fetches every face of each family its settings use (so the weight slider can still pick
   the bold file), keeps them in its own font library under the same ids and serves them to its engine
   at `/font-list` and `/font-file`, the same addresses the OBS page uses (`src/shared/font-runtime.js`).
+  The engine registers the faces of every family named first in a `font` value, not only those
+  reached through `fontId`, so a desktop-installed font applies once its file arrives.
 
 ## Desktop panel
 

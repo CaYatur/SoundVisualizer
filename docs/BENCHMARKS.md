@@ -698,8 +698,28 @@ remaining cost is the change check. In the panel preview (780×439) the reactive
 | From the cache | 1 ms |
 
 The list is read in the main process. The panel's longest stall while it was read was 1 ms. The
-picker draws only the visible rows. A machine with more than 500 faces was not available, so the
-2-second target for 500+ fonts is estimated from this run rather than measured.
+picker draws only the visible rows.
+
+To measure more than 500 faces, the same reader (`scanSystemFonts` in `src/main/font-library.js`)
+read the Windows font folder plus two renamed copies of its font files: 1,029 files and 1,098 faces.
+The run used Electron's Node (Electron 44.11.1) and was repeated three times. The copies were just
+written, so the operating system had them in its file cache; a cold disk is slower on the first read.
+The copies keep their family names, so the picker would show 195 families, not 1,098.
+
+| 1,098 faces | Time (3 runs) | Longest event-loop stall |
+|---|---:|---:|
+| First read, no cache file | 337–344 ms | 2 ms |
+| New process, from the cache file | 151–162 ms | 2 ms |
+| Same process, from memory | 0 ms | 0 ms |
+
+The 2-second target holds with a wide margin.
+
+**PC fonts on the phone (#1176).** Two separate apps: the desktop app with an isolated profile and
+the Android app on an emulator (API 36), paired over the phone link. The desktop's text was set to
+a library font (Bahnschrift, 361,564 bytes) that the phone did not have. With the phone's target
+set to the PC, the phone fetched the face in 1.07 s. Its SHA-256 matched the desktop's file, the
+list carried both axes (`wght` 300–700, `wdth` 75–100), and the phone registered the face with
+`stretch: 75% 100%`. A real phone over Wi-Fi was not tested.
 
 **Variable font width (#1176).** Bahnschrift has a `wdth` axis from 75 % to 100 %. The same text
 measured 0.367 of the frame width at Normal and 0.250 at Condensed. That is a ratio of 0.68,
@@ -715,6 +735,23 @@ the clip layer's own canvas on every display frame.
 
 The layer holds the last frame while the player seeks back (`_hold` in
 `src/visualizer/modes/media.js`), so a wrap does not show an empty frame.
+
+**Video clip sound over 10 minutes (#1175).** An 11-minute test video (640×360, 30 fps, a 440 Hz
+tone in AAC) played as a timeline clip with its sound on, for 600 seconds in the panel preview.
+Every 500 ms the probe read three positions at the same moment: the timeline clock, the clip's
+audio element and the clip's video element. 1,176 samples.
+
+| | Median | 95th percentile | Largest |
+|---|---:|---:|---:|
+| Audio position minus video position | 33 ms | 44 ms | 64 ms |
+| Audio position minus timeline clock | 14 ms | 19 ms | 21 ms |
+| Video position minus timeline clock | 46 ms | 56 ms | 76 ms |
+
+The mean gap per minute was 32–34 ms for the first nine minutes and 40 ms in the tenth, so the
+gap does not grow with time. Neither the audio nor the video player was re-seeked during the run
+(the panel corrects audio beyond 80 ms). The gap is about one frame at 30 fps: the video element
+reports the frame on screen, the audio element the sample being played. These are player
+positions, not the sound at the speaker; the output device adds its own latency.
 
 ## Exports that must not change
 

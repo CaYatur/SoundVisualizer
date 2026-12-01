@@ -103,6 +103,14 @@ test('sistem taraması: alt klasörler okunur, bozuk dosya atlanır, önbellek i
     assert.ok(r.faces.every((f) => f.source === 'system'));
     const cache = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
     assert.strictEqual(Object.keys(cache.files).length, 3);
+    // v2: gömme izni (fsType) önbellekte; yol yalnız ana süreçteki sonuçta (telefona gönderilecek dosya için)
+    assert.strictEqual(cache.v, 2);
+    assert.ok(r.faces.every((f) => typeof f.fsType === 'number' && path.isAbsolute(f.file)));
+    // Eski (v1) önbellek okunmaz: içinde işaretli yüz olsa da dosya yeniden okunur
+    fs.writeFileSync(cachePath, JSON.stringify({ v: 1, files: Object.fromEntries(Object.entries(cache.files).map(([k, v]) => [k, { k: v.k, f: [{ family: 'Eski' }] }])) }));
+    F._resetSystemCache();
+    const r1 = await F.scanSystemFonts({ dirs: [fonts], cachePath });
+    assert.ok(!r1.faces.some((f) => f.family === 'Eski'));
     // Önbellekte işaretli dosya: içerik okunmadan önbellekteki yüz gelir
     const key = Object.keys(cache.files).find((k) => k.endsWith('a.ttf'));
     cache.files[key].f = [{ family: 'Önbellekten', style: 'Regular', weight: 400, weightMin: 400, weightMax: 400, italic: false, variable: false }];

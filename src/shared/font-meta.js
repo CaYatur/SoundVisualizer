@@ -110,7 +110,8 @@
     if (!b || b.length < 64) return {};
     const w = u16(b, 4);
     const sel = u16(b, 62);
-    return { weight: w >= 1 && w <= 1000 ? w : 0, italic: !!(sel & 1) || !!(sel & 0x200) };
+    // fsType: yazı tipinin kendi bildirdiği gömme izni (0x0002 = kısıtlı lisans)
+    return { weight: w >= 1 && w <= 1000 ? w : 0, italic: !!(sel & 1) || !!(sel & 0x200), fsType: u16(b, 8) };
   }
 
   function parseFvar(b) {
@@ -147,6 +148,7 @@
       italic: os.italic === true || /italic|oblique/.test(styleLow),
       variable: axes.length > 0,
       axes,
+      fsType: os.fsType || 0,
     };
   }
 
