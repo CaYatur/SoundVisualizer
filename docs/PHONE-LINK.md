@@ -203,6 +203,8 @@ for a change made in the panel.
 | `updates.check` | the same as "Check now" on the desktop (also works while automatic checks are off) → the state above | edit |
 | `library.list` | `{ kind, q?, offset?, limit? }` `video`, `logo`, `lyrics` or `milkdrop` → `{ total, items:[{ id, name }] }` (no paths) | view |
 | `media.fetch` | `{ id, at }` a video id from `library.list`, or `{ file, at }` a video address that is already in this machine's settings → `{ id, name, size, at, data, done }` up to 256 KB of the file, base64 (see Videos) | view |
+| `font.list` | → `{ items:[{ id, name, family, style, weight, weightMin, weightMax, italic, variable, size, ext }] }` the faces of the font library (see Fonts) | view |
+| `font.fetch` | `{ id, at }` a font id from `font.list` → `{ id, size, at, data, done, ext }` up to 256 KB of the file, base64 (see Fonts) | view |
 | `thumb.get` | `{ kind, type }` `visualizer` or `background` mode thumbnail → `{ type, data }` base64 | view |
 | `milkdrop.load` | `{ id }` a preset id from `library.list` | control |
 | `file.begin`, `file.chunk`, `file.end`, `file.cancel` | see Files | full |
@@ -314,6 +316,20 @@ the desktop. The shared reference is the id of a video in the desktop's video li
   a video address already in the settings is read; at most 512 MB, 256 KB per part.
 - **Timeline video clips** keep `libraryId` next to `ref` (`src/shared/timeline.js` `makeClip`), so a
   clip the phone picked is translated the same way as a media layer.
+
+## Fonts
+
+Text names an imported font by its library id (`fontId`) and its CSS family. The file lives in the
+desktop's font library, so without a copy the phone draws the fallback family.
+
+- `font.list` returns the faces of the desktop's font library (and, on a backup machine, the fonts of
+  the installed show package): id, family, style, weight range, italic, variable, size and file
+  extension. No path is sent.
+- `font.fetch { id, at }` returns the file part by part in the same shape as `media.fetch`. Only an id
+  from `font.list` is read; only `.ttf`, `.otf`, `.woff` and `.woff2`, at most 32 MB, 256 KB per part.
+- The phone fetches every face of each family its settings use (so the weight slider can still pick
+  the bold file), keeps them in its own font library under the same ids and serves them to its engine
+  at `/font-list` and `/font-file`, the same addresses the OBS page uses (`src/shared/font-runtime.js`).
 
 ## Desktop panel
 
