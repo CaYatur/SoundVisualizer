@@ -173,7 +173,8 @@ test('bağlantılar: panel dokunusu, ana süreç karışımı, görselleştirici
   assert.match(main, /lastCaptureSource\.length > 0/);
   assert.match(main, /timelinePcmAt && Date\.now\(\) - timelinePcmAt < 250\) return/);
   assert.match(main, /ipcMain\.on\('timeline-audio:frame'/);
-  assert.match(main, /internalFeed\.combine\(frame, now, captureCarriesSelf\(\)\)/);
+  // Dördüncü bağımsız değişken: canlı girişi kısma ayarı (#1175)
+  assert.match(main, /internalFeed\.combine\(frame, now, captureCarriesSelf\(\), internalAudio\.duckSettings\(currentConfig\)\)/);
   assert.match(main, /selfExclusionPlan\(real\)/);
   const admin = read('src/admin/index.html');
   assert.ok(admin.indexOf('../shared/internal-audio.js') >= 0);

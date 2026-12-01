@@ -36,7 +36,8 @@
     { path: 'geometry', label: '3B Geometri', skip: ['attractorPoints'] },
     { path: 'logo', label: 'Logo', skip: [] },
     { path: 'images', label: 'Görsel Nesneler', skip: ['count'] },
-    { path: 'audio', label: 'Ses', skip: [] },
+    // duckInput (#1175): kısma ayarı, canlı sürülecek bir değer değil
+    { path: 'audio', label: 'Ses', skip: ['duckInput'] },
     { path: 'lighting', label: 'Aydınlatma', skip: [] },
     /* Otomasyon hedefleri eksikti: bu ayarların kartı var, katmanlar da
        taşıyor, ama listede yoktular. Ağ sıklığı ve iç çözünürlük her ara
