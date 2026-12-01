@@ -45,10 +45,16 @@
     return listing.finally(() => { listing = null; });
   }
 
-  /* Ayardaki her `fontId` (metin, Çalan Parça, katmanlar, çizelge birimleri) */
-  function usedIds(cfg) {
+  // toLocaleLowerCase değil: Türkçe yerelde I → ı olur
+  const fold = (s) => String(s || '').trim().toLowerCase();
+
+  /* Ayardaki her `fontId` ve her `font` dizisinin İLK ailesi (metin, Çalan Parça, katmanlar,
+     çizelge birimleri). Yedek yığındaki aileler (Segoe UI, Roboto…) ve genel aileler sayılmaz. */
+  function scan(cfg) {
     const ids = new Set();
+    const families = new Set();
     const seen = new Set();
+    const M = window.SVFontMeta;
     const visit = (v, depth) => {
       if (!v || typeof v !== 'object' || depth > 12 || seen.has(v)) return;
       seen.add(v);
@@ -56,12 +62,19 @@
       for (const k in v) {
         const x = v[k];
         if (k === 'fontId') { if (typeof x === 'string' && x) ids.add(x); }
+        else if (k === 'font') {
+          const fam = typeof x === 'string' && M && M.primaryFamily ? fold(M.primaryFamily(x)) : '';
+          if (fam) families.add(fam);
+        }
         else if (x && typeof x === 'object' && k !== 'scenes' && k !== 'presets') visit(x, depth + 1);
       }
     };
     visit(cfg, 0);
-    return ids;
+    return { ids, families };
   }
+  function usedIds(cfg) { return scan(cfg).ids; }
+  /* Kimliksiz seçilen aileler de (PC'ye kurulu yazı tipi): kitaplıkta o aile varsa o yüzler */
+  function usedFamilies(cfg) { return scan(cfg).families; }
 
   function register(f) {
     if (registered.has(f.id) || typeof FontFace !== 'function' || !document.fonts) return registered.get(f.id);
@@ -91,14 +104,16 @@
 
   /* Ayardaki yazı tiplerini kaydet ve yüklenmelerini bekle (en çok timeoutMs). */
   async function ensure(cfg, timeoutMs) {
-    const ids = usedIds(cfg);
-    if (!ids.size) return true;
+    const used = scan(cfg);
+    const ids = used.ids;
+    if (!ids.size && !used.families.size) return true;
     let all = await fetchList(false);
     if ([...ids].some((id) => !all.some((f) => f.id === id))) all = await fetchList(true);
-    const families = new Set(all.filter((f) => ids.has(f.id)).map((f) => String(f.family || '').toLowerCase()));
+    const families = new Set(all.filter((f) => ids.has(f.id)).map((f) => fold(f.family)));
+    for (const fam of used.families) families.add(fam);
     const waits = [];
     for (const f of all) {
-      if (!families.has(String(f.family || '').toLowerCase())) continue;
+      if (!families.has(fold(f.family))) continue;
       const rec = register(f);
       if (rec && rec.done) waits.push(rec.done);
     }
@@ -108,10 +123,11 @@
     return Promise.race([Promise.all(waits).then(() => true), new Promise((r) => setTimeout(() => r(false), t))]);
   }
 
-  /* Ayar değişince çağrılır; kullanılan kimlikler değişmediyse iş yok. */
+  /* Ayar değişince çağrılır; kullanılan kimlikler ve aileler değişmediyse iş yok. */
   function sync(cfg) {
     lastCfg = cfg;
-    const sig = Array.from(usedIds(cfg)).sort().join('|');
+    const u = scan(cfg);
+    const sig = Array.from(u.ids).sort().join('|') + (u.families.size ? '#' + Array.from(u.families).sort().join('|') : '');
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig) ensure(cfg, 0).catch(() => {});
@@ -142,7 +158,7 @@
     });
   }
 
-  const api = { ensure, sync, status, refresh, usedIds, list: () => list || [], fetchList, fileUrl, listUrl: LIST_URL, onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
+  const api = { ensure, sync, status, refresh, usedIds, usedFamilies, list: () => list || [], fetchList, fileUrl, listUrl: LIST_URL, onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
   window.SVFontRuntime = api;
   // Kitaplık değişince (içe aktarma, silme) bütün pencereler listeyi yeniler
   try {

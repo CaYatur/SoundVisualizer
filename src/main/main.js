@@ -5318,7 +5318,12 @@ function linkMediaApi() {
 /* PC'den telefona yazı tipi (link-fonts.js, #1176): kitaplık ve paket katmanı, gösterideki gibi */
 let linkFonts = null;
 function linkFontsApi() {
-  if (!linkFonts) linkFonts = require('./link-fonts').createLinkFonts({ faces: () => fontFacesForShow(), bytes: (id) => fontBytesForShow(id) });
+  // Sistem yüzleri: metin PC'ye kurulu bir yazı tipiyle seçildiyse (kimliksiz) telefon aileyle ister
+  if (!linkFonts) linkFonts = require('./link-fonts').createLinkFonts({
+    faces: () => fontFacesForShow(),
+    bytes: (id) => fontBytesForShow(id),
+    system: async () => (await fontLibrary.scanSystemFonts({ cachePath: FONT_SCAN_CACHE })).faces,
+  });
   return linkFonts;
 }
 const linkUploadsDir = () => path.join(app.getPath('userData'), 'link-uploads');
@@ -5523,7 +5528,7 @@ function linkManageOps() {
        duran adresle, parça parça. Telefon kendi kitaplığına yazar ve kendi adresiyle çizer. */
     'media.fetch': (args) => linkMediaApi().fetch(args, currentConfig || {}),
     // Yazı tipleri (#1176): yüz bilgisi ve dosya parça parça; telefon kendi kitaplığına yazar
-    'font.list': () => linkFontsApi().list(),
+    'font.list': (args) => linkFontsApi().list(args),
     'font.fetch': (args) => linkFontsApi().fetch(args),
     // Dosya gönderme: parça parça, sırayla; bitince türüne göre kitaplığa
     'file.begin': (args, ctx) => linkUploads().begin(ctx.client, args),
@@ -9855,7 +9860,8 @@ ipcMain.handle('font-lib:usage', (e, id) => {
 });
 ipcMain.handle('font-sys:list', async (e, refresh) => {
   const r = await fontLibrary.scanSystemFonts({ refresh: !!refresh, cachePath: FONT_SCAN_CACHE });
-  return { faces: r.faces, files: r.files, ms: r.ms };
+  // Dosya yolu arayüze gönderilmez
+  return { faces: r.faces.map((f) => { const o = Object.assign({}, f); delete o.file; return o; }), files: r.files, ms: r.ms };
 });
 
 ipcMain.handle('media-lib:list', () => {
