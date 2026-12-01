@@ -634,6 +634,26 @@ scene, not the display; the line below is corrected by hand, and read every figu
 | `solarize` | 28.2 | 35.44 | 50.40 | 55.4 | 49.1% |
 | `kaleido` | 28.1 | 35.55 | 50.10 | 62.3 | 54.9% |
 
+## Video seek latency (4K)
+
+Target from #1174: after a seek on a 4K source, the first frame appears within 150 ms on the
+reference machine (the same machine as above). Measured on 2026-12-01 in the control panel itself:
+a `<video>` element loading the file through the app's own media protocol, twelve seeks to spread
+positions, each timed from setting `currentTime` to the first presented frame
+(`requestVideoFrameCallback`). Test files: 20 s, 3840×2160, 30 fps, H.264 (`testsrc2`, preset
+veryfast), two keyframe intervals.
+
+| Keyframe interval | First frame, median | First frame, worst | Meets 150 ms |
+| --- | --- | --- | --- |
+| 1 s (`-g 30`) | 52 ms | 89 ms | yes |
+| 8.3 s (`-g 250`) | 180 ms | 394 ms | no |
+
+The cost is the decoder: a seek decodes from the previous keyframe, so the time grows with the
+distance to it. Camera files and most web exports use long keyframe intervals. For scrubbing a 4K
+source on the timeline, encode it with a keyframe every second or so (for example
+`ffmpeg -i in.mp4 -c:v libx264 -g 30 -crf 18 out.mp4`). A built-in proxy that does this
+automatically is still open in #1174.
+
 ## Exports that must not change
 
 `npm run golden` exports every built-in template and every scene of the settings you give it, and writes a hash of every frame. Compare a later run with `--baseline`. A difference is either a bug or a written decision.

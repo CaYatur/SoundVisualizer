@@ -363,6 +363,10 @@
      klibin kendisinde (`clip.audio`), eski sürüm tanımaz ve video sessiz kalır.
      Susturulan görsel parçanın klipleri sessizdir. */
   const VIDEO_TRACK = '__video';
+  function hasSpeedRamp(tl, c) {
+    const path = 'tl.clip.' + c.id + '.speed';
+    return (Array.isArray(tl.tracks) ? tl.tracks : []).some((t) => t && t.kind === 'automation' && t.target === path && t.muted !== true && Array.isArray(t.keys) && t.keys.length > 0);
+  }
   function videoAudioTrack(timeline) {
     const tl = timeline && typeof timeline === 'object' ? timeline : {};
     const clips = [];
@@ -370,6 +374,9 @@
       if (!t || t.kind === 'automation' || t.muted) continue;
       for (const c of Array.isArray(t.clips) ? t.clips : []) {
         if (!c || c.type !== 'video' || !c.ref || !c.audio || c.audio.on !== true) continue;
+        /* Hız rampası (#1174): sabit hızlı zaman germe rampayı izleyemez; rampalı
+           klibin sesi karışıma girmez (görüntü rampayı izler). */
+        if (hasSpeedRamp(tl, c)) continue;
         const dur = Math.max(0.01, num(c.dur, 0));
         clips.push({
           id: 'v_' + String(c.id || ''),

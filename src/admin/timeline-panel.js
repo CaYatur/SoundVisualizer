@@ -542,7 +542,7 @@
         });
         // Video klibinin dönüşüm anahtar kareleri (#1174)
         if (c.type === 'video') {
-          for (const [k, lab, mn, mx] of [['x', 'Klip Konum X', -1, 1], ['y', 'Klip Konum Y', -1, 1], ['scale', 'Klip Ölçeği', 0.1, 4], ['rotate', 'Klip Dönüşü', -180, 180]]) {
+          for (const [k, lab, mn, mx] of [['x', 'Klip Konum X', -1, 1], ['y', 'Klip Konum Y', -1, 1], ['scale', 'Klip Ölçeği', 0.1, 4], ['rotate', 'Klip Dönüşü', -180, 180], ['speed', 'Klip Hızı (rampa)', 0, 4]]) {
             out.push({
               path: 'tl.clip.' + c.id + '.' + k,
               label: tt(lab) + ': ' + name + ' — ' + tname + ' · ' + fmtTime(c.start) + '–' + fmtTime(c.start + c.dur),
