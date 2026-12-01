@@ -285,6 +285,12 @@
          adresini bu kimlikle yazar, PC kendi dosyasına çevirir; telefon PC'nin videosunu bu
          kimlikle indirir. Model her çizimde yeniden kurulduğu için TAŞINMALI; eskiden siliniyordu. */
       libraryId: s.type === 'video' && typeof s.libraryId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(s.libraryId) ? s.libraryId : undefined,
+      /* Video klibinin sesi (#1175): varsayılan KAPALI (eski davranış, sessiz video).
+         Açıkken çizelge ses karışımına girer (shared/timeline-audio.js videoAudioTrack):
+         yalnız denetim panelinden çalar, dışa aktarmaya girer. Eski sürüm alanı tanımaz. */
+      audio: s.type === 'video' && s.audio && typeof s.audio === 'object'
+        ? { on: s.audio.on === true, gain: clamp(num(s.audio.gain, 0), -60, 12), fadeIn: Math.max(0, num(s.audio.fadeIn, 0)), fadeOut: Math.max(0, num(s.audio.fadeOut, 0)), mute: s.audio.mute === true }
+        : undefined,
       /* Video, görsel ve shader klibinin hedefi (katman ya da ana yüzey):
          klip destesinin yuvalarıyla aynı biçim (#637 CD-3). Boşsa ya da
          hedef silinmişse ilk uygun hedef. */

@@ -48,6 +48,12 @@
     const c = tlc();
     return c && Array.isArray(c.audioTracks) ? c.audioTracks : [];
   }
+  /* Karışıma giren parçalar: ses şeritleri + video klip sesi (#1175). Şeritler
+     düzenlenir; video sesi görsel klibin denetçisinden gelir, şerit olarak çizilmez. */
+  function mixTracks() {
+    const c = tlc();
+    return c && A() && A().allTracks ? A().allTracks(c) : tracks();
+  }
   /* Yazma: normalleştirilmiş kopya yapılandırmaya, geçmişe tek adım. */
   function write(list) {
     const c = tlc();
@@ -133,6 +139,7 @@
     const audio = new Audio();
     audio.crossOrigin = 'anonymous';
     audio.preload = 'auto';
+    audio.preservesPitch = true;
     audio.src = s.src;
     audio.addEventListener('error', () => { missing.add(s.src); paint(); });
     const node = ctx.createMediaElementSource(audio);
@@ -165,8 +172,109 @@
     voices.delete(id);
   }
 
+  /* VİDEO KATMANI SESİ (#1175). Sahnedeki video katmanı çıkış pencerelerinde sessiz
+     oynar; sesi açıksa burada, aynı ses grafiğinde (çıkış aygıtı, ana ölçer, LUFS,
+     görselleştirici çözümlemesi) çalar. Konum: ilk çıkış penceresinin bildirdiği video
+     zamanı (genel pencere iletisi `media-time`, en küçük ekran kimliği), yoksa panel
+     önizlemesindeki videonun zamanı. 80 ms'yi aşan kayma sarılarak düzelir; video
+     durunca ya da geri oynayınca ses susar. Program yapılandırmasını izler: karartma
+     ve kapalı/susturulan katman sessiz. */
+  const layerVoices = new Map(); // katman kimliği → { audio, node, gain, src }
+  const mediaTimes = new Map(); // katman kimliği → Map(ekran → { t, rate, paused, at, recv, src })
+  if (window.api && typeof window.api.onVisualizerMessage === 'function') {
+    window.api.onVisualizerMessage((msg) => {
+      if (!msg || msg.type !== 'media-time' || typeof msg.layer !== 'string') return;
+      let per = mediaTimes.get(msg.layer);
+      if (!per) { per = new Map(); mediaTimes.set(msg.layer, per); }
+      per.set(String(msg.disp || ''), {
+        t: Number(msg.t) || 0, rate: Number(msg.rate) > 0 ? Number(msg.rate) : 1, paused: !!msg.paused,
+        at: Number(msg.at) || Date.now(), recv: Date.now(), src: String(msg.src || ''),
+      });
+    });
+  }
+  function layerRef(layerId, src) {
+    const per = mediaTimes.get(layerId);
+    const now = Date.now();
+    if (per) {
+      let best = null;
+      let bestKey = null;
+      for (const [k, r] of per) {
+        if (now - r.recv > 1200 || (src && r.src && r.src !== src)) continue;
+        if (bestKey === null || k < bestKey) { best = r; bestKey = k; }
+      }
+      if (best) return { t: best.paused ? best.t : best.t + ((now - best.at) / 1000) * best.rate, rate: best.rate, paused: best.paused, from: 'output' };
+    }
+    const pv = window.SVPreview && typeof window.SVPreview.mediaTime === 'function' ? window.SVPreview.mediaTime(layerId) : null;
+    return pv ? Object.assign({ from: 'preview' }, pv) : null;
+  }
+  function soundLayers() {
+    const c = window.SVPanel && typeof window.SVPanel.cfg === 'function' ? window.SVPanel.cfg() : null;
+    if (!c || c.isBlackout) return [];
+    return (Array.isArray(c.layers) ? c.layers : []).filter((l) => l && l.kind === 'media' && l.enabled !== false && !l.muted
+      && l.settings && l.settings.media && l.settings.media.soundOn === true && l.settings.media.source === 'file' && l.settings.media.file);
+  }
+  function dropLayerVoice(id) {
+    const v = layerVoices.get(id);
+    if (!v) return;
+    try { v.audio.pause(); v.audio.removeAttribute('src'); v.audio.load(); } catch {}
+    try { v.gain.disconnect(); v.node.disconnect(); } catch {}
+    layerVoices.delete(id);
+  }
+  function layerVoiceOf(id, src) {
+    let v = layerVoices.get(id);
+    if (v && v.src === src) return v;
+    if (v) dropLayerVoice(id);
+    const audio = new Audio();
+    audio.crossOrigin = 'anonymous';
+    audio.preload = 'auto';
+    audio.preservesPitch = true;
+    audio.src = src;
+    const node = ctx.createMediaElementSource(audio);
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    node.connect(gain);
+    gain.connect(master);
+    v = { audio, node, gain, src, error: false };
+    audio.addEventListener('error', () => { v.error = true; });
+    layerVoices.set(id, v);
+    return v;
+  }
+  function layerTick() {
+    const list = soundLayers();
+    if (!list.length && !layerVoices.size) return;
+    if (list.length && !ensureCtx()) return;
+    if (!ctx) return;
+    if (list.length && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const seen = new Set();
+    for (const l of list) {
+      const m = l.settings.media;
+      seen.add(l.id);
+      const v = layerVoiceOf(l.id, m.file);
+      const ref = layerRef(l.id, m.file);
+      const vol = Math.max(0, Math.min(1, Number(m.soundVolume == null ? 1 : m.soundVolume)));
+      if (!ref || ref.paused || v.error) {
+        v.gain.gain.setTargetAtTime(0, now, 0.02);
+        if (!v.audio.paused) v.audio.pause();
+        continue;
+      }
+      if (Math.abs(v.audio.playbackRate - ref.rate) > 1e-3) { try { v.audio.playbackRate = ref.rate; } catch {} }
+      const d = v.audio.duration;
+      let want = Math.max(0, ref.t);
+      if (d > 0 && isFinite(d)) want = Math.min(want, d - 0.01);
+      if (v.audio.paused) {
+        try { v.audio.currentTime = want; } catch {}
+        v.audio.play().catch(() => {});
+      } else if (Math.abs(v.audio.currentTime - want) > DRIFT) {
+        try { v.audio.currentTime = want; } catch {}
+      }
+      v.gain.gain.setTargetAtTime(vol, now, 0.03);
+    }
+    for (const id of Array.from(layerVoices.keys())) if (!seen.has(id)) dropLayerVoice(id);
+  }
+
   function currentDesc() {
-    const list = tracks();
+    const list = mixTracks();
     const sig = JSON.stringify(list);
     if (sig !== sigCache || !desc) {
       sigCache = sig;
@@ -198,7 +306,7 @@
     const p = P();
     if (!core || !p || !p.transport) return;
     const list = tracks();
-    if (!list.length && !voices.size && !lastNow) return;
+    if (!list.length && !voices.size && !lastNow && !mixTracks().length) return;
     let trn;
     try { trn = p.transport(); } catch { return; }
     const t = trn ? trn.time : 0;
@@ -219,7 +327,10 @@
       seen.add(s.clipId);
       const v = voiceOf(s);
       v.stopAt = 0;
-      const want = s.offset + local;
+      // Video klibinin hızı (#1175): kaynakta rate kat hızlı, perde korunur
+      const rate = s.rate > 0 ? s.rate : 1;
+      if (Math.abs(v.audio.playbackRate - rate) > 1e-3) { try { v.audio.playbackRate = rate; } catch {} }
+      const want = s.offset + local * rate;
       if (v.audio.paused) {
         try { v.audio.currentTime = want; } catch {}
         v.audio.play().catch(() => {});
@@ -246,7 +357,7 @@
     const sig = JSON.stringify(list.map((t) => [t.id, t.duck, t.mute, t.clips.map((c) => [c.src, c.start, c.in, c.dur, c.gain, c.fadeIn, c.fadeOut, c.mute])]))
       + '|' + Array.from(peaks.values()).filter((v) => v && v.data).length;
     if (sig !== duckCache.sig) duckCache = { sig, map: new Map() };
-    if (!duckCache.map.has(trackId)) duckCache.map.set(trackId, A().duckGainCurve(list, trackId, peaksOf, 50));
+    if (!duckCache.map.has(trackId)) duckCache.map.set(trackId, A().duckGainCurve(mixTracks(), trackId, peaksOf, 50));
     return duckCache.map.get(trackId);
   }
   const automationDbOf = (t, time) => A().automationDbAt(t.volume, time);
@@ -615,7 +726,10 @@
   /* Kısmayı otomasyona işle (#1173): tek geri alma adımı. Anahtar şeridin
      dalga verisi henüz yüklenmediyse işlenmez (eksik eğri yazılmasın). */
   function bakeDuckOf(trackId) {
-    const r = A().bakeDuck(clone(), trackId, peaksOf);
+    // Anahtar video klip sesi olabilir: hesap karışım listesiyle, yazılan yalnız ses şeritleri
+    const vt = A().videoAudioTrack ? A().videoAudioTrack(tlc()) : null;
+    const r = A().bakeDuck(vt ? clone().concat([vt]) : clone(), trackId, peaksOf);
+    if (r.tracks && vt) r.tracks = r.tracks.filter((t) => t.id !== A().VIDEO_TRACK);
     if (r.error === 'NOT_READY') { note(tr('Anahtar şeridin dalga verisi henüz hazır değil; birkaç saniye sonra yeniden deneyin.')); return false; }
     if (!r.tracks) return false;
     write(r.tracks);
@@ -885,6 +999,8 @@
       const duck = el('select', {});
       duck.appendChild(el('option', { value: '', text: tr('Kısma yok') }));
       for (const o of A().normalize(tracks())) if (o.id !== trk.id) duck.appendChild(el('option', { value: o.id, text: o.name }));
+      // Video klip sesi de anahtar olabilir (#1175): video konuşurken müzik kısılsın
+      if (A().videoAudioTrack && A().videoAudioTrack(tlc())) duck.appendChild(el('option', { value: A().VIDEO_TRACK, text: tr('Video klip sesi') }));
       duck.value = trk.duck ? trk.duck.key : '';
       duck.addEventListener('change', () => upd((x) => { x.duck = duck.value ? Object.assign({}, x.duck || {}, { key: duck.value }) : null; }));
       g.appendChild(row('Kısma: anahtar şerit', duck));
@@ -1437,7 +1553,10 @@
   }
 
   // ---- Döngüler ----
-  const tickTimer = setInterval(() => { try { tick(); } catch (e) { /* çalma hatası çizelgeyi durdurmaz */ } }, TICK_MS);
+  const tickTimer = setInterval(() => {
+    try { tick(); } catch (e) { /* çalma hatası çizelgeyi durdurmaz */ }
+    try { layerTick(); } catch (e) { /* katman sesi hatası çizelgeyi durdurmaz */ }
+  }, TICK_MS);
   // Node testlerinde süreç bu zamanlayıcı yüzünden açık kalmasın (tarayıcıda sayı döner)
   if (tickTimer && typeof tickTimer.unref === 'function') tickTimer.unref();
   /* Başlık ve denetçi yalnız yapı değişince yeniden kurulur (geri al, sekme,
@@ -1510,5 +1629,7 @@
     },
     bakeDuck: bakeDuckOf,
     _lufs: () => (lufs ? { short: lufs.meter.shortTerm, integrated: lufs.meter.integrated } : null),
+    _layerVoices: () => Array.from(layerVoices.entries()).map(([id, v]) => ({ id, paused: v.audio.paused, t: v.audio.currentTime, rate: v.audio.playbackRate, gain: v.gain.gain.value, error: v.error })),
+    _layerRef: layerRef,
   };
 })();

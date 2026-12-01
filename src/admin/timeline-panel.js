@@ -3959,6 +3959,37 @@
         grid.appendChild(p.row('Kırpma Başı (sn)', numInput(c.inPoint, 0, 1e6, 0.01, (v) => { c.inPoint = v; commit(); })));
         grid.appendChild(p.row('Hız', numInput(c.speed, 0.05, 20, 0.01, (v) => { c.speed = v; commit(); })));
       }
+      /* Video klibinin sesi (#1175): varsayılan kapalı. Açıkken çizelge ses karışımına
+         girer: yalnız bu panelden çalar (çıkış pencereleri sessiz), dışa aktarmaya girer,
+         görselleştiriciyi sürer ve kısma anahtarı olabilir. Hız sese de uygulanır. */
+      if (c.type === 'video') {
+        const au = c.audio || {};
+        const setAu = (k, v, redraw) => {
+          c.audio = Object.assign({ on: false, gain: 0, fadeIn: 0, fadeOut: 0 }, c.audio || {}, { [k]: v });
+          commit();
+          if (redraw) refreshInspector();
+        };
+        const on = el('input', { type: 'checkbox', 'aria-label': tt('Klip Sesi') });
+        on.checked = au.on === true;
+        on.addEventListener('change', () => setAu('on', on.checked, true));
+        grid.appendChild(p.row('Klip Sesi', on));
+        if (au.on === true) {
+          grid.appendChild(p.row('Ses Kazancı (dB)', numInput(au.gain || 0, -60, 12, 0.5, (v) => setAu('gain', v))));
+          grid.appendChild(p.row('Ses Girişi (sn)', numInput(au.fadeIn || 0, 0, 1e4, 0.05, (v) => setAu('fadeIn', v))));
+          grid.appendChild(p.row('Ses Çıkışı (sn)', numInput(au.fadeOut || 0, 0, 1e4, 0.05, (v) => setAu('fadeOut', v))));
+          const note = el('div', { class: 'ctrl settings-io-note', text: tt('Ses yalnız bu panelden çalar; çıkış pencereleri sessiz kalır. Dışa aktarmaya ve görselleştiriciye girer.') });
+          box.appendChild(note);
+          if (Math.abs((c.speed || 1) - 1) > 1e-3) box.appendChild(el('div', { class: 'ctrl settings-io-note', text: tt('Ses klibin hızında, perde korunarak çalar.') }));
+          if (c.ref && window.api && window.api.timelineAudioHasAudio) {
+            window.api.timelineAudioHasAudio(c.ref).then((has) => {
+              if (has === false && note.isConnected) {
+                note.classList.add('warn');
+                note.textContent = tt('Bu videoda ses akışı yok; klip sessiz kalır.');
+              }
+            }).catch(() => {});
+          }
+        }
+      }
       const col = el('input', { class: 'tl-swatch big', type: 'color', value: TE().clipColor(c, trk) });
       col.addEventListener('change', () => { c.color = col.value; commit(); draw(); });
       const colReset = act(['reset'], 'Rengi parçadan / türden al', () => { c.color = ''; commit(); refreshInspector(); draw(); });

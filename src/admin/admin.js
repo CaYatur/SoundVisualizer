@@ -1880,8 +1880,10 @@
     const id = exportTimelineId();
     let sel = null;
     try { sel = window.SVTimeline.listTimelineBank(cfg.timeline || {}).find((x) => x && x.id === id) || null; } catch { sel = null; }
-    if (!sel || sel.itemEnabled === false || !A.hasAudio(sel.audioTracks)) return null;
-    return Object.assign(A.exportAudioSummary(sel.audioTracks), { name: sel.name || '' });
+    // Video klip sesi de çizelge sesidir (#1175)
+    const all = A.allTracks ? A.allTracks(sel) : sel.audioTracks;
+    if (!sel || sel.itemEnabled === false || !A.hasAudio(all)) return null;
+    return Object.assign(A.exportAudioSummary(all), { name: sel.name || '' });
   }
   // Dışa aktarılacak çizelge: seçilmediyse ('') etkin çizelge
   function exportTimelineId() {

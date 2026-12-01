@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4841%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4849%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1051,6 +1051,17 @@ one playhead drives every screen together, and offline export plays the same sho
   EBU R128), and <kbd>Z</kbd> zooms to the selection. Editing never
   changes the source file and every edit is one undo step. Audio is stored in a separate
   `timeline.audioTracks` list, so older versions open the file with the visual timeline intact.
+- **Video clip audio** — a timeline video clip can play its own sound (**Clip Audio** in the clip
+  settings; off by default, so older timelines stay silent). The sound joins the timeline audio
+  mix: it plays only from the control panel (output windows stay silent, however many there are),
+  follows the clip trim and speed with the pitch preserved, has its own gain and fades, drives the
+  visualizer, can be the ducking key that lowers music while the video speaks, and goes into the
+  export. A video without an audio stream is reported in the clip settings and skipped in the mix.
+- **Video layer sound** — a video layer in a scene can play its sound too (**Video Sound** in the
+  layer's source settings, off by default). The video keeps playing silently in every output window
+  while the sound plays once, from the control panel, following the position of the video in the
+  first output window (or the preview when no output is open). Measured drift stays around 10 ms,
+  including the loop wrap; reverse playback mutes it, and the visualizer reacts to it.
 - **Export uses the timeline audio** — when **Include timeline** is on and the exported timeline has
   audible audio clips, the export panel locks the audio file picker and shows "Using timeline audio:
   N clips, length". The export mixes those clips into a temporary lossless WAV with the same mix
@@ -2364,7 +2375,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4841 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4849 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

@@ -1462,7 +1462,7 @@
     };
     const SAFE = 0.05;
     // Etiket üstte, düğmeler tam genişlikte: dar denetçide altı düğme tek satıra sığsın
-    out.push(el('div', { class: 'ctrl shape-align-row', 'data-anchor': 'Hizala' }, [el('div', { class: 'row' }, [el('label', { class: 'lbl', text: tr('Hizala') })]), el('div', { class: 'shape-align' }, [
+    out.push(el('div', { class: 'ctrl shape-align-row', 'data-anchor': 'Hizalama' }, [el('div', { class: 'row' }, [el('label', { class: 'lbl', text: tr('Hizalama') })]), el('div', { class: 'shape-align' }, [
       ['align-left', 'Sola hizala', () => { s.x = SAFE + half()[0] * W; }],
       ['align-hcenter', 'Yatayda ortala', () => { s.x = 0.5; }],
       ['align-right', 'Sağa hizala', () => { s.x = 1 - SAFE - half()[0]; }],
@@ -1752,6 +1752,15 @@
           }));
         }
         out.push(miniToggle('Döngüde Oynat', () => m.loop !== false, (v) => { m.loop = v; }));
+        /* Videonun sesi (#1175): varsayılan kapalı. Ses yalnız bu panelden çalar (çıkış
+           pencereleri sessiz) ve ilk çıkış penceresinin videosunu izler; görselleştiriciyi
+           de sürer. Geri oynatırken susar. */
+        out.push(miniToggle('Videonun Sesi', () => m.soundOn === true, (v) => { m.soundOn = v; }, rerender, { def: false }));
+        if (m.soundOn === true) {
+          out.push(miniSlider('Ses Düzeyi', () => (m.soundVolume == null ? 1 : m.soundVolume), (v) => { m.soundVolume = v; },
+            { min: 0, max: 1, step: 0.01, percent: true, def: 1, path: 'media.soundVolume' }));
+          out.push(el('div', { class: 'studio-note dim-hint', text: tr('Ses yalnız bu panelden, seçili çıkış aygıtında çalar; çıkış pencereleri sessiz kalır. Konumu ilk çıkış penceresindeki videoyu izler, yoksa önizlemeyi. Görselleştirici bu sese de tepki verir.') }));
+        }
         /* VİDEO TAŞIMA (#905): hız, bölge, vuruşa kilitli döngü ve konum. Ayarlar katmanda
            kalıcı; konum kaydırıcısı anlık (çıkışlara ve önizlemeye gidiyor, kaydedilmiyor). */
         const sec = (v) => (Math.round(v * 10) / 10).toFixed(1) + ' ' + tr('sn');
