@@ -1729,6 +1729,7 @@
     'Logoyu kitaplığa yeniden ekleyip sahnede seçin ya da başvuruyu kaldırın.': 'Add the logo to the library again and pick it in the scene, or remove the reference.',
     'Dosya taşındıysa yeni yerini gösterin; bütün başvurular ona çevrilir.': 'If the file was moved, point to its new location; every reference is switched to it.',
     'Dosyayı Bul…': 'Locate File…',
+    'Lisansın video, yayın ve yedek makinede kullanıma izin verdiğinden emin olun.': 'Make sure the licence allows use in video, streaming and on a backup machine.',
     'Ses dosyası': 'Audio file',
     'Yazı tipi': 'Font',
     'Video klibi': 'Video clip',

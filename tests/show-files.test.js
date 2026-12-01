@@ -45,8 +45,11 @@ test('ana süreç: paketin ve envanterin video listesi kapalı katmanları da al
 
 test('tür anlaşması: listesiz istek eski yedek, bilinmeyen tür süzülüyor', () => {
   assert.deepStrictEqual(Pkg.kindsFrom(undefined), ['presets', 'logos', 'media']);
-  assert.deepStrictEqual(Pkg.kindsFrom(['media', 'textures', 'fonts']), ['media', 'textures']);
+  assert.deepStrictEqual(Pkg.kindsFrom(['media', 'textures', 'bilinmeyen']), ['media', 'textures']);
   assert.ok(Pkg.KINDS.includes('textures'));
+  // Yazı tipleri (#1176) yeni tür: eski yedek listesinde yok, ona gitmez
+  assert.deepStrictEqual(Pkg.kindsFrom(['presets', 'logos', 'media', 'textures']), ['presets', 'logos', 'media', 'textures']);
+  assert.deepStrictEqual(Pkg.kindsFrom(['fonts', 'presets']), ['presets', 'fonts']);
   const main = read('src/main/main.js');
   assert.ok(!/send\(\{ type: 'pkg-request' \}\)/.test(main), 'tür listesiz istek kaldı');
   assert.match(main, /servePackageManifest\(client, showPackage\.kindsFrom\(msg\.kinds\)\)/);

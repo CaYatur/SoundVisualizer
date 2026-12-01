@@ -22,7 +22,7 @@ test('paket: video satırı kendi satırında, liste ve kutu üst üste binmiyor
   assert.match(CSS, /\.red-pkg > \* \{ flex-shrink: 0;/);
   assert.match(CSS, /\.red-pkg-media \{ display: flex;[^}]*border-top:/);
   // Dosya türü tekil gelir ("preset"); çevrilmemiş ham ad görünmesin
-  assert.match(PANEL, /PKG_KIND_TEXT = \{[^}]*preset: 'Preset', logo: 'Logo' \}/);
+  assert.match(PANEL, /PKG_KIND_TEXT = \{[^}]*preset: 'Preset', logo: 'Logo', font: 'Yazı tipi' \}/);
 });
 
 test('gönderme onayı: yedekte olmayanlar ile farklı olanlar ayrı listeleniyor', () => {

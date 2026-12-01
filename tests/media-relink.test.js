@@ -233,7 +233,7 @@ test('bağlantılar: IPC, köprü, panel ve çeviriler', () => {
   // Panelden yol kabul edilmez: kopyalanacaklar ana süreçte yapılandırmadan
   assert.match(main, /ipcMain\.handle\('media:collect', async \(\) =>/);
   assert.match(main, /r\.kind === 'media' \|\| r\.kind === 'audio'/);
-  assert.match(main, /r\.kind === 'font'[\s\S]{0,200}fontLibrary\.fileInfo/);
+  assert.match(main, /r\.kind === 'font'[\s\S]{0,200}fontKnownForShow\(r\.id\)/);
   const pre = read('src/main/preload-admin.js');
   for (const k of ['mediaReport', 'mediaFindInFolder', 'mediaCollect', 'mediaCollectCancel', 'onMediaCollectProgress']) assert.ok(pre.includes(k + ':'), k);
   const panel = read('src/admin/preshow-panel.js');
