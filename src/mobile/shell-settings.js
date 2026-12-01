@@ -113,7 +113,7 @@
     title: 'Hakkında',
     render(body) {
       body.appendChild(h('div', { class: 'about-head' }, [
-        h('img', { class: 'logo lg', src: '../../assets/logo-256.png', alt: '' }),
+        h('img', { class: 'logo lg', src: '../../assets/icon.svg', alt: '' }),
         h('div', { class: 'row-text' }, [
           h('div', { class: 'row-title', text: 'SoundVisualizer' }),
           h('div', { class: 'row-sub' }, [h('span', { text: 'Sürüm' }), ' ' + (env.version || '?')]),
@@ -137,7 +137,7 @@
   const page = {
     size: 'screen',
     title: 'Ayarlar',
-    lead(slot) { slot.appendChild(h('img', { class: 'logo', src: '../../assets/logo-256.png', alt: '' })); },
+    lead(slot) { slot.appendChild(h('img', { class: 'logo', src: '../../assets/icon.svg', alt: '' })); },
     render(body, ctx) {
       const T = window.SVUiThemes;
       const c = cfg();
