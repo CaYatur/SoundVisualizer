@@ -21,7 +21,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4817%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4855%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1126,6 +1126,25 @@ OBS katmanı ve video dışa aktarımı onu çizer.
 - **Yayın yazı biçemleri** — yazı katmanları ve Çalan Parça kartı için Sade, Alt Bant, Etiket, Kalın
   Ekran ve İnce. Bir yazı katmanı sabit yazıyı ya da çalan parçanın başlığını ve sanatçısını
   gösterebilir.
+- **Şekil katmanı** — alt bant, çerçeve, rozet, ayraç ve işaretçiyi uygulamanın içinde çizin.
+  Dikdörtgen (yuvarlak köşeli), daire ve elips, çizgi, ok (dolu ya da açık baş, tek ya da iki uç),
+  çokgen ve yıldız; tema paletinden ya da kendi renklerinizle düz, doğrusal ya da dairesel
+  degrade dolgu; kenar kalınlığı, çizgi deseni, uç ve birleşim; yumuşak gölge, saydamlık ve
+  karışım kipi. Bir katman adlandırılabilen, gizlenebilen, sıralanabilen, çoğaltılabilen ve güvenli
+  alana altı yönde hizalanabilen bir şekil listesi taşır; hazır tasarımlar da var (alt bant,
+  çerçeve, rozet, ayraç, işaretçi ok). Her şekil en çok üç sese tepki taşır (nabız, ölçek, saydamlık, dönüş, salınım,
+  titreşim, esneme, yükselme); kaynakları modülasyon motorunun ortak değerleridir: bas, orta, tiz,
+  düzey, sekiz spektrum bandı, vuruş algılayıcısı ve kick, trampet, hi-hat tetikleri; hazır
+  tepkiler tek tıkla eklenir. Her şekil alanı modülasyon hedefi de olabilir. Değişmeyen
+  şekil yeniden çizilmez. Eski sürümler katmanı hata vermeden atlar.
+- **Kendi yazı tipleriniz** — TTF, OTF, WOFF ya da WOFF2 dosyası içe aktarın (ya da seçiciye
+  sürükleyip bırakın). Dosya içeriğinden denetlenir, uygulamanın yazı tipi kitaplığına kopyalanır,
+  ikinci kez eklenirse özetinden tanınır. Seçici son kullanılanları, içe aktarılanları,
+  bilgisayarda yüklü yazı tiplerini (bir kez okunur, sonra önbellekten) ve genel aileleri listeler;
+  her ad kendi yazı tipiyle çizilir, aranabilir. Değişken yazı tiplerinde ağırlık aralığı açılır.
+  İçe aktarılan yazı tipi önizlemede, her çıkış penceresinde ve video dışa aktarmada yüklenir (ilk
+  dışa aktarılan kare onu bekler) ve tam yedekle taşınır. Başka bilgisayarda olmayan yazı tipi
+  sistem yazı tipine düşer, panel bunu söyler; metin hiç boş kalmaz.
 - **Dosya olarak düzenler** — bir düzeni dışa aktarıp başka bir kurulumda içe aktarın. Dosya
   yerleşimi ve biçemi taşır; logonuzu, elle yazdığınız parça bilgilerini ya da şarkı sözlerini asla.
 - **Piksel piksel denetlendi** — `npm run parity` 23 durumu canlı yoldan ve dışa aktarım yolundan
@@ -1183,7 +1202,10 @@ gösteriyi oynatıyor.
   geçişi (doğrusal, eşit güç, üstel) ve sessiz var. <kbd>S</kbd> oynatma kafasında böler,
   <kbd>J</kbd> aynı kaynağın iki parçasını birleştirir, <kbd>Shift</kbd>+<kbd>Delete</kbd> boşluğu
   kapatır, <kbd>Alt</kbd>+tık ses noktası ekler (sağ tık siler); **kısma** başka bir parça çalarken
-  parçayı kısar. Düzenleme kaynak dosyayı hiç değiştirmez ve her düzenleme tek geri al adımıdır.
+  parçayı kısar (miktar, eşik, saldırı, bırakma ve tutma; ortaya çıkan kazanç eğrisi şeritte
+  çizilir, **Otomasyona İşle** onu düzenlenebilir ses noktalarına çevirir). Bir şeritte üst üste
+  binen iki klip eşit güçte geçer, şerit ayarları ana çıkışın gürlüğünü LUFS olarak gösterir (kısa
+  ve entegre, EBU R128) ve <kbd>Z</kbd> seçime yakınlaştırır. Düzenleme kaynak dosyayı hiç değiştirmez ve her düzenleme tek geri al adımıdır.
   Ses ayrı bir `timeline.audioTracks` listesinde durur; eski sürümler dosyayı görsel çizelgesi
   bozulmadan açar.
 - **Dışa aktarma çizelge sesini kullanır** — **Zaman çizelgesini dahil et** açıkken dışa aktarılan
@@ -2526,7 +2548,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4817 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4855 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

@@ -20,7 +20,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4817%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4855%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1122,6 +1122,25 @@ OBS overlay and video export draw.
   same live and in video export.
 - **Broadcast text styles** — Clean, Lower Third, Label, Bold Screen and Thin, for text layers and
   the Now Playing card. A text layer can show fixed text or the playing track's title and artist.
+- **Shape layer** — draw lower thirds, frames, badges, dividers and pointers inside the app.
+  Rectangles (rounded corners), circles and ellipses, lines, arrows (filled or open heads, one or
+  both ends), polygons and stars; solid, linear or radial gradient fills from the theme palette or
+  your own colours; stroke width, dash pattern, cap and join; soft shadow, opacity and blend mode.
+  One layer holds a list of shapes with names, visibility, ordering, duplicate and six-way
+  alignment to the safe area, plus ready-made designs (lower third, frame, badge, divider, pointer
+  arrow). Each shape can carry up to three audio reactions (pulse, scale, opacity, rotation, wobble,
+  shake, stretch, lift) driven by the modulation engine's shared sources: bass, mid, treble, level,
+  eight spectrum bands, the beat detector and kick, snare and hi-hat triggers, with ready-made
+  reactions one click away. Any shape field can also be a modulation target. Static shapes are not redrawn while nothing changes.
+  Older versions skip the layer instead of failing.
+- **Your own fonts** — import TTF, OTF, WOFF or WOFF2 files (or drop them on the font picker). The
+  file is checked by its content, copied into the app's font library and detected again by hash if
+  you add it twice. The picker lists recent fonts, imported fonts, the fonts installed on the
+  computer (read once, then cached) and generic families, each name drawn in its own font, with
+  search. Variable fonts expose their weight range. Imported fonts load in the preview, every
+  output window and the video exporter (the first exported frame waits for them), and travel in
+  full backups. A font that is missing on another computer falls back to a system font and the
+  panel says so; the text never goes blank.
 - **Layouts as files** — export a layout and import it on another installation. The file carries
   placement and style, never your logo, the track details you typed or lyrics.
 - **Checked pixel by pixel** — `npm run parity` composites 23 cases through the live path and the
@@ -1177,7 +1196,11 @@ one playhead drives every screen together, and offline export plays the same sho
   solo and a level meter; clips have trim, gain, fade in/out (linear, equal power, exponential) and
   mute. <kbd>S</kbd> splits at the playhead, <kbd>J</kbd> joins two pieces of the same source,
   <kbd>Shift</kbd>+<kbd>Delete</kbd> closes the gap, <kbd>Alt</kbd>+click adds a volume point
-  (right-click removes it), and **ducking** lowers a track while another one plays. Editing never
+  (right-click removes it), and **ducking** lowers a track while another one plays (amount,
+  threshold, attack, release and hold; the resulting gain curve is drawn on the lane and **Bake to
+  Automation** turns it into editable volume points). Two clips that overlap on one lane crossfade
+  at equal power, the lane settings show the master loudness in LUFS (short-term and integrated,
+  EBU R128), and <kbd>Z</kbd> zooms to the selection. Editing never
   changes the source file and every edit is one undo step. Audio is stored in a separate
   `timeline.audioTracks` list, so older versions open the file with the visual timeline intact.
 - **Export uses the timeline audio** — when **Include timeline** is on and the exported timeline has
@@ -2514,7 +2537,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4817 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4855 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

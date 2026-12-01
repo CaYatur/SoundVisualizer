@@ -70,6 +70,7 @@ Status: **Real** (implemented, phase in brackets) · **Local** (answered inside 
 | `milkdropTextures` | Real (2) | `{ dir: '', names }` from the app's texture folder (`files/textures/`), sorted and unique ignoring case as on the desktop (`TextureNames.kt`, rules of `milkdrop-textures.js`). |
 | `milkdropTexture` | Real (2) | `{ name, dataUrl }`, at most 8 MB, or `null` (names with paths, drive prefixes or non-image extensions are refused). |
 | `onMilkdropTexturesChanged` | Real (2) | After an import brought textures. |
+| `onFontsChanged` | Empty | Imported fonts (#1176) are not on the phone yet; the font runtime falls back to the CSS family stack. Registering is accepted and never fires. |
 | `logoLibRead` | Real (4) | |
 | `lyricsLibSnapshot` | Real (4) | |
 | `lyricsLibRead` | Real (4) | |

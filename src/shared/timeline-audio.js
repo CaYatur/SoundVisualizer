@@ -112,14 +112,47 @@
     return v;
   }
 
-  // Klibin kendi kazancı (geçişler dahil); localT klibin başından saniye
-  function clipGainAt(clip, localT) {
+  /* Klibin kendi kazancı (geçişler dahil); localT klibin başından saniye.
+     xf: overlapFades'in bu klip için verdiği { in, out } çakışma geçişi. */
+  function clipGainAt(clip, localT, xf) {
     const c = clip;
     let g = dbToGain(c.gain);
     if (c.fadeIn > 0 && localT < c.fadeIn) g *= shape(c.curve, localT / c.fadeIn);
     const outAt = c.dur - c.fadeOut;
     if (c.fadeOut > 0 && localT > outAt) g *= shape(c.curve, (c.dur - localT) / c.fadeOut);
+    if (xf) {
+      if (xf.in > 0 && localT < xf.in) g *= shape('equal', localT / xf.in);
+      if (xf.out > 0 && localT > c.dur - xf.out) g *= shape('equal', (c.dur - localT) / xf.out);
+    }
     return g;
+  }
+
+  /* ÇAKIŞMA GEÇİŞİ (#1173). Aynı şeritte bir klip öncekinin bitmesinden önce
+     başlıyorsa çakışan aralık eşit güçte geçiştir: önceki kosinüsle iner,
+     sonraki sinüsle çıkar. İki kazancın kareleri toplamı her an 1, ses
+     ortada çukur yapmaz. Sonraki klip öncekinin İÇİNDE bitiyorsa geçiş yok:
+     bu bilinçli üst üste bindirmedir. Dönen: clipId → { in, out } saniye. */
+  function overlapFades(track) {
+    const out = new Map();
+    const list = (track && Array.isArray(track.clips) ? track.clips : [])
+      .filter((c) => !c.mute && c.src)
+      .slice()
+      .sort((a, b) => a.start - b.start);
+    const get = (id) => {
+      let o = out.get(id);
+      if (!o) { o = { in: 0, out: 0 }; out.set(id, o); }
+      return o;
+    };
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i - 1];
+      const b = list[i];
+      const aEnd = a.start + a.dur;
+      if (b.start >= aEnd - 1e-6 || b.start + b.dur <= aEnd + 1e-6) continue;
+      const len = aEnd - b.start;
+      get(a.id).out = Math.max(get(a.id).out, len);
+      get(b.id).in = Math.max(get(b.id).in, len);
+    }
+    return out;
   }
 
   /* Solma eğrisinin ÇİZİM noktaları: yalnız solma aralığında, n+1 eşit adım.
@@ -188,8 +221,10 @@
     const n = Math.max(0, Math.ceil(length * rate));
     const env = new Float32Array(n);
     if (!track || track.mute) return env;
+    const xfs = overlapFades(track);
     for (const c of track.clips) {
       if (c.mute) continue;
+      const xf = xfs.get(c.id) || null;
       const pk = peaksOf ? peaksOf(c.src) : null;
       if (!pk || !pk.data || !(pk.rate > 0)) continue;
       const i0 = Math.max(0, Math.floor(c.start * rate));
@@ -197,7 +232,7 @@
       for (let i = i0; i < i1; i++) {
         const local = i / rate - c.start;
         const j = Math.floor((c.in + local) * pk.rate);
-        const v = j >= 0 && j < pk.data.length ? pk.data[j] * clipGainAt(c, local) : 0;
+        const v = j >= 0 && j < pk.data.length ? pk.data[j] * clipGainAt(c, local, xf) : 0;
         if (v > env[i]) env[i] = v;
       }
     }
@@ -238,8 +273,10 @@
     for (const t of audible) {
       const tg = dbToGain(t.gain);
       const duck = duckOf.get(t.id) || null;
+      const xfs = overlapFades(t);
       for (const c of t.clips) {
         if (c.mute || !c.src) continue;
+        const xf = xfs.get(c.id) || null;
         const s0 = Math.max(c.start, from);
         const s1 = Math.min(c.start + c.dur, to);
         if (s1 - s0 <= 1e-6) continue;
@@ -248,6 +285,8 @@
         const addFade = (a, len) => { for (let k = 0; k <= FADE_STEPS; k++) ts.add(a + len * k / FADE_STEPS); };
         if (c.fadeIn > 0) addFade(c.start, c.fadeIn);
         if (c.fadeOut > 0) addFade(c.start + c.dur - c.fadeOut, c.fadeOut);
+        if (xf && xf.in > 0) addFade(c.start, xf.in);
+        if (xf && xf.out > 0) addFade(c.start + c.dur - xf.out, xf.out);
         // Otomasyon dB'de doğrusal: kazanç noktaları arası doğrusal olduğundan parça başına 8 ara örnek
         for (let k = 0; k < t.volume.length; k++) {
           ts.add(t.volume[k].t);
@@ -259,7 +298,7 @@
         if (duck) { for (let i = Math.floor(s0 * envRate); i <= Math.ceil(s1 * envRate); i += 2) ts.add(i / envRate); }
         const list = Array.from(ts).filter((x) => x >= s0 - 1e-9 && x <= s1 + 1e-9).sort((a, b) => a - b);
         let points = list.map((x) => {
-          let g = tg * clipGainAt(c, x - c.start) * dbToGain(automationDbAt(t.volume, x));
+          let g = tg * clipGainAt(c, x - c.start, xf) * dbToGain(automationDbAt(t.volume, x));
           if (duck) { const i = Math.min(duck.length - 1, Math.max(0, Math.round(x * envRate))); g *= duck.length ? duck[i] : 1; }
           return [Math.round((x - s0) * 1e6) / 1e6, Math.round(g * 1e6) / 1e6];
         });
@@ -480,6 +519,80 @@
     return { tracks: list, ids: hit.map((h) => h.c.id), moved: hit.length };
   }
 
+  function gainToDb(g) {
+    return g > 0 ? clamp(20 * Math.log10(g), MIN_DB, MAX_DB) : MIN_DB;
+  }
+
+  /* Kısmanın bu şerit için ürettiği kazanç eğrisi (çizim ve otomasyona
+     işleme). Karışımla aynı hesap: aynı zarf, aynı duckCurve. Anahtar
+     şeridin dalga verisi henüz yüklenmediyse `ready: false` döner. */
+  function duckGainCurve(tracks, trackId, peaksOf, rate, length) {
+    const all = normalize(tracks);
+    const t = all.find((x) => x.id === trackId);
+    if (!t || !t.duck) return null;
+    const key = all.find((x) => x.id === t.duck.key && x.id !== t.id);
+    if (!key) return null;
+    const r = num(rate, 50) > 0 ? num(rate, 50) : 50;
+    const len = num(length, 0) > 0 ? num(length, 0) : audioLength(all);
+    let ready = true;
+    for (const c of key.clips) {
+      if (c.mute || !c.src) continue;
+      const pk = peaksOf ? peaksOf(c.src) : null;
+      if (!pk || !pk.data) ready = false;
+    }
+    const env = trackEnvelope(key, peaksOf, r, len);
+    return { rate: r, gains: duckCurve(env, r, t.duck), ready };
+  }
+
+  /* Ramer-Douglas-Peucker: dB eğrisini `tol` dB içinde kalan en az noktaya indirir. */
+  function simplifyPoints(points, tol) {
+    const p = points || [];
+    if (p.length <= 2) return p.slice();
+    const keep = new Uint8Array(p.length);
+    keep[0] = 1;
+    keep[p.length - 1] = 1;
+    const stack = [[0, p.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      let worst = -1;
+      let at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const k = p[b].t > p[a].t ? (p[i].t - p[a].t) / (p[b].t - p[a].t) : 0;
+        const d = Math.abs(p[i].db - (p[a].db + (p[b].db - p[a].db) * k));
+        if (d > worst) { worst = d; at = i; }
+      }
+      if (worst > tol && at > 0) {
+        keep[at] = 1;
+        stack.push([a, at], [at, b]);
+      }
+    }
+    return p.filter((_, i) => keep[i]);
+  }
+
+  /* KISMAYI OTOMASYONA İŞLE. Kısma eğrisi şeridin ses otomasyonuyla
+     birleşir (dB toplanır), 0,5 dB içinde sadeleşir ve kısma kalkar.
+     Sonra el ile düzeltilebilir. Döner: { tracks, points } ya da hata. */
+  function bakeDuck(tracks, trackId, peaksOf, opts) {
+    const o = opts || {};
+    const all = normalize(tracks);
+    const t = all.find((x) => x.id === trackId);
+    if (!t || !t.duck) return { error: 'NO_DUCK' };
+    const rate = num(o.rate, 50);
+    const cur = duckGainCurve(all, trackId, peaksOf, rate, o.length);
+    if (!cur) return { error: 'NO_KEY' };
+    if (!cur.ready && !o.force) return { error: 'NOT_READY' };
+    const raw = [];
+    for (let i = 0; i < cur.gains.length; i++) {
+      const time = i / cur.rate;
+      raw.push({ t: Math.round(time * 1e4) / 1e4, db: clamp(automationDbAt(t.volume, time) + gainToDb(cur.gains[i]), MIN_DB, MAX_DB) });
+    }
+    if (!raw.length) return { error: 'EMPTY' };
+    const points = simplifyPoints(raw, num(o.tolerance, 0.5)).map((q) => ({ t: q.t, db: Math.round(q.db * 100) / 100 }));
+    t.volume = points;
+    t.duck = null;
+    return { tracks: all, points: points.length };
+  }
+
   function audioLength(tracks) {
     let end = 0;
     for (const t of normalize(tracks)) for (const c of t.clips) end = Math.max(end, c.start + c.dur);
@@ -568,7 +681,7 @@
   const api = {
     MIN_DB, MAX_DB, CURVES, EXTS, FADE_STEPS,
     dbToGain, makeClip, makeTrack, makeDuck, normalize, audibleTracks, hasAudio,
-    shape, clipGainAt, fadeCurve, automationDbAt, duckCurve, trackEnvelope, mixDescription, gainAtPoints,
+    shape, clipGainAt, overlapFades, fadeCurve, automationDbAt, duckCurve, duckGainCurve, bakeDuck, simplifyPoints, gainToDb, trackEnvelope, mixDescription, gainAtPoints,
     panGains, ffmpegFilter, volumeExpr, splitClip,
     removeClips, nudgeClips, copyClips, pasteClips, duplicateClips, splitClips, allClipIds, moveClipsLane, canJoin, joinClips, trimStart, trimEnd,
     audioLength, isAudioFile, newId, clipAt, nowPlayingAt,

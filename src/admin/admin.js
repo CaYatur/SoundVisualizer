@@ -141,6 +141,8 @@
        kopyasına yazılır (kaynak sahne ve elle ayar ayrı kalır). */
     if (window.SVTimelineTarget) window.SVTimelineTarget.sync(cfg);
     if (window.SVLayers && window.SVLayers.ensureStack) window.SVLayers.ensureStack(cfg);
+    // Kitaplık yazı tipleri (#1176): önizleme belgesine kaydet (kimlikler değişmediyse iş yok)
+    if (window.SVFontRuntime) window.SVFontRuntime.sync(cfg);
     // Önizleme modu: karartma Program'a ait, taslağa uygulanmaz; kitaplık iki tarafta ortak
     if (draftOn()) draftAfterEdit();
     if (isBlackedOut() && !draftOn()) {
@@ -7485,7 +7487,7 @@
     const line = tr('{s} sahne, {p} preset, {l} logo, {v} video, {y} söz, {t} doku · {b}')
       .replace('{s}', String(r.scenes)).replace('{p}', String(r.presets)).replace('{l}', String(r.logos))
       .replace('{v}', String(r.videos)).replace('{y}', String(r.lyrics)).replace('{t}', String(r.textures)).replace('{b}', backupBytes(r.bytes));
-    if (statusEl) statusEl.textContent = line;
+    if (statusEl) statusEl.textContent = line + (r.fonts > 0 ? ' · ' + r.fonts + ' ' + tr('yazı tipi') : '');
     svToast(tr('Tam yedek kaydedildi.') + (r.videosLeftOut ? ' ' + tr('{n} video yedeğe alınmadı.').replace('{n}', String(r.videosLeftOut)) : ''), 'ok');
   };
 

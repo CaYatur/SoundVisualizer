@@ -108,6 +108,7 @@
 
     V('text', 'Metin / Şarkı Sözü', 'Metin', { cycle: false }),
     V('nowplaying', 'Çalan Parça', 'Metin', { cycle: false }),
+    V('shape', 'Şekil', 'Metin', { cycle: false }),
 
     V('scope', 'Osiloskop (XY)', 'Ölçüm'),
     V('goniometer', 'Gonyometre', 'Ölçüm'),

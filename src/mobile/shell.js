@@ -558,7 +558,7 @@
     if (L) {
       for (let i = list.length - 1; i >= 0 && !key; i--) {
         const l = list[i];
-        if (l && l.kind === 'visualizer' && l.type !== 'text' && l.enabled !== false) key = L.thumbKey('visualizer', l.type);
+        if (l && l.kind === 'visualizer' && l.type !== 'text' && l.type !== 'shape' && l.enabled !== false) key = L.thumbKey('visualizer', l.type);
       }
       for (let i = list.length - 1; i >= 0 && !key; i--) {
         const l = list[i];

@@ -1819,6 +1819,9 @@
     milkdropTextures: () => (native ? request('texturesList').catch(() => ({ dir: '', names: [] })) : resolved({ dir: '', names: [] })),
     milkdropTexture: (name) => (native ? request('textureRead', { name: String(name || '') }).catch(() => null) : resolved(null)),
     onMilkdropTexturesChanged: (cb) => ev.texturesChanged.add(cb),
+    /* Kitaplık yazı tipleri (#1176): telefonda henüz yazı tipi kitaplığı yok; çalışma
+       zamanı CSS ailesine (yedek yığın) düşer. Kayıt kabul edilir, hiç tetiklenmez. */
+    onFontsChanged: () => () => {},
     /* Masaüstü yedeğinden gelen logo kitaplığı (store/LibraryRestore.kt).
        PC hedefindeyken kimlik PC kitaplığındadır; yerelde bayt yoksa
        bağlantıdan istenir. Ayarın içine data URL yazılmaz. */

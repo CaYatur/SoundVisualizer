@@ -107,6 +107,7 @@ function machine(root, opts) {
     logos: path.join(root, 'logo-library'),
     media: path.join(root, 'media-library'),
     lyrics: path.join(root, 'lyrics-library'),
+    fonts: path.join(root, 'font-library'),
     textures: path.join(root, 'milkdrop-textures'),
     restored: path.join(root, 'restored-media'),
     saved: [],
@@ -118,6 +119,8 @@ function machine(root, opts) {
     put(path.join(m.media, 'manifest.json'), JSON.stringify({ items: [{ id: 'vid_a', name: 'Klip', file: 'vid_a.mp4', size: 4096 }] }));
     put(path.join(m.lyrics, 'lyr_a.lrc'), '[00:01.00]merhaba');
     put(path.join(m.lyrics, 'manifest.json'), JSON.stringify({ items: [{ id: 'lyr_a', name: 'Söz', file: 'lyr_a.lrc', size: 17 }] }));
+    put(path.join(m.fonts, 'font_a.woff2'), 'wOF2FONTDATA');
+    put(path.join(m.fonts, 'manifest.json'), JSON.stringify({ items: [{ id: 'font_a', name: 'Marka', file: 'font_a.woff2', size: 12 }] }));
     put(path.join(m.textures, 'Worms.jpg'), 'JPGDATA');
     m.external = put(path.join(root, 'Videolar', 'Sahne Klibi.mp4'), Buffer.alloc(2048, 2));
   }
@@ -145,7 +148,7 @@ function sourceOf(a, includeVideos) {
       await fn({ id: 'builtin_x', builtin: true });
       await fn({ id: '../kaçak', name: 'kötü' });
     },
-    libraries: [lib('logos', a.logos), lib('media', a.media), lib('lyrics', a.lyrics)],
+    libraries: [lib('logos', a.logos), lib('media', a.media), lib('lyrics', a.lyrics), lib('fonts', a.fonts)],
     textures: [{ name: 'Worms.jpg', file: path.join(a.textures, 'Worms.jpg') }],
     media: [libVideo, a.external, a.external],
     includeVideos,
@@ -154,10 +157,10 @@ function sourceOf(a, includeVideos) {
 }
 
 function targetOf(b) {
-  const lib = (dir) => ({ dir, lib: { invalidateCache: () => {}, isFile: (n) => /\.(png|jpe?g|gif|webp|bmp|mp4|webm|mov|m4v|mkv|avi|lrc|srt|txt)$/i.test(n) } });
+  const lib = (dir) => ({ dir, lib: { invalidateCache: () => {}, isFile: (n) => /\.(png|jpe?g|gif|webp|bmp|mp4|webm|mov|m4v|mkv|avi|lrc|srt|txt|ttf|otf|woff2?)$/i.test(n) } });
   return {
     savePresets: async (list) => { b.saved.push(...list); return list; },
-    libraries: { logos: lib(b.logos), media: lib(b.media), lyrics: lib(b.lyrics) },
+    libraries: { logos: lib(b.logos), media: lib(b.media), lyrics: lib(b.lyrics), fonts: lib(b.fonts) },
     textureDir: b.textures,
     restoredMediaDir: b.restored,
     caseInsensitive: process.platform === 'win32',
@@ -175,8 +178,8 @@ test('tam yedek: başka makineye geri yükleme her şeyi getiriyor, videolar yen
     const file = path.join(dir, 'yedek' + Backup.EXT);
     const res = await Backup.writeBackup(file, sourceOf(a, true));
     assert.deepStrictEqual(
-      { presets: res.presets, scenes: res.scenes, logos: res.logos, lyrics: res.lyrics, videos: res.videos, textures: res.textures, left: res.videosLeftOut },
-      { presets: 1, scenes: 1, logos: 1, lyrics: 1, videos: 2, textures: 1, left: 0 });
+      { presets: res.presets, scenes: res.scenes, logos: res.logos, lyrics: res.lyrics, fonts: res.fonts, videos: res.videos, textures: res.textures, left: res.videosLeftOut },
+      { presets: 1, scenes: 1, logos: 1, lyrics: 1, fonts: 1, videos: 2, textures: 1, left: 0 });
     assert.ok(!fs.existsSync(file + '.part'));
 
     const sum = Backup.inspect(file);
@@ -207,7 +210,11 @@ test('tam yedek: başka makineye geri yükleme her şeyi getiriyor, videolar yen
     assert.ok(s.layers[0].settings.media.file.startsWith(mediaUrl.PREFIX));
     assert.strictEqual(s.milkdrop.textureDir, '');
     assert.deepStrictEqual(s.userPresets, [{ name: 'Mavi' }]);
-    assert.deepStrictEqual(out.counts, { presets: 1, logos: 1, media: 1, lyrics: 1, textures: 1, videos: 2, skipped: 0 });
+    assert.deepStrictEqual(out.counts, { presets: 1, logos: 1, media: 1, lyrics: 1, fonts: 1, textures: 1, videos: 2, skipped: 0 });
+    // Yazı tipi (#1176) aynı kimlik ve dosya adıyla geri gelir
+    assert.deepStrictEqual(libItems(b.fonts).map((x) => x.id), ['font_a']);
+    assert.strictEqual(fs.readFileSync(path.join(b.fonts, 'font_a.woff2'), 'utf8'), 'wOF2FONTDATA');
+    assert.strictEqual(sum.fonts, 1);
 
     // Aynı kimlik, aynı boyut, farklı içerik: yedekteki geçerli
     fs.writeFileSync(path.join(b.logos, 'logo_a.png'), 'XXXXXXX');

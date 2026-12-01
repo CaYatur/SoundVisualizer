@@ -627,7 +627,7 @@
      Metin ve "şimdi çalan" katmanları da kind='visualizer' taşıyor ama
      görselleştirici değiller; onları çevirmek kullanıcının yazısını
      silerdi. */
-  const OVERLAY_TYPES = ['text', 'nowplaying'];
+  const OVERLAY_TYPES = ['text', 'nowplaying', 'shape'];
 
   /* KATMANIN KENDİ PRESETİ (#909). Motor her katmanda `settings.milkdrop`u
      okuyor ama panelde ona yazan yoktu, o yüzden iki MilkDrop katmanı hep aynı

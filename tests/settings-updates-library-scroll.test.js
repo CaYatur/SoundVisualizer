@@ -60,7 +60,11 @@ test('Settings groups have distinct block styles with theme tokens', () => {
 });
 
 test('Library user-presets lists have constrained height and overflow scroll', () => {
-  assert.match(css, /\.user-presets\s*\{[^}]*max-height:\s*min\(360px,\s*45vh\)/s);
+  /* admin.css'teki max-height: min(360px, 45vh) hiç uygulanmıyordu: pages.css (v4)
+     aynı seçicide max-height: none yazıyor; liste ızgarada, panel kendisi kayıyor.
+     Ölü bildirim temizliğinde kalktı; canlı kural doğrulanıyor. */
+  const pages = fs.readFileSync(path.join(__dirname, '..', 'src', 'admin', 'pages.css'), 'utf8');
+  assert.match(pages, /\.user-presets \{[^}]*display: grid;[^}]*max-height: none;/);
   assert.match(css, /\.user-presets\s*\{[^}]*overflow-y:\s*auto/s);
 });
 

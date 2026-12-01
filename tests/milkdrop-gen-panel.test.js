@@ -264,8 +264,10 @@ test('üretici düğme satırı kaydırılabilir ve sağa yapışmaz', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'admin', 'studio.css'), 'utf-8');
   assert.match(css, /\.gen-actions\s*\{[^}]*flex-wrap:\s*wrap/s);
   assert.match(css, /\.gen-actions\s+\.btn\s*\{[^}]*min-width:\s*0/s);
-  assert.match(css, /\.gen-actions\s+\.btn\s*\{[^}]*white-space:\s*normal/s);
-  assert.match(css, /\.gen-actions\s+\.btn\s*\{[^}]*overflow-wrap:\s*anywhere/s);
+  /* Düğme içi kırma (white-space: normal, overflow-wrap: anywhere) hiç uygulanmıyordu:
+     pages.css (v4) aynı seçicide nowrap yazıyor. Satır sarar, düğme etiketten büyür. */
+  const pages = fs.readFileSync(path.join(__dirname, '..', 'src', 'admin', 'pages.css'), 'utf-8');
+  assert.match(pages, /\.gen-actions \.btn \{ flex: 1 1 auto; white-space: nowrap; overflow-wrap: normal; \}/);
   assert.doesNotMatch(css, /\.gen-actions\s+\.btn\s*\{\s*flex:\s*1;\s*\}/);
   assert.match(css, /\.gen-actions\.mdmix-nav/);
   const gen = fs.readFileSync(path.join(__dirname, '..', 'src', 'admin', 'milkdrop-gen.js'), 'utf-8');

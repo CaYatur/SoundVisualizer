@@ -89,7 +89,9 @@ test('sağ tık menüsü: aynı işlemler, klavye, Esc ve çeviriler', () => {
   assert.match(shellSrc, /item\('trash', 'Kaldır', \(\) => act\.remove\(id\)/);
   assert.match(shellSrc, /onclick: \(\) => act\.remove\(l\.id\)/, 'denetçideki Kaldır aynı yol');
   // Pencere sınırı ve Esc / dışarı tık placeMenu'de
-  assert.match(shellSrc, /window\.innerWidth - r\.width - 8/);
+  // Pencere kenarından 12 px (yapışık görünmesin)
+  assert.match(shellSrc, /const EDGE = 12;/);
+  assert.match(shellSrc, /window\.innerWidth - r\.width - EDGE/);
   assert.match(shellSrc, /e\.key === 'Escape'/);
   for (const k of ['Yeniden Adlandır', 'Çoğalt', 'Gizle', 'Göster', 'Solo', 'Soloyu Kapat', 'Sessiz', 'Sesi Aç', 'Kilitle', 'Kilidi Aç', 'Öne Taşı', 'Arkaya Taşı', 'Kaldır', 'kopya']) {
     assert.ok(new RegExp(`^\\s*'${k}':`, 'm').test(i18n), 'EN çevirisi yok: ' + k);
