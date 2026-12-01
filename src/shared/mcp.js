@@ -1598,7 +1598,7 @@
     const list = Array.isArray(cfg.layers) ? cfg.layers : [];
     return list.filter(function (l) {
       if (!l || l.kind !== kind) return false;
-      return kind !== 'visualizer' || (l.type !== 'text' && l.type !== 'nowplaying');
+      return kind !== 'visualizer' || (l.type !== 'text' && l.type !== 'nowplaying' && l.type !== 'shape');
     });
   }
   function modeTargetError(r, kind, tool) {

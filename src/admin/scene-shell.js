@@ -363,8 +363,10 @@
     closeMenus();
     document.body.appendChild(menu);
     const r = menu.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
-    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    // Ekran kenarından en az 12 px: 8 px'te menü pencere kenarına yapışık görünüyordu
+    const EDGE = 12;
+    menu.style.left = Math.max(EDGE, Math.min(x, window.innerWidth - r.width - EDGE)) + 'px';
+    menu.style.top = Math.max(EDGE, Math.min(y, window.innerHeight - r.height - EDGE)) + 'px';
     setTimeout(() => {
       const close = () => { menu.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', esc, true); };
       // Menü bir öğeyle kapandıysa dinleyiciler de gider; yoksa bir sonraki
@@ -1140,7 +1142,7 @@
 
   /* RAF KİLİDİ. Seçili katmana uymayan raf görünür kalıyor (ne olduğu görülsün) ama içerik
      etkisiz (`inert`), üstünde neden ve çıkış yolu yazıyor. Eski davranış ayarı açıksa kilit yok. */
-  const OVERLAY_VIS = { text: 1, nowplaying: 1 };
+  const OVERLAY_VIS = { text: 1, nowplaying: 1, shape: 1 };
   function shelfLock() {
     if (shelfTab !== 'vis' && shelfTab !== 'bg' && shelfTab !== 'milkdrop' && shelfTab !== 'studio') return null;
     const l = selected();

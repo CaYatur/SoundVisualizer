@@ -125,7 +125,16 @@
       label: 'Kalıp', options: [['modern', 'Modern'], ['og', 'OG (Klasik)']], value: b.get('style', 'modern'),
       onChange: (v) => { b.puts({ style: v, weight: null, outline: null, shadow: null, uppercase: null, barHeight: null, barSegments: null, barRadius: null, barBackOpacity: null }); redo(); },
     }));
-    out.push(U.select({ label: 'Yazı Tipi', options: FONTS, value: b.get('font', ''), onChange: (v) => b.put('font', v) }));
+    const npFont = b.get('font', '');
+    const npOpts = FONTS.slice();
+    if (npFont && !FONTS.some((f) => f[0] === npFont)) {
+      const m = /^\s*(["'])(.*?)\1/.exec(npFont);
+      const fam = m ? m[2] : String(npFont).split(',')[0].trim();
+      const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+      npOpts.unshift([npFont, b.get('fontId', '') ? fam + ' · ' + tr('İçe aktarılan') : fam]);
+    }
+    // Masaüstünden gelen kitaplık yazı tipi (#1176) korunur; başka aile seçilince kimlik kalkar
+    out.push(U.select({ label: 'Yazı Tipi', options: npOpts, value: npFont, onChange: (v) => (v === npFont ? b.put('font', v) : b.puts({ font: v, fontId: null })) }));
     out.push(U.slider({ label: 'Kalınlık', min: 100, max: 900, step: 100, value: b.get('weight', st.weight), def: st.weight, onInput: (v) => b.put('weight', Math.round(v / 100) * 100) }));
     out.push(U.toggle({ label: 'Büyük Harf', value: !!b.get('uppercase', st.uppercase), def: !!st.uppercase, onChange: (v) => b.put('uppercase', v) }));
     out.push(U.slider({ label: 'Satır Aralığı', min: 0, max: 1.2, step: 0.02, value: b.get('lineGap', 0.32), def: 0.32, onInput: (v) => b.put('lineGap', v) }));

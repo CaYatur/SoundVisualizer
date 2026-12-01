@@ -8,7 +8,7 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: sv-logo: sv-thumb:; connect-src 'self' sv-logo: sv-media:; media-src 'self' sv-media: blob: data:; style-src 'self' 'unsafe-inline';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: sv-logo: sv-thumb:; connect-src 'self' sv-logo: sv-media: sv-font:; font-src 'self' sv-font:; media-src 'self' sv-media: blob: data:; style-src 'self' 'unsafe-inline';" />
     <title>Ses Görselleştirici — Yönetici Paneli</title>
     <link rel="stylesheet" href="admin.css" />
     <link rel="stylesheet" href="studio.css" />
@@ -320,6 +320,8 @@
     <script src="../shared/chop-gate.js"></script>
     <script src="../visualizer/postfx-chop.js"></script>
     <script src="../visualizer/mapper.js"></script>
+    <script src="../shared/font-meta.js"></script>
+    <script src="../shared/font-runtime.js"></script>
     <script src="../shared/logo-runtime.js"></script>
     <script src="../shared/logo-swap.js"></script>
     <script src="../shared/reveal.js"></script>
@@ -382,6 +384,8 @@
     <script src="../visualizer/modes/generative3.js"></script>
     <script src="../visualizer/modes/milkdrop.js"></script>
     <script src="../visualizer/modes/text.js"></script>
+    <script src="../shared/shapes.js"></script>
+    <script src="../visualizer/modes/shape.js"></script>
     <script src="../visualizer/modes/nowplaying.js"></script>
     <script src="../visualizer/modes/backgrounds-extra.js"></script>
     <script src="../visualizer/modes/backgrounds-gen.js"></script>
@@ -426,6 +430,7 @@
     <script src="../shared/tempo.js"></script>
     <script src="logo-lib-ui.js"></script>
     <script src="lyrics-lib-ui.js"></script>
+    <script src="font-picker.js"></script>
     <script src="scene-panels.js"></script>
     <script src="modulation-panel.js"></script>
     <script src="timeline-touch.js"></script>

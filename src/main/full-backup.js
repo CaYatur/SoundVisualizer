@@ -42,7 +42,8 @@ const mediaUrl = require('../shared/media-url');
 const TYPE = 'cayadev-visualizer-backup';
 const FORMAT = 1;
 const EXT = '.svbackup';
-const LIB_KEYS = ['logos', 'media', 'lyrics'];
+// fonts (#1176): eski sürüm bu anahtarı tanımaz, kitaplığı atlar; ayarlar yine açılır
+const LIB_KEYS = ['logos', 'media', 'lyrics', 'fonts'];
 const MAX_JSON = 256 * 1024 * 1024;
 const MAX_PRESET = 8 * 1024 * 1024;
 const PRESET_BATCH = 500;
@@ -192,6 +193,7 @@ async function writeBackup(outFile, src, onProgress) {
     scenes: Array.isArray(meta.settings.scenes) ? meta.settings.scenes.length : 0,
     logos: meta.libraries.logos ? meta.libraries.logos.items.length : 0,
     lyrics: meta.libraries.lyrics ? meta.libraries.lyrics.items.length : 0,
+    fonts: meta.libraries.fonts ? meta.libraries.fonts.items.length : 0,
     videos: (meta.libraries.media ? meta.libraries.media.items.length : 0) + meta.media.length,
     textures: meta.textures.length,
     videosLeftOut: meta.videosLeftOut,
@@ -243,6 +245,7 @@ function summary(meta, byName) {
     presets: Array.isArray(meta.presets) ? meta.presets.length : 0,
     logos: n('logos'),
     lyrics: n('lyrics'),
+    fonts: n('fonts'),
     videos: n('media') + media.length,
     videoBytes,
     textures: Array.isArray(meta.textures) ? meta.textures.length : 0,
@@ -311,7 +314,7 @@ async function restore(file, dst, onProgress) {
   const d = dst || {};
   const b = openBackup(file);
   const exists = d.exists || ((p) => fs.existsSync(p));
-  const counts = { presets: 0, logos: 0, media: 0, lyrics: 0, textures: 0, videos: 0, skipped: 0 };
+  const counts = { presets: 0, logos: 0, media: 0, lyrics: 0, fonts: 0, textures: 0, videos: 0, skipped: 0 };
   let done = 0;
   let total = 0;
   for (const e of b.byName.values()) if (!/^presets\//.test(e.name) && e.name !== 'backup.json') total += e.size;

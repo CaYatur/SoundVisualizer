@@ -118,7 +118,7 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.14); }
 .sv-form .group:not(:has(> .group-label)), .sv-insp .group:not(:has(> .group-label)) { padding-top: 6px; }
 .group-label { display: flex; align-items: center; gap: 6px; width: 100%; }
 /* Ayarlar: katlanmayan düz bölüm etiketi (#957) */
-.group-label.static { cursor: default; user-select: none; display: flex; align-items: center; }
+.group-label.static { user-select: none; display: flex; align-items: center; }
 .sv-form .group-label { padding: 6px var(--sv-inset) 4px; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-strong); }
 .sv-insp .group-label { padding-left: var(--sv-inset); }
 /* Katman bölmesinde başlık, denetimlerin iç kenarına hizalı (#957) */
@@ -341,7 +341,7 @@ body[data-page='output'][data-wide] #sections { grid-column: 2; }
 .sv-queue-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 body[data-single] .sv-form > .card > .group:has(.sv-export-run) { position: sticky; bottom: 0; z-index: 3; padding: 0; background: var(--card-end); box-shadow: 0 -12px 22px 2px var(--bg), var(--sv-well-line); }
 .sv-export-run { margin: 0; padding: 10px var(--sv-inset); display: grid; gap: 8px; }
-.sv-export-run > .row { display: flex; flex-wrap: nowrap; gap: 6px; }
+.sv-export-run > .row { display: flex; gap: 6px; }
 .sv-export-run > .row > .btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sv-export-run #exportRunBtn { flex: 1 1 auto; height: 38px; justify-content: center; font-weight: 600; margin: 0; }
 .sv-export-run #exportAnalysisBtn, .sv-export-run #exportCancelBtn { margin: 0 !important; }
@@ -420,7 +420,7 @@ body[data-page='studio'][data-sec='studio'] #svAmbient { opacity: .13; }
 .studio-side-col { min-height: 0; overflow: hidden auto; padding: 8px; border-radius: 16px; box-shadow: var(--sv-surface-line); }
 .studio-side-col .studio-preview { flex: none; border: 0; border-radius: 10px; }
 .studio-side-col .studio-group { padding: 10px 6px 4px; color: var(--text-strong); font-size: 12px; }
-.studio-side-col .studio-params { padding: 0 2px; }
+
 .studio-save { display: grid; gap: 2px; }
 .studio-save .ctrl { display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 0 2px 0 6px; }
 .studio-save .ctrl > .row { display: contents; }
@@ -495,7 +495,7 @@ body[data-page='time'] .tl-panel:not(.tl-full) > .tla { order: 2; flex: none; ma
 body[data-page='time'] .tl-panel:not(.tl-full) > .settings-io-note { order: 3; flex: none; display: block; box-sizing: border-box; width: 100%; margin: 0; min-height: 0; padding: 0 14px 8px; }
 
 .tl-toolbar { gap: 4px; padding: 0 12px 8px; margin: 0; border: 0; border-radius: 0; background: none; }
-.tl-group { gap: 2px; }
+
 .tl-group + .tl-group, .tl-clock + .tl-group { padding-left: 8px; border: 0; }
 .tl-toolbar .btn.tl-btn { min-width: 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); justify-content: center; }
 .tl-toolbar .btn.tl-btn:hover { background: var(--sv-fill); color: var(--text-strong); filter: none; }
@@ -505,7 +505,8 @@ body[data-page='time'] .tl-panel:not(.tl-full) > .settings-io-note { order: 3; f
 .tl-time { font: 500 16px/1 var(--sv-mono); color: var(--text-strong); }
 .tl-bars { font-size: 12.5px; color: var(--muted); }
 .tl-lbl { color: var(--muted2); font-size: 11.5px; }
-.tl-toolbar input.num, .tl-toolbar .sel { height: 26px; border: 0; border-radius: 7px; background: var(--sv-fill); font-size: 12px; }
+/* Ölçü seçicisi genel bir kuralla 7 px üst boşluk alıyor, komşu kutulardan aşağıda duruyordu */
+.tl-toolbar input.num, .tl-toolbar .sel { height: 28px; margin: 0; border: 0; border-radius: 7px; background: var(--sv-fill); font-size: 12px; }
 /* Yazılı açma/kapama düğmesi: 28px kare simge kuralı yazıyı komşulara taşırıyordu */
 .tl-toolbar .btn.tl-btn.tl-use { width: auto; min-width: max-content; flex: none; gap: 6px; padding: 0 10px; white-space: nowrap; font-size: 12.5px; font-weight: 550; }
 /* Timeline klip düzenleme hedefi bandı: hangi klibin düzenlendiği her sayfada görünür */
@@ -519,8 +520,18 @@ body[data-page='time'] .tl-panel:not(.tl-full) > .settings-io-note { order: 3; f
 .tl-toolbar .btn.tl-link { width: auto; min-width: 0; gap: 6px; padding: 0 10px; font-size: 12.5px; font-weight: 550; color: var(--muted); }
 .tl-toolbar .btn.tl-link.on { color: var(--ok-text); background: rgb(var(--ok-rgb) / .13); box-shadow: none; }
 .tl-toolbar .tl-add { margin-left: auto; height: 28px; border: 0; background: rgb(var(--fg-rgb) / .08); color: var(--text); font-weight: 600; }
-.tl-heads { flex: 0 0 204px; border-right: 1px solid rgb(var(--fg-rgb) / .06); background: none; }
-.tl-head-ruler { border-bottom: 1px solid rgb(var(--fg-rgb) / .08); padding: 0; font-size: 0; }
+/* Başlık sütunu sabit genişlikte: ad kutusunun içerik genişliği sütunu 204'ten 308 px'e
+   büyütüyordu; ses şeridi başlıkları da bu genişliği izlediği için sütun dar kalınca ses
+   adları tek harfe iniyordu. min-width: 0 ile sütun yalnız flex-basis kadar. */
+.tl-heads { flex: 0 0 236px; min-width: 0; border-right: 1px solid rgb(var(--fg-rgb) / .06); background: none; }
+.tl-panel .tl-head { min-width: 0; }
+.tl-panel .tl-head input.tl-trackname { flex: 1 1 0; width: 0; min-width: 36px; }
+/* Görüntü bölümünün başlığı Ses bölümününkiyle aynı biçimde (cetvel hizasında) */
+.tl-head-ruler { display: flex; align-items: flex-end; box-sizing: border-box; border-bottom: 1px solid rgb(var(--fg-rgb) / .08); padding: 0 6px 6px 14px; font-size: 11px; font-weight: 600; color: var(--muted2); text-transform: uppercase; letter-spacing: .06em; }
+/* Görsel parça rozeti (V1, O1): ses rozetiyle aynı ölçü, parça rengiyle */
+.tl-vbadge { position: relative; flex: none; min-width: 22px; height: 18px; padding: 0 4px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; background: color-mix(in srgb, var(--tc) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 70%, transparent); color: var(--text-strong); font-size: 11px; font-weight: 700; letter-spacing: .02em; cursor: pointer; }
+.tl-vbadge input[type='color'].tl-swatch { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.tl-vbadge:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tl-head { gap: 7px; padding: 0 8px 0 14px; border-bottom: 1px solid rgb(var(--fg-rgb) / .05); }
 .tl-head.sel { background: rgb(var(--accent-rgb) / .14); box-shadow: none; }
 .tl-kind { display: none; }
@@ -641,7 +652,7 @@ input[type='color'].tl-swatch::-webkit-color-swatch { border-radius: 3px; }
 .sv-frame:fullscreen .preview-stage { width: min(100cqw, calc(100cqh * var(--sv-ar))); height: auto; aspect-ratio: var(--sv-ar); border-radius: 0; box-shadow: none; }
 .sv-frame .preview-badge, .sv-out-stage .preview-badge, .preview-stage .preview-badge { display: none; }
 .sv-hud { backdrop-filter: blur(12px) saturate(1.3); }
-.sv-hud .dock-head-actions, #previewTools { display: flex; align-items: center; gap: 1px; }
+.sv-hud .dock-head-actions, #previewTools { display: flex; align-items: center; }
 /* En-boy seçici düğmelerle aynı hizada: genel `select` kuralının 7px üst boşluğu onu
    aşağı itiyordu, yerel ok da simgelerden iri ve parlak duruyordu. Boşluk sıfır, yükseklik
    ve renk simge düğmeleriyle aynı, ok küçük ve currentColor. */
@@ -705,7 +716,7 @@ body[data-page='live'] #svStageTools { display: none; }
 .br-q.br-q { width: 15px; height: 15px; min-width: 15px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .22); color: var(--muted2); font-size: 11px; line-height: 15px; }
 .br-q.br-q:hover, .br-q.br-q.on { color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--accent2); }
 .sv-form .ctrl .row .br-ctl { grid-column: 2 / span 2; max-width: none; width: 100%; flex: 1 1 auto; }
-.ctrl-reset.ctrl-reset { flex: none; margin-left: 2px; border: 0; background: none; color: var(--muted2); }
+.ctrl-reset.ctrl-reset { margin-left: 2px; border: 0; background: none; color: var(--muted2); }
 .ctrl-reset.ctrl-reset:hover { color: var(--text-strong); background: rgb(var(--fg-rgb) / .08); }
 
 /* Işık */
@@ -1047,3 +1058,13 @@ body[data-page='live'] #svStageTools { display: none; }
 }
 .keys-help-text { font-size: 12.5px; color: var(--text); line-height: 1.45; }
 .keys-help-more { margin-top: 14px; }
+
+/* KENAR PAYI (genel). Katman bölmesinin (ve katlanır gövdesinin) yatay iç boşluğu yok;
+   etiketli satırlar (.ctrl) 12 px'lerini kendileri taşıyor. Satır olmayan öğeler —
+   katlanır başlıklar, listeler, düğme satırları, kartlar — kart kenarına dayanıyordu
+   (ölçüldü: kenara 0-1 px). Hepsi satırlarla aynı 12 px içeride. Notlar ve "Devamı"
+   zaten 12 px'te; dokunulmuyor. */
+.layer-pane > .fold > .fold-head,
+.layer-pane .fold-body > .fold > .fold-head { margin-left: 12px; margin-right: 12px; width: calc(100% - 24px); }
+.layer-pane > :not(.ctrl):not(.row):not(.fold):not(.group-label):not(.studio-note):not(.sv-more),
+.layer-pane .fold-body > :not(.ctrl):not(.row):not(.fold):not(.group-label):not(.studio-note):not(.sv-more) { margin-left: 12px; margin-right: 12px; }

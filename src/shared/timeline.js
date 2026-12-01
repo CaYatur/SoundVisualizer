@@ -845,7 +845,7 @@
     }
     if (vis) {
       const skip = (l) => !l || l.kind !== 'visualizer' || l.locked || l.enabled === false
-        || l.type === 'text' || l.type === 'nowplaying';
+        || l.type === 'text' || l.type === 'nowplaying' || l.type === 'shape';
       const layers = Array.isArray(next.layers) ? next.layers : null;
       const target = layers && layers.find((l) => !skip(l));
       if (target) { target.type = vis.ref; applied = true; }

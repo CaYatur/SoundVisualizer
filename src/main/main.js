@@ -47,6 +47,7 @@ const internalAudio = require('../shared/internal-audio.js');
 const instances = require('./instances');
 const { SettingsGuard } = require('./settings-guard');
 const logoLibrary = require('./logo-library');
+const fontLibrary = require('./font-library');
 const linkLogos = require('./link-logos');
 const mediaLibrary = require('./media-library');
 const lyricsLibrary = require('./lyrics-library');
@@ -72,6 +73,8 @@ const faultGuardLib = require('./fault-guard');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'sv-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: false } },
   { scheme: 'sv-logo', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: false } },
+  // İçe aktarılan yazı tipleri (#1176): yalnız kitaplık kimliği, yalnız kendi klasörü
+  { scheme: 'sv-font', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: false } },
   // MilkDrop küçük resimleri (#575): yalnız anahtar, yalnız kendi klasörü
   { scheme: 'sv-thumb', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } },
 ]);
@@ -295,6 +298,8 @@ const FLOATING_BOUNDS_PATH = path.join(app.getPath('userData'), 'floating-window
 const LOGO_LIB_DIR = path.join(app.getPath('userData'), 'logo-library');
 const MEDIA_LIB_DIR = path.join(app.getPath('userData'), 'media-library');
 const LYRICS_LIB_DIR = path.join(app.getPath('userData'), 'lyrics-library');
+const FONT_LIB_DIR = path.join(app.getPath('userData'), 'font-library');
+const FONT_SCAN_CACHE = path.join(app.getPath('userData'), 'system-fonts.json');
 
 /* ÖZ TEST KULLANICININ AYARLARINA DOKUNMAMALI.
 
@@ -9358,6 +9363,9 @@ ipcMain.handle('milkdrop:sprite-image', (e, key) => {
 function logoLibDir() {
   try { return LOGO_LIB_DIR; } catch { return path.join(app.getPath('userData'), 'logo-library'); }
 }
+function fontLibDir() {
+  try { return FONT_LIB_DIR; } catch { return path.join(app.getPath('userData'), 'font-library'); }
+}
 function mediaLibDir() {
   try { return MEDIA_LIB_DIR; } catch { return path.join(app.getPath('userData'), 'media-library'); }
 }
@@ -9576,6 +9584,63 @@ ipcMain.handle('logo-lib:import', async () => {
   return importResult(added, tally);
 });
 
+/* YAZI TİPLERİ (#1176). Kitaplık değişince bütün pencerelere haber gider:
+   çıkış pencereleri ve dışa aktarıcı yüz listesini yeniden okur. */
+function broadcastFonts() {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) try { w.webContents.send('fonts-changed'); } catch { /* kapanıyor */ }
+  }
+}
+async function importFonts(files) {
+  const added = [];
+  const tally = { duplicates: 0, failed: 0 };
+  const errors = [];
+  for (const file of (Array.isArray(files) ? files : []).slice(0, 200)) {
+    if (typeof file !== 'string' || !file) continue;
+    const one = await fontLibrary.importFileAsync(fontLibDir(), file, path.basename(file));
+    tallyImport(one, added, tally);
+    if (!one.ok && one.error !== 'DUPLICATE') errors.push({ name: path.basename(file), error: one.error || 'READ' });
+  }
+  if (added.length) broadcastFonts();
+  const listed = fontLibrary.listFonts(fontLibDir());
+  return Object.assign(importResult(added.map((a) => listed.find((x) => x.id === a.id) || a), tally), { errors });
+}
+ipcMain.handle('font-lib:list', () => fontLibrary.listFonts(fontLibDir()));
+ipcMain.handle('font-lib:import', async (e, paths) => {
+  if (Array.isArray(paths) && paths.length) return importFonts(paths);
+  const r = await dialog.showOpenDialog(adminWin, {
+    title: trUi('Yazı Tipi İçe Aktar', 'Import Fonts'),
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: trUi('Yazı tipleri', 'Fonts'), extensions: ['ttf', 'otf', 'woff', 'woff2'] },
+      { name: trUi('Tümü', 'All Files'), extensions: ['*'] },
+    ],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  return importFonts(r.filePaths);
+});
+ipcMain.handle('font-lib:remove', (e, id) => {
+  const r = fontLibrary.remove(fontLibDir(), String(id || ''));
+  broadcastFonts();
+  return r;
+});
+// Kitaplık yazı tipinin kullanıldığı yerler (silmeden önce uyarı)
+ipcMain.handle('font-lib:usage', (e, id) => {
+  const want = String(id || '');
+  const out = { current: false, scenes: [] };
+  try { out.current = fontLibrary.usedFontIds(currentConfig).has(want); } catch { /* yok */ }
+  try {
+    for (const sc of Array.isArray(currentConfig.scenes) ? currentConfig.scenes : []) {
+      if (sc && fontLibrary.usedFontIds(sc).has(want)) out.scenes.push(String(sc.name || sc.id || '').slice(0, 80));
+    }
+  } catch { /* yok */ }
+  return out;
+});
+ipcMain.handle('font-sys:list', async (e, refresh) => {
+  const r = await fontLibrary.scanSystemFonts({ refresh: !!refresh, cachePath: FONT_SCAN_CACHE });
+  return { faces: r.faces, files: r.files, ms: r.ms };
+});
+
 ipcMain.handle('media-lib:list', () => {
   const dir = mediaLibDir();
   return mediaLibrary.list(dir).map((it) => {
@@ -9637,6 +9702,7 @@ async function backupSource(includeVideos, light) {
       { key: 'logos', dir: logoLibDir(), items: items(logoLibrary, logoLibDir()) },
       { key: 'media', dir: mediaLibDir(), items: items(mediaLibrary, mediaLibDir()) },
       { key: 'lyrics', dir: lyricsLibDir(), items: items(lyricsLibrary, lyricsLibDir()) },
+      { key: 'fonts', dir: fontLibDir(), items: items(fontLibrary, fontLibDir()) },
     ],
     textures: light ? [] : await showTextureFiles(),
     media: showMediaRefs(settings).map((u) => mediaUrl.fromMediaUrl(u)).filter(Boolean),
@@ -9719,6 +9785,7 @@ ipcMain.handle('backup:restore', async (e, token) => {
         logos: { dir: logoLibDir(), lib: lib(logoLibrary, { isFile: logoLibrary.isFile }) },
         media: { dir: mediaLibDir(), lib: lib(mediaLibrary, { isFile: mediaLibrary.isFile }) },
         lyrics: { dir: lyricsLibDir(), lib: lib(lyricsLibrary, { isFile: lyricsLibrary.isLyricFile }) },
+        fonts: { dir: fontLibDir(), lib: lib(fontLibrary, { isFile: fontLibrary.isFile }) },
       },
       textureDir: managedTextureDir(),
       restoredMediaDir: path.join(app.getPath('userData'), 'restored-media'),
@@ -9726,6 +9793,7 @@ ipcMain.handle('backup:restore', async (e, token) => {
     }, backupProgress);
     backupOpened.delete(String(token));
     publishLyricsLib();
+    if (res.counts && res.counts.fonts) broadcastFonts();
     return { ok: true, settings: res.settings, counts: res.counts, summary: res.summary };
   } catch (err) {
     return { ok: false, error: (err && err.code) || String(err && err.message || err).slice(0, 160) };
@@ -11362,6 +11430,30 @@ app.whenReady().then(async () => {
       /* corsEnabled açıkken tuval crossOrigin=anonymous ile okur. Başlık
          yoksa görsel hiç gelmez; başlık varken tuval temiz kalır. */
       headers.set('Access-Control-Allow-Origin', '*');
+      return new Response(new Uint8Array(entry.buf), { status: 200, headers });
+    } catch {
+      return new Response('error', { status: 500 });
+    }
+  });
+
+  /* Yazı tipi baytları ve yüz listesi (#1176): `sv-font://f/<kimlik>` dosya,
+     `sv-font://meta/list` kitaplıktaki yüzler (JSON). Kitaplık dışı yol açılmaz. */
+  protocol.handle('sv-font', async (request) => {
+    try {
+      const u = new URL(request.url);
+      const headers = new Headers();
+      headers.set('Access-Control-Allow-Origin', '*');
+      if (u.hostname === 'meta') {
+        headers.set('Content-Type', 'application/json');
+        headers.set('Cache-Control', 'no-store');
+        const list = fontLibrary.listFonts(fontLibDir()).map((f) => ({ id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
+        return new Response(JSON.stringify(list), { status: 200, headers });
+      }
+      const id = decodeURIComponent((u.pathname || '').replace(/^\//, ''));
+      const entry = await fontLibrary.readBytes(fontLibDir(), id);
+      if (!entry || !entry.buf) return new Response('not found', { status: 404, headers });
+      if (entry.mime) headers.set('Content-Type', entry.mime);
+      headers.set('Cache-Control', 'private, max-age=300');
       return new Response(new Uint8Array(entry.buf), { status: 200, headers });
     } catch {
       return new Response('error', { status: 500 });

@@ -84,7 +84,8 @@ test('Windows dışında kütüphane sekmesi yok, izleme kapalı kalır (tasarı
 });
 
 test('tablo: her görselleştirici modunda yalnız kendi bölümleri', () => {
-  const skip = { none: 1, custom: 1, text: 1, nowplaying: 1, milkdrop: 1 };
+  // shape (#1177): metin gibi bir bindirme, kendi denetçisi var (tests/shapes.test.js)
+  const skip = { none: 1, custom: 1, text: 1, nowplaying: 1, shape: 1, milkdrop: 1 };
   const ids = MC.VISUALIZERS.map((m) => m.id).filter((id) => !skip[id]);
   assert.ok(ids.length > 40);
   for (const id of ids) {
