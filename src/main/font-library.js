@@ -129,8 +129,8 @@ let sysMem = null; // { at, faces }
 let sysRun = null;
 
 /* Sistem yazı tiplerini tara. cachePath: önbellek dosyası (JSON). Olay
-   döngüsü her 8 dosyada bir serbest bırakılır; 500 yazı tipli makinede ilk
-   tarama ~1,5 sn, sonraki tarama önbellekten. Döner: { faces, files, ms } */
+   döngüsü her 8 dosyada bir serbest bırakılır. Ölçülen (docs/BENCHMARKS.md):
+   1.098 yüzde ilk tarama ~340 ms, önbellek dosyasından ~155 ms. Döner: { faces, files, ms } */
 async function scanSystemFonts(opts) {
   const o = opts || {};
   if (sysMem && !o.refresh) return sysMem;
