@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4849%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4859%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1057,6 +1057,13 @@ one playhead drives every screen together, and offline export plays the same sho
   follows the clip trim and speed with the pitch preserved, has its own gain and fades, drives the
   visualizer, can be the ducking key that lowers music while the video speaks, and goes into the
   export. A video without an audio stream is reported in the clip settings and skipped in the mix.
+- **Mini video editor** — timeline video clips have per-clip position, scale, rotation and flips
+  (keyframable through automation tracks), fill / fit / stretch, a visible-area crop, an out point,
+  loop on or off (the loop wraps to the in point), reverse playback and a freeze frame. Clips show a
+  filmstrip of the source, generated in the background. Join merges two pieces of the same video
+  back together, **Shift**+**Delete** deletes and closes the gap, and splitting a frozen or reversed
+  clip keeps the right frames. The settings feed the media layer itself, so the preview, the output
+  windows and the video export show the same picture.
 - **Video layer sound** — a video layer in a scene can play its sound too (**Video Sound** in the
   layer's source settings, off by default). The video keeps playing silently in every output window
   while the sound plays once, from the control panel, following the position of the video in the
@@ -2375,7 +2382,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4849 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4859 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

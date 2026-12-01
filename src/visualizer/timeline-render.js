@@ -114,7 +114,7 @@
         const vidPlaying = plan.playing === true && trRate > 0;
         // Geri oynatmada hız bilinsin: sarma, sarmanın bittiği ana göre önden hedeflenir
         const vidRate = (Number(u.rate) || 1) * Math.abs(trRate) * (plan.playing === true && trRate < 0 ? -1 : 1);
-        if (s._mediaPool) for (const m of s._mediaPool.values()) if (!m.offline && m.seekTimeline) m.seekTimeline(u.localTime, vidPlaying, vidRate);
+        if (s._mediaPool) for (const m of s._mediaPool.values()) if (!m.offline && m.seekTimeline) m.seekTimeline(u.localTime, vidPlaying && u.hold !== true, vidRate);
         if (s.width !== w || s.height !== h) s.resize(w, h);
         s._ensureComp(); this.size(s.compCanvas, w, h);
         if (c.modulator && c.modulator.touches('postfx')) s.setPostFX(childCfg.postfx);

@@ -20,7 +20,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4849%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4859%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1065,6 +1065,13 @@ gösteriyi oynatıyor.
   kırpma ve hızını perde korunarak izler, kendi kazancı ve solmaları vardır, görselleştiriciyi
   sürer, video konuşurken müziği kısan kısma anahtarı olabilir ve dışa aktarmaya girer. Ses akışı
   olmayan video klip ayarlarında bildirilir ve karışımda atlanır.
+- **Mini video düzenleyici** — çizelgedeki video klibinin kendine ait konumu, ölçeği, dönüşü ve
+  aynalaması (otomasyon parçasıyla anahtar karelenebilir), doldur / sığdır / esnet kipi, görünür
+  alan kırpması, kırpma sonu, döngü aç/kapat (döngü kırpma başına sarar), geri oynatma ve donuk
+  karesi var. Klipler kaynağın film şeridini gösterir (arka planda üretilir). Birleştir aynı
+  videonun iki parçasını yeniden birleştirir, **Shift**+**Delete** silip boşluğu kapatır; donuk ya
+  da geri oynatılan klip bölünürken doğru kareler korunur. Ayarlar medya katmanının kendisine
+  gider: önizleme, çıkış pencereleri ve video dışa aktarma aynı görüntüyü verir.
 - **Video katmanı sesi** — sahnedeki bir video katmanı da sesini çalabilir (katmanın kaynak
   ayarlarında **Videonun Sesi**, varsayılan kapalı). Video her çıkış penceresinde sessiz oynamaya
   devam eder; ses yalnız bir kez, denetim panelinden çalar ve ilk çıkış penceresindeki videonun
@@ -2390,7 +2397,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4849 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4859 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

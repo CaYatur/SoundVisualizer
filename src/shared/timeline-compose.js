@@ -155,12 +155,63 @@
     return out;
   }
 
-  function mediaLayer(clip) {
+  /* VİDEO KLİBİ (#1174). Klibin kırpma bölgesi, döngüsü ve geri oynatması medya
+     ayarına gider: video konumunu hem canlı (seekTimeline) hem dışa aktarma (seekTo)
+     aynı transportTime(yerel, süre, ayar) ile bulur; yerel zaman kırpma başından
+     bağımsız `geçen × hız` (videoLocalTime). Dönüşüm katman dönüşümüne, kırpma
+     dikdörtgen maskeye, sığdırma medya ayarına; konum/ölçek/dönüş anahtar kareleri
+     'tl.clip.<kimlik>.x|y|scale|rotate' otomasyon hedeflerinden. */
+  function videoLayer(clip, base, ctx) {
+    const media = {
+      enabled: true, source: 'file', file: clip.ref, fit: clip.fit || 'cover',
+      loop: clip.loop !== false, inPoint: clip.inPoint || 0, outPoint: clip.outPoint > 0 ? clip.outPoint : 0,
+      reverse: clip.reverse === true,
+    };
+    const out = Object.assign(base, { kind: 'media', settings: { media } });
+    const tr = Object.assign({ x: 0, y: 0, scale: 1, rotate: 0, flipX: false, flipY: false }, clip.transform || {});
+    const T = TL();
+    if (ctx && ctx.tl && T && T.timelineTargetRaw) {
+      for (const k of ['x', 'y', 'scale', 'rotate']) {
+        const v = T.timelineTargetRaw(ctx.tl, 'tl.clip.' + clip.id + '.' + k, ctx.t);
+        if (v != null && isFinite(v)) tr[k] = v;
+      }
+    }
+    if (tr.x || tr.y || tr.scale !== 1 || tr.rotate || tr.flipX || tr.flipY) out.transform = tr;
+    const cr = clip.crop;
+    if (cr && (cr.l || cr.t || cr.r || cr.b)) {
+      const w = Math.max(0.05, 1 - cr.l - cr.r);
+      const h = Math.max(0.05, 1 - cr.t - cr.b);
+      out.mask = { type: 'rect', x: cr.l + w / 2, y: cr.t + h / 2, w, h, angle: 0, feather: 0, invert: false, from: '' };
+    }
+    return out;
+  }
+  // Kopyadaki medya katmanına klibin video ayarlarını uygular (#1174)
+  function applyVideoClip(layer, clip, ctx) {
+    const v = videoLayer(clip, { id: layer.id, name: layer.name, enabled: layer.enabled !== false }, ctx);
+    const own = layer.settings && layer.settings.media ? layer.settings.media : {};
+    const media = Object.assign({}, own, {
+      inPoint: v.settings.media.inPoint, outPoint: v.settings.media.outPoint,
+      loop: v.settings.media.loop, reverse: v.settings.media.reverse,
+    });
+    if (clip.fit) media.fit = clip.fit;
+    const out = Object.assign({}, layer, { settings: Object.assign({}, layer.settings, { media }) });
+    if (v.transform) out.transform = v.transform;
+    if (v.mask) out.mask = v.mask;
+    return out;
+  }
+  /* Video klibinin yerel zamanı: donuk karede 0 (kırpma başı ya da geri oynatmada
+     sonu), değilse geçen × hız. Kırpma başını medya ayarı ekler (videoLayer). */
+  function videoLocalTime(c, t) {
+    if (c.freeze === true) return 0;
+    return Math.max(0, t - c.start) * (c.speed > 0 ? c.speed : 1);
+  }
+
+  function mediaLayer(clip, ctx) {
     const base = { id: 'media', name: clip.name || clip.ref, enabled: true };
     if (clip.type === 'visualizer') return Object.assign(base, { kind: 'visualizer', type: clip.ref });
     if (clip.type === 'background') return Object.assign(base, { kind: 'background', type: clip.ref, name: clip.name || 'Arkaplan' });
     if (clip.type === 'shader') return Object.assign(base, { kind: 'visualizer', type: 'custom', presetId: clip.ref });
-    if (clip.type === 'video') return Object.assign(base, { kind: 'media', settings: { media: { enabled: true, source: 'file', file: clip.ref, fit: 'cover', loop: true } } });
+    if (clip.type === 'video') return videoLayer(clip, base, ctx);
     if (clip.type === 'image') return Object.assign(base, { kind: 'sprites', type: 'front', settings: { images: { enabled: true, items: [SV().normalizeImageItem({ id: 'img_' + clip.id, seed: 1, src: clip.ref, layer: 'front' })] } } });
     if (clip.type === 'logo') {
       const def = defaults().logo || {};
@@ -282,11 +333,22 @@
         scene.layers = scene.layers.concat(emitLayers(c, layersOf(data), op));
         ids.push(c.id);
       } else {
-        const ml = hasLocal(c) ? layersOf(materializeData(c.local.data)) : [mediaLayer(c)];
+        let ml = hasLocal(c) ? layersOf(materializeData(c.local.data)) : [mediaLayer(c, { tl, t: wt })];
+        /* Klip kopyası olan video klibi (#1174): zamanlama (kırpma, döngü, geri oynatma) ve
+           görüntü ayarları (dönüşüm, kırpma, sığdırma) her zaman klibin kendisinden; kopya
+           panellerin ayarlarını (renk, efekt, maske dışı) taşır. Yoksa denetçiden yapılan
+           değişiklik kopyalı klipte görünmüyor, kırpma başı iki kez sayılıyordu. */
+        if (c.type === 'video' && hasLocal(c)) ml = ml.map((l) => (l && l.kind === 'media' ? applyVideoClip(l, c, { tl, t: wt }) : l));
         const own = hasLocal(c) ? materializeData(c.local.data) : blackScene();
         const transition = transitionFor(c, own, tl, wt);
         if (transition) op = T.entryOpacity(tl, e.track, Object.assign({}, c, { fadeIn: 0, fadeOut: 0 }), wt);
-        units.push({ id: c.id, opacity: op, localTime: sourceTime(c, wt), rate: c.speed > 0 ? c.speed : 1, cfg: own, layers: emitLayers(c, ml.filter(Boolean), 1), transition });
+        const vid = c.type === 'video';
+        units.push({
+          id: c.id, opacity: op, localTime: vid ? videoLocalTime(c, wt) : sourceTime(c, wt), rate: c.speed > 0 ? c.speed : 1,
+          // Donuk kare: video oynamaz, kırpma başındaki karede durur
+          hold: vid && c.freeze === true,
+          cfg: own, layers: emitLayers(c, ml.filter(Boolean), 1), transition,
+        });
         scene.layers = scene.layers.concat(emitLayers(c, ml.filter(Boolean), op));
         ids.push(c.id);
       }
