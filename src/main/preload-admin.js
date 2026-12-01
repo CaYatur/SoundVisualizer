@@ -164,6 +164,14 @@ contextBridge.exposeInMainWorld('api', {
   // Zaman çizelgesi sesi (#1171)
   pickTimelineAudio: () => ipcRenderer.invoke('timeline-audio:pick'),
   timelineAudioPeaks: (src) => ipcRenderer.invoke('timeline-audio:peaks', src),
+  timelineAudioHasAudio: (src) => ipcRenderer.invoke('timeline-audio:has-audio', src),
+  timelineVideoStrip: (src) => ipcRenderer.invoke('timeline-video:strip', src),
+  // Eksik medya ve toplama (#1178)
+  mediaReport: () => ipcRenderer.invoke('media:report'),
+  mediaFindInFolder: () => ipcRenderer.invoke('media:find-in-folder'),
+  mediaCollect: () => ipcRenderer.invoke('media:collect'),
+  mediaCollectCancel: () => ipcRenderer.invoke('media:collect-cancel'),
+  onMediaCollectProgress: (cb) => { const h = (e, p) => cb(p); ipcRenderer.on('media-collect-progress', h); return () => ipcRenderer.removeListener('media-collect-progress', h); },
   timelineAudioNow: (info) => ipcRenderer.send('timeline-audio:now', info),
   // İç çözümleme karesi (#1213): zaman çizelgesi sesi görselleştiriciye yakalamasız
   timelineAudioFrame: (frame) => ipcRenderer.send('timeline-audio:frame', frame),

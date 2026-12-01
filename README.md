@@ -20,7 +20,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4855%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4911%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1126,20 +1126,25 @@ OBS overlay and video export draw.
   Rectangles (rounded corners), circles and ellipses, lines, arrows (filled or open heads, one or
   both ends), polygons and stars; solid, linear or radial gradient fills from the theme palette or
   your own colours; stroke width, dash pattern, cap and join; soft shadow, opacity and blend mode.
-  One layer holds a list of shapes with names, visibility, ordering, duplicate and six-way
-  alignment to the safe area, plus ready-made designs (lower third, frame, badge, divider, pointer
-  arrow). Each shape can carry up to three audio reactions (pulse, scale, opacity, rotation, wobble,
+  One layer holds a list of shapes with names, visibility and ordering, plus ready-made designs
+  (lower third, frame, badge, divider, pointer arrow) that arrive as groups. Select several shapes
+  with Ctrl or Shift, align them to the safe area or to the selection, distribute three or more
+  evenly, group and ungroup, duplicate, nudge with the arrow keys, and copy and paste them as JSON
+  between layers, scenes or installations. In the Layout Editor a shape layer is one box: drag it
+  to move every shape, pull its corner to scale them together. Each shape can carry up to three audio reactions (pulse, scale, opacity, rotation, wobble,
   shake, stretch, lift) driven by the modulation engine's shared sources: bass, mid, treble, level,
   eight spectrum bands, the beat detector and kick, snare and hi-hat triggers, with ready-made
-  reactions one click away. Any shape field can also be a modulation target. Static shapes are not redrawn while nothing changes.
+  reactions one click away. Every numeric field of every shape (position, size, rotation, opacity,
+  corner, stroke, shadow) is listed as a modulation target. Static shapes are not redrawn while nothing changes.
   Older versions skip the layer instead of failing.
 - **Your own fonts** — import TTF, OTF, WOFF or WOFF2 files (or drop them on the font picker). The
   file is checked by its content, copied into the app's font library and detected again by hash if
   you add it twice. The picker lists recent fonts, imported fonts, the fonts installed on the
   computer (read once, then cached) and generic families, each name drawn in its own font, with
   search. Variable fonts expose their weight range. Imported fonts load in the preview, every
-  output window and the video exporter (the first exported frame waits for them), and travel in
-  full backups. A font that is missing on another computer falls back to a system font and the
+  output window, the video exporter (the first exported frame waits for them) and the OBS browser
+  source, and travel in full backups and in the show package to a backup machine (only the families
+  the show uses). A font that is missing on another computer falls back to a system font and the
   panel says so; the text never goes blank.
 - **Layouts as files** — export a layout and import it on another installation. The file carries
   placement and style, never your logo, the track details you typed or lyrics.
@@ -1200,9 +1205,36 @@ one playhead drives every screen together, and offline export plays the same sho
   threshold, attack, release and hold; the resulting gain curve is drawn on the lane and **Bake to
   Automation** turns it into editable volume points). Two clips that overlap on one lane crossfade
   at equal power, the lane settings show the master loudness in LUFS (short-term and integrated,
-  EBU R128), and <kbd>Z</kbd> zooms to the selection. Editing never
+  EBU R128), and <kbd>Z</kbd> zooms to the selection. Arm a lane with its **write automation**
+  button and move its fader while the timeline plays: the movement is recorded into the volume
+  automation (what you hear is what the fader shows), thinned to the fewest points within a
+  quarter decibel, and the curve before and after the pass is kept. Editing never
   changes the source file and every edit is one undo step. Audio is stored in a separate
   `timeline.audioTracks` list, so older versions open the file with the visual timeline intact.
+- **Video clip audio** — a timeline video clip can play its own sound (**Clip Audio** in the clip
+  settings; off by default, so older timelines stay silent). The sound joins the timeline audio
+  mix: it plays only from the control panel (output windows stay silent, however many there are),
+  follows the clip trim and speed with the pitch preserved, has its own gain and fades, drives the
+  visualizer, can be the ducking key that lowers music while the video speaks, and goes into the
+  export. A video without an audio stream is reported in the clip settings and skipped in the mix.
+- **Mini video editor** — timeline video clips have per-clip position, scale, rotation and flips
+  (keyframable through automation tracks), fill / fit / stretch, a visible-area crop, an out point,
+  loop on or off (the loop wraps to the in point), reverse playback and a freeze frame. Clips show a
+  filmstrip of the source, generated in the background. Join merges two pieces of the same video
+  back together, **Shift**+**Delete** deletes and closes the gap, and splitting a frozen or reversed
+  clip keeps the right frames. The settings feed the media layer itself, so the preview, the output
+  windows and the video export show the same picture.
+- **Video layer sound** — a video layer in a scene can play its sound too (**Video Sound** in the
+  layer's source settings, off by default). The video keeps playing silently in every output window
+  while the sound plays once, from the control panel, following the position of the video in the
+  first output window (or the preview when no output is open). Measured drift stays around 10 ms,
+  including the loop wrap; reverse playback mutes it, and the visualizer reacts to it.
+- **Duck live input while video plays** — an option in the audio settings: while the timeline, a
+  video clip or a video layer with sound plays, the selected live source (microphone, system sound,
+  audio bridge) reaches the visualizer turned down by a set amount (default −18 dB), so the picture
+  follows the video's soundtrack instead of the room. Attack, hold and recovery use the same
+  meaning as timeline ducking. Only the analysis is affected, not what anyone hears; when the
+  system sound already carries the app's own sound, no ducking is applied.
 - **Export uses the timeline audio** — when **Include timeline** is on and the exported timeline has
   audible audio clips, the export panel locks the audio file picker and shows "Using timeline audio:
   N clips, length". The export mixes those clips into a temporary lossless WAV with the same mix
@@ -1876,6 +1908,12 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
 - **Pre-show Check** (Show category) — displays, audio, each output's frame rate
   against its refresh rate, the files the scene uses (with where they are used and a fix), the
   backup, authority and disk space, refreshed every 3 seconds.
+  - Files include timeline video and audio clips (also in timelines kept in the bank) and imported
+    fonts. **Search Folder…** finds moved files by name in a folder and its subfolders and relinks
+    every reference at once, with undo.
+  - **Media Report** lists every video and audio file the show uses with its size, state and where
+    it is used; **Collect…** copies them into one folder (clashing names are numbered, nothing is
+    overwritten, cancel removes the partial copy) and can switch the references to the copies.
 - **Hot standby with two machines** — the backup draws the same picture all the
   time and takes over in about 0.4–0.5 s when the primary's process dies, or after the loss limit (1.5 s) when
   it hangs or the network drops. The screen never goes black; your video switcher picks the output.
@@ -2537,7 +2575,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4855 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4911 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

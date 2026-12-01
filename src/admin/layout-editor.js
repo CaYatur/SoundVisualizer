@@ -53,8 +53,8 @@
   const VIEW_SCALE = { fit: 1, wide: 0.62 };
   const MIN_REACH_PX = 24; // sürüklenen öğenin çerçevede kalan en küçük parçası (her eksen)
   const OFF_FRACTION = 0.2; // görünen alan bundan azsa öğe "çerçeve dışında" sayılır
-  const KIND_NAMES = { bars: 'Barlar', nowplaying: 'Çalan Parça', text: 'Metin', logo: 'Logo', input: 'Spout/Syphon Girişi', web: 'Web Sayfası' };
-  const KIND_ICONS = { bars: 'bars', nowplaying: 'music', text: 'text', logo: 'image', input: 'video', web: 'globe' };
+  const KIND_NAMES = { bars: 'Barlar', nowplaying: 'Çalan Parça', text: 'Metin', logo: 'Logo', input: 'Spout/Syphon Girişi', web: 'Web Sayfası', shape: 'Şekiller' };
+  const KIND_ICONS = { bars: 'bars', nowplaying: 'music', text: 'text', logo: 'image', input: 'video', web: 'globe', shape: 'star' };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const ALIGN_TOOLS = [
     ['left', 'align-left', 'Sola Hizala'], ['hcenter', 'align-hcenter', 'Yatayda Ortala'], ['right', 'align-right', 'Sağa Hizala'],

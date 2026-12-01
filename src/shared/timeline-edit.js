@@ -209,16 +209,62 @@
     const end = clip.start + clip.dur;
     if (!(t > clip.start + MIN_DUR - 1e-9) || !(t < end - MIN_DUR + 1e-9)) return null;
     const leftDur = t - clip.start;
-    const right = TL().makeClip(Object.assign({}, clip, {
-      id: undefined,
-      start: t,
-      dur: end - t,
-      inPoint: num(clip.inPoint, 0) + leftDur * (num(clip.speed, 1) || 1),
-    }));
+    const used = leftDur * (num(clip.speed, 1) || 1);
+    const spec = { id: undefined, start: t, dur: end - t, inPoint: num(clip.inPoint, 0) + used };
+    /* Video düzenleyici (#1174). Donuk kare: iki parça da aynı karede. Geri oynatma:
+       video bölgenin SONUNDAN geriye akar; sol parça sondaki `used` saniyeyi, sağ parça
+       kalanı alır (çıkış noktası biliniyorsa; bilinmiyorsa dosya süresi gerekir, eski
+       davranış). */
+    if (clip.type === 'video' && clip.freeze === true) spec.inPoint = num(clip.inPoint, 0);
+    else if (clip.type === 'video' && clip.reverse === true && num(clip.outPoint, 0) > 0) {
+      const cutAt = Math.max(num(clip.inPoint, 0), num(clip.outPoint, 0) - used);
+      spec.inPoint = num(clip.inPoint, 0);
+      spec.outPoint = cutAt;
+      clip.inPoint = cutAt;
+    }
+    const right = TL().makeClip(Object.assign({}, clip, spec));
     if (clip.color) right.color = clip.color;
     isolateLocal(right);
     clip.dur = leftDur;
     return right;
+  }
+
+  /* BİRLEŞTİR (#1174): aynı videonun art arda iki parçası (bölmenin tersi). Aynı kaynak,
+     bitişik (1 ms), aynı hız, ikincinin kırpma başı birincinin bittiği yer, aynı
+     dönüşüm/kırpma/sığdırma/ses; donuk kare ve geri oynatmada birleştirilmez. */
+  function canJoinVideo(a, b) {
+    if (!a || !b || a.type !== 'video' || b.type !== 'video' || a.ref !== b.ref) return false;
+    if (a.freeze || b.freeze || a.reverse || b.reverse) return false;
+    if (Math.abs(a.start + a.dur - b.start) > 1e-3) return false;
+    const sa = num(a.speed, 1) || 1;
+    if (Math.abs(sa - (num(b.speed, 1) || 1)) > 1e-6) return false;
+    if (Math.abs(num(a.inPoint, 0) + a.dur * sa - num(b.inPoint, 0)) > 1e-3) return false;
+    const same = (k) => JSON.stringify(a[k] || null) === JSON.stringify(b[k] || null);
+    return ['transform', 'crop', 'fit', 'audio', 'target', 'opacity'].every(same) && (a.loop !== false) === (b.loop !== false);
+  }
+  function joinVideo(a, b) {
+    if (!canJoinVideo(a, b)) return false;
+    a.dur = a.dur + b.dur;
+    a.outPoint = b.outPoint != null ? b.outPoint : a.outPoint;
+    a.fadeOut = b.fadeOut || 0;
+    return true;
+  }
+
+  /* BOŞLUĞU KAPATARAK SİL (#1174): seçili klipler parçadan çıkar, aynı parçada
+     arkalarındaki klipler silinen sürenin toplamı kadar sola kayar. Dönen: silinen sayı. */
+  function rippleDelete(track, ids) {
+    if (!track || !Array.isArray(track.clips)) return 0;
+    const want = new Set(ids || []);
+    const gone = track.clips.filter((c) => want.has(c.id)).sort((x, y) => x.start - y.start);
+    if (!gone.length) return 0;
+    track.clips = track.clips.filter((c) => !want.has(c.id));
+    for (const c of track.clips) {
+      let shift = 0;
+      for (const g of gone) if (g.start + g.dur <= c.start + 1e-9) shift += g.dur;
+      if (shift > 0) c.start = Math.max(0, c.start - shift);
+    }
+    sortClips(track);
+    return gone.length;
   }
 
   /* Çoğalt: kopya aslının hemen ardına (Ableton'daki gibi). Kopya yeni
@@ -537,6 +583,9 @@
     restore,
     MIN_DUR,
     splitClip,
+    canJoinVideo,
+    joinVideo,
+    rippleDelete,
     duplicateClip,
     pasteClip,
     sortClips,

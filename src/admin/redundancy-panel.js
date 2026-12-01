@@ -360,7 +360,7 @@
     done: 'Paket doğrulandı ve yerine kondu',
     error: 'Kopyalama durdu',
   };
-  const PKG_KIND_TEXT = { presets: 'Preset', logos: 'Logo', media: 'Video dosyası', textures: 'MilkDrop dokusu', preset: 'Preset', logo: 'Logo' };
+  const PKG_KIND_TEXT = { presets: 'Preset', logos: 'Logo', media: 'Video dosyası', textures: 'MilkDrop dokusu', fonts: 'Yazı tipi', preset: 'Preset', logo: 'Logo', font: 'Yazı tipi' };
   const PARITY_TEXT = { missing: 'birincilin preseti bu makinede yok', different: 'bu makinedeki preset farklı' };
 
   // Açılır liste: başlık sayıyla, içerik yalnız açılınca görünür (uzun listeler sayfayı kaplamasın)
@@ -476,7 +476,7 @@
     if (pk.state === 'error' && pk.error) nodes.push(el('div', { class: 'br-err' }, [el('span', { text: 'Kopyalama durdu' }), sep(), el('span', { class: 'st-num', text: pk.error })]));
     if (pk.summary) {
       const t = [];
-      for (const k of ['presets', 'logos', 'textures', 'media']) {
+      for (const k of ['presets', 'logos', 'fonts', 'textures', 'media']) {
         const g = pk.summary[k];
         if (!g || !g.n) continue;
         t.push(tile('pk-' + k, PKG_KIND_TEXT[k], String(g.n), { note: bytes(g.bytes) }));
@@ -541,7 +541,7 @@
       if (res.isolated && res.isolated.length) {
         const iso = el('ul', { class: 'red-diff red-isolated' });
         res.isolated.slice(0, 40).forEach((c) => iso.appendChild(el('li', {}, [
-          el('span', { text: c.kind === 'logo' ? 'Logo' : 'Preset' }), sep(), el('span', { text: c.name, 'data-user-text': '' }),
+          el('span', { text: PKG_KIND_TEXT[c.kind] || 'Preset' }), sep(), el('span', { text: c.name, 'data-user-text': '' }),
           el('button', { class: 'btn small ghost', type: 'button', icon: 'plus', text: 'Kütüphaneye Ekle', onclick: () => addIsolated(c) }),
         ])));
         const body = el('div', {}, [el('div', { class: 'studio-note', text: 'Bu makinede yok; ayrı alanda tutuluyor ve birincilin kopyası çizilirken kullanılıyor:' }), iso]);
@@ -551,7 +551,7 @@
       if (res.conflicts && res.conflicts.length) {
         const list = el('ul', { class: 'red-diff' });
         res.conflicts.slice(0, 40).forEach((c) => list.appendChild(el('li', {}, [
-          el('span', { text: c.kind === 'logo' ? 'Logo' : 'Preset' }), sep(), el('span', { text: c.name, 'data-user-text': '' }),
+          el('span', { text: PKG_KIND_TEXT[c.kind] || 'Preset' }), sep(), el('span', { text: c.name, 'data-user-text': '' }),
           el('button', { class: 'btn small ghost', type: 'button', text: 'Birincilinkini Kullan', onclick: () => usePrimaryAsset(c) }),
         ])));
         nodes.push(fold('conflicts', 'Çakışan', res.conflicts.length, el('div', {}, [el('div', { class: 'studio-note', text: 'Bu makinede aynı kimlikle farklı içerik var; yerel öğe korundu:' }), list])));

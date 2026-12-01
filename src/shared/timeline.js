@@ -285,6 +285,26 @@
          adresini bu kimlikle yazar, PC kendi dosyasına çevirir; telefon PC'nin videosunu bu
          kimlikle indirir. Model her çizimde yeniden kurulduğu için TAŞINMALI; eskiden siliniyordu. */
       libraryId: s.type === 'video' && typeof s.libraryId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(s.libraryId) ? s.libraryId : undefined,
+      /* Video klibinin sesi (#1175): varsayılan KAPALI (eski davranış, sessiz video).
+         Açıkken çizelge ses karışımına girer (shared/timeline-audio.js videoAudioTrack):
+         yalnız denetim panelinden çalar, dışa aktarmaya girer. Eski sürüm alanı tanımaz. */
+      audio: s.type === 'video' && s.audio && typeof s.audio === 'object'
+        ? { on: s.audio.on === true, gain: clamp(num(s.audio.gain, 0), -60, 12), fadeIn: Math.max(0, num(s.audio.fadeIn, 0)), fadeOut: Math.max(0, num(s.audio.fadeOut, 0)), mute: s.audio.mute === true }
+        : undefined,
+      /* MİNİ VİDEO DÜZENLEYİCİ (#1174), yalnız video klibinde; hepsi isteğe bağlı, eski
+         kayıtta yok (eski davranış). Bileşim (timeline-compose.js videoLayer) bunları klibin
+         medya katmanının kendi alanlarına çevirir: canlı, önizleme ve dışa aktarma aynı yol.
+           transform: { x, y (tuvalin oranı, merkezden), scale, rotate (derece), flipX, flipY }
+           fit: 'cover' | 'contain' | 'stretch'
+           crop: { l, t, r, b } görünür alan, kenarlardan oran
+           loop: kırpma bölgesi bitince başa sar (varsayılan açık), reverse: sondan başa,
+           freeze: kırpma başında donuk kare */
+      transform: s.type === 'video' ? clipTransform(s.transform) : undefined,
+      fit: s.type === 'video' && ['cover', 'contain', 'stretch'].indexOf(s.fit) >= 0 ? s.fit : undefined,
+      crop: s.type === 'video' ? clipCrop(s.crop) : undefined,
+      loop: s.type === 'video' ? s.loop !== false : undefined,
+      reverse: s.type === 'video' && s.reverse === true ? true : undefined,
+      freeze: s.type === 'video' && s.freeze === true ? true : undefined,
       /* Video, görsel ve shader klibinin hedefi (katman ya da ana yüzey):
          klip destesinin yuvalarıyla aynı biçim (#637 CD-3). Boşsa ya da
          hedef silinmişse ilk uygun hedef. */
@@ -312,6 +332,25 @@
         ? { from: s.local.from && typeof s.local.from === 'object' ? { type: String(s.local.from.type || ''), ref: String(s.local.from.ref || '') } : null, data: s.local.data }
         : undefined,
     };
+  }
+
+  /* Video klibinin dönüşümü (#1174): varsayılandaysa kayda yazılmaz (undefined). */
+  function clipTransform(v) {
+    if (!v || typeof v !== 'object') return undefined;
+    const o = {
+      x: clamp(num(v.x, 0), -2, 2), y: clamp(num(v.y, 0), -2, 2),
+      scale: clamp(num(v.scale, 1), 0.05, 8), rotate: clamp(num(v.rotate, 0), -3600, 3600),
+      flipX: v.flipX === true, flipY: v.flipY === true,
+    };
+    return o.x || o.y || o.scale !== 1 || o.rotate || o.flipX || o.flipY ? o : undefined;
+  }
+  function clipCrop(v) {
+    if (!v || typeof v !== 'object') return undefined;
+    const o = { l: clamp(num(v.l, 0), 0, 0.95), t: clamp(num(v.t, 0), 0, 0.95), r: clamp(num(v.r, 0), 0, 0.95), b: clamp(num(v.b, 0), 0, 0.95) };
+    // Karşılıklı kenarlar toplamı en çok %95: görünür alan hiç kaybolmasın
+    if (o.l + o.r > 0.95) { const k = 0.95 / (o.l + o.r); o.l *= k; o.r *= k; }
+    if (o.t + o.b > 0.95) { const k = 0.95 / (o.t + o.b); o.t *= k; o.b *= k; }
+    return o.l || o.t || o.r || o.b ? o : undefined;
   }
 
   function hexColor(v) {
@@ -595,6 +634,18 @@
       const norm = evalKeys(trk.keys, t);
       if (norm == null) continue;
       return clamp(trk.min + (trk.max - trk.min) * clamp(norm, 0, 1), 0, 1);
+    }
+    return null;
+  }
+  /* Ham değer (#1174): konum/ölçek/dönüş anahtar kareleri parçanın kendi aralığında
+     (min..max), 0..1'e sıkıştırılmaz. Hedef yoksa null. */
+  function timelineTargetRaw(tl, path, t) {
+    const solo = anySolo(tl);
+    for (const trk of tl.tracks) {
+      if (trk.kind !== 'automation' || trk.target !== path || !audible(trk, solo)) continue;
+      const norm = evalKeys(trk.keys, t);
+      if (norm == null) continue;
+      return trk.min + (trk.max - trk.min) * clamp(norm, 0, 1);
     }
     return null;
   }
@@ -1196,6 +1247,7 @@
     automationAt,
     isTimelineTarget,
     timelineTargetAt,
+    timelineTargetRaw,
     entryOpacity,
     audible,
     anySolo,

@@ -21,7 +21,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4855%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4911%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1130,20 +1130,25 @@ OBS katmanı ve video dışa aktarımı onu çizer.
   Dikdörtgen (yuvarlak köşeli), daire ve elips, çizgi, ok (dolu ya da açık baş, tek ya da iki uç),
   çokgen ve yıldız; tema paletinden ya da kendi renklerinizle düz, doğrusal ya da dairesel
   degrade dolgu; kenar kalınlığı, çizgi deseni, uç ve birleşim; yumuşak gölge, saydamlık ve
-  karışım kipi. Bir katman adlandırılabilen, gizlenebilen, sıralanabilen, çoğaltılabilen ve güvenli
-  alana altı yönde hizalanabilen bir şekil listesi taşır; hazır tasarımlar da var (alt bant,
-  çerçeve, rozet, ayraç, işaretçi ok). Her şekil en çok üç sese tepki taşır (nabız, ölçek, saydamlık, dönüş, salınım,
+  karışım kipi. Bir katman adlandırılabilen, gizlenebilen ve sıralanabilen bir şekil listesi taşır;
+  hazır tasarımlar (alt bant, çerçeve, rozet, ayraç, işaretçi ok) grup olarak gelir. Ctrl ya da
+  Shift ile birden çok şekil seçip güvenli alana ya da seçime hizalayın, üç ve fazlasını eşit
+  dağıtın, gruplayın ve grubu çözün, çoğaltın, ok tuşlarıyla kaydırın; JSON olarak kopyalayıp başka
+  katmana, sahneye ya da kuruluma yapıştırın. Düzen Editöründe şekil katmanı tek kutudur:
+  sürükleyince bütün şekiller taşınır, köşesinden çekince birlikte ölçeklenir. Her şekil en çok üç sese tepki taşır (nabız, ölçek, saydamlık, dönüş, salınım,
   titreşim, esneme, yükselme); kaynakları modülasyon motorunun ortak değerleridir: bas, orta, tiz,
   düzey, sekiz spektrum bandı, vuruş algılayıcısı ve kick, trampet, hi-hat tetikleri; hazır
-  tepkiler tek tıkla eklenir. Her şekil alanı modülasyon hedefi de olabilir. Değişmeyen
+  tepkiler tek tıkla eklenir. Her şeklin her sayısal alanı (konum, boyut, dönüş, saydamlık, köşe,
+  kenar, gölge) modülasyon hedefi olarak listelenir. Değişmeyen
   şekil yeniden çizilmez. Eski sürümler katmanı hata vermeden atlar.
 - **Kendi yazı tipleriniz** — TTF, OTF, WOFF ya da WOFF2 dosyası içe aktarın (ya da seçiciye
   sürükleyip bırakın). Dosya içeriğinden denetlenir, uygulamanın yazı tipi kitaplığına kopyalanır,
   ikinci kez eklenirse özetinden tanınır. Seçici son kullanılanları, içe aktarılanları,
   bilgisayarda yüklü yazı tiplerini (bir kez okunur, sonra önbellekten) ve genel aileleri listeler;
   her ad kendi yazı tipiyle çizilir, aranabilir. Değişken yazı tiplerinde ağırlık aralığı açılır.
-  İçe aktarılan yazı tipi önizlemede, her çıkış penceresinde ve video dışa aktarmada yüklenir (ilk
-  dışa aktarılan kare onu bekler) ve tam yedekle taşınır. Başka bilgisayarda olmayan yazı tipi
+  İçe aktarılan yazı tipi önizlemede, her çıkış penceresinde, video dışa aktarmada (ilk dışa
+  aktarılan kare onu bekler) ve OBS tarayıcı kaynağında yüklenir; tam yedekle ve gösteri paketiyle
+  yedek makineye taşınır (yalnız gösterinin kullandığı aileler). Başka bilgisayarda olmayan yazı tipi
   sistem yazı tipine düşer, panel bunu söyler; metin hiç boş kalmaz.
 - **Dosya olarak düzenler** — bir düzeni dışa aktarıp başka bir kurulumda içe aktarın. Dosya
   yerleşimi ve biçemi taşır; logonuzu, elle yazdığınız parça bilgilerini ya da şarkı sözlerini asla.
@@ -1205,9 +1210,36 @@ gösteriyi oynatıyor.
   parçayı kısar (miktar, eşik, saldırı, bırakma ve tutma; ortaya çıkan kazanç eğrisi şeritte
   çizilir, **Otomasyona İşle** onu düzenlenebilir ses noktalarına çevirir). Bir şeritte üst üste
   binen iki klip eşit güçte geçer, şerit ayarları ana çıkışın gürlüğünü LUFS olarak gösterir (kısa
-  ve entegre, EBU R128) ve <kbd>Z</kbd> seçime yakınlaştırır. Düzenleme kaynak dosyayı hiç değiştirmez ve her düzenleme tek geri al adımıdır.
+  ve entegre, EBU R128) ve <kbd>Z</kbd> seçime yakınlaştırır. Şeridi **otomasyon yaz** düğmesiyle
+  hazırlayıp çizelge çalarken kaydırıcısını oynatın: hareket ses otomasyonuna kaydedilir (duyulan
+  düzey kaydırıcının gösterdiği), çeyrek desibel içinde en az noktaya inceltilir ve kaydın öncesi
+  ile sonrasındaki eğri korunur. Düzenleme kaynak dosyayı hiç değiştirmez ve her düzenleme tek geri al adımıdır.
   Ses ayrı bir `timeline.audioTracks` listesinde durur; eski sürümler dosyayı görsel çizelgesi
   bozulmadan açar.
+- **Video klip sesi** — çizelgedeki bir video klibi kendi sesini çalabilir (klip ayarlarında
+  **Klip Sesi**; varsayılan kapalı, eski çizelgeler sessiz kalır). Ses çizelge karışımına girer:
+  yalnız denetim panelinden çalar (kaç çıkış penceresi olursa olsun pencereler sessiz), klibin
+  kırpma ve hızını perde korunarak izler, kendi kazancı ve solmaları vardır, görselleştiriciyi
+  sürer, video konuşurken müziği kısan kısma anahtarı olabilir ve dışa aktarmaya girer. Ses akışı
+  olmayan video klip ayarlarında bildirilir ve karışımda atlanır.
+- **Mini video düzenleyici** — çizelgedeki video klibinin kendine ait konumu, ölçeği, dönüşü ve
+  aynalaması (otomasyon parçasıyla anahtar karelenebilir), doldur / sığdır / esnet kipi, görünür
+  alan kırpması, kırpma sonu, döngü aç/kapat (döngü kırpma başına sarar), geri oynatma ve donuk
+  karesi var. Klipler kaynağın film şeridini gösterir (arka planda üretilir). Birleştir aynı
+  videonun iki parçasını yeniden birleştirir, **Shift**+**Delete** silip boşluğu kapatır; donuk ya
+  da geri oynatılan klip bölünürken doğru kareler korunur. Ayarlar medya katmanının kendisine
+  gider: önizleme, çıkış pencereleri ve video dışa aktarma aynı görüntüyü verir.
+- **Video katmanı sesi** — sahnedeki bir video katmanı da sesini çalabilir (katmanın kaynak
+  ayarlarında **Videonun Sesi**, varsayılan kapalı). Video her çıkış penceresinde sessiz oynamaya
+  devam eder; ses yalnız bir kez, denetim panelinden çalar ve ilk çıkış penceresindeki videonun
+  konumunu izler (çıkış açık değilse önizlemeyi). Ölçülen kayma döngü başına sarmada da 10 ms
+  civarı; geri oynatırken susar, görselleştirici bu sese de tepki verir.
+- **Video çalarken canlı girişi kısma** — ses ayarlarında bir seçenek: zaman çizelgesi, video klibi
+  ya da sesi açık video katmanı çalarken seçili canlı kaynak (mikrofon, sistem sesi, ses köprüsü)
+  görselleştiriciye ayarlanan miktarda (varsayılan −18 dB) kısılarak gider; görüntü salondaki sese
+  değil videonun sesine uyar. Atak, tutma ve geri dönüş çizelge kısmasıyla aynı anlamdadır. Yalnız
+  çözümlemeyi etkiler, kimsenin duyduğu sese dokunmaz; sistem sesi uygulamanın kendi sesini zaten
+  taşıyorsa kısma uygulanmaz.
 - **Dışa aktarma çizelge sesini kullanır** — **Zaman çizelgesini dahil et** açıkken dışa aktarılan
   çizelgede duyulur ses klibi varsa dışa aktarma panelindeki ses dosyası seçici kilitlenir ve
   "Zaman çizelgesi sesi kullanılıyor: N klip, süre" yazar. Dışa aktarma bu klipleri çalmayla aynı
@@ -1888,6 +1920,12 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
 - **Gösteri Öncesi Denetim** (Gösteri kategorisi) — ekranlar, ses, her çıkışın kare
   hızı ve yenileme hızı, sahnenin kullandığı dosyalar (nerede kullanıldığı ve düzeltmesiyle), yedek,
   yetki ve disk; 3 saniyede bir yenilenir.
+  - Dosyalara zaman çizelgesinin video ve ses klipleri (bankadaki çizelgelerdekiler de) ve içe
+    aktarılan yazı tipleri dahil. **Klasörde Ara…** taşınan dosyaları bir klasörde ve alt
+    klasörlerinde adıyla bulur, bütün başvuruları tek seferde yeniden bağlar; geri alınabilir.
+  - **Medya Raporu** gösterinin kullandığı her video ve ses dosyasını boyutu, durumu ve nerede
+    kullanıldığıyla listeler; **Topla…** hepsini tek klasöre kopyalar (çakışan adlar numaralanır,
+    hiçbir dosyanın üzerine yazılmaz, iptal yarım kopyayı siler) ve başvuruları kopyalara çevirebilir.
 - **İki makineyle sıcak yedek** — yedek aynı görüntüyü sürekli çizer; birincilin
   süreci ölünce ~0,4–0,5 sn'de, takılır ya da ağ koparsa kayıp eşiğinde (1,5 sn) yetkiyi alır. Ekran
   kararmaz; seyirciye gideni görüntü anahtarlayıcısı seçer.
@@ -2548,7 +2586,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4855 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4911 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

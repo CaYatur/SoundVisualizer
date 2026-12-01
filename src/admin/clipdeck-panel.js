@@ -480,12 +480,12 @@
       }
       // Video: dosya adı; görsel: veri adresi okunur bir ad değil
       if (slot.type === 'video') {
-        const base = String(slot.ref).split(/[\\/]/).pop() || slot.ref;
-        try {
-          return decodeURIComponent(base);
-        } catch (e) {
-          return base;
-        }
+        /* Önce çöz, sonra böl: yerel dosya adresinde (sv-media://local/C%3A%5C…) ters eğik
+           çizgiler kodlu; önce bölünce bütün yol tek parça kalıyor, etikette tam yol
+           görünüyordu. */
+        let dec = String(slot.ref);
+        try { dec = decodeURIComponent(dec); } catch (e) { /* bozuk kodlama: olduğu gibi */ }
+        return dec.split(/[\\/]/).pop() || dec;
       }
       if (slot.type === 'image') return tt('Görsel');
       if (slot.type === 'action') {

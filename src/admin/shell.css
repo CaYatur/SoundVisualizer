@@ -809,7 +809,16 @@ body[data-preview-mode] #previewStage { box-shadow: 0 0 0 3px var(--ok); }
 .shape-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .shape-tools-gap { flex: 1 1 auto; }
 .shape-tools .btn.icon-only, .shape-align .btn.icon-only { width: 32px; min-width: 32px; padding: 0; justify-content: center; }
-.shape-align { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.shape-align { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+/* Çoklu seçim (#1177) */
+.shape-list:focus-visible { outline: none; box-shadow: var(--sv-well-line), 0 0 0 2px var(--accent); }
+.shape-row.on.primary { box-shadow: inset 3px 0 0 var(--accent); }
+.shape-grp { display: inline-flex; color: var(--muted2); flex: 0 0 auto; }
+.shape-row.on .shape-grp { color: var(--accent-text); }
+.shape-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: -4px 0 12px; }
+.shape-actions .btn.icon-only { width: auto; min-width: 0; padding: 0; justify-content: center; }
+.shape-align-hint { margin-left: auto; font-size: 11.5px; color: var(--muted2); }
+.shape-multi-note { margin: 2px 12px 12px; }
 .shape-align .btn.icon-only { width: auto; min-width: 0; }
 .shape-ic svg { display: block; }
 .shape-menu { min-width: 236px; }

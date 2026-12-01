@@ -42,12 +42,13 @@ const FORMAT = 1;
 const CHUNK = 256 * 1024;
 /* textures: MilkDrop dokuları. Eski yedek bu türü tanımıyor ve bütün
    manifesti reddediyordu; yedek desteklediği türleri isteğinde söyler,
-   birincil yalnız onları gönderir (`kindsFrom`). */
-const KINDS = ['presets', 'logos', 'media', 'textures'];
+   birincil yalnız onları gönderir (`kindsFrom`). fonts (#1176): gösterinin
+   kullandığı kitaplık yazı tipleri; aynı kuralla eski yedeğe gitmez. */
+const KINDS = ['presets', 'logos', 'media', 'textures', 'fonts'];
 const LEGACY_KINDS = ['presets', 'logos', 'media'];
 const MAX_ITEMS = 50000;
 const MAX_FILE = 64 * 1024 * 1024 * 1024; // 64 GB: video dosyası için bile bol
-const NAME_RE = /^(presets|logos|media|textures)\/[a-z0-9][a-z0-9._-]{0,80}$/;
+const NAME_RE = /^(presets|logos|media|textures|fonts)\/[a-z0-9][a-z0-9._-]{0,80}$/;
 
 /* Yedeğin isteğindeki tür listesi: tanınanlar, sırayla. İstekte liste yoksa
    yedek eski bir sürüm: yalnız onun bildiği türler. */

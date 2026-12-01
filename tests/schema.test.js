@@ -67,7 +67,7 @@ test('şema satırları: aralık düzgün, varsayılan aralıkta, yol yinelenmiy
   const get = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   const rows = Schema.SLIDERS.concat(Schema.RANGES);
   assert.strictEqual(new Set(rows.map((x) => x.path)).size, rows.length);
-  assert.strictEqual(rows.length, 124);
+  assert.strictEqual(rows.length, 125);
   for (const r of rows) {
     if (r.steps) continue;
     assert.ok(r.min < r.max, r.path);
@@ -130,7 +130,8 @@ test('varsayılandaki her sahne ayarını çalışma zamanında okuyan bir dosya
   require('../src/shared/defaults.js');
   const LISTS = new Set(['defaults.js', 'schema.js', 'i18n.js', 'osc-tree.js', 'mcp.js', 'templates.js', 'presets.js', 'migrate-v4.js', 'show-keys.js']);
   // Motorda değil, ana süreçte pencere boyutunu belirliyor
-  const OUTSIDE_ENGINE = new Set(['background.coverTaskbar']);
+  // media.soundVolume (#1175): video katmanı sesi panelde çalar (admin/timeline-audio.js)
+  const OUTSIDE_ENGINE = new Set(['background.coverTaskbar', 'media.soundVolume']);
   const words = new Set();
   const scan = (dir) => {
     for (const f of fs.readdirSync(path.join(__dirname, '..', dir), { withFileTypes: true })) {

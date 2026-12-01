@@ -211,6 +211,9 @@
       if (r.added && r.added.length) parts.push(r.added.length + ' ' + tr('yazı tipi eklendi'));
       if (r.duplicates) parts.push(r.duplicates + ' ' + tr('zaten kitaplıkta'));
       for (const e of r.errors || []) parts.push(e.name + ': ' + errorText(e.error));
+      /* Lisans hatırlatması (#1176): içe aktarılan yazı tipi videoya gömülür,
+         yayın sayfasına ve yedek makineye kopyalanır. */
+      if (r.added && r.added.length) parts.push(tr('Lisansın video, yayın ve yedek makinede kullanıma izin verdiğinden emin olun.'));
       status.textContent = parts.join(' · ');
       build();
     }

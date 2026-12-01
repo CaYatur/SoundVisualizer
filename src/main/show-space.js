@@ -246,9 +246,10 @@ function createShowSpace(dir, opts) {
 /* Video yollarını gösteri paketindeki kopyaya eşler. `map`: birincilin
    başvurduğu değer (yol ya da sv-media adresi, ham yola çevrilmiş) → bu
    makinedeki dosya. Yerinde değiştirir; değişen sayısını döndürür.
-   Yalnız `{ source: 'file', file }` biçimindeki alanlar (export-media ile
-   aynı kural); bulunduğu derinlik önemli değil (sahne, katman, kayıtlı
-   sahne). */
+   `{ source: 'file', file }` biçimindeki alanlar (export-media ile aynı
+   kural); bulunduğu derinlik önemli değil (sahne, katman, kayıtlı sahne).
+   Zaman çizelgesi (#1178): video klibinin `ref`'i ve ses izlerindeki
+   kliplerin `src`'si de (paket ve tam yedek bu dosyaları taşıyor). */
 function remapMedia(obj, map, opts) {
   const o = opts || {};
   const toRaw = o.toRaw || ((s) => s);
@@ -260,18 +261,30 @@ function remapMedia(obj, map, opts) {
   if (!table.size) return 0;
   let n = 0;
   const seen = new Set();
-  (function walk(v) {
+  const swap = (o, key) => {
+    const raw = toRaw(o[key]);
+    const local = table.get(norm(raw));
+    // Dosya bu makinede aynı yerde varsa (elle kopyalanmış) olduğu gibi kalır
+    if (local && !exists(raw)) { o[key] = toRef(local, o[key]); n++; }
+  };
+  (function walk(v, audioClips) {
     if (!v || typeof v !== 'object' || seen.has(v)) return;
     seen.add(v);
-    if (Array.isArray(v)) { v.forEach(walk); return; }
-    if (v.source === 'file' && typeof v.file === 'string' && v.file) {
-      const raw = toRaw(v.file);
-      const local = table.get(norm(raw));
-      // Dosya bu makinede aynı yerde varsa (elle kopyalanmış) olduğu gibi kalır
-      if (local && !exists(raw)) { v.file = toRef(local, v.file); n++; }
+    if (Array.isArray(v)) { v.forEach((x) => walk(x, audioClips)); return; }
+    if (v.source === 'file' && typeof v.file === 'string' && v.file) swap(v, 'file');
+    if (v.type === 'video' && typeof v.ref === 'string' && v.ref) swap(v, 'ref');
+    if (audioClips && typeof v.src === 'string' && v.src) swap(v, 'src');
+    for (const k of Object.keys(v)) {
+      if (k === 'audioTracks' && Array.isArray(v[k])) {
+        seen.add(v[k]);
+        for (const t of v[k]) {
+          if (!t || typeof t !== 'object' || seen.has(t)) continue;
+          seen.add(t);
+          for (const tk of Object.keys(t)) walk(t[tk], tk === 'clips');
+        }
+      } else walk(v[k], false);
     }
-    for (const k of Object.keys(v)) walk(v[k]);
-  })(obj);
+  })(obj, false);
   return n;
 }
 
