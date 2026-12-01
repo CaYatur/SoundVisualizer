@@ -20,7 +20,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-4893%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4897%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1061,7 +1061,10 @@ gösteriyi oynatıyor.
   parçayı kısar (miktar, eşik, saldırı, bırakma ve tutma; ortaya çıkan kazanç eğrisi şeritte
   çizilir, **Otomasyona İşle** onu düzenlenebilir ses noktalarına çevirir). Bir şeritte üst üste
   binen iki klip eşit güçte geçer, şerit ayarları ana çıkışın gürlüğünü LUFS olarak gösterir (kısa
-  ve entegre, EBU R128) ve <kbd>Z</kbd> seçime yakınlaştırır. Düzenleme kaynak dosyayı hiç değiştirmez ve her düzenleme tek geri al adımıdır.
+  ve entegre, EBU R128) ve <kbd>Z</kbd> seçime yakınlaştırır. Şeridi **otomasyon yaz** düğmesiyle
+  hazırlayıp çizelge çalarken kaydırıcısını oynatın: hareket ses otomasyonuna kaydedilir (duyulan
+  düzey kaydırıcının gösterdiği), çeyrek desibel içinde en az noktaya inceltilir ve kaydın öncesi
+  ile sonrasındaki eğri korunur. Düzenleme kaynak dosyayı hiç değiştirmez ve her düzenleme tek geri al adımıdır.
   Ses ayrı bir `timeline.audioTracks` listesinde durur; eski sürümler dosyayı görsel çizelgesi
   bozulmadan açar.
 - **Video klip sesi** — çizelgedeki bir video klibi kendi sesini çalabilir (klip ayarlarında
@@ -2414,7 +2417,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4893 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4897 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

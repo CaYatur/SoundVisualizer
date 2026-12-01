@@ -607,6 +607,31 @@
     return { rate: r, gains: duckCurve(env, r, t.duck), ready };
   }
 
+  /* FADER KAYDI (#1173): çalarken kaydırılan şerit kaydırıcısının örnekleri
+     ({ t, db }, zamana göre) ses otomasyonuna yazılır. Kayıt aralığındaki
+     [t0, t1] eski noktalar silinir, örnekler `tol` dB içinde inceltilir; eski
+     otomasyon varsa aralığın iki ucuna eski değer konur (kayıttan önce ve sonra
+     eğri olduğu gibi kalır). Dönen yeni nokta listesi, zamana göre sıralı. */
+  function mergeRecorded(original, samples, t0, t1, tol) {
+    const orig = (Array.isArray(original) ? original : []).filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.db));
+    const rec = (Array.isArray(samples) ? samples : []).filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.db))
+      .map((p) => ({ t: Math.max(0, p.t), db: Math.max(MIN_DB, Math.min(MAX_DB, p.db)) }))
+      .sort((a, b) => a.t - b.t);
+    if (!rec.length) return orig.slice();
+    const a = Math.min(t0, rec[0].t);
+    const b = Math.max(t1, rec[rec.length - 1].t);
+    const EPS = 0.001;
+    const out = orig.filter((p) => p.t < a - EPS || p.t > b + EPS);
+    if (orig.length) {
+      const r1 = (v) => Math.round(v * 10) / 10;
+      if (a - EPS > 0) out.push({ t: Math.round((a - EPS) * 1e4) / 1e4, db: r1(automationDbAt(orig, a)) });
+      out.push({ t: Math.round((b + EPS) * 1e4) / 1e4, db: r1(automationDbAt(orig, b)) });
+    }
+    for (const p of simplifyPoints(rec, tol == null ? 0.25 : tol)) out.push({ t: Math.round(p.t * 1e4) / 1e4, db: Math.round(p.db * 10) / 10 });
+    out.sort((x, y) => x.t - y.t);
+    return out;
+  }
+
   /* Ramer-Douglas-Peucker: dB eğrisini `tol` dB içinde kalan en az noktaya indirir. */
   function simplifyPoints(points, tol) {
     const p = points || [];
@@ -744,7 +769,7 @@
   const api = {
     MIN_DB, MAX_DB, CURVES, EXTS, FADE_STEPS,
     dbToGain, makeClip, makeTrack, makeDuck, normalize, audibleTracks, hasAudio,
-    shape, clipGainAt, overlapFades, fadeCurve, automationDbAt, duckCurve, duckGainCurve, bakeDuck, simplifyPoints, gainToDb, trackEnvelope, mixDescription, gainAtPoints,
+    shape, clipGainAt, overlapFades, fadeCurve, automationDbAt, duckCurve, duckGainCurve, bakeDuck, simplifyPoints, mergeRecorded, gainToDb, trackEnvelope, mixDescription, gainAtPoints,
     panGains, ffmpegFilter, volumeExpr, splitClip, atempoChain, VIDEO_TRACK, videoAudioTrack, allTracks,
     removeClips, nudgeClips, copyClips, pasteClips, duplicateClips, splitClips, allClipIds, moveClipsLane, canJoin, joinClips, trimStart, trimEnd,
     audioLength, isAudioFile, newId, clipAt, nowPlayingAt,
