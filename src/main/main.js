@@ -5314,6 +5314,12 @@ function linkMediaApi() {
   if (!linkMedia) linkMedia = linkMediaLib.createLinkMedia({ library: mediaLibrary, libDir: () => mediaLibDir(), mediaUrl });
   return linkMedia;
 }
+/* PC'den telefona yazı tipi (link-fonts.js, #1176): kitaplık ve paket katmanı, gösterideki gibi */
+let linkFonts = null;
+function linkFontsApi() {
+  if (!linkFonts) linkFonts = require('./link-fonts').createLinkFonts({ faces: () => fontFacesForShow(), bytes: (id) => fontBytesForShow(id) });
+  return linkFonts;
+}
 const linkUploadsDir = () => path.join(app.getPath('userData'), 'link-uploads');
 function linkUploads() {
   if (!linkUp) {
@@ -5515,6 +5521,9 @@ function linkManageOps() {
     /* PC'nin videosu telefona (link-media.js): kitaplık kimliğiyle ya da ayarda video olarak
        duran adresle, parça parça. Telefon kendi kitaplığına yazar ve kendi adresiyle çizer. */
     'media.fetch': (args) => linkMediaApi().fetch(args, currentConfig || {}),
+    // Yazı tipleri (#1176): yüz bilgisi ve dosya parça parça; telefon kendi kitaplığına yazar
+    'font.list': () => linkFontsApi().list(),
+    'font.fetch': (args) => linkFontsApi().fetch(args),
     // Dosya gönderme: parça parça, sırayla; bitince türüne göre kitaplığa
     'file.begin': (args, ctx) => linkUploads().begin(ctx.client, args),
     'file.chunk': (args, ctx) => linkUploads().chunk(ctx.client, args),

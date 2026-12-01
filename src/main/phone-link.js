@@ -391,6 +391,8 @@ const OPS = {
   'state.get': 'view', 'config.get': 'view', 'live.get': 'view', 'song.get': 'view', 'song.art': 'view', 'logo.get': 'view', 'library.logo': 'view', 'preview.get': 'view', 'library.list': 'view', 'thumb.get': 'view', 'presets.user': 'view',
   // ayardaki videonun dosyası telefonun kendi motoru için (link-media.js); yol telefondan gelmez
   'media.fetch': 'view',
+  // sahnedeki kitaplık yazı tipleri telefonun motoru için (link-fonts.js); yalnız listedeki kimlik
+  'font.list': 'view', 'font.fetch': 'view',
   'audio.watch': 'view', 'output.list': 'view',
   // bilgisayarın güncelleme durumu (salt okunur); denetimi başlatmak düzenleme düzeyinde,
   // indirme ve kurma telefondan yok ('updates', PC'de onay gerektirir)
