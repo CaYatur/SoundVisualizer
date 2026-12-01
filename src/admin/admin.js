@@ -501,6 +501,13 @@
         else if (BOOL_ATTRS[k]) {
           if (props[k]) e.setAttribute(k, '');
           else e.removeAttribute(k);
+        /* <textarea> değerini öznitelikten ALMAZ (içeriği metin düğümüdür): value özniteliği
+           yazılınca kutu boş kalıyordu. Metin katmanının "Yazı Metni" kutusu kayan yazı ya da
+           kaydırma açılıp kart yeniden çizilince, başka katmana geçip dönünce boş görünüyordu;
+           yazı ayarda duruyor, ekranda çiziliyordu. Değer özelliğe yazılır. */
+        } else if (k === 'value' && tag === 'textarea') {
+          e.value = props[k] == null ? '' : String(props[k]);
+          e.defaultValue = e.value;
         // Tanımsız öznitelik yazılmaz: title="undefined" fare üstünde görünüyordu
         } else if (props[k] !== undefined) e.setAttribute(k, props[k]);
       }

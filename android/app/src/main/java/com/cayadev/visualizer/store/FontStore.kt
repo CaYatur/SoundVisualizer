@@ -59,6 +59,8 @@ object FontStore {
                 .put("italic", it.optBoolean("italic"))
                 .put("variable", it.optBoolean("variable"))
                 .put("size", it.optLong("size"))
+                // Değişken eksenler: kalınlık ve genişlik (wdth) aralığı motora ve seçiciye
+                .put("axes", it.optJSONArray("axes") ?: JSONArray())
                 .put("source", "library"))
         }
         return out
@@ -95,6 +97,24 @@ object FontStore {
             .put("weightMax", num("weightMax", w))
             .put("italic", src.optBoolean("italic"))
             .put("variable", src.optBoolean("variable"))
+            .put("axes", cleanAxes(src.optJSONArray("axes")))
+    }
+
+    private val AXIS_TAG = Regex("^[A-Za-z0-9 ]{4}$")
+    /** Eksen listesi: dört karakterli etiket ve sayısal aralık, en çok 16 (genişlik seçimi için). */
+    fun cleanAxes(a: JSONArray?): JSONArray {
+        val out = JSONArray()
+        if (a == null) return out
+        for (i in 0 until minOf(a.length(), 16)) {
+            val x = a.optJSONObject(i) ?: continue
+            val tag = x.optString("tag")
+            val mn = x.optDouble("min", Double.NaN)
+            val mx = x.optDouble("max", Double.NaN)
+            if (!AXIS_TAG.matches(tag) || !mn.isFinite() || !mx.isFinite()) continue
+            val df = x.optDouble("def", mn)
+            out.put(JSONObject().put("tag", tag).put("min", mn).put("max", mx).put("def", if (df.isFinite()) df else mn))
+        }
+        return out
     }
 
     /** İnen dosyayı kitaplığa koyar: `<kimlik><uzantı>`, kayıt yüz bilgisiyle. */

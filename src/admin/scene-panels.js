@@ -856,6 +856,9 @@
     ['"Trebuchet MS", "Segoe UI", sans-serif', 'Yuvarlak'],
   ];
   const TEXT_FONT_LABELS = NP_FONT_LABELS.slice(1);
+  // Yazı tipi genişliği (#1176): CSS anahtar sözcükleri ve yüzdeleri (font-meta.js STRETCH)
+  const STRETCH_LABELS = [['ultra-condensed', 'Çok Dar (%50)'], ['extra-condensed', 'Daha Dar (%62,5)'], ['condensed', 'Dar (%75)'], ['semi-condensed', 'Biraz Dar (%87,5)'],
+    ['normal', 'Normal (%100)'], ['semi-expanded', 'Biraz Geniş (%112,5)'], ['expanded', 'Geniş (%125)'], ['extra-expanded', 'Daha Geniş (%150)'], ['ultra-expanded', 'Çok Geniş (%200)']];
   const NP_ANIM_LABELS = [
     ['none', 'Yok'], ['fade', 'Belirme'], ['slideUp', 'Yukarı Kayma'],
     ['slideLeft', 'Yana Kayma'], ['scale', 'Büyüme'],
@@ -1127,13 +1130,23 @@
         return miniSlider('Kalınlık', () => (txt.weight == null ? weightDef : txt.weight), (v) => { txt.weight = Math.max(lo, Math.min(hi, rnd(v))); },
           { min: lo, max: hi, step: varW ? 10 : 100, fmt: (v) => String(rnd(v)), def: weightDef });
       })(),
+      // Genişlik: yazı tipinin wdth ekseni varsa (#1176); yalnız aralıktaki anahtar sözcükler
+      (() => {
+        const M = window.SVFontMeta;
+        const vf = window.SVFontPicker && window.SVFontPicker.libFace(txt.fontId);
+        const range = M && M.stretchRange ? M.stretchRange(vf) : null;
+        if (!range) return null;
+        const words = M.stretchWords(range);
+        const opts = STRETCH_LABELS.filter(([w]) => words.indexOf(w) >= 0);
+        return miniSelect('Genişlik', opts, () => M.stretchWord(txt.stretch), (v) => { if (v === 'normal') delete txt.stretch; else txt.stretch = v; }, null, 'normal');
+      })(),
       miniSlider('Yazı Saydamlığı', () => (txt.opacity == null ? 1 : txt.opacity), (v) => { txt.opacity = v; },
         { min: 0, max: 1, step: 0.01, percent: true, def: 1 }),
       miniSlider('Kontur', () => (txt.outline == null ? 0 : txt.outline), (v) => { txt.outline = v; },
         { min: 0, max: 1, step: 0.02, def: 0 }),
       miniSlider('Gölge', () => (txt.shadow == null ? 0 : txt.shadow), (v) => { txt.shadow = v; },
         { min: 0, max: 1, step: 0.02, def: 0 }),
-    ];
+    ].filter(Boolean);
   }
 
   function textMotionKids(txt) {

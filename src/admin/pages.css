@@ -1029,6 +1029,16 @@ body[data-page='live'] #svStageTools { display: none; }
   background: var(--accent); border: 2px solid rgb(var(--on-media-rgb)); opacity: .55;
 }
 .lay-box.sel .lay-handle, .lay-box:hover .lay-handle, .lay-box:focus-visible .lay-handle, .lay-handle:hover { opacity: 1; }
+/* Döndürme tutamacı (#1177, şekil): sağ üst köşenin üstünde, ad etiketiyle (sol üst) çakışmaz;
+   ince çizgiyle kutuya bağlı. */
+.lay-rot {
+  position: absolute; right: -9px; top: -30px; width: 18px; height: 18px; box-sizing: border-box;
+  cursor: grab; touch-action: none; border-radius: 50%;
+  background: var(--accent); border: 2px solid rgb(var(--on-media-rgb)); opacity: .55;
+}
+.lay-rot::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 12px; margin-left: -1px; background: var(--accent); }
+.lay-rot:active { cursor: grabbing; }
+.lay-box.sel .lay-rot, .lay-box:hover .lay-rot, .lay-box:focus-visible .lay-rot, .lay-rot:hover { opacity: 1; }
 .lay-tag {
   position: absolute; left: -1px; top: 0; transform: translateY(-100%); pointer-events: none;
   font-size: 11px; line-height: 1; padding: 3px 5px; border-radius: 3px 3px 0 0; white-space: nowrap;
@@ -1097,3 +1107,9 @@ body[data-page='live'] #svStageTools { display: none; }
 .mr-prog { width: 100%; height: 6px; }
 /* .btn display kuralı hidden özniteliğini eziyordu: iptal düğmesi iş yokken görünüyordu */
 .mr-dlg .btn[hidden], .mr-prog[hidden] { display: none; }
+/* Sarma kopyası (#1174, media-proxy-ui.js): kenara dayanmasın, düğmeler sarılabilsin */
+.mp-box { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+.mp-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-row .btn[hidden], .mp-prog[hidden] { display: none; }
+.mp-prog { width: 100%; height: 6px; }
+.mp-info.mp-suggest { color: var(--warn-text); }

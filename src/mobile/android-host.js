@@ -962,7 +962,7 @@
         try {
           const r = await fetch('/font-file?id=' + encodeURIComponent(it.id), { cache: 'no-store' });
           const f = r.ok && M && M.faces ? M.faces(new Uint8Array(await r.arrayBuffer()))[0] : null;
-          if (f && f.family) meta = { family: f.family, style: f.style || '', weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: !!f.italic, variable: !!f.variable };
+          if (f && f.family) meta = { family: f.family, style: f.style || '', weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: !!f.italic, variable: !!f.variable, axes: Array.isArray(f.axes) ? f.axes : [] };
         } catch (e) { /* okunamadı: addan */ }
         try { await request('fontMetaSet', { id: it.id, meta: meta || metaFromName(it.name, it.id) }); n++; } catch (e) { /* kayıt yok */ }
       }
@@ -1870,6 +1870,10 @@
     requestConfig: () => profile.load().then(() => engineOf(viewCfg())),
     onConfig: (cb) => ev.config.add(cb),
     onConfigPatch: (cb) => ev.configPatch.add(cb),
+    /* Sarma kopyası (#1174) masaüstünde: telefonda kopya yok, eşlem hep boş. Medya modu
+       yöntemi arıyor; yokluğu hata değil ama sözleşme her yöntemi tanımlamayı istiyor. */
+    mediaProxyMap: () => Promise.resolve({}),
+    onMediaProxies: () => {},
     onShowClock: (cb) => ev.showClock.add(cb),
     // Telefonun kendi kipinde anlık efekt yok (D6); PC hedefindeyken PC'de basılı olanlar (paintPcHeld)
     onMomentaryFx: (cb) => ev.momentaryFx.add(cb),

@@ -4107,6 +4107,9 @@
         if (hasReset) grid.appendChild(p.row('', act(['reset', 'Görüntüyü Sıfırla'], 'Dönüşüm, kırpma, sığdırma, döngü ve oynatma ayarlarını varsayılana al', () => {
           c.transform = undefined; c.crop = undefined; c.fit = undefined; c.reverse = undefined; c.freeze = undefined; c.loop = true; reapplyV(); refreshInspector();
         })));
+        // Sarma kopyası (#1174): seyrek anahtar kareli 4K dosyada sarmayı hızlandırır
+        const proxyBox = window.SVMediaProxyUI && window.SVMediaProxyUI.block(c.ref);
+        if (proxyBox) grid.appendChild(proxyBox);
       }
       /* Video klibinin sesi (#1175): varsayılan kapalı. Açıkken çizelge ses karışımına
          girer: yalnız bu panelden çalar (çıkış pencereleri sessiz), dışa aktarmaya girer,
