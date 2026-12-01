@@ -155,13 +155,39 @@
           );
         } else {
           const t = f.t;
+          const pts = Array.isArray(t.volume) ? t.volume.length : 0;
+          let vol = null;
+          vol = U.slider({
+            label: 'Ses düzeyi (dB)', min: -24, max: 12, step: 0.5, value: t.gain, def: 0,
+            onInput: (v) => { if (recSample(t.id, v)) vol.input.classList.add('rec-writing'); },
+            onChange: (v) => {
+              // Kayıt geçişi bitti: kaydırıcı şerit kazancına döner (kazanç değişmedi)
+              if (recPass && recPass.id === t.id) {
+                vol.input.classList.remove('rec-writing');
+                const g0 = recPass.gain;
+                recFinish(t.id);
+                vol.set(g0);
+                ctx.refresh();
+                return;
+              }
+              up((k) => { k.gain = v; });
+            },
+          });
           body.append(
             head(t.name, 'wave'),
             U.card([
-              U.slider({ label: 'Ses düzeyi (dB)', min: -24, max: 12, step: 0.5, value: t.gain, def: 0, onChange: (v) => up((k) => { k.gain = v; }) }),
+              vol,
               U.slider({ label: 'Denge', min: -1, max: 1, step: 0.05, value: t.pan, def: 0, onChange: (v) => up((k) => { k.pan = v; }) }),
               U.toggle({ label: 'Sessiz', value: t.mute, onChange: (v) => up((k) => { k.mute = !!v; }) }),
               U.toggle({ label: 'Solo', value: t.solo, onChange: (v) => up((k) => { k.solo = !!v; }) }),
+            ]),
+            U.card([
+              U.toggle({ label: 'Otomasyon yaz', value: recArmed.has(t.id), onChange: (v) => { recToggle(t.id, !!v); if (laneDraw) laneDraw(true); } }),
+              h('div', { class: 'hint', text: st.pc
+                ? 'Çizelge çalarken ses düzeyi kaydırıcısı otomasyon yazar. Ses bilgisayarda çaldığı için değişiklik parmağını kaldırınca duyulur.'
+                : 'Çizelge çalarken ses düzeyi kaydırıcısı otomasyon yazar; parmağını kaldırınca kaydedilir.' }),
+              pts ? h('div', { class: 'row-sub', text: tr('Ses otomasyonu') + ': ' + pts + ' ' + tr('nokta') }) : null,
+              pts ? h('div', { class: 'btn-row' }, [btn('trash', 'Otomasyonu temizle', () => up((k) => { k.volume = []; }))]) : null,
             ]),
             h('div', { class: 'btn-row' }, [
               btn('plus', 'Ekle', () => { const at = tl.head ? tl.head() : 0; placeAudio(t.id, at).then(() => ctx.pop()).catch(failAudio); }),
@@ -226,7 +252,9 @@
   // ==========================================================================
   // Çalma: mixDescription'daki kaynaklar Web Audio'ya (canlı ve çevrimdışı aynı)
   // ==========================================================================
-  function schedule(c, buf, s, at0) {
+  /* `live`: canlı çalmada kaynak şeridin düzeltme kazancından geçer (otomasyon kaydında
+     parmak hareketi anında duyulsun diye); çevrimdışı karışım doğrudan karışım kazancına. */
+  function schedule(c, buf, s, at0, live) {
     const src = c.createBufferSource();
     src.buffer = buf;
     const g = c.createGain();
@@ -256,9 +284,87 @@
       gr.connect(mg, 0, 1);
       out = mg;
     }
-    out.connect(mixBus(c));
+    out.connect(live && s.trackId ? trimNode(c, s.trackId) : mixBus(c));
     src.start(Math.max(when, c.currentTime || 0), s.offset, s.dur);
     return src;
+  }
+
+  /* Şerit başına canlı düzeltme kazancı (normalde 1). Yalnız otomasyon kaydı sürerken değişir. */
+  const trims = new Map(); // şerit kimliği → { ctx, g }
+  function trimNode(c, id) {
+    let e = trims.get(id);
+    if (!e || e.ctx !== c) {
+      const g = c.createGain();
+      g.gain.value = 1;
+      g.connect(mixBus(c));
+      e = { ctx: c, g };
+      trims.set(id, e);
+    }
+    return e.g;
+  }
+  function setTrim(id, gain) {
+    const c = actx();
+    const e = trims.get(id);
+    if (!c || !e || e.ctx !== c) return;
+    const v = Number.isFinite(gain) ? Math.max(0, Math.min(8, gain)) : 1;
+    if (e.g.gain.setTargetAtTime) e.g.gain.setTargetAtTime(v, c.currentTime, 0.02);
+    else e.g.gain.value = v;
+  }
+
+  // ==========================================================================
+  // Otomasyon kaydı (#1173): hazır şeritte çizelge çalarken ses düzeyi kaydırıcısı
+  // şerit kazancını değil ses otomasyonunu yazar. Masaüstüyle aynı birleştirme
+  // (mergeRecorded): kayıt aralığındaki eski noktalar gider, kenarlar korunur.
+  // ==========================================================================
+  const recArmed = new Set();
+  let recPass = null; // { id, t0, samples, orig, gain, last }
+  let laneDraw = null; // açık şeridi yeniden çizer (hazır durumu başlıkta görünsün)
+  function recToggle(id, on) {
+    if (on) recArmed.add(id);
+    else { recArmed.delete(id); if (recPass && recPass.id === id) recFinish(id); }
+  }
+  /* Kaydırıcı sürüklenirken. Kayıt yazdıysa true (şerit kazancına dokunulmaz). */
+  function recSample(id, v) {
+    if (!recArmed.has(id)) return false;
+    const st = T() && T().audioState ? T().audioState() : null;
+    if (!st || !st.playing) return false;
+    // Şerit her örnekte güncel modelden (önceki geçişin yazımı nesneyi yenilemiş olabilir)
+    const t = (st.tracks || []).find((k) => k && k.id === id);
+    if (!t || t.locked) return false;
+    const now = st.time;
+    // Döngü başa sardıysa önceki geçiş kaydedilir, yenisi başlar
+    if (recPass && recPass.id === t.id && recPass.samples.length && now < recPass.samples[recPass.samples.length - 1].t - 0.05) recFinish(t.id, true);
+    if (!recPass || recPass.id !== t.id) {
+      if (recPass) recFinish(recPass.id);
+      const orig = TA().makeTrack(t).volume;
+      recPass = { id: t.id, t0: now, samples: [], orig, gain: Number(t.gain) || 0, last: v };
+    }
+    recPass.samples.push({ t: now, db: v - recPass.gain });
+    recPass.last = v;
+    recHear(now);
+    return true;
+  }
+  /* Duyulan: kaydırıcının değeri, eski otomasyonun yerine (çizelgedeki eğri × düzeltme) */
+  function recHear(now) {
+    if (!recPass) return;
+    const st = T() && T().audioState ? T().audioState() : null;
+    if (st && st.pc) return; // PC hedefi: ses bilgisayarda çalıyor, sonuç bırakınca gider
+    const want = recPass.last - recPass.gain;
+    setTrim(recPass.id, TA().dbToGain(want - TA().automationDbAt(recPass.orig, now)));
+  }
+  /* Parmak kalktı (ya da kayıt kapandı): noktalar seyreltilip şeride yazılır; tek geri al adımı */
+  function recFinish(id, quiet) {
+    if (!recPass || recPass.id !== id) return false;
+    const pass = recPass;
+    recPass = null;
+    setTrim(id, 1);
+    if (!pass.samples.length) return true;
+    const end = pass.samples[pass.samples.length - 1].t;
+    const pts = TA().mergeRecorded(pass.orig, pass.samples, pass.t0, end, 0.25);
+    T().writeAudio((l) => { const x = l.find((k) => k.id === id); if (x) { x.volume = pts; x.gain = pass.gain; } });
+    const S = window.SVShell;
+    if (!quiet && S && S.toast) S.toast(tr('Ses otomasyonu kaydedildi:') + ' ' + pts.length);
+    return true;
   }
 
   /* Bütün klipler tek kazanca iner. Görüntü kaynağı "çizelge" iken bu karışımın
@@ -323,7 +429,7 @@
     for (const s of d.sources) {
       const e = bufs.get(s.src);
       if (!e || !e.buf) { load(s.src); continue; }
-      live.nodes.push(schedule(c, e.buf, s, at0));
+      live.nodes.push(schedule(c, e.buf, s, at0, true));
     }
     live.key = key;
     live.t = t;
@@ -408,6 +514,8 @@
       liveStart(st.tracks, st.time, key);
       live.loaded = loaded;
     }
+    // Parmak dururken de eski eğri ilerler: düzeltme kazancı zamanla güncellenir
+    if (recPass) recHear(st.time);
   }
   if (typeof setInterval === 'function') setInterval(liveTick, 100);
 
@@ -551,7 +659,7 @@
       if (!canvas.isConnected) return;
       if (!colors) readColors();
       const list = tracks();
-      const s = JSON.stringify(list.map((t) => [t.id, t.name, t.mute, t.solo, t.locked])) + '|' + (api.wide() ? 1 : 0) + '|' + addH();
+      const s = JSON.stringify(list.map((t) => [t.id, t.name, t.mute, t.solo, t.locked, recArmed.has(t.id)])) + '|' + (api.wide() ? 1 : 0) + '|' + addH();
       if (s !== sig) { sig = s; paintHeads(list); }
       const bodyH = Math.max(1, rowsH(list));
       if (canvas.width !== Math.round((canHost.clientWidth || 300) * (window.devicePixelRatio || 1)) || canvas.style.height !== bodyH + 'px') size();
@@ -606,6 +714,22 @@
           if (isSel) { g.strokeStyle = colors.text; g.lineWidth = 2; g.strokeRect(x0 + 1, y + 2, Math.max(2, x1 - x0) - 2, ROW_H - 4); g.lineWidth = 1; }
           g.globalAlpha = 1;
         }
+        // Ses otomasyonu (dB eğrisi; 0 dB orta çizginin üstünde). Kayıt sırasında yazılan da görünür.
+        const writing = recPass && recPass.id === t.id && recPass.samples.length;
+        const live = writing ? TA().mergeRecorded(recPass.orig, recPass.samples, recPass.t0, recPass.samples[recPass.samples.length - 1].t, 0) : t.volume;
+        if (live && live.length) {
+          const span = TA().MAX_DB - TA().MIN_DB;
+          const yOf = (db) => y + 4 + (1 - (Math.max(TA().MIN_DB, Math.min(TA().MAX_DB, Number(db) || 0)) - TA().MIN_DB) / span) * (ROW_H - 8);
+          g.strokeStyle = recArmed.has(t.id) ? colors.danger : colors.clip;
+          g.lineWidth = 1.5;
+          g.beginPath();
+          // Eğri ilk noktadan önce ve sondan sonra düz sürer (automationDbAt ile aynı)
+          g.moveTo(Math.min(0, x(live[0].t)), yOf(live[0].db));
+          for (const p of live) g.lineTo(x(p.t), yOf(p.db));
+          g.lineTo(Math.max(w, x(live[live.length - 1].t)), yOf(live[live.length - 1].db));
+          g.stroke();
+          g.lineWidth = 1;
+        }
         if (sel && sel.kind === 'track' && sel.trackId === t.id) { g.strokeStyle = colors.clip; g.lineWidth = 2; g.strokeRect(1, y + 1, w - 2, ROW_H - 2); g.lineWidth = 1; }
       });
       // Oynatma kafası (çizelgeyle aynı x)
@@ -631,6 +755,10 @@
         heads.appendChild(h('div', { class: 'tl-ahead' + (sel && sel.trackId === t.id && sel.kind === 'track' ? ' sel' : '') }, [
           h('button', { class: 'tl-aname', 'data-user-text': '', text: t.name, onclick: () => tapSel({ kind: 'track', trackId: t.id }) }),
           mk('mute', 'M'), mk('solo', 'S'),
+          h('button', {
+            class: 'tl-amini rec' + (recArmed.has(t.id) ? ' on' : ''), 'aria-pressed': String(recArmed.has(t.id)), 'aria-label': tr('Otomasyon yaz'), title: tr('Otomasyon yaz'),
+            onclick: () => { recToggle(t.id, !recArmed.has(t.id)); sig = ''; draw(); },
+          }, [h('span', { text: 'A' })]),
         ]));
       }
       heads.appendChild(h('button', {
@@ -781,6 +909,7 @@
     size();
     paintHeads(tracks());
     draw();
+    laneDraw = () => { sig = ''; draw(); };
     return {
       draw,
       /* Model dışarıdan değişti (geri al, içe aktarma): seçim geçersizse kalkar */
@@ -789,7 +918,7 @@
       selection: () => sel,
       clearSel,
       open() { if (sel) openEditor(sel); },
-      destroy() { subs.delete(onAny); if (ro) ro.disconnect(); host.textContent = ''; },
+      destroy() { subs.delete(onAny); if (ro) ro.disconnect(); host.textContent = ''; laneDraw = null; },
       _hit: hit,
     };
   }

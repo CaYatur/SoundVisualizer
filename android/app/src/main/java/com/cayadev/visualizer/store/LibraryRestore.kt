@@ -29,6 +29,7 @@ object LibraryRestore {
         "logos" to listOf(".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"),
         "media" to listOf(".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi"),
         "lyrics" to listOf(".lrc", ".srt", ".txt"),
+        "fonts" to listOf(".ttf", ".otf", ".woff", ".woff2"),
     )
 
     /** full-backup.js plainName: düz, kısa, ayırıcısız ad. */
@@ -68,7 +69,7 @@ object LibraryRestore {
      * Dönüş: { logos, media, lyrics, videos, skipped, map: { eski yol → yeni adres } }.
      */
     fun restore(staging: File, filesDir: File, origin: String, only: Set<String>? = null): JSONObject {
-        val counts = linkedMapOf("logos" to 0, "media" to 0, "lyrics" to 0, "videos" to 0, "skipped" to 0)
+        val counts = linkedMapOf("logos" to 0, "media" to 0, "lyrics" to 0, "fonts" to 0, "videos" to 0, "skipped" to 0)
         val map = JSONObject()
         val metaFile = File(staging, "backup.json")
         val meta = try { JSONObject(metaFile.readText()) } catch (_: Exception) { null }
@@ -78,9 +79,11 @@ object LibraryRestore {
             "logos" to File(filesDir, "logo-library"),
             "lyrics" to File(filesDir, "lyrics-library"),
             "media" to File(File(filesDir, "media"), "lib-media"),
+            // Yazı tipleri (#1176): motor /font-list ve /font-file'dan okur (web/FontServe.kt)
+            "fonts" to FontStore.dir(filesDir),
         )
         val libs = meta.optJSONObject("libraries")
-        for (key in listOf("logos", "media", "lyrics")) {
+        for (key in listOf("logos", "media", "lyrics", "fonts")) {
             // Kullanıcının seçmediği kitaplık (null: hepsi)
             if (only != null && key !in only) continue
             val items = libs?.optJSONObject(key)?.optJSONArray("items") ?: continue
@@ -157,6 +160,7 @@ object LibraryRestore {
         "logos" -> File(filesDir, "logo-library")
         "media" -> File(File(filesDir, "media"), "lib-media")
         "images" -> File(File(filesDir, "media"), "lib-images")
+        "fonts" -> FontStore.dir(filesDir)
         else -> null
     }
 
