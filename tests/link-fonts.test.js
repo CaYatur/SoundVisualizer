@@ -16,9 +16,9 @@ const FACES = [
   { id: 'font_a', family: 'Dup' },
 ];
 
-test('font.list: yalnız yüz bilgisi, yol yok; geçersiz ve yinelenen kimlik atlanır', () => {
+test('font.list: yalnız yüz bilgisi, yol yok; geçersiz ve yinelenen kimlik atlanır', async () => {
   const api = createLinkFonts({ faces: () => FACES });
-  const { items } = api.list();
+  const { items } = await api.list();
   assert.deepStrictEqual(items.map((f) => f.id), ['font_a', 'font_b', 'font_v']);
   assert.strictEqual(items[0].ext, '.ttf');
   assert.strictEqual(items[1].ext, '.woff2');
@@ -66,11 +66,64 @@ test('bağlantı: işlemler izleme düzeyinde, ana süreçte bağlı ve belgede'
   const link = read('src/main/phone-link.js');
   assert.match(link, /'font\.list': 'view', 'font\.fetch': 'view'/);
   const main = read('src/main/main.js');
-  assert.match(main, /'font\.list': \(\) => linkFontsApi\(\)\.list\(\)/);
+  assert.match(main, /'font\.list': \(args\) => linkFontsApi\(\)\.list\(args\)/);
   assert.match(main, /'font\.fetch': \(args\) => linkFontsApi\(\)\.fetch\(args\)/);
-  assert.match(main, /createLinkFonts\(\{ faces: \(\) => fontFacesForShow\(\), bytes: \(id\) => fontBytesForShow\(id\) \}\)/);
+  assert.match(main, /faces: \(\) => fontFacesForShow\(\),\s+bytes: \(id\) => fontBytesForShow\(id\),\s+system: async \(\) => \(await fontLibrary\.scanSystemFonts\(\{ cachePath: FONT_SCAN_CACHE \}\)\)\.faces/);
+  // Sistem taramasının dosya yolu arayüze gitmez
+  assert.match(main, /'font-sys:list'[\s\S]{0,300}delete o\.file/);
   const doc = read('docs/PHONE-LINK.md');
   assert.match(doc, /`font\.list`/);
   assert.match(doc, /`font\.fetch`/);
   assert.match(doc, /## Fonts/);
+});
+
+/* PC'ye KURULU yazı tipi (kimliksiz, yalnız CSS ailesi): telefon aileyle ister. Kullanıcıda
+   "CaYa Font" Windows'a kuruluydu, metinde seçiliydi; telefon adı gösteriyor ama çizemiyordu. */
+test('font.list { families }: kurulu yüzler eklenir; kısıtlı, koleksiyon ve kitaplıktaki aile eklenmez', async () => {
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-linkfonts-'));
+  try {
+    const mk = (n, len) => { const f = path.join(dir, n); fs.writeFileSync(f, Buffer.alloc(len, 7)); return f; };
+    const caya = mk('CaYa-Font.otf', CHUNK_MAX + 10);
+    const cayaB = mk('CaYa-Font-Bold.ttf', 50);
+    const locked = mk('Locked.ttf', 40);
+    const coll = mk('Coll.ttc', 40);
+    const inter = mk('Inter-Sys.ttf', 40);
+    const other = mk('Other.ttf', 40);
+    const SYS = [
+      { family: 'CaYa Font', style: 'Regular', weight: 500, file: caya, fsType: 0 },
+      { family: 'CAYA FONT', style: 'Bold', weight: 700, file: cayaB, fsType: 8 },
+      { family: 'Locked', file: locked, fsType: 2 },
+      { family: 'Coll', file: coll, fsType: 0 },
+      { family: 'Inter', file: inter, fsType: 0 },
+      { family: 'Other', file: other, fsType: 0 },
+      { family: 'Gone', file: path.join(dir, 'yok.ttf'), fsType: 0 },
+    ];
+    let scans = 0;
+    const api = createLinkFonts({ faces: () => FACES, system: async () => { scans++; return SYS; } });
+    // Aile istenmezse sistem taranmaz bile
+    assert.deepStrictEqual((await api.list()).items.map((f) => f.id), ['font_a', 'font_b', 'font_v']);
+    assert.strictEqual(scans, 0);
+    const { items } = await api.list({ families: ['caya font', 'Locked', 'Coll', 'Inter', 'Gone', 42, 'x'.repeat(101)] });
+    const sys = items.filter((f) => /^sys-/.test(f.id));
+    assert.deepStrictEqual(sys.map((f) => f.family + '|' + f.ext), ['CaYa Font|.otf', 'CAYA FONT|.ttf'], 'iki yüz; kısıtlı, .ttc, kitaplıkta olan Inter ve olmayan dosya yok');
+    assert.strictEqual(sys[0].size, CHUNK_MAX + 10);
+    assert.strictEqual(sys[0].name, 'CaYa-Font.otf');
+    for (const f of items) assert.ok(!('file' in f) && !('fsType' in f), 'yol gönderilmez');
+    // Kimlik yoldan türer ve kararlı
+    const again = (await api.list({ families: ['CaYa Font'] })).items.filter((f) => /^sys-/.test(f.id));
+    assert.strictEqual(again[0].id, sys[0].id);
+    // Dosya parça parça, baytlar aynı
+    const parts = [];
+    for (let at = 0; ;) { const r = await api.fetch({ id: sys[0].id, at }); parts.push(Buffer.from(r.data, 'base64')); at += parts[parts.length - 1].length; assert.strictEqual(r.ext, '.otf'); if (r.done) break; }
+    assert.ok(Buffer.concat(parts).equals(fs.readFileSync(caya)));
+    // Listede verilmeyen sistem kimliği okunmaz
+    const fresh = createLinkFonts({ faces: () => FACES, system: async () => SYS });
+    await assert.rejects(fresh.fetch({ id: sys[0].id }), { code: 'no-file' });
+    // Tarama hata verirse yalnız kitaplık
+    const broken = createLinkFonts({ faces: () => FACES, system: async () => { throw new Error('x'); } });
+    assert.strictEqual((await broken.list({ families: ['CaYa Font'] })).items.length, 3);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
