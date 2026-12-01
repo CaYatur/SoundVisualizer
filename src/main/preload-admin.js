@@ -172,6 +172,17 @@ contextBridge.exposeInMainWorld('api', {
   mediaCollect: () => ipcRenderer.invoke('media:collect'),
   mediaCollectCancel: () => ipcRenderer.invoke('media:collect-cancel'),
   onMediaCollectProgress: (cb) => { const h = (e, p) => cb(p); ipcRenderer.on('media-collect-progress', h); return () => ipcRenderer.removeListener('media-collect-progress', h); },
+  // Sarma kopyası (#1174): video adresiyle; yol yalnız ayarda ya da kitaplıkta duran dosya için
+  mediaProxyStatus: (url) => ipcRenderer.invoke('media-proxy:status', String(url || '')),
+  mediaProxyAnalyze: (url) => ipcRenderer.invoke('media-proxy:analyze', String(url || '')),
+  mediaProxyBuild: (url) => ipcRenderer.invoke('media-proxy:build', String(url || '')),
+  mediaProxyCancel: () => ipcRenderer.invoke('media-proxy:cancel'),
+  mediaProxyRemove: (url) => ipcRenderer.invoke('media-proxy:remove', String(url || '')),
+  mediaProxyUsage: () => ipcRenderer.invoke('media-proxy:usage'),
+  mediaProxyClear: () => ipcRenderer.invoke('media-proxy:clear'),
+  onMediaProxy: (cb) => { const h = (e, p) => cb(p); ipcRenderer.on('media-proxy', h); return () => ipcRenderer.removeListener('media-proxy', h); },
+  mediaProxyMap: () => ipcRenderer.invoke('media-proxy:map'),
+  onMediaProxies: (cb) => ipcRenderer.on('media-proxies', (e, map) => cb(map)),
   timelineAudioNow: (info) => ipcRenderer.send('timeline-audio:now', info),
   // İç çözümleme karesi (#1213): zaman çizelgesi sesi görselleştiriciye yakalamasız
   timelineAudioFrame: (frame) => ipcRenderer.send('timeline-audio:frame', frame),

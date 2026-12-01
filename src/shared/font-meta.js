@@ -337,7 +337,30 @@
     return best;
   }
 
-  const api = { MAX_BYTES, IMPORT_EXT, SYSTEM_EXT, GENERIC, FALLBACK, kindOf, validate, extOf, faces, parseName, parseOS2, parseFvar, cssFamily, primaryFamily, quoteFamily, groupFamilies, pickFace };
+  /* GENİŞLİK EKSENİ (wdth, #1176). Kanvas genişliği yalnız CSS anahtar sözcükleriyle seçer
+     (ctx.fontStretch); her sözcüğün yüzdesi CSS Fonts'taki gibi. Değişken yazı tipinin wdth
+     ekseni FontFace'e `stretch: "min% max%"` olarak bildirilir; aralık dışındaki sözcük en
+     yakın uca oturur (tarayıcı eşlemesi), seçicide yalnız aralıktakiler gösterilir. */
+  const STRETCH = [['ultra-condensed', 50], ['extra-condensed', 62.5], ['condensed', 75], ['semi-condensed', 87.5], ['normal', 100],
+    ['semi-expanded', 112.5], ['expanded', 125], ['extra-expanded', 150], ['ultra-expanded', 200]];
+  const STRETCH_WORDS = STRETCH.map((s) => s[0]);
+  /* Yüzün wdth aralığı [en az, en çok] yüzde; eksen yoksa ya da tek değerliyse null */
+  function stretchRange(face) {
+    const ax = face && Array.isArray(face.axes) ? face.axes.find((a) => a && a.tag === 'wdth') : null;
+    if (!ax) return null;
+    const lo = Math.max(25, Math.min(400, Number(ax.min)));
+    const hi = Math.max(25, Math.min(400, Number(ax.max)));
+    return Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? [lo, hi] : null;
+  }
+  /* Aralıktaki anahtar sözcükler (normal her zaman var) */
+  function stretchWords(range) {
+    if (!range) return ['normal'];
+    return STRETCH.filter(([w, p]) => w === 'normal' || (p >= range[0] - 1e-6 && p <= range[1] + 1e-6)).map((s) => s[0]);
+  }
+  /* Ayardaki değer → geçerli anahtar sözcük */
+  const stretchWord = (v) => (STRETCH_WORDS.indexOf(v) >= 0 ? v : 'normal');
+
+  const api = { MAX_BYTES, IMPORT_EXT, SYSTEM_EXT, GENERIC, FALLBACK, STRETCH, kindOf, validate, extOf, faces, parseName, parseOS2, parseFvar, cssFamily, primaryFamily, quoteFamily, groupFamilies, pickFace, stretchRange, stretchWords, stretchWord };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVFontMeta = api;
 })();

@@ -154,6 +154,12 @@
       const weight = T.weight || 700;
       const family = T.font || 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
       ctx.font = weight + ' ' + size.toFixed(1) + 'px ' + family;
+      // Genişlik (#1176, değişken yazı tipinin wdth ekseni); her karede yazılır, eski kayıtta normal
+      if (typeof ctx.fontStretch === 'string') {
+        const M = typeof window !== 'undefined' ? window.SVFontMeta : null;
+        const want = M && M.stretchWord ? M.stretchWord(T.stretch) : 'normal';
+        if (ctx.fontStretch !== want) ctx.fontStretch = want;
+      }
       ctx.textBaseline = 'middle';
       ctx.textAlign = T.align || 'center';
 

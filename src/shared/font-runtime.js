@@ -70,6 +70,10 @@
       style: f.italic ? 'italic' : 'normal',
       display: 'block',
     };
+    // Değişken yazı tipinin genişlik ekseni (wdth): kanvasın fontStretch'i bu aralıkta seçer
+    const M = window.SVFontMeta;
+    const wr = M && M.stretchRange ? M.stretchRange(f) : null;
+    if (wr) desc.stretch = wr[0] + '% ' + wr[1] + '%';
     const rec = { face: null, status: 'loading', family: f.family };
     try {
       rec.face = new FontFace(f.family, 'url("' + fileUrl(f.id) + '")', desc);

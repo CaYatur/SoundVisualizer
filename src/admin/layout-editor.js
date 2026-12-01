@@ -54,6 +54,8 @@
   const MIN_REACH_PX = 24; // sürüklenen öğenin çerçevede kalan en küçük parçası (her eksen)
   const OFF_FRACTION = 0.2; // görünen alan bundan azsa öğe "çerçeve dışında" sayılır
   const KIND_NAMES = { bars: 'Barlar', nowplaying: 'Çalan Parça', text: 'Metin', logo: 'Logo', input: 'Spout/Syphon Girişi', web: 'Web Sayfası', shape: 'Şekiller' };
+  // Adsız şeklin listedeki adı (denetçideki tür adları)
+  const SHAPE_NAMES = { rect: 'Dikdörtgen', ellipse: 'Daire / Elips', line: 'Çizgi', arrow: 'Ok', polygon: 'Çokgen', star: 'Yıldız', path: 'Yol' };
   const KIND_ICONS = { bars: 'bars', nowplaying: 'music', text: 'text', logo: 'image', input: 'video', web: 'globe', shape: 'star' };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const ALIGN_TOOLS = [
@@ -102,6 +104,24 @@
       const kind = LY().kindOf(layer);
       if (!kind) return;
       const hidden = layer.enabled === false || !!layer.muted;
+      /* Şekil katmanı (#1177): birden çok birim varsa şekil (ya da grup) başına bir kutu.
+         Hepsini birlikte taşımak için Shift ile seçilir ya da çerçeveyle toplanır. Tek
+         birimli katman eskisi gibi tek kutu (katmanın kendi kimliği). */
+      const units = kind === 'shape' && LY().shapeUnits ? LY().shapeUnits(layer) : [];
+      if (units.length > 1) {
+        const SH = window.SVShapes;
+        units.forEach((u) => {
+          const id = layer.id + '::' + u.key;
+          const first = u.items[0];
+          const label = (first && first.name) || (SH && first ? tr(SHAPE_NAMES[SH.normalizeShape(first, u.index).type] || 'Şekil') + ' ' + (u.index + 1) : tr('Şekil'));
+          out.push({
+            id, kind, layer: LY().shapeProxy(layer, u, id), parent: layer, unit: u,
+            name: tr(layer.name || KIND_NAMES[kind]) + ' · ' + label + (u.items.length > 1 ? ' (' + tr('grup') + ')' : ''),
+            hidden: hidden || u.items.every((it) => it && it.visible === false), drawn: drawn.has(layer.id), locked: !!layer.locked,
+          });
+        });
+        return;
+      }
       out.push({ id: layer.id, kind, layer, name: tr(layer.name || KIND_NAMES[kind]), hidden, drawn: drawn.has(layer.id), locked: !!layer.locked });
     });
     return out;
@@ -920,9 +940,15 @@
   function setFlag(id, key) {
     const e = find(id);
     if (!e) return;
-    if (key === 'visible') {
-      if (e.hidden) { e.layer.enabled = true; e.layer.muted = false; } else e.layer.enabled = false;
-    } else if (key === 'locked') e.layer.locked = !e.layer.locked;
+    // Şekil birimi (#1177): görünürlük birimin şekillerinde, kilit katmanın kendisinde
+    const real = e.parent || e.layer;
+    if (key === 'visible' && e.unit) {
+      const show = e.hidden;
+      if (show) { real.enabled = true; real.muted = false; }
+      e.unit.items.forEach((it) => { if (it) it.visible = show; });
+    } else if (key === 'visible') {
+      if (e.hidden) { real.enabled = true; real.muted = false; } else real.enabled = false;
+    } else if (key === 'locked') real.locked = !real.locked;
     else return;
     commit(true);
     renderSide();
@@ -1132,10 +1158,12 @@
     const el = P().el;
     const R = window.SVReveal;
     if (!R || !LY().revealOf) return;
-    const spec = LY().revealOf(cur.layer, P().cfg());
+    // Şekil biriminde (#1177) açılış katmanın kendisinin (birim başına değil)
+    const owner = cur.parent || cur.layer;
+    const spec = LY().revealOf(owner, P().cfg());
     // Yazılan nesne her değişiklikte yeniden alınır (bölüm yoksa kurulur)
     const write = (patch, again) => {
-      const h = LY().revealHolder(cur.layer, P().cfg());
+      const h = LY().revealHolder(owner, P().cfg());
       if (!h) return;
       const next = R.normalize(Object.assign({}, h.reveal || {}, patch));
       if (R.active(next)) h.reveal = next; else delete h.reveal;
@@ -1177,7 +1205,8 @@
     const R = window.SVReveal;
     if (!R) return;
     const cfg = P().cfg();
-    const holders = elements().map((e) => LY().revealHolder(e.layer, cfg)).filter(Boolean);
+    // Şekil birimleri katmanın kendisine yazar (aynı katman bir kez)
+    const holders = Array.from(new Set(elements().map((e) => LY().revealHolder(e.parent || e.layer, cfg)).filter(Boolean)));
     if (!holders.length) return;
     R.stagger(holders, 0.3, 'slideUp');
     commit(true);

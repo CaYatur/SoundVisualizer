@@ -203,7 +203,7 @@ for a change made in the panel.
 | `updates.check` | the same as "Check now" on the desktop (also works while automatic checks are off) → the state above | edit |
 | `library.list` | `{ kind, q?, offset?, limit? }` `video`, `logo`, `lyrics` or `milkdrop` → `{ total, items:[{ id, name }] }` (no paths) | view |
 | `media.fetch` | `{ id, at }` a video id from `library.list`, or `{ file, at }` a video address that is already in this machine's settings → `{ id, name, size, at, data, done }` up to 256 KB of the file, base64 (see Videos) | view |
-| `font.list` | → `{ items:[{ id, name, family, style, weight, weightMin, weightMax, italic, variable, size, ext }] }` the faces of the font library (see Fonts) | view |
+| `font.list` | → `{ items:[{ id, name, family, style, weight, weightMin, weightMax, italic, variable, size, ext, axes }] }` the faces of the font library (see Fonts) | view |
 | `font.fetch` | `{ id, at }` a font id from `font.list` → `{ id, size, at, data, done, ext }` up to 256 KB of the file, base64 (see Fonts) | view |
 | `thumb.get` | `{ kind, type }` `visualizer` or `background` mode thumbnail → `{ type, data }` base64 | view |
 | `milkdrop.load` | `{ id }` a preset id from `library.list` | control |

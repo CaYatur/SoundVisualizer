@@ -62,6 +62,9 @@ function createLinkFonts(opts) {
         variable: !!f.variable,
         size: Math.max(0, num(f.size, 0)),
         ext: extOf(f),
+        // Değişken eksenler (wght, wdth…): telefonun kalınlık ve genişlik seçimi için
+        axes: (Array.isArray(f.axes) ? f.axes : []).filter((a) => a && /^[A-Za-z0-9 ]{4}$/.test(String(a.tag || '')))
+          .slice(0, 16).map((a) => ({ tag: String(a.tag), min: num(a.min, 0), def: num(a.def, 0), max: num(a.max, 0) })),
       });
     }
     return { items: out };
