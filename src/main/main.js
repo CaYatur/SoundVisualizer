@@ -7624,8 +7624,14 @@ function showFontFaces(cfg) {
   if (!ids.size) return [];
   const all = fontFacesForShow();
   const fams = new Set(all.filter((f) => ids.has(f.id)).map((f) => String(f.family || '').toLowerCase()));
-  return all.filter((f) => fams.has(String(f.family || '').toLowerCase()))
-    .map((f) => ({ id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
+  return all.filter((f) => fams.has(String(f.family || '').toLowerCase())).map(publicFace);
+}
+/* Sayfalara giden yüz kaydı (panel sv-font://meta/list, OBS /font-list): yol yok; eksenler
+   değişken yazı tipinin kalınlık ve genişlik (wdth, #1176) aralığı için */
+function publicFace(f) {
+  const axes = (Array.isArray(f.axes) ? f.axes : []).filter((a) => a && /^[A-Za-z0-9 ]{4}$/.test(String(a.tag || '')))
+    .slice(0, 16).map((a) => ({ tag: String(a.tag), min: Number(a.min) || 0, def: Number(a.def) || 0, max: Number(a.max) || 0 }));
+  return { id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable, axes };
 }
 
 // Video ve (#1178) çizelge ses dosyaları: yedek ve gösteri paketi gösterinin kullandığı her dosyayı taşısın
@@ -11605,7 +11611,7 @@ app.whenReady().then(async () => {
       if (u.hostname === 'meta') {
         headers.set('Content-Type', 'application/json');
         headers.set('Cache-Control', 'no-store');
-        const list = fontFacesForShow().map((f) => ({ id: f.id, family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
+        const list = fontFacesForShow().map(publicFace);
         return new Response(JSON.stringify(list), { status: 200, headers });
       }
       const id = decodeURIComponent((u.pathname || '').replace(/^\//, ''));

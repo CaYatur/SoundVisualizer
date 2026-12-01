@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const FACES = [
   { id: 'font_a', name: 'Inter-Regular.ttf', mime: 'font/ttf', family: 'Inter', style: 'Regular', weight: 400, weightMin: 400, weightMax: 400, size: 600000 },
   { id: 'font_b', name: 'Inter-Bold.woff2', mime: 'font/woff2', family: 'Inter', style: 'Bold', weight: 700, size: 10 },
-  { id: 'font_v', family: 'Roboto Flex', weight: 400, weightMin: 100, weightMax: 1000, variable: true, italic: false, source: 'package' },
+  { id: 'font_v', family: 'Roboto Flex', weight: 400, weightMin: 100, weightMax: 1000, variable: true, italic: false, source: 'package', axes: [{ tag: 'wght', min: 100, def: 400, max: 1000 }, { tag: 'wdth', min: 25, def: 100, max: 151 }, { tag: '<bad>', min: 0, max: 1 }] },
   { id: '../evil', family: 'X' },
   { id: 'font_a', family: 'Dup' },
 ];
@@ -25,6 +25,9 @@ test('font.list: yalnız yüz bilgisi, yol yok; geçersiz ve yinelenen kimlik at
   assert.strictEqual(items[1].weightMin, 700, 'aralık yoksa kalınlığın kendisi');
   assert.strictEqual(items[2].variable, true);
   assert.strictEqual(items[2].weightMax, 1000);
+  // Eksenler (genişlik dahil) gider; bozuk etiket atlanır
+  assert.deepStrictEqual(items[2].axes.map((a) => a.tag + ':' + a.min + '-' + a.max), ['wght:100-1000', 'wdth:25-151']);
+  assert.deepStrictEqual(items[0].axes, []);
   for (const f of items) assert.ok(!('file' in f) && !('source' in f), 'yol ya da kaynak gönderilmez');
 });
 
