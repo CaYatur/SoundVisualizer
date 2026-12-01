@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4859%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4872%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1731,6 +1731,12 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
 - **Pre-show Check** (Show category) — displays, audio, each output's frame rate
   against its refresh rate, the files the scene uses (with where they are used and a fix), the
   backup, authority and disk space, refreshed every 3 seconds.
+  - Files include timeline video and audio clips (also in timelines kept in the bank) and imported
+    fonts. **Search Folder…** finds moved files by name in a folder and its subfolders and relinks
+    every reference at once, with undo.
+  - **Media Report** lists every video and audio file the show uses with its size, state and where
+    it is used; **Collect…** copies them into one folder (clashing names are numbered, nothing is
+    overwritten, cancel removes the partial copy) and can switch the references to the copies.
 - **Hot standby with two machines** — the backup draws the same picture all the
   time and takes over in about 0.4–0.5 s when the primary's process dies, or after the loss limit (1.5 s) when
   it hangs or the network drops. The screen never goes black; your video switcher picks the output.
@@ -2382,7 +2388,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4859 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4872 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
