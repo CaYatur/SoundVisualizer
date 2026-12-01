@@ -16,6 +16,17 @@
             klasöründe, kopyalanmaz. */
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream/promises');
+
+// Yazma akışının dosya tutamacı kapanana dek bekle (açılamadıysa hemen)
+function closed(s) {
+  return new Promise((resolve) => {
+    // destroyed && fd == null "açılıyor" da olabilir: yalnız closed'a güven
+    if (!s || s.closed) { resolve(); return; }
+    s.once('close', resolve);
+    setTimeout(resolve, 2000);
+  });
+}
 
 const MEDIA_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v', '.mkv', '.avi', '.mp3', '.wav', '.flac', '.ogg', '.oga', '.opus', '.m4a', '.aac', '.png', '.jpg', '.jpeg', '.gif', '.webp']);
 
@@ -80,21 +91,20 @@ async function collect(items, dest, uniqueName, onProgress, signal) {
     const name = uniqueName(path.basename(it.path), taken);
     const to = path.join(dest, name);
     tick(name);
+    /* pipeline hata ya da iptalde İKİ ucu da kapatır. Eskiden pipe() okuma
+       hatasında yazma akışını açık bırakıyordu: Windows'ta açık tutamaç yarım
+       kopyanın silinmesini engelliyordu (CI windows/node 20'de görüldü). */
+    const rs = fs.createReadStream(it.path);
+    const ws = fs.createWriteStream(to, { flags: 'wx' });
+    rs.on('data', (chunk) => {
+      bytes += chunk.length;
+      if (signal && signal.cancelled) rs.destroy(new Error('cancelled'));
+    });
     try {
-      await new Promise((resolve, reject) => {
-        const rs = fs.createReadStream(it.path);
-        const ws = fs.createWriteStream(to, { flags: 'wx' });
-        rs.on('data', (chunk) => {
-          bytes += chunk.length;
-          if (signal && signal.cancelled) { rs.destroy(new Error('cancelled')); return; }
-        });
-        rs.on('error', reject);
-        ws.on('error', reject);
-        ws.on('finish', resolve);
-        rs.pipe(ws);
-      });
+      await pipeline(rs, ws);
       copied.push({ id: it.id, from: it.path, to });
     } catch (e) {
+      await closed(ws);
       try { fs.rmSync(to, { force: true }); } catch { /* yok */ }
       if (signal && signal.cancelled) return { ok: false, cancelled: true, copied, failed };
       failed.push({ id: it.id, error: String((e && e.message) || e) });
