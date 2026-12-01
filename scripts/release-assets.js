@@ -50,6 +50,13 @@ const ASSETS = [
   { file: 'CaYaDev-MilkDrop-Presets-' + version + '.zip', desc: 'MilkDrop presets — CC BY 4.0' },
 ];
 
+/* Android APK'sı aynı sürüme ayrıca eklenir (android/tools/release-apk.js, 02.12 kararı):
+   bu betik onu YÜKLEMEZ ve yokluğu hata değildir; varsa etiketi denetlenir. */
+const ANDROID_ASSETS = [
+  { file: 'CAYADEV-Visualizer-' + version.replace(/-.*$/, '') + '-android.apk', desc: 'Android — APK' },
+  { file: 'CAYADEV-Visualizer-' + version.replace(/-.*$/, '') + '-android.apk.sha256', desc: 'Android — SHA-256' },
+];
+
 const labelOf = (a) => a.file + ' (' + a.desc + ')';
 
 // ---------------------------------------------------------------------------
@@ -74,7 +81,7 @@ if (!tag) {
    etiketiyle ve "Latest" işaretlenmeden yayımlanıyor (#1054); onun APK'sı ayrı betikle:
    android/tools/release-apk.js. Masaüstü dosyaları yanlışlıkla Android sürümüne gitmesin. */
 if (!/^v\d+\.\d+\.\d+/.test(tag)) {
-  console.error('Bu betik yalnız masaüstü sürümleri içindir (v' + version + ' gibi). Android sürümü: node android/tools/release-apk.js ' + tag);
+  console.error('Android ayrı etiket almaz: APK masaüstüyle aynı sürüme (v' + version + ') eklenir: node android/tools/release-apk.js v' + version + ' <apk> --upload');
   process.exit(2);
 }
 
@@ -134,7 +141,16 @@ if (CHECK) {
       bad++;
     } else console.log('tamam   ' + a.file);
   }
-  const extra = Array.from(live.keys()).filter((n) => !ASSETS.some((a) => a.file === n));
+  for (const a of ANDROID_ASSETS) {
+    if (!live.has(a.file)) continue;
+    const label = live.get(a.file);
+    if (label !== labelOf(a)) {
+      console.log('ETİKET  ' + a.file + '\n          beklenen: ' + labelOf(a) + '\n          olan    : ' + (label || '(boş)'));
+      bad++;
+    } else console.log('tamam   ' + a.file + ' (Android)');
+  }
+  const known = ASSETS.concat(ANDROID_ASSETS);
+  const extra = Array.from(live.keys()).filter((n) => !known.some((a) => a.file === n));
   for (const n of extra) console.log('FAZLA   ' + n);
   const body = gh(['api', 'repos/{owner}/{repo}/releases/tags/' + tag, '--jq', '.body']);
   for (const p of notesProblems(body.stdout, ASSETS.map((a) => a.file))) {
