@@ -16,9 +16,10 @@ import org.json.JSONTokener
 /* YENİ SÜRÜM UYARISI (docs/android/PLAN.md K13): "yeni sürüm var" ve sürüm sayfası.
    Uygulama kendini KURMAZ (Play kuralı); kullanıcı sürüm sayfasından indirir.
 
-   - Tek istek, sabit adres: GitHub'ın sürüm listesi. Android sürümleri `android-v1.2.3`
-     etiketiyle ve hiçbir zaman "Latest" işaretlenmeden yayımlanıyor (PLAN 2.6), bu yüzden
-     `releases/latest` değil liste okunur ve etikete göre süzülür. Taslak ve ön sürüm sayılmaz.
+   - Tek istek, sabit adres: GitHub'ın sürüm listesi. Android APK'sı masaüstüyle aynı sürüm
+     numarasıyla ve aynı Release'te (`v4.1.0`) yayımlanır; yalnız içinde .apk dosyası olan
+     sürümler sayılır, masaüstüne özel bir ara sürüm telefona "yeni sürüm" demez. Taslak ve ön
+     sürüm sayılmaz.
    - Kişisel bilgi gitmez: genel istemci adı, çerez ya da kimlik yok.
    - Kip: 'notify' (varsayılan, günde en çok bir kez kendiliğinden) ya da 'off' (hiç ağa
      çıkmaz; elle "Şimdi denetle" yine çalışır).
@@ -35,7 +36,7 @@ object AppUpdate {
     const val RETRY_AFTER_MS = 6L * 3600 * 1000
     // Elle denetimde art arda basmayı GitHub'ın saatlik sınırına harcamamak için
     const val MANUAL_MIN_MS = 20L * 1000
-    private val TAG = Regex("^android-v(\\d+)\\.(\\d+)\\.(\\d+)$")
+    private val TAG = Regex("^v(\\d+)\\.(\\d+)\\.(\\d+)$")
     private val CORE = Regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)")
 
     /** "1.2.3", "1.2.3-dev", "v1.2.3" → [1,2,3]; tanınmazsa null. Ek (-dev) karşılaştırmaya girmez. */
@@ -77,6 +78,7 @@ object AppUpdate {
             val r = arr.optJSONObject(i) ?: continue
             if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
             val m = TAG.matchEntire(r.optString("tag_name")) ?: continue
+            if (apkOf(r) == null) continue
             val v = m.groupValues.drop(1).map { it.toIntOrNull() ?: -1 }.toIntArray()
             if (v.any { it < 0 }) continue
             if (bestV == null || compare(v, bestV) > 0) { best = r; bestV = v }
@@ -91,14 +93,20 @@ object AppUpdate {
         if (newer) {
             out.put("notes", plainNotes(best.optString("body")))
             out.put("skipped", skip != null && skip == latest)
-            // APK dosyası var mı (sürüm sayfasında indirilecek olan); yalnız bilgi
-            val assets = best.optJSONArray("assets") ?: JSONArray()
-            for (k in 0 until assets.length()) {
-                val a = assets.optJSONObject(k) ?: continue
-                if (a.optString("name").endsWith(".apk", ignoreCase = true)) { out.put("apkBytes", a.optLong("size")); break }
-            }
+            // İndirilecek APK'nın boyutu (sürüm sayfasında); yalnız bilgi
+            apkOf(best)?.let { out.put("apkBytes", it.optLong("size")) }
         }
         return out
+    }
+
+    /** Sürümdeki APK dosyası (yoksa null): Android için sayılan sürümler yalnız bunlar. */
+    private fun apkOf(r: JSONObject): JSONObject? {
+        val assets = r.optJSONArray("assets") ?: return null
+        for (k in 0 until assets.length()) {
+            val a = assets.optJSONObject(k) ?: continue
+            if (a.optString("name").endsWith(".apk", ignoreCase = true)) return a
+        }
+        return null
     }
 
     /** HTTP yanıt kodu → hata adı (sayfa kendi diliyle anlatır). */

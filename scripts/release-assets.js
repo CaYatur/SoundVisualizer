@@ -74,7 +74,7 @@ if (!tag) {
    etiketiyle ve "Latest" işaretlenmeden yayımlanıyor (#1054); onun APK'sı ayrı betikle:
    android/tools/release-apk.js. Masaüstü dosyaları yanlışlıkla Android sürümüne gitmesin. */
 if (!/^v\d+\.\d+\.\d+/.test(tag)) {
-  console.error('Bu betik yalnız masaüstü sürümleri içindir (v' + version + ' gibi). Android sürümü: node android/tools/release-apk.js ' + tag);
+  console.error('Android ayrı etiket almaz: APK masaüstüyle aynı sürüme (v' + version + ') eklenir: node android/tools/release-apk.js v' + version + ' <apk> --upload');
   process.exit(2);
 }
 

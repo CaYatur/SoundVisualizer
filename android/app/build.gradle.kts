@@ -64,11 +64,13 @@ abstract class ThumbIndex : DefaultTask() {
 
 val repoRoot: File = rootProject.projectDir.parentFile
 
-/* UYGULAMANIN SÜRÜMÜ (android/version.properties, PLAN K9): masaüstünden ayrı çizgi.
-   versionCode sürümden: büyük*10000 + küçük*100 + yama (1.2.3 → 10203), her yayında artar. */
-val appVersion: String = Regex("(?m)^version=(\\d+\\.\\d+\\.\\d+)\\s*$")
-    .find(File(rootProject.projectDir, "version.properties").readText())?.groupValues?.get(1)
-    ?: error("android/version.properties: version=X.Y.Z yok")
+/* UYGULAMANIN SÜRÜMÜ (PLAN K9, 02.12 kararı): masaüstüyle AYNI numara, kökteki package.json'dan.
+   APK masaüstü dosyalarıyla aynı GitHub Release'inde yayınlanır (android/tools/release-apk.js).
+   Ön sürüm eki (-beta) sürüm adına girmez. versionCode sürümden: büyük*10000 + küçük*100 + yama
+   (4.1.0 → 40100), her yayında artar. */
+val appVersion: String = Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)")
+    .find(File(repoRoot, "package.json").readText())?.groupValues?.get(1)
+    ?: error("package.json: version X.Y.Z yok")
 val appVersionCode: Int = appVersion.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
 val thumbIndex = tasks.register<ThumbIndex>("thumbIndex") {

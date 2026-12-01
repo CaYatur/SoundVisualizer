@@ -16,9 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /* Yeni sürüm uyarısı: GitHub'ın sürüm listesinden karar. Ağ yok; yanıtlar elle yazılmış
-   örnekler (gerçek bir Android sürümü henüz yayımlanmadı). */
+   örnekler. APK masaüstüyle aynı Release'te; içinde .apk olmayan sürüm Android için sayılmaz. */
 class AppUpdateTest {
-    private fun rel(tag: String, draft: Boolean = false, pre: Boolean = false, body: String = "", url: String? = null, apk: Long = 0) =
+    private fun rel(tag: String, draft: Boolean = false, pre: Boolean = false, body: String = "", url: String? = null, apk: Long = 19_000_000) =
         JSONObject().put("tag_name", tag).put("name", "SoundVisualizer " + tag).put("draft", draft).put("prerelease", pre)
             .put("body", body).put("published_at", "2026-12-01T10:00:00Z")
             .put("html_url", url ?: "https://github.com/CaYatur/SoundVisualizer/releases/tag/$tag")
@@ -38,16 +38,16 @@ class AppUpdateTest {
     }
 
     @Test
-    fun onlyAndroidTagsCountAndDesktopReleasesAreIgnored() {
-        // Masaüstü sürümleri (v4.0.0) aynı sayfada; Android uygulaması onları görmez
-        val s = AppUpdate.evaluate(list(rel("v4.0.0"), rel("v9.9.9"), rel("android-v1.1.0")), "1.0.0", null)
+    fun onlyReleasesWithAnApkCountAndDesktopOnlyReleasesAreIgnored() {
+        // Masaüstüne özel ara sürüm (APK yok) telefona "yeni sürüm" demez
+        val s = AppUpdate.evaluate(list(rel("v4.1.1", apk = 0), rel("v4.1.0"), rel("android-v9.0.0"), rel("v4.0.0")), "4.0.0", null)
         assertEquals("available", s.getString("status"))
-        assertEquals("1.1.0", s.getString("latest"))
+        assertEquals("4.1.0", s.getString("latest"))
     }
 
     @Test
     fun noAndroidReleaseYetIsNotAnError() {
-        val s = AppUpdate.evaluate(list(rel("v4.0.0"), rel("v3.1.7")), "1.0.0-dev", null)
+        val s = AppUpdate.evaluate(list(rel("v4.0.0", apk = 0), rel("v3.1.7", apk = 0)), "1.0.0-dev", null)
         assertEquals("none", s.getString("status"))
         assertFalse(s.has("error"))
         assertEquals("none", AppUpdate.evaluate("[]", "1.0.0", null).getString("status"))
@@ -56,7 +56,7 @@ class AppUpdateTest {
     @Test
     fun draftsAndPrereleasesAreSkippedAndTheHighestWins() {
         val s = AppUpdate.evaluate(
-            list(rel("android-v1.3.0", draft = true), rel("android-v1.4.0", pre = true), rel("android-v1.0.2"), rel("android-v1.2.0"), rel("android-v1.10.0-beta")),
+            list(rel("v1.3.0", draft = true), rel("v1.4.0", pre = true), rel("v1.0.2"), rel("v1.2.0"), rel("v1.10.0-beta")),
             "1.0.0", null,
         )
         assertEquals("1.2.0", s.getString("latest"))
@@ -64,27 +64,27 @@ class AppUpdateTest {
 
     @Test
     fun sameOrOlderMeansUpToDateAndADevBuildOfThatVersionToo() {
-        assertEquals("latest", AppUpdate.evaluate(list(rel("android-v1.0.0")), "1.0.0", null).getString("status"))
-        assertEquals("latest", AppUpdate.evaluate(list(rel("android-v1.0.0")), "1.0.0-dev", null).getString("status"))
-        assertEquals("latest", AppUpdate.evaluate(list(rel("android-v0.9.0")), "1.0.0", null).getString("status"))
-        assertFalse(AppUpdate.evaluate(list(rel("android-v1.0.0", body = "notlar")), "1.0.0", null).has("notes"))
+        assertEquals("latest", AppUpdate.evaluate(list(rel("v1.0.0")), "1.0.0", null).getString("status"))
+        assertEquals("latest", AppUpdate.evaluate(list(rel("v1.0.0")), "1.0.0-dev", null).getString("status"))
+        assertEquals("latest", AppUpdate.evaluate(list(rel("v0.9.0")), "1.0.0", null).getString("status"))
+        assertFalse(AppUpdate.evaluate(list(rel("v1.0.0", body = "notlar")), "1.0.0", null).has("notes"))
     }
 
     @Test
     fun skippedVersionIsMarkedButStillReported() {
-        val s = AppUpdate.evaluate(list(rel("android-v1.1.0")), "1.0.0", "1.1.0")
+        val s = AppUpdate.evaluate(list(rel("v1.1.0")), "1.0.0", "1.1.0")
         assertEquals("available", s.getString("status"))
         assertTrue(s.getBoolean("skipped"))
         // Daha yeni bir sürüm çıkınca atlama geçersiz
-        assertFalse(AppUpdate.evaluate(list(rel("android-v1.2.0")), "1.0.0", "1.1.0").getBoolean("skipped"))
+        assertFalse(AppUpdate.evaluate(list(rel("v1.2.0")), "1.0.0", "1.1.0").getBoolean("skipped"))
     }
 
     @Test
     fun onlyThisRepositorysGithubPageCanBeOpened() {
-        val ok = AppUpdate.evaluate(list(rel("android-v1.1.0")), "1.0.0", null)
-        assertEquals("https://github.com/CaYatur/SoundVisualizer/releases/tag/android-v1.1.0", ok.getString("url"))
+        val ok = AppUpdate.evaluate(list(rel("v1.1.0")), "1.0.0", null)
+        assertEquals("https://github.com/CaYatur/SoundVisualizer/releases/tag/v1.1.0", ok.getString("url"))
         for (bad in listOf("https://evil.example/x", "http://github.com/CaYatur/SoundVisualizer/x", "https://github.com/someone/else", "javascript:alert(1)", "https://github.com/CaYatur/SoundVisualizer/ x")) {
-            assertEquals(bad, AppUpdate.RELEASES_PAGE, AppUpdate.evaluate(list(rel("android-v1.1.0", url = bad)), "1.0.0", null).getString("url"))
+            assertEquals(bad, AppUpdate.RELEASES_PAGE, AppUpdate.evaluate(list(rel("v1.1.0", url = bad)), "1.0.0", null).getString("url"))
         }
     }
 
@@ -99,8 +99,9 @@ class AppUpdateTest {
 
     @Test
     fun apkSizeIsReportedWhenTheReleaseHasOne() {
-        assertEquals(19_000_000L, AppUpdate.evaluate(list(rel("android-v1.1.0", apk = 19_000_000)), "1.0.0", null).getLong("apkBytes"))
-        assertFalse(AppUpdate.evaluate(list(rel("android-v1.1.0")), "1.0.0", null).has("apkBytes"))
+        assertEquals(19_000_000L, AppUpdate.evaluate(list(rel("v1.1.0", apk = 19_000_000)), "1.0.0", null).getLong("apkBytes"))
+        // APK'sız sürüm hiç sayılmadığı için boyut da yok
+        assertEquals("none", AppUpdate.evaluate(list(rel("v1.1.0", apk = 0)), "1.0.0", null).getString("status"))
     }
 
     @Test
@@ -119,13 +120,13 @@ class AppUpdateTest {
     @Test
     fun checkAsksTheFixedListAddressOnly() {
         var asked = ""
-        val s = AppUpdate.check("1.0.0", null) { u -> asked = u; AppUpdate.HttpResult(200, list(rel("android-v1.0.1"))) }
+        val s = AppUpdate.check("1.0.0", null) { u -> asked = u; AppUpdate.HttpResult(200, list(rel("v1.0.1"))) }
         assertEquals("https://api.github.com/repos/CaYatur/SoundVisualizer/releases?per_page=40", asked)
         assertEquals("available", s.getString("status"))
     }
 
     @Test
     fun hugeVersionNumbersDoNotCrash() {
-        assertEquals("none", AppUpdate.evaluate(list(rel("android-v99999999999.0.0")), "1.0.0", null).getString("status"))
+        assertEquals("none", AppUpdate.evaluate(list(rel("v99999999999.0.0")), "1.0.0", null).getString("status"))
     }
 }
