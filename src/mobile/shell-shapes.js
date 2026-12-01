@@ -195,7 +195,8 @@
             shapeIcon(n.type),
             h('span', { class: 'shape-name', 'data-user-text': '', text: nameOf(n, i) }),
             grouped ? h('span', { class: 'shape-tag', text: 'Grupta' }) : null,
-            K.isReactive && K.isReactive(n) ? h('span', { class: 'shape-tag', text: 'Ses' }) : null,
+            // isReactive bir liste alır (görünür ve miktarı sıfırdan büyük tepki)
+            K.isReactive && K.isReactive([n]) ? h('span', { class: 'shape-tag', text: 'Ses' }) : null,
           ]),
           h('button', {
             class: 'iconbtn plain', 'aria-label': tr(n.visible ? 'Gizle' : 'Göster'), title: tr(n.visible ? 'Gizle' : 'Göster'),
@@ -231,9 +232,8 @@
       const v = await S.choose(tr('Hazır tasarımlar'), DESIGNS.map((d) => [d.id, tr(d.label)]), '');
       const d = DESIGNS.find((x) => x.id === v);
       if (!d) return;
-      const made = d.make(SH());
       // Birden çok şekilli tasarım tek grup: birlikte taşınır ve hizalanır
-      if (made.length > 1) { const g = 'grp_' + SH().newId().slice(4); made.forEach((s) => { s.group = g; }); }
+      const made = named(d.make(SH()));
       write((items) => { for (const s of made) if (items.length < SH().MAX_ITEMS) items.push(s); });
       select(made[0].id);
     }
@@ -425,7 +425,13 @@
     if (!K) return [];
     const d = DESIGNS.find((x) => x.id === id);
     if (!d) return [K.makeShape('rect', { x: 0.5, y: 0.82, w: 1.1, h: 0.12, radius: 0.35, fill: 'linear', gradAngle: 0, shadowBlur: 0.02 })];
-    const made = d.make(K);
+    return named(d.make(K));
+  }
+  /* Hazır tasarımın şekil adları arayüz dilinde yazılır (kullanıcı verisi olarak kalır); çok
+     şekilli tasarım tek grup */
+  function named(made) {
+    const K = SH();
+    made.forEach((s) => { if (s.name) s.name = tr(s.name); });
     if (made.length > 1) { const g = 'grp_' + K.newId().slice(4); made.forEach((s) => { s.group = g; }); }
     return made;
   }

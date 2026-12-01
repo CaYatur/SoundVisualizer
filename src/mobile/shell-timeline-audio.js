@@ -933,5 +933,7 @@
     strip,
     _live: () => ({ nodes: live.nodes.length, key: live.key !== null, t: live.t }),
     _tick: liveTick,
+    // Tanılama: otomasyon kaydı (hazırla, kaydırıcı örneği, bitir) ve şeridin düzeltme kazancı
+    _rec: Object.freeze({ toggle: recToggle, sample: recSample, finish: recFinish, armed: (id) => recArmed.has(id), trim: (id) => { const e = trims.get(id); return e ? e.g.gain.value : null; } }),
   });
 })();

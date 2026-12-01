@@ -88,6 +88,8 @@ test('şekil düzenleyicisi: hazır tasarım şekilleri geçerli ve çok şekill
   assert.match(lt[0].group, /^[A-Za-z0-9_-]{1,40}$/);
   assert.deepStrictEqual(SH.normalizeShape(lt[0], 0).group, lt[0].group, 'grup kimliği modelden geçer');
   assert.strictEqual(API.designItems('divider')[0].group || '', '', 'tek şekil grupsuz');
+  // Düzenleyici çağrısı: isReactive bir liste alır (tek şekil verilince düzenleyici açılmıyordu)
+  assert.match(read('src/mobile/shell-shapes.js'), /K\.isReactive\(\[n\]\)/);
   const basic = API.designItems('basic');
   assert.strictEqual(basic.length, 1);
   assert.strictEqual(basic[0].type, 'rect');

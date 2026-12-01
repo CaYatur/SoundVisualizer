@@ -30,7 +30,8 @@ object FontServe {
             "/font-file" -> {
                 val hit = FontStore.file(context.filesDir, url.getQueryParameter("id") ?: "")
                 if (hit == null) WebResourceResponse("text/plain", "utf-8", 404, "Not Found", head, ByteArrayInputStream(ByteArray(0)))
-                else WebResourceResponse(hit.second, null, 200, "OK", head + ("Content-Length" to hit.first.length().toString()), FileInputStream(hit.first))
+                // Uzunluk başlığını WebView kendisi ekliyor (ikinci kez yazılınca "n, n" oluyordu)
+                else WebResourceResponse(hit.second, null, 200, "OK", head, FileInputStream(hit.first))
             }
             else -> null
         }
