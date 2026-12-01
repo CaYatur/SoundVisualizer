@@ -23,13 +23,18 @@
   let lastSig = '';
   let lastCfg = null;
   const subs = new Set();
+  /* Yayın sayfası (OBS, #1176) HTTP'den açılıyor ve sv-font:// şeması yalnız
+     uygulama pencerelerinde var: orada yayın sunucusunun jetonlu yolları. */
+  const HTTP = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+  const LIST_URL = HTTP ? '/font-list' : 'sv-font://meta/list';
+  const fileUrl = (id) => (HTTP ? '/font-file?id=' + encodeURIComponent(id) : 'sv-font://f/' + encodeURIComponent(id));
 
   function fetchList(force) {
     if (list && !force) return Promise.resolve(list);
     if (listing) return listing;
     listing = (async () => {
       try {
-        const r = await fetch('sv-font://meta/list', { cache: 'no-store' });
+        const r = await fetch(LIST_URL, { cache: 'no-store', credentials: 'same-origin' });
         const j = r.ok ? await r.json() : [];
         list = Array.isArray(j) ? j : [];
       } catch {
@@ -67,7 +72,7 @@
     };
     const rec = { face: null, status: 'loading', family: f.family };
     try {
-      rec.face = new FontFace(f.family, 'url("sv-font://f/' + encodeURIComponent(f.id) + '")', desc);
+      rec.face = new FontFace(f.family, 'url("' + fileUrl(f.id) + '")', desc);
       document.fonts.add(rec.face);
       rec.done = rec.face.load().then(() => { rec.status = 'ok'; notify(); }, () => { rec.status = 'error'; notify(); });
     } catch {
@@ -133,7 +138,7 @@
     });
   }
 
-  const api = { ensure, sync, status, refresh, usedIds, list: () => list || [], fetchList, onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
+  const api = { ensure, sync, status, refresh, usedIds, list: () => list || [], fetchList, fileUrl, listUrl: LIST_URL, onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
   window.SVFontRuntime = api;
   // Kitaplık değişince (içe aktarma, silme) bütün pencereler listeyi yeniler
   try {

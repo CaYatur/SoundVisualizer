@@ -694,6 +694,8 @@ function handleRequest(req, res) {
 
   if (p === '/media-file') { serveMedia(req, res, url); return; }
   if (p === '/logo-file') { serveLogoFile(res, url.searchParams.get('id') || ''); return; }
+  if (p === '/font-list') { serveFontList(res); return; }
+  if (p === '/font-file') { serveFontFile(res, url.searchParams.get('id') || ''); return; }
   if (p === '/mode-thumb') { serveModeThumb(res, url.searchParams.get('kind') || '', url.searchParams.get('type') || ''); return; }
   if (p === '/milkdrop/textures') { serveTextureNames(res); return; }
   if (p === '/milkdrop/texture') { serveTexture(res, url.searchParams.get('name') || ''); return; }
@@ -751,6 +753,35 @@ function serveLogoFile(res, id) {
     'X-Content-Type-Options': 'nosniff',
   });
   fs.createReadStream(t.file).on('error', () => res.destroy()).pipe(res);
+}
+
+/* YAZI TİPLERİ (#1176). Uygulama pencereleri kitaplık yazı tiplerini sv-font://
+   şemasından alıyor; yayın sayfası (OBS tarayıcı kaynağı) HTTP'den açıldığı için
+   o şema yok ve metin yedek yazı tipiyle çiziliyordu. Liste yalnız gösterinin
+   kullandığı ailelerin yüzleri; dosya kimlikle (yol yok), o listedeki kimliklerle
+   sınırlı. İkisi de jetonun ARKASINDA, logo dosyası gibi. */
+function serveFontList(res) {
+  let list = [];
+  try { list = typeof hooks.fontList === 'function' ? hooks.fontList() || [] : []; } catch { list = []; }
+  res.writeHead(200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(JSON.stringify(list));
+}
+
+async function serveFontFile(res, id) {
+  let entry = null;
+  try { entry = typeof hooks.fontBytes === 'function' && id ? await hooks.fontBytes(String(id)) : null; } catch { entry = null; }
+  if (!entry || !entry.buf) { res.writeHead(404).end('not found'); return; }
+  res.writeHead(200, {
+    'Content-Type': entry.mime || 'application/octet-stream',
+    'Content-Length': entry.buf.length,
+    'Cache-Control': 'private, max-age=300',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(entry.buf);
 }
 
 function serveTexture(res, name) {
