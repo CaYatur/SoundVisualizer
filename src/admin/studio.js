@@ -135,9 +135,15 @@
         errLine.style.display = 'none';
         return;
       }
-      const lineH = ta.scrollHeight / Math.max(1, ta.value.split('\n').length);
+      /* Satır yüksekliği ve üst dolgu kutunun hesaplanmış stilinden. Eskiden yükseklik
+         scrollHeight / satır sayısıydı: scrollHeight dolguları da içeriyor ve üst dolgu
+         eklenmiyordu; işaret hatalı satırın yarım satır kadar üstüne (önceki satıra) düşüyordu. */
+      const cs = getComputedStyle(ta);
+      const padTop = parseFloat(cs.paddingTop) || 0;
+      let lineH = parseFloat(cs.lineHeight);
+      if (!(lineH > 0)) lineH = (parseFloat(cs.fontSize) || 12) * 1.5;
       errLine.style.display = 'block';
-      errLine.style.top = (compileState.line - 1) * lineH - ta.scrollTop + 'px';
+      errLine.style.top = padTop + (compileState.line - 1) * lineH - ta.scrollTop + 'px';
       errLine.style.height = lineH + 'px';
     }
 
