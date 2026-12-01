@@ -2902,6 +2902,24 @@
             label: 'Kendi Sesini Sistem Sesinden Hariç Tut',
             hint: 'Zaman çizelgesi sesi görselleştiriciye doğrudan uygulamanın içinden gider ve seçili kaynakla karışır. Açıkken Windows\'ta sistem sesi bu uygulama hariç yakalanır, böylece aynı ses iki kez sayılmaz. Diğer platformlarda sistem sesi zaten bu sesi taşıyorsa ikinci kez eklenmez. Yayın ve kayıt yazılımları uygulamanın sesini her durumda duyar.',
           },
+          {
+            /* Canlı girişi kısma (#1175): çizelge, video klibi ya da video katmanı
+               sesi çalarken görselleştiricinin duyduğu dış kaynak kısılır. */
+            type: 'toggle',
+            path: 'audio.duckInput.enabled',
+            label: 'Video ya da Çizelge Çalarken Canlı Girişi Kıs',
+            hint: 'Zaman çizelgesi, video klibi ya da sesi açık video katmanı çalarken mikrofon, sistem sesi ya da köprü gibi seçili kaynak görselleştiriciye kısılarak gider; görsel videonun sesine tepki verir. Yalnız çözümlemeyi etkiler, duyulan sese dokunmaz. Sistem sesi bu uygulamanın sesini zaten taşıyorsa kısma uygulanmaz.',
+          },
+          {
+            type: 'slider', path: 'audio.duckInput.amount', label: 'Kısma Miktarı', min: -40, max: 0, step: 1,
+            fmt: (v) => Math.round(v) + ' dB',
+            show: () => !!(cfg.audio && cfg.audio.duckInput && cfg.audio.duckInput.enabled),
+          },
+          {
+            type: 'slider', path: 'audio.duckInput.release', label: 'Geri Dönüş Süresi', min: 0.05, max: 3, step: 0.05,
+            fmt: (v) => (+v).toFixed(2) + ' sn',
+            show: () => !!(cfg.audio && cfg.audio.duckInput && cfg.audio.duckInput.enabled),
+          },
         ],
       },
       {

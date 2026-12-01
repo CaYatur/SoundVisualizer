@@ -1706,7 +1706,7 @@ function startVisualizerCapture() {
 function deliverAudioFrame(frame) {
   const now = Date.now();
   internalFeed.noteExternal(now);
-  sendAudioFrame(internalFeed.combine(frame, now, captureCarriesSelf()));
+  sendAudioFrame(internalFeed.combine(frame, now, captureCarriesSelf(), internalAudio.duckSettings(currentConfig)));
 }
 
 /* Zaman çizelgesi sesinin iç karesi (#1213), yalnız yönetim panelinden.

@@ -29,6 +29,9 @@
       /* Sistem sesi kendi sürecimiz hariç yakalansın (#1213, Windows; zaman
          çizelgesi sesi zaten içeriden çözümleniyor, iki kez sayılmasın) */
       excludeSelf: true,
+      /* Çizelge / video sesi çalarken canlı girişi kıs (#1175): yalnız çözümleme;
+         dB, saniye (shared/internal-audio.js duckSettings) */
+      duckInput: { enabled: false, amount: -18, attack: 0.08, release: 0.6, hold: 0.25 },
       sensitivity: 0.25, // genel kazanç
       smoothing: 0.5, // zaman yumuşatma (0..0.95)
       bassBoost: 2.05, // düşük frekans vurgusu
