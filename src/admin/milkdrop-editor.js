@@ -376,7 +376,10 @@
         for (let i = 0; i < f.line && i < ls.length; i++) a += ls[i].length + 1;
         const b = a + (ls[f.line] || '').length;
         ta.setSelectionRange(a, b);
-        const lh = ta.scrollHeight / Math.max(1, ls.length);
+        // Satır yüksekliği stilden (scrollHeight / satır dolguları da sayıyordu)
+        const cs = getComputedStyle(ta);
+        let lh = parseFloat(cs.lineHeight);
+        if (!(lh > 0)) lh = (parseFloat(cs.fontSize) || 12) * 1.5;
         ta.scrollTop = Math.max(0, (f.line - 2) * lh);
         S.focus = { block: f.block, start: a, end: b };
       } else if (typeof f.start === 'number') {
