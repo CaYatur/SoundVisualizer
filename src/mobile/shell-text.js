@@ -63,6 +63,9 @@
     return opts;
   }
   const ANIMS = [['none', 'Yok'], ['fade', 'Belirme'], ['slideUp', 'Yukarı Kayma'], ['slideLeft', 'Yana Kayma'], ['scale', 'Büyüme']];
+  // Yazı tipi genişliği (#1176): masaüstündeki seçeneklerle aynı ad ve yüzdeler (font-meta.js STRETCH)
+  const STRETCH_LABELS = [['ultra-condensed', 'Çok Dar (%50)'], ['extra-condensed', 'Daha Dar (%62,5)'], ['condensed', 'Dar (%75)'], ['semi-condensed', 'Biraz Dar (%87,5)'],
+    ['normal', 'Normal (%100)'], ['semi-expanded', 'Biraz Geniş (%112,5)'], ['expanded', 'Geniş (%125)'], ['extra-expanded', 'Daha Geniş (%150)'], ['ultra-expanded', 'Çok Geniş (%200)']];
   const ALIGNS = [['left', 'Sola'], ['center', 'Ortaya'], ['right', 'Sağa']];
 
   // ---- Şarkı sözü ----
@@ -192,8 +195,19 @@
       if (v === curFont) { puts({ font: v }); return; }
       const f = lib.get(v);
       puts({ font: v, fontId: f ? f.id : null });
+      // Genişlik seçimi yazı tipine bağlı: yeni yazı tipinin ekseni varsa görünsün
+      if (redo) redo();
     } }));
     out.push(U.slider({ label: 'Kalınlık', min: 100, max: 900, step: 100, value: t.weight == null ? weightDef : t.weight, def: weightDef, onInput: (v) => put('weight', Math.round(v / 100) * 100) }));
+    // Genişlik (#1176): yazı tipinin wdth ekseni varsa, yalnız aralıktaki anahtar sözcükler (masaüstüyle aynı)
+    const M = window.SVFontMeta;
+    const face = t.fontId && window.SVFontRuntime && window.SVFontRuntime.list ? window.SVFontRuntime.list().find((x) => x && x.id === t.fontId) : null;
+    const range = face && M && M.stretchRange ? M.stretchRange(face) : null;
+    if (range) {
+      const words = M.stretchWords(range);
+      out.push(U.select({ label: 'Genişlik', options: STRETCH_LABELS.filter(([w]) => words.indexOf(w) >= 0), value: M.stretchWord(t.stretch), def: 'normal',
+        onChange: (v) => puts({ stretch: v === 'normal' ? undefined : v }) }));
+    }
     out.push(U.slider({ label: 'Yazı Saydamlığı', min: 0, max: 1, step: 0.01, percent: true, value: t.opacity == null ? 1 : t.opacity, def: 1, onInput: (v) => put('opacity', v) }));
     out.push(U.slider({ label: 'Kontur', min: 0, max: 1, step: 0.02, value: t.outline == null ? 0.2 : t.outline, def: 0.2, onInput: (v) => put('outline', v) }));
     out.push(U.slider({ label: 'Gölge', min: 0, max: 1, step: 0.02, value: t.shadow == null ? 0.4 : t.shadow, def: 0.4, onInput: (v) => put('shadow', v) }));

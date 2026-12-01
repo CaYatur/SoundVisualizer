@@ -123,3 +123,16 @@ test('çeviri: bu turun telefon metinleri İngilizcede', () => {
     'Zaman çizelgesi ya da video çalarken bilgisayarın canlı girişi görselleştiriciye kısılarak gider. Yalnız çözümlemeyi etkiler, duyulan sese dokunmaz.'];
   for (const k of keys) assert.ok(i18n.includes("'" + k + "':"), k);
 });
+
+test('yazı tipi genişliği: telefon eksenleri saklar ve metin düzenleyicisinde seçtirir', () => {
+  const st = read('android/app/src/main/java/com/cayadev/visualizer/store/FontStore.kt');
+  assert.match(st, /\.put\("axes", it\.optJSONArray\("axes"\) \?: JSONArray\(\)\)/);
+  assert.match(st, /\.put\("axes", cleanAxes\(src\.optJSONArray\("axes"\)\)\)/);
+  assert.match(read('src/mobile/android-host.js'), /axes: Array\.isArray\(f\.axes\) \? f\.axes : \[\] \};/);
+  const tx = read('src/mobile/shell-text.js');
+  assert.match(tx, /out\.push\(U\.select\(\{ label: 'Genişlik', options: STRETCH_LABELS\.filter\(\(\[w\]\) => words\.indexOf\(w\) >= 0\)/);
+  // Masaüstüyle aynı seçenekler
+  const desk = read('src/admin/scene-panels.js');
+  const pick = (s) => (/const STRETCH_LABELS = (\[[\s\S]*?\]\]);/.exec(s) || [])[1];
+  assert.ok(pick(tx) && pick(tx) === pick(desk), 'seçenekler masaüstüyle aynı');
+});
