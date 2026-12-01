@@ -898,7 +898,8 @@
      kullandığı her kimlik telefonun yazı tipi kitaplığında yoksa, o ailenin PC'deki BÜTÜN yüzleri
      indirilir (kalınlık kaydırıcısı kalın dosyayı da seçebilsin; link/LinkFonts.kt). Motor onları
      /font-list ve /font-file'dan okur (src/shared/font-runtime.js, OBS sayfasıyla aynı yol).
-     Eski PC işlemi tanımıyorsa sessizce vazgeçilir; bulunamayan kimlik bir daha istenmez. */
+     Eski PC işlemi tanımıyorsa sessizce vazgeçilir; bulunamayan kimlik bir daha istenmez.
+     PC'ye kurulu (sistem) yazı tipiyle seçilen metnin kimliği yoktur: o aile adıyla istenir. */
   const pcFonts = { busy: false, again: false, failed: {}, timer: 0 };
   function scheduleFonts() {
     clearTimeout(pcFonts.timer);
@@ -914,18 +915,32 @@
         pcFonts.again = false;
         const drawn = pc.on && pc.cfg ? Object.assign({}, pc.cfg, { scenes: null }) : config;
         const used = Array.from(FR.usedIds(drawn || {}));
-        if (!used.length) break;
+        // Kimliksiz seçilen aileler: PC'ye KURULU yazı tipi (Sistem grubu), yalnız CSS ailesi var.
+        // Her `font` dizisinin yalnız ilk ailesi; yedek yığın (Segoe UI, Roboto…) istenmez.
+        const usedFams = FR.usedFamilies ? Array.from(FR.usedFamilies(drawn || {})) : [];
+        if (!used.length && !usedFams.length) break;
         const local = await FR.fetchList(true);
         const have = new Set((local || []).map((f) => f && f.id));
+        // toLocaleLowerCase değil: Türkçe yerelde I → ı olur
+        const fam = (f) => String((f && f.family) || '').trim().toLowerCase();
+        const haveFams = new Set((local || []).map(fam));
         const missing = used.filter((id) => !have.has(id) && !pcFonts.failed[id]);
-        if (!missing.length) break;
-        // Hata olayı yok (eski PC 'font.list'i tanımaz): doğrudan istek
-        const r = await request('linkRequest', { op: 'font.list', args: {} }).catch(() => null);
-        if (!r || r.ok === false || !r.result || !Array.isArray(r.result.items)) { for (const id of missing) pcFonts.failed[id] = 'no-list'; break; }
+        const missingFams = usedFams.filter((x) => !haveFams.has(x) && !pcFonts.failed['family:' + x]).slice(0, 16);
+        if (!missing.length && !missingFams.length) break;
+        // Hata olayı yok (eski PC 'font.list'i tanımaz): doğrudan istek. Eski PC `families`'i yok sayar.
+        const r = await request('linkRequest', { op: 'font.list', args: missingFams.length ? { families: missingFams } : {} }).catch(() => null);
+        if (!r || r.ok === false || !r.result || !Array.isArray(r.result.items)) {
+          for (const id of missing) pcFonts.failed[id] = 'no-list';
+          for (const x of missingFams) pcFonts.failed['family:' + x] = 'no-list';
+          break;
+        }
         const items = r.result.items.filter((f) => f && typeof f.id === 'string');
-        const fam = (f) => String(f.family || '').toLowerCase();
         const fams = new Set(items.filter((f) => missing.indexOf(f.id) >= 0).map(fam));
         for (const id of missing) if (!items.some((f) => f.id === id)) pcFonts.failed[id] = 'missing';
+        for (const x of missingFams) {
+          if (items.some((f) => fam(f) === x)) fams.add(x);
+          else pcFonts.failed['family:' + x] = 'missing'; // PC'de de yok ya da kopyalanamaz (kısıtlı lisans)
+        }
         let got = 0;
         for (const f of items) {
           if (!fams.has(fam(f)) || have.has(f.id) || pcFonts.failed[f.id] || pc.state !== 'connected') continue;

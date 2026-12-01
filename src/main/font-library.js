@@ -129,8 +129,8 @@ let sysMem = null; // { at, faces }
 let sysRun = null;
 
 /* Sistem yazı tiplerini tara. cachePath: önbellek dosyası (JSON). Olay
-   döngüsü her 8 dosyada bir serbest bırakılır; 500 yazı tipli makinede ilk
-   tarama ~1,5 sn, sonraki tarama önbellekten. Döner: { faces, files, ms } */
+   döngüsü her 8 dosyada bir serbest bırakılır. Ölçülen (docs/BENCHMARKS.md):
+   1.098 yüzde ilk tarama ~340 ms, önbellek dosyasından ~155 ms. Döner: { faces, files, ms } */
 async function scanSystemFonts(opts) {
   const o = opts || {};
   if (sysMem && !o.refresh) return sysMem;
@@ -139,7 +139,8 @@ async function scanSystemFonts(opts) {
     const t0 = Date.now();
     let cache = {};
     if (o.cachePath && !o.refresh) {
-      try { cache = JSON.parse(await fs.promises.readFile(o.cachePath, 'utf8')).files || {}; } catch { cache = {}; }
+      // v2: yüzde fsType ve eksenler de var; eski önbellek bir kez yeniden okunur
+      try { const j = JSON.parse(await fs.promises.readFile(o.cachePath, 'utf8')); cache = (j && j.v === 2 && j.files) || {}; } catch { cache = {}; }
     }
     const dirs = o.dirs || systemFontDirs(process.platform, process.env, os.homedir());
     const files = [];
@@ -152,13 +153,14 @@ async function scanSystemFonts(opts) {
       try { st = await fs.promises.stat(file); } catch { continue; }
       const key = st.size + ':' + Math.round(st.mtimeMs);
       let fc = cache[file] && cache[file].k === key ? cache[file].f : null;
-      if (!fc) fc = facesOfFile(file).map((f) => ({ family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable }));
+      if (!fc) fc = facesOfFile(file).map((f) => ({ family: f.family, style: f.style, weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: f.italic, variable: f.variable, axes: f.axes || [], fsType: f.fsType || 0 }));
       next[file] = { k: key, f: fc };
-      for (const f of fc) if (f && f.family) faces.push(Object.assign({ source: 'system' }, f));
+      // Yol ana süreçte kalır (telefona gidecek dosyayı bulmak için); arayüze gönderilmez (main.js)
+      for (const f of fc) if (f && f.family) faces.push(Object.assign({ source: 'system', file }, f));
       if (++i % 8 === 0) await new Promise((r) => setImmediate(r));
     }
     if (o.cachePath) {
-      try { await fs.promises.writeFile(o.cachePath, JSON.stringify({ v: 1, files: next }), 'utf8'); } catch { /* yazılamadı: bir dahaki sefere yeniden okunur */ }
+      try { await fs.promises.writeFile(o.cachePath, JSON.stringify({ v: 2, files: next }), 'utf8'); } catch { /* yazılamadı: bir dahaki sefere yeniden okunur */ }
     }
     sysMem = { faces, files: files.length, ms: Date.now() - t0, at: Date.now() };
     return sysMem;

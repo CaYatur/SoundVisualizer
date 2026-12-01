@@ -97,7 +97,10 @@ test('şekil düzenleyicisi: hazır tasarım şekilleri geçerli ve çok şekill
 
 test('yazı tipleri: telefon PC\'den indirir, motor /font-list ve /font-file\'dan okur', () => {
   const host = read('src/mobile/android-host.js');
-  assert.match(host, /request\('linkRequest', \{ op: 'font\.list', args: \{\} \}\)/);
+  assert.match(host, /request\('linkRequest', \{ op: 'font\.list', args: missingFams\.length \? \{ families: missingFams \} : \{\} \}\)/);
+  // PC'ye kurulu (kimliksiz) yazı tipi aileyle istenir; yalnız her `font` dizisinin ilk ailesi
+  assert.match(host, /const usedFams = FR\.usedFamilies \? Array\.from\(FR\.usedFamilies\(drawn \|\| \{\}\)\) : \[\];/);
+  assert.match(host, /pcFonts\.failed\['family:' \+ x\] = 'missing'/);
   assert.match(host, /request\('linkFontFetch', \{ face: f \}\)/);
   assert.match(host, /request\('fontMetaSet', \{ id: it\.id, meta: meta \|\| metaFromName\(it\.name, it\.id\) \}\)/);
   // Yedekten geri yüklemede yazı tipleri ayar bölümleriyle gelir
