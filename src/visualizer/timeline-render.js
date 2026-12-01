@@ -113,7 +113,9 @@
         const trRate = Number(plan.rate) || 1;
         const vidPlaying = plan.playing === true && trRate > 0;
         // Geri oynatmada hız bilinsin: sarma, sarmanın bittiği ana göre önden hedeflenir
-        const vidRate = (Number(u.rate) || 1) * Math.abs(trRate) * (plan.playing === true && trRate < 0 ? -1 : 1);
+        // Klip hızı 0 olabilir (hız rampası #1174: video o karede durur); `|| 1` onu 1× yapıyordu
+        const ur = Number(u.rate);
+        const vidRate = (Number.isFinite(ur) && ur >= 0 ? ur : 1) * Math.abs(trRate) * (plan.playing === true && trRate < 0 ? -1 : 1);
         if (s._mediaPool) for (const m of s._mediaPool.values()) if (!m.offline && m.seekTimeline) m.seekTimeline(u.localTime, vidPlaying && u.hold !== true, vidRate);
         if (s.width !== w || s.height !== h) s.resize(w, h);
         s._ensureComp(); this.size(s.compCanvas, w, h);

@@ -201,9 +201,70 @@
   }
   /* Video klibinin yerel zamanı: donuk karede 0 (kırpma başı ya da geri oynatmada
      sonu), değilse geçen × hız. Kırpma başını medya ayarı ekler (videoLayer). */
-  function videoLocalTime(c, t) {
+  function videoLocalTime(c, t, tl) {
     if (c.freeze === true) return 0;
+    const r = tl ? rampTable(tl, c) : null;
+    if (r) return rampAt(r, t - c.start);
     return Math.max(0, t - c.start) * (c.speed > 0 ? c.speed : 1);
+  }
+
+  /* HIZ RAMPASI (#1174). 'tl.clip.<kimlik>.speed' otomasyonu klibin hızını zamanla
+     değiştirir. Yerel zaman hızın İNTEGRALİ: sabit adımlı (1/120 sn) yamuk kuralıyla
+     bir tablo kurulur, klip ve anahtarlar değişmedikçe önbellekten okunur. Canlı
+     (seekTimeline) ve dışa aktarma (seekTo) aynı işlevi çağırır; anahtarın eğrisi
+     ne olursa olsun (doğrusal, yumuşak, basamak) aynı sonuç. Hız 0..20 aralığında;
+     0 videoyu o karede tutar. */
+  const RAMP_STEP = 1 / 120;
+  const RAMP_MAX = 20;
+  const rampCache = new Map(); // klip kimliği → { sig, cum }
+  function rampTrack(tl, c) {
+    const path = 'tl.clip.' + c.id + '.speed';
+    for (const trk of (tl && tl.tracks) || []) if (trk && trk.kind === 'automation' && trk.target === path && trk.muted !== true && Array.isArray(trk.keys) && trk.keys.length) return trk;
+    return null;
+  }
+  function clipSpeedAt(tl, c, t) {
+    const T = TL();
+    const v = T && T.timelineTargetRaw ? T.timelineTargetRaw(tl, 'tl.clip.' + c.id + '.speed', t) : null;
+    if (v == null || !isFinite(v)) return null;
+    return Math.max(0, Math.min(RAMP_MAX, v));
+  }
+  function rampTable(tl, c) {
+    const trk = rampTrack(tl, c);
+    if (!trk) return null;
+    const dur = Math.max(0, Number(c.dur) || 0);
+    const sig = JSON.stringify([c.start, dur, trk.min, trk.max, trk.keys, trk.solo === true]);
+    const hit = rampCache.get(c.id);
+    if (hit && hit.sig === sig) return hit;
+    const n = Math.max(1, Math.ceil(dur / RAMP_STEP));
+    const cum = new Float64Array(n + 1);
+    let prev = clipSpeedAt(tl, c, c.start);
+    if (prev == null) prev = c.speed > 0 ? c.speed : 1;
+    for (let i = 1; i <= n; i++) {
+      let s = clipSpeedAt(tl, c, c.start + i * RAMP_STEP);
+      if (s == null) s = prev;
+      cum[i] = cum[i - 1] + ((prev + s) / 2) * RAMP_STEP;
+      prev = s;
+    }
+    const out = { sig, cum };
+    if (rampCache.size > 256) rampCache.clear();
+    rampCache.set(c.id, out);
+    return out;
+  }
+  function rampAt(r, local) {
+    const x = Math.max(0, local) / RAMP_STEP;
+    const i = Math.floor(x);
+    const cum = r.cum;
+    if (i >= cum.length - 1) {
+      // Klibin sonundan sonrası: son hızla doğrusal (sınırda ender)
+      const last = cum.length > 1 ? (cum[cum.length - 1] - cum[cum.length - 2]) / RAMP_STEP : 0;
+      return cum[cum.length - 1] + (x - (cum.length - 1)) * RAMP_STEP * last;
+    }
+    return cum[i] + (cum[i + 1] - cum[i]) * (x - i);
+  }
+  // Birimin o anki hızı (canlı oynatma hızı): rampa varsa anlık değer
+  function videoRate(c, t, tl) {
+    if (tl && rampTrack(tl, c)) { const s = clipSpeedAt(tl, c, t); if (s != null) return s; }
+    return c.speed > 0 ? c.speed : 1;
   }
 
   function mediaLayer(clip, ctx) {
@@ -344,7 +405,7 @@
         if (transition) op = T.entryOpacity(tl, e.track, Object.assign({}, c, { fadeIn: 0, fadeOut: 0 }), wt);
         const vid = c.type === 'video';
         units.push({
-          id: c.id, opacity: op, localTime: vid ? videoLocalTime(c, wt) : sourceTime(c, wt), rate: c.speed > 0 ? c.speed : 1,
+          id: c.id, opacity: op, localTime: vid ? videoLocalTime(c, wt, tl) : sourceTime(c, wt), rate: vid ? videoRate(c, wt, tl) : c.speed > 0 ? c.speed : 1,
           // Donuk kare: video oynamaz, kırpma başındaki karede durur
           hold: vid && c.freeze === true,
           cfg: own, layers: emitLayers(c, ml.filter(Boolean), 1), transition,
@@ -532,7 +593,7 @@
   }
   function resetLive(state) { if (state) { state.sig = null; state.fx = null; state.tl = null; state.tlSrc = null; } }
 
-  const api = { modeOn, transitionSettings, exportEnabled, exportConfig, exportJobConfig, live, resetLive, composeAt, ensureLocal, cloneLocalFor, dropStaleLocal, clipActiveAt, blackScene, instId, isVisual };
+  const api = { modeOn, transitionSettings, exportEnabled, exportConfig, exportJobConfig, live, resetLive, composeAt, ensureLocal, cloneLocalFor, dropStaleLocal, clipActiveAt, blackScene, instId, isVisual, videoLocalTime, videoRate, clipSpeedAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVTimelineCompose = api;
 })();
