@@ -475,6 +475,14 @@
       h.addEventListener('pointerdown', (ev) => { if (ev.button != null && ev.button !== 0) return; ev.stopPropagation(); startResize(ev, e.id, b); });
       b.appendChild(h);
     }
+    /* Döndürme tutamacı (#1177): kutunun üstünde ortada; şekil ya da grup kendi merkezi
+       çevresinde döner, Shift 15°'lik adım. Klavyeyle karşılığı denetçideki Dönüş alanı. */
+    if (LY().canRotate && LY().canRotate(e.layer)) {
+      const r = P().el('span', { class: 'lay-rot', title: tr('Döndürmek için sürükleyin (Shift: 15° adım)'), 'aria-hidden': 'true' });
+      r.addEventListener('pointerdown', (ev) => { if (ev.button != null && ev.button !== 0) return; ev.stopPropagation(); startRotate(ev, e.id, b); });
+      b.appendChild(r);
+      b.classList.add('rotatable');
+    }
     b.addEventListener('pointerdown', (ev) => { if (ev.button != null && ev.button !== 0) return; startDrag(ev, e.id); });
     // Klavyeyle gelen odak seçer (Tab); fareyle seçimi sürükleme başlangıcı yapar
     b.addEventListener('focus', () => { if (st && !st.byPointer && !st.drag && !st.picked.has(e.id)) select(e.id); });
@@ -774,6 +782,67 @@
       if (d.pending) { cancelAnimationFrame(d.pending); d.pending = 0; }
       if (!st || st.drag !== d) return;
       if (cancel) { if (d.moved) write(1); } else if (d.moved) flush();
+      st.drag = null;
+      if (d.moved) { commit(true); renderSide(); }
+    };
+    const up = () => end(false);
+    d.cancel = () => end(true);
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
+  }
+
+  /* Döndürme (#1177): açı, kutunun merkezinden imlece olan açının başlangıca göre farkı.
+     Başlangıç kutusu ve değerlerinden hesaplanır (birikme yok); Shift 15°'lik adım; Esc geri alır. */
+  function startRotate(ev, id, boxEl) {
+    if (ev.button !== 0) return;
+    const e = find(id);
+    if (!e || e.locked || !LY().canRotate(e.layer)) return;
+    ev.preventDefault();
+    if (boxEl && boxEl.focus) boxEl.focus({ preventScroll: true });
+    select(id);
+    const it = snapshotOf(e, liveBounds(), P().cfg());
+    if (!it) return;
+    const startBox = it.box;
+    const startVals = it.startVals;
+    const rect = st.stage.getBoundingClientRect();
+    const cx = rect.left + (startBox.x + startBox.w / 2) * rect.width;
+    const cy = rect.top + (startBox.y + startBox.h / 2) * rect.height;
+    const a0 = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+    const aspect = rect.height > 0 ? rect.width / rect.height : st.aspect;
+    const d = { id, rotate: true, moved: false, last: null, pending: 0 };
+    st.drag = d;
+    const target = ev.currentTarget;
+    target.setPointerCapture(ev.pointerId);
+    const write = (deg) => {
+      const now = find(id);
+      if (!now) return;
+      LY().rotateBy(now.layer, P().cfg(), startBox, startVals, deg, aspect);
+      P().push(false);
+    };
+    const flush = () => {
+      d.pending = 0;
+      const m = d.last;
+      if (!st || st.drag !== d || !m) return;
+      let deg = ((Math.atan2(m.clientY - cy, m.clientX - cx) - a0) * 180) / Math.PI;
+      if (deg > 180) deg -= 360;
+      if (deg < -180) deg += 360;
+      if (m.shiftKey) deg = Math.round(deg / 15) * 15;
+      write(deg);
+    };
+    const move = (m) => {
+      if (!st || st.drag !== d) return;
+      d.moved = true;
+      d.last = { clientX: m.clientX, clientY: m.clientY, shiftKey: m.shiftKey };
+      if (!d.pending) d.pending = requestAnimationFrame(flush);
+    };
+    const end = (cancel) => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
+      if (d.pending) { cancelAnimationFrame(d.pending); d.pending = 0; }
+      if (!st || st.drag !== d) return;
+      if (cancel) { if (d.moved) write(0); } else if (d.moved) flush();
       st.drag = null;
       if (d.moved) { commit(true); renderSide(); }
     };
