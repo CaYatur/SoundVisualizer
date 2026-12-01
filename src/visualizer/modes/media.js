@@ -758,18 +758,22 @@
         this._seekAt = 0;
       }
       const back = Number(rate) < 0;
+      /* Tarayıcı 0,0625'in altındaki oynatma hızını kabul etmiyor: çok yavaş ya da
+         duran rampa (#1174) kare kare hedeflenir; eskiden 0 hız 1× oynuyordu. */
+      const r = Number(rate);
+      const crawl = Number.isFinite(r) && Math.abs(r) < 0.0625;
       const seek = (tol) => {
         if (v.seeking || !(Math.abs(v.currentTime - target) > tol)) return;
         const lead = back ? Math.min(0.5, Math.abs(Number(rate)) * (this._seekLag || 0) / 1000) : 0;
         this._hold();
         try { v.currentTime = Math.max(0, target - lead); this._seekAt = now; } catch { /* dosya henüz hazır değil */ }
       };
-      if (!playing || back || m.reverse === true) {
+      if (!playing || back || crawl || m.reverse === true) {
         this._pause();
         seek(1 / 120);
         return;
       }
-      const clipRate = Math.abs(Number(rate)) > 0 ? Math.abs(Number(rate)) : 1;
+      const clipRate = Number.isFinite(r) && r !== 0 ? Math.abs(r) : 1;
       const layerRate = speedReactOn(m) && this._rate > 0 ? this._rate : clampRate(m.speed, 1);
       const want = Math.max(0.0625, Math.min(16, clipRate * layerRate));
       if (Math.abs(v.playbackRate - want) > 1e-3) v.playbackRate = want;

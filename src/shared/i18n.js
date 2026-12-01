@@ -2971,6 +2971,7 @@
     'Klip Konum Y': 'Clip Position Y',
     'Klip Ölçeği': 'Clip Scale',
     'Klip Dönüşü': 'Clip Rotation',
+    'Klip Hızı (rampa)': 'Clip Speed (ramp)',
     'Videonun Sesi': 'Video Sound',
     'Ses yalnız bu panelden, seçili çıkış aygıtında çalar; çıkış pencereleri sessiz kalır. Konumu ilk çıkış penceresindeki videoyu izler, yoksa önizlemeyi. Görselleştirici bu sese de tepki verir.': 'The sound plays only from this panel, on the selected output device; output windows stay silent. It follows the video in the first output window, or the preview when none is open. The visualizer reacts to this sound too.',
     'Video klip sesi': 'Video clip audio',
