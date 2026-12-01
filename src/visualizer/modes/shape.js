@@ -43,12 +43,20 @@
       this.keepFrame = true;
       this._list = null;
       this._src = null;
+      this._raw = '';
     }
     resize() { this.sig = ''; }
 
+    /* Önbellek dizinin KİMLİĞİNE değil içeriğine bağlı. Panel önizlemesi panelin
+       yapılandırma nesnelerini paylaşıyor: hizala, dağıt, ok tuşu ve denetçi
+       alanları aynı diziyi yerinde değiştiriyordu; kimlik aynı kaldığı için eski
+       liste çiziliyor, imza da değişmediğinden şekil önizlemede yerinde
+       kalıyordu (#1177). Ham metin aynı zamanda yeniden çizim imzası. */
     _items(cfg) {
       const src = cfg && cfg.shape && Array.isArray(cfg.shape.items) ? cfg.shape.items : [];
-      if (src !== this._src) { this._src = src; this._list = S().normalizeShapes(src); }
+      let raw = '';
+      try { raw = JSON.stringify(src); } catch { raw = String(Math.random()); }
+      if (src !== this._src || raw !== this._raw) { this._src = src; this._raw = raw; this._list = S().normalizeShapes(src); }
       return this._list;
     }
 
@@ -60,7 +68,7 @@
       const list = this._items(cfg);
       const pal = palette(cfg);
       const reactive = S().isReactive(list);
-      const sig = W + 'x' + H + '|' + pal.join(',') + '|' + S().signature(list);
+      const sig = W + 'x' + H + '|' + pal.join(',') + '|' + this._raw;
       // Statik şekil: değişmediyse tuval önceki kareyi tutuyor
       if (!reactive && this.keepFrame && sig === this.sig) return;
       this.sig = reactive || !this.keepFrame ? '' : sig;
