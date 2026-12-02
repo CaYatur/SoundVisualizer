@@ -311,21 +311,25 @@
     return desc;
   }
 
-  /* Çalan Parça (#1171): en üstteki ses şeridinin çalan klibi ana sürece; yalnız
-     klip, çalma durumu ya da (atlama sonrası) konum değişince. */
+  /* Çalan Parça (#1171): en üstteki ses şeridinin oynatma çizgisindeki klibi ana
+     sürece; yalnız klip, çalma durumu ya da (atlama sonrası) konum değişince.
+     Duraklatılmışken de gider (playing: false): çizgi bir klibin üstündeyse kart
+     o parçayı gösterir. Önceden yalnız çalarken gidiyordu; çizelge durunca kart
+     sistemin parçasına dönüyor, sistemde parça yoksa hiç görünmüyordu. */
   let lastNow = null;
   function sendNow(list, t, playing) {
     if (!window.api || !window.api.timelineAudioNow) return;
-    const hit = playing ? A().clipAt(list, t) : null;
+    const hit = A().clipAt(list, t);
     if (!hit) {
       if (lastNow) { lastNow = null; window.api.timelineAudioNow(null); }
       return;
     }
     const pos = hit.clip.in + hit.local;
-    const expect = lastNow ? lastNow.pos + (performance.now() - lastNow.at) / 1000 : 0;
-    if (lastNow && lastNow.id === hit.clip.id && Math.abs(expect - pos) < 0.5) return;
-    lastNow = { id: hit.clip.id, pos, at: performance.now() };
-    window.api.timelineAudioNow({ src: hit.clip.src, t: hit.local + hit.clip.start, clip: hit.clip, playing: true });
+    const at = performance.now();
+    const expect = lastNow ? lastNow.pos + (lastNow.playing ? (at - lastNow.at) / 1000 : 0) : 0;
+    if (lastNow && lastNow.id === hit.clip.id && lastNow.playing === playing && Math.abs(expect - pos) < 0.5) return;
+    lastNow = { id: hit.clip.id, pos, at, playing };
+    window.api.timelineAudioNow({ src: hit.clip.src, t: hit.local + hit.clip.start, clip: hit.clip, playing });
   }
 
   function tick() {
@@ -338,11 +342,16 @@
     try { trn = p.transport(); } catch { return; }
     const t = trn ? trn.time : 0;
     const playing = !!(trn && trn.playing);
-    if (!playing && lastNow) sendNow(list, t, false);
+    /* Duraklatılmışken de (ses bağlamı hiç açılmamış olsa da) kart çizgideki klibi izler;
+       yalnız çizelge açıkken. Kapalı çizelgedeki klipler sistemin parçasını örtmesin. */
+    if (!playing) {
+      const tl = playTl();
+      sendNow(tl && tl.enabled && tl.itemEnabled !== false ? list : [], t, false);
+    }
     if (playing && !ensureCtx()) return;
     if (!ctx) return;
     if (playing && ctx.state === 'suspended') ctx.resume().catch(() => {});
-    sendNow(list, t, playing);
+    if (playing) sendNow(list, t, true);
     lufsTick(playing);
     const d = currentDesc();
     const now = ctx.currentTime;

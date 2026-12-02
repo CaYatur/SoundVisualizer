@@ -69,6 +69,8 @@
       this.ctx = canvas.getContext('2d');
       this.tracker = window.SVNowPlaying ? new window.SVNowPlaying.Tracker() : null;
       this.scrollT = 0;
+      // Kartın kendi saati (ms): kare süreleri toplanır, bkz. draw()
+      this.clockMs = 0;
       this.lastKey = '';
       this._coverImg = null;
       this._coverKey = '';
@@ -131,10 +133,15 @@
       const raw = this._source(N, cfg);
       const now = Date.now();
       /* Parça değişiminin yaşı (giriş canlandırması, "değişince göster"
-         zarfı) KARE SAATİNDEN (#539). Duvar saatiyle dışa aktarımda kart,
-         videonun zamanına değil işleme hızına göre girip çıkıyordu. Çalma
-         konumu çıpası duvar saatinde kalır (sistemden gelen damga). */
-      const clock = Number.isFinite(t) ? t * 1000 : now;
+         zarfı) kare sürelerinin toplamından (#539: duvar saatiyle dışa
+         aktarımda kart işleme hızına göre girip çıkıyordu; dışa aktarımda
+         dt bir karenin video süresi). `t` kullanılmaz: zaman çizelgesi
+         bileşiminde `t` çizelgenin saati; duraklatınca donuyor, geri
+         sarınca geriye gidiyor. Kart çizelge dururken ilk karede (giriş
+         canlandırmasının başında, saydam) kalıyor, "yokken göster" de
+         görünmüyordu. Çalma konumu çıpası duvar saatinde kalır. */
+      this.clockMs += Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0.016)) * 1000;
+      const clock = this.clockMs;
       if (this.tracker) this.tracker.update(raw, clock);
       let st = N.resolve(raw, now);
       if (!st.has && c.placeholder) {
