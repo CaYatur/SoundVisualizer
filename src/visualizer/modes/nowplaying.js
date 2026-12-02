@@ -164,8 +164,18 @@
       if (!st.has) return;
 
       // ---- görünürlük zarfı (sürekli mi, değişimde mi)
-      const age = this.tracker ? this.tracker.ageAt(clock) : Infinity;
-      const env = N.envelope(age, c);
+      let age = this.tracker ? this.tracker.ageAt(clock) : Infinity;
+      let env = N.envelope(age, c);
+      /* "Değişince göster" kartı geri sarmadan önce çekilmiş (ya da çekiliyor)
+         olabilir: geri gidilen yerde yeniden görünsün, bekleme baştan başlasın. */
+      if (this._rewound) {
+        this._rewound = false;
+        if (this.tracker && isFinite(age) && (env.phase === 'out' || env.phase === 'done')) {
+          this.tracker.changedAt = clock - Math.max(0.05, N.num(c.animDuration, N.speedOf(c.speed).anim)) * 1000;
+          age = this.tracker.ageAt(clock);
+          env = N.envelope(age, c);
+        }
+      }
       if (env.alpha <= 0.001) return;
 
       const style = N.styleOf(c.style);
@@ -588,6 +598,17 @@
       ctx.restore();
     }
 
+    /* Zaman çizelgesi geri sarınca yığını baştan kurar (timeline-render.js).
+       Kartın yaşı çizelgenin değil parçanın yaşı: yeni örnek kaldığı yerden sürer. */
+    rewindState() {
+      return { tracker: this.tracker, clockMs: this.clockMs, scrollT: this.scrollT, img: this._coverImg, imgKey: this._coverKey };
+    }
+    resumeAfterRewind(s) {
+      if (s.tracker) this.tracker = s.tracker;
+      this.clockMs = s.clockMs; this.scrollT = s.scrollT;
+      this._coverImg = s.img; this._coverKey = s.imgKey;
+      this._rewound = true;
+    }
     dispose() { this.tracker = null; this._coverImg = null; this._coverKey = ''; }
   }
 
