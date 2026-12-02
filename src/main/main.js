@@ -15570,6 +15570,16 @@ async function runShots() {
       custom: { custom: { visualizerId: 'sh_specring' } },
       // Fabrika ayarında barlar ortada ve Merkez moduna benziyor; kolajda alttan
       bars: { visualizer: { position: 'bottom' } },
+      // İnce çizgili ve koyu modlar küçük karede kayboluyordu
+      ...Object.fromEntries(['tunnel', 'flowfield', 'moire', 'galaxy', 'ripplegrid', 'cardioid', 'ridges', 'terrain', 'ribbon']
+        .map((id) => [id, { visualizer: { glow: 1, sensitivity: 2, lineWidth: 7, thickness: 0.9 } }])),
+      lissajous: { visualizer: { glow: 1, sensitivity: 4, lineWidth: 6, thickness: 0.9 } },
+      // Ortadaki görsel katmanın kendi ayarında
+      logoorb: { layers: [
+        { id: 'bg', kind: 'background', type: 'solid', name: 'bg', enabled: true, opacity: 1, blend: 'normal' },
+        { id: 'orb', kind: 'visualizer', type: 'logoorb', name: 'orb', enabled: true, opacity: 1, blend: 'normal',
+          settings: { logo: { enabled: true, source: 'manual', src: 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'logo-256.png')).toString('base64') }, visualizer: { orbSize: 0.62, orbEchoes: 8, orbLogoScale: 1.15 } } },
+      ] },
     },
     background: {
       custom: { custom: { backgroundId: 'sh_aurora' } },
@@ -15578,7 +15588,9 @@ async function runShots() {
   const modeSheet = async (kind, name) => {
     let sharp;
     try { sharp = require('sharp'); } catch (e) { console.log('[SHOTS] sharp yok, kolaj atlandı: ' + name); return; }
-    const list = (kind === 'visualizer' ? MC.VISUALIZERS : MC.BACKGROUNDS).filter((m) => m.id !== 'none');
+    const list = (kind === 'visualizer' ? MC.VISUALIZERS : MC.BACKGROUNDS)
+      // 'shape' boş başlayan bir katman aracı: görselleştirici sayılmıyor, karesi de boş çıkıyor
+      .filter((m) => m.id !== 'none' && !(kind === 'visualizer' && m.id === 'shape'));
     const TW = 320, TH = 180, LH = 30, COLS = 6;
     const tiles = [];
     for (const m of list) {
@@ -15601,9 +15613,22 @@ async function runShots() {
       );
       vw.webContents.send('config', cfg);
       // Geçmiş biriktiren ve yavaş kurulan modlar daha uzun bekler
-      await wait(m.engine || /^(spectrogram|ribbon|wave3d|terrain|galaxy|attractorfield|fireworks|flowfield|flock|ropes|stereotrails)$/.test(m.id) ? 3200 : 1800);
-      const img = await vw.webContents.capturePage();
-      tiles.push({ img: await sharp(img.toPNG()).resize(TW, TH).png().toBuffer(), name: label(m.label) });
+      await wait(m.engine || /^(spectrogram|tunnel|ribbon|wave3d|terrain|galaxy|attractorfield|fireworks|flowfield|flock|ropes|stereotrails)$/.test(m.id) ? 3200 : 1800);
+      /* Tek an yetmiyor: şimşek ve havai fişek iki vuruş arasında boş kare veriyordu.
+         Birkaç kareden en dolu ve en renkli olanı kalır. */
+      let best = null;
+      for (let i = 0; i < 8; i++) {
+        if (i) await wait(170);
+        const tile = await sharp((await vw.webContents.capturePage()).toPNG()).resize(TW, TH).png().toBuffer();
+        const px = await sharp(tile).removeAlpha().raw().toBuffer();
+        let score = 0;
+        for (let j = 0; j < px.length; j += 3) {
+          const hi = Math.max(px[j], px[j + 1], px[j + 2]);
+          score += hi + 3 * (hi - Math.min(px[j], px[j + 1], px[j + 2]));
+        }
+        if (!best || score > best.score) best = { tile, score };
+      }
+      tiles.push({ img: best.tile, name: label(m.label) });
     }
     const rows = Math.ceil(tiles.length / COLS);
     const W = COLS * TW, H = rows * (TH + LH);
