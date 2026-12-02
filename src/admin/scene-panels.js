@@ -180,6 +180,55 @@
     return o.def !== undefined ? attachDefault(ctrl, get, set, o.def) : ctrl;
   }
 
+  /* ÇİZİM YOLU (pathviz) kartı: şekil, düzenleyici (shared/path-shapes.js ile aynı
+     geometri), yön, öğe, konum. Değerler katmanın visualizer ayarında. */
+  const PATH_KEYS = ['pathShape', 'pathPoints', 'pathClosed', 'pathSide', 'pathSmooth'];
+  function pathVizControls(out, getV, setV, rerender) {
+    const PS = window.SVPathShapes;
+    const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+    if (!PS) return;
+    const shapes = PS.PRESET_IDS.map((id) => [id, PS.PRESETS[id].label]).concat([['custom', 'Özel Çizim']]);
+    out.push(miniSelect('Şekil', shapes, () => getV('pathShape', 'triangle'), (v) => {
+      // Özel çizime geçişte boş liste kalmasın: o anki şekil başlangıç olur
+      if (v === 'custom' && !(PS.cleanPoints(getV('pathPoints', [])).length >= 2)) {
+        const cur = PS.resolve({ pathShape: getV('pathShape', 'triangle') });
+        setV('pathPoints', cur.points.map((q) => [q[0], q[1]]));
+        setV('pathClosed', cur.closed);
+      }
+      setV('pathShape', v);
+    }, rerender, 'triangle'));
+    if (window.SVPathEditor) {
+      let ed = null;
+      ed = window.SVPathEditor.create({
+        tr,
+        get: () => { const o = {}; PATH_KEYS.forEach((k) => { o[k] = getV(k, undefined); }); return o; },
+        set: (patch) => { Object.keys(patch).forEach((k) => setV(k, patch[k])); },
+        live: () => P().push(false),
+        commit: () => {
+          P().push(true);
+          // Şekil seçici "Özel Çizim"i göstersin (yalnız kip değiştiyse)
+          if (ed && ed.getAttribute && ed.getAttribute('data-shape') !== String(getV('pathShape', ''))) rerender();
+        },
+      });
+      if (ed.setAttribute) ed.setAttribute('data-shape', String(getV('pathShape', '')));
+      out.push(ed);
+    }
+    out.push(miniSegment('Yön', [['out', 'Dışarı'], ['in', 'İçeri'], ['both', 'İki Yan']], () => getV('pathSide', 'out'), (v) => setV('pathSide', v), rerender, 'out'));
+    out.push(miniSegment('Öğe', [['bars', 'Bar'], ['spikes', 'Diken'], ['dots', 'Nokta'], ['wave', 'Dalga']], () => getV('pathElement', 'bars'), (v) => setV('pathElement', v), rerender, 'bars'));
+    out.push(miniSlider('Bar Boyu', () => getV('pathLength', 0.5), (v) => setV('pathLength', v), { path: 'visualizer.pathLength', min: 0.05, max: 1.5, step: 0.01, percent: true, def: 0.5 }));
+    out.push(miniSlider('Boyut', () => getV('pathSize', 0.55), (v) => setV('pathSize', v), { path: 'visualizer.pathSize', min: 0.05, max: 2, step: 0.01, percent: true, def: 0.55 }));
+    out.push(miniSlider('Yatay Konum', () => getV('pathX', 0.5), (v) => setV('pathX', v), { path: 'visualizer.pathX', min: 0, max: 1, step: 0.005, percent: true, def: 0.5 }));
+    out.push(miniSlider('Dikey Konum', () => getV('pathY', 0.5), (v) => setV('pathY', v), { path: 'visualizer.pathY', min: 0, max: 1, step: 0.005, percent: true, def: 0.5 }));
+    out.push(miniSlider('Döndür', () => getV('pathRotate', 0), (v) => setV('pathRotate', v), { path: 'visualizer.pathRotate', min: -180, max: 180, step: 1, fmt: (v) => Math.round(v) + '°', def: 0 }));
+    out.push(miniSlider('Sürekli Dönüş', () => getV('pathSpin', 0), (v) => setV('pathSpin', v), { path: 'visualizer.pathSpin', min: -180, max: 180, step: 1, fmt: (v) => Math.round(v) + '°/sn', def: 0 }));
+    out.push(miniSlider('Bas Nabzı', () => getV('pathPulse', 0.15), (v) => setV('pathPulse', v), { path: 'visualizer.pathPulse', min: 0, max: 1, step: 0.01, percent: true, def: 0.15 }));
+    out.push(miniSlider('Yol Çizgisi', () => getV('pathOutline', 0.6), (v) => setV('pathOutline', v), { path: 'visualizer.pathOutline', min: 0, max: 1, step: 0.01, percent: true, def: 0.6 }));
+    out.push(miniSlider('Köşe Yumuşatma', () => getV('pathSmooth', 0), (v) => setV('pathSmooth', v), { path: 'visualizer.pathSmooth', min: 0, max: 1, step: 0.01, percent: true, def: 0 }));
+    if (PS.resolve({ pathShape: getV('pathShape', 'triangle'), pathPoints: getV('pathPoints', []), pathClosed: getV('pathClosed', true) }).closed) {
+      out.push(miniToggle('Tayfı Aynala', () => getV('pathMirror', true) !== false, (v) => setV('pathMirror', v), null, { def: true }));
+    }
+  }
+
   function miniSelect(label, options, get, set, onAfter, def) {
     const el = P().el;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
@@ -2957,6 +3006,8 @@
         out.push(miniToggle('Ayna (Simetri)', () => !!getV('mirror', false), (v) => setV('mirror', v)));
       }
 
+      if (l.type === 'pathviz') pathVizControls(out, getV, setV, rerender);
+
       if (l.type === 'bars') {
         out.push(miniToggle('Tepe Noktaları', () => getV('cap', true) !== false, (v) => setV('cap', v), rerender, { def: true }));
         /* Bar biçimi (#879): Görselleştirici kartındakilerle aynı ayarlar */
@@ -2999,6 +3050,9 @@
       }
       if (MC().is('visualizer', l.type, 'thick')) {
         out.push(miniSlider('Genlik / Dolgu', () => getV('thickness', fd('thickness', 0.5)), (v) => setV('thickness', v), { path: 'visualizer.thickness', min: 0.1, max: 1, step: 0.02, percent: true, def: fd('thickness', 0.5)}));
+      }
+      if (l.type === 'neontunnel') {
+        out.push(miniSlider('Kenar Sayısı', () => getV('tunnelSides', 6), (v) => setV('tunnelSides', Math.round(v)), { path: 'visualizer.tunnelSides', min: 3, max: 12, step: 1, fmt: (v) => String(Math.round(v)), def: 6 }));
       }
       if (l.type === 'stereotrails') {
         out.push(miniSlider('Yükseklik', () => getV('trailHeight', 1), (v) => setV('trailHeight', v), { path: 'visualizer.trailHeight', min: 0.4, max: 3, step: 0.05, percent: true, def: 1 }));

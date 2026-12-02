@@ -63,6 +63,17 @@
   /* Yalnız panelde kaydırıcısı olan ayarlar. Denetleyici hedefi değiller, bu yüzden
      SLIDERS'ta durmuyorlar: OSC ağacı ve kontrol hedefleri o listeden üretiliyor. */
   const RANGES = [
+    // Çizim Yolu (pathviz): katman kaydırıcıları; denetleyici/OSC ağacına girmez
+    { path: 'visualizer.pathSize', min: 0.05, max: 2 },
+    { path: 'visualizer.pathLength', min: 0.05, max: 1.5 },
+    { path: 'visualizer.pathPulse', min: 0, max: 1 },
+    { path: 'visualizer.pathRotate', min: -180, max: 180, noExtend: true },
+    { path: 'visualizer.pathSpin', min: -180, max: 180, noExtend: true },
+    { path: 'visualizer.pathX', min: 0, max: 1, noExtend: true },
+    { path: 'visualizer.pathY', min: 0, max: 1, noExtend: true },
+    { path: 'visualizer.pathOutline', min: 0, max: 1, noExtend: true },
+    { path: 'visualizer.pathSmooth', min: 0, max: 1, noExtend: true },
+    { path: 'visualizer.tunnelSides', min: 3, max: 12, noExtend: true },
     { path: 'screensaver.idleSec', min: 10, max: 3600, noExtend: true },
     { path: 'screensaver.dim', min: 0.2, max: 1, noExtend: true },
     { path: 'recovery.intervalSec', min: 15, max: 900, noExtend: true },
