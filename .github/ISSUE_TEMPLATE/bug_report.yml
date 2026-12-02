@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: "*Installed Version* on the Updates card, or the name of the file you installed."
-      placeholder: v4.0.0
+      placeholder: v4.0.1
     validations:
       required: true
   - type: dropdown

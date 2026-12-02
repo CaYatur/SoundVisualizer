@@ -172,6 +172,21 @@ arkaplanlar üzerinde, hâlâ tek tıkla.
 
 ## v4'te yeni
 
+**v4.0.1**, v4.0.0'ın üstüne şunları ekliyor:
+
+- **Müzik videosunu zaman çizelgesinde düzenleyin.** Dalga biçimli, solmalı, çapraz geçişli ve kısmalı
+  ses şeritleri; kırpma, ters oynatma, dondurma, hız rampası ve kendi sesi olan video klipler; çizelgenin
+  kendi karışımını alan dışa aktarma. [→ Gösteri](#gösteri-kontrolü-zaman-çizelgesi-klip-destesi-otomatik-vj-midi-ve-osc)
+- **Önizleme kipi.** Çıkışlar yayındaki görüntüyü gösterirken sahneyi değiştirin, sonra kesmeyle, çapraz
+  geçişle ya da vuruşta yayına alın.
+- **Altı yeni görselleştirici mod.** Çizdiğiniz yolu izleyen barlar, ortasına logonuzu koyabileceğiniz
+  Logo Topu, Işık Şeritleri, Neon Tünel, Diken Taç ve Işıklı Damlalar.
+- **Şekiller ve kendi yazı tipleriniz.** Alt bantlar, çerçeveler ve oklar için şekil katmanı, yazı
+  katmanı için yazı tipi içe aktarma.
+- **Eksik dosyaları bulan gösteri öncesi denetim**; klasörde arayıp yeniden bağlar.
+
+**v4.0.0** yeni çekirdeği ve arayüzü getirdi:
+
 - **Tek model ve yeni bir panel.** Her sahne, şablon ve kayıtlı görünüm artık bir katman listesi;
   panel görüntünün çevresine yeniden kuruldu: Sahne, Canlı, Zaman, Stüdyo ve Çıktı sayfaları, yalnız
   seçili katmanın okuduğunu gösteren bir denetçi, bütün sahne için geri al ve yinele, katman
@@ -306,7 +321,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 ### İndir
 
 Son derlemeyi **[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest)** sayfasından alın.
-En yeni sürüm v4.0.0. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
+En yeni sürüm v4.0.1. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
 dosyasını başlatamıyor. Ayarlar bir kez v4 biçimine dönüşür, eski dosya `settings.v3-backup.json`
 olarak saklanır.
 
@@ -2544,8 +2559,8 @@ basıklık düzeltme, v3.1.4'te yayın katmanı ve saydamlık düzeltmeleriyle M
 MilkDrop kitaplığı ve düzenleyicisi, MCP, OSC girişi ve çıkışı ve uygulama içi güncelleme, v3.1.6'da
 müzik videosu araçlarıyla çok daha geniş ve çok daha hızlı video dışa aktarma, yayın düzeni
 düzenleyicisi, kare eşitlemeli yedeklilik ve CaYaDev presetleri, v3.1.7'de yarı bellek, çöp toplama
-donmalarının kalkması, düşük güç kipi ve MilkDrop katmanı başına preset; v4.0.0 ise çekirdeği ve
-arayüzü yeniden kuruyor: [v4'te yeni](#v4te-yeni) altındaki
+donmalarının kalkması, düşük güç kipi ve MilkDrop katmanı başına preset; v4.0.0 çekirdeği ve
+arayüzü yeniden kuruyor, v4.0.1 çizelgede düzenlemeyi ve önizleme kipini ekliyor: [v4'te yeni](#v4te-yeni) altındaki
 her şey; v3.1.7'den bu yana her değişiklik yol haritasının
 [v4.0.0 bölümünde](ROADMAP.md#what-changed-since-v317). Ardından müzik videosu stüdyosu geliyor. Neyin *yapılmadığının* ve nedeninin dürüst bir listesini
 de tutuyor. Her sürümdeki bütün değişiklikler,

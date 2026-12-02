@@ -172,6 +172,22 @@ fluid gradient backgrounds that move with the music.
 
 ## New in v4
 
+**v4.0.1** adds, on top of v4.0.0:
+
+- **Edit the music video on the timeline.** Audio lanes with waveforms, fades, crossfades and ducking;
+  video clips with crop, reverse, freeze, speed ramps and their own sound; and an export that takes the
+  timeline's mix. [→ Show control](#show-control-timeline-clip-deck-auto-vj-midi-and-osc)
+- **Preview mode.** Change the scene while the outputs keep showing the program, then **Take** it with a
+  cut, a crossfade or on the beat.
+- **Six new visualizer modes.** Draw a path and let the bars follow it, put your logo inside the Logo
+  Orb, or use Light Strips, Neon Tunnel, Spike Crown and Lit Blobs.
+  [→ Visualizer modes](#visualizer-modes-and-backgrounds)
+- **Shapes and your own fonts.** A shape layer for lower thirds, frames and arrows, and font import for
+  the text layer.
+- **A pre-show check that finds missing files** and relinks them from a folder.
+
+**v4.0.0** brought the new core and interface:
+
 - **One model and a new panel.** Every scene, template and saved look is now a list of layers, and
   the panel is rebuilt around the picture: Scene, Live, Time, Studio and Output pages, an inspector
   that shows only what the selected layer reads, undo and redo for the whole scene, search that finds
@@ -237,8 +253,8 @@ fluid gradient backgrounds that move with the music.
 - **Safer by default.** Another website cannot frame the remote page, the page cookie is HttpOnly,
   and the streaming server answers video ranges with the same rules as the app's own player.
 
-Every change since v3.1.7, grouped by area and with its pull request, is in the
-[ROADMAP's v4.0.0 section](ROADMAP.md#what-changed-since-v317) and in [CHANGELOG.md](CHANGELOG.md).
+Every change is listed by area and with its pull request: v4.0.0 in the
+[ROADMAP's v4.0.0 section](ROADMAP.md#what-changed-since-v317), and all releases in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -301,7 +317,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
 ### Download
 
 Get the latest build from **[Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest)**.
-The newest release is v4.0.0. Coming from v3.1.7 or older, download it by hand: the old updater cannot
+The newest release is v4.0.1. Coming from v3.1.7 or older, download it by hand: the old updater cannot
 start the installer. Settings convert once to the v4 format and the old file is kept as
 `settings.v3-backup.json`.
 
@@ -2526,7 +2542,7 @@ the streaming overlay and transparency fixes with MilkDrop fidelity in v3.1.4, a
 and editor, MCP, OSC in and out and in-app updates in v3.1.5, and in v3.1.6 a far broader and much
 faster video export with music video tools, the broadcast layout editor, redundancy with frame sync
 and the CaYaDev presets, and in v3.1.7 half the memory, no more garbage collection freezes, low-power
-mode and a preset per MilkDrop layer, and v4.0.0 rebuilds the core and the interface: everything under
+mode and a preset per MilkDrop layer, v4.0.0 rebuilds the core and the interface, and v4.0.1 adds timeline editing and preview mode: everything under
 [New in v4](#new-in-v4), and every change since v3.1.7 in the
 roadmap's [v4.0.0 section](ROADMAP.md#what-changed-since-v317). After it comes the music video studio. The
 roadmap also keeps an honest list of what is *not* done, and why. [CHANGELOG.md](CHANGELOG.md) lists every change in each release, grouped by

@@ -3,6 +3,103 @@
 What changed in each release, grouped by area. Numbers in brackets are pull requests or issues on
 GitHub. The full reasoning and the measurements behind each change are in [ROADMAP.md](ROADMAP.md).
 
+## v4.0.1 — 2026-12-02
+
+### Visuals
+
+- **Drawn Path** (#1276). A visualizer that follows a shape: bars, spikes, dots or a wave outside,
+  inside or on both sides of a ready shape or a path you draw by hand in the layer card. It has its
+  own card in Add Layer and moves in the Layout Editor.
+- **Logo Orb** (#1277). A ball whose edge bulges with the bass, mids, highs or a range you set. The
+  middle shows your logo, the playing track's album art (Windows), or nothing.
+- **Light Strips, Neon Tunnel, Spike Crown and Lit Blobs** (#1276), four more modes in the style of
+  music videos. There are 77 visualizer modes now.
+- **Shape layer** (#1246, #1253, #1265). Rectangles, circles, lines, arrows, polygons and stars with
+  fills, strokes, shadows and audio reaction; multi-select, align, distribute, groups, copy and paste,
+  and a rotate handle in the Layout Editor.
+- **Your own fonts** (#1244, #1252, #1262). The text layer imports TTF, OTF, WOFF and WOFF2 files and
+  lists the fonts installed on the computer. Imported fonts also reach the OBS page and the show
+  package, and variable fonts offer a width choice.
+- **Audio Accent and Instant Black** (#1235, #1238, #1241). One throws the picture on a jump in the
+  chosen band, the other goes black in the short gaps between hits and opens as soon as the sound
+  returns.
+- **Layer effects can be bound to audio** from the panel, as scene effects already were (#1228).
+- **Video playback speed driven by audio** (#1112), reverse playback on the video layer, and a frame
+  delay for camera and screen sources (#1140).
+- **The Experimental template is no longer black** (#1063).
+
+### Timeline and video editing
+
+- **Audio lanes** (#1196, #1202, #1216, #1219, #1243, #1255). Songs sit on the timeline with
+  waveforms, fades, volume points, crossfades where clips overlap, ducking that can be baked to
+  automation, loudness in LUFS, and volume automation recorded by moving the lane fader. The visuals
+  react to this audio without capturing it from the speakers (#1218).
+- **Video clip editing** (#1250, #1257). Position, scale, rotation, crop, fit, reverse, freeze frame,
+  loop, speed ramps, a filmstrip on the clip, join and ripple delete.
+- **Sound from video clips and video layers** (#1249). It is off by default, plays from the panel,
+  drives the visuals and can duck the music; live input can also duck while a video or the timeline
+  plays (#1254).
+- **Export takes the timeline's audio** (#1211, #1215). There is no need to write the mix to a file and
+  pick it again. Export starts on the active timeline.
+- **Timeline videos play instead of stepping** (#1161), and they survive loops and scrubbing backwards
+  without a black frame (#1164).
+- **The Now Playing card shows on a stopped timeline** and stays when you scrub backwards (#1275,
+  #1276).
+
+### Live use
+
+- **Preview mode** (#1188, #1191, #1193, #1204, #1262). With it on, edits go to a draft while the outputs
+  keep showing the program; **Take** sends the draft with a cut, a crossfade or the scene's transition,
+  on the beat if you want. Freeze, mute and blackout act on the program at once, undo has its own
+  history per area, and a small monitor shows what is on air. Off by default.
+- **Pre-show Check finds and relinks missing files** (#1251) across timelines, audio clips and fonts,
+  searches a folder for them, and can collect the media a show uses.
+- **No capture source, or a sample source** (#1151). Audio capture can be empty, and a built-in clip can
+  stand in when nothing is playing.
+- **MIDI note velocity** as a value, and a Recently used order in the MilkDrop library (#1140).
+
+### Phone link
+
+- **The desktop side of the Android app** (#1122 to #1159, #1225, #1260, #1270; tracked in #1054). Pair
+  with a QR code or a six-digit comparison, approved on the computer. The session is encrypted and each
+  phone has its own access level. The phone can run scenes, the T-bar, effects, the timeline and the
+  outputs, send its own audio to the computer, and see the picture. The Android app is a separate file.
+- **Restoring a phone backup** changes only the sections it carries (#1121).
+
+### Lighting
+
+- **A tighter light response** (#1233, #1237, #1241). Lights follow the selected band, and the light
+  curve, level balance and noise gate are settings.
+- **DDP LED count for large matrices** (#1065). The WLED (DDP) card takes the LED count, columns,
+  rows and update rate as numbers. The panel ceiling of 1500 and the sender ceiling of 4096 are
+  gone. The remaining ceiling is the DDP byte offset, 1,431,655,765 RGB pixels, which covers a
+  128×128 matrix (16384 LEDs). Each packet still holds at most 480 pixels, and the update rate
+  stays 1–60 Hz. Get LED Count keeps the number the controller reports. The address does not have
+  to be a WLED device. With the color source set to Matrix and the MilkDrop card set to the live
+  picture, the grid shows that frame. The top left stays the top left; serpentine only changes the
+  wiring. MilkDrop is read one frame late so the visualizer does not wait. Other visuals are read
+  from their own canvas, at most 256×256 samples. The eight-slice palette is unchanged for strips
+  and for the other light outputs. Checked with a fake WLED server, a loopback listener and a fake
+  WebGL readback, not a physical panel.
+
+### Panel
+
+- **A shelf you can close, with Themes and Studio presets on it** (#1195, #1198, #1200, #1206, #1208).
+  Built-in palettes and saved colour themes have previews, and Studio presets get thumbnails,
+  categories and favourites.
+- **Text boxes keep their text** when the card redraws, and the Studio error band sits on the right
+  line (#1264).
+- **Cleaner panel styles** (#1247). 403 rules that never applied are gone, a test keeps new ones out,
+  and content no longer touches the card edges.
+- Logo, sprite and media audio settings moved to the audio tab (#1114, #1116).
+
+### Fixes
+
+- **Video export no longer fails with an image from the logo library in the scene** (#1070).
+- **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
+  on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
+  stays darker.
+
 ## v4.0.0 — 2026-11-13
 
 ### Security
@@ -273,9 +370,6 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   threshold (5.8 in High Contrast against 7). It now uses the secondary colour as is: 5.8–13.8.
   The note only appears while a multi-process program plays sound, so the self-test caught it
   only on such a machine.
-- **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
-  on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
-  stays darker.
 - **Application audio shows program names, not paths.** Some processes appeared as
   `C:\Windows\System32\cmd.exe`; the list now shows `cmd.exe`, and capture still matches the full
   path.
@@ -491,17 +585,6 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Control and show
 
-- **DDP LED count for large matrices** (#1065). The WLED (DDP) card takes the LED count, columns,
-  rows and update rate as numbers. The panel ceiling of 1500 and the sender ceiling of 4096 are
-  gone. The remaining ceiling is the DDP byte offset, 1,431,655,765 RGB pixels, which covers a
-  128×128 matrix (16384 LEDs). Each packet still holds at most 480 pixels, and the update rate
-  stays 1–60 Hz. Get LED Count keeps the number the controller reports. The address does not have
-  to be a WLED device. With the color source set to Matrix and the MilkDrop card set to the live
-  picture, the grid shows that frame. The top left stays the top left; serpentine only changes the
-  wiring. MilkDrop is read one frame late so the visualizer does not wait. Other visuals are read
-  from their own canvas, at most 256×256 samples. The eight-slice palette is unchanged for strips
-  and for the other light outputs. Checked with a fake WLED server, a loopback listener and a fake
-  WebGL readback, not a physical panel.
 - **Full backup and restore.** Back Up / Restore Settings wrote only the settings: saved scenes and
   color presets were left out, and so were the files the scenes use, so a setup moved to another
   computer opened with empty layers. **Create Full Backup** writes one `.svbackup` file:
