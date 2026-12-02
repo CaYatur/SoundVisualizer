@@ -3748,6 +3748,18 @@
         rerender();
       },
     }));
+    /* Çizim Yolu: görselleştirici türü ama tür listesinde aranmasın diye burada da.
+       Kart şekil seçici ve çizim alanıyla açılır. */
+    addRow.appendChild(el('button', {
+      class: 'btn ghost small', type: 'button', icon: 'pencil', text: 'Çizim Yolu', 'data-add': 'pathviz',
+      onclick: () => {
+        const layer = window.SVLayers.normalizeLayer({ name: 'Çizim Yolu', kind: 'visualizer', type: 'pathviz' });
+        seedFactoryVisualizer(layer);
+        list.push(layer);
+        openNew(layer);
+        rerender();
+      },
+    }));
     if (clipboard) {
       addRow.appendChild(el('button', {
         class: 'btn ghost small', type: 'button', icon: 'paste', text: 'Yapıştır',
