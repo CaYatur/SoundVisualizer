@@ -284,6 +284,24 @@
       position: 'center', // 'bottom' | 'center' | 'full' (bars için)
       thickness: 0.42, // dalga/çember için
       trailHeight: 1, // Stereo İzler tepe çarpanı; 1 bugünkü yükseklik
+      /* Çizim Yolu (pathviz). Noktalar merkezi (0,0) olan birim kutuda (-0,5..0,5,
+         y aşağı); geometri shared/path-shapes.js. */
+      pathShape: 'triangle', // hazır şekil kimliği ya da 'custom' (pathPoints)
+      pathPoints: [], // [[x, y], …] yalnız pathShape 'custom' iken
+      pathClosed: true, // özel yol kapalı mı (açık: çizgi boyunca)
+      pathSide: 'out', // 'out' | 'in' | 'both'
+      pathElement: 'bars', // 'bars' | 'dots' | 'spikes' | 'wave'
+      pathX: 0.5, // merkez, kadranın oranı
+      pathY: 0.5,
+      pathSize: 0.55, // kısa kenarın oranı
+      pathRotate: 0, // derece
+      pathSpin: 0, // derece/sn
+      pathLength: 0.5, // bar boyu çarpanı
+      pathOutline: 0.6, // yolun kendi çizgisi (saydamlık, 0 kapalı)
+      pathPulse: 0.15, // basla büyüme
+      pathSmooth: 0, // köşelerde bar yönünü yumuşatma 0..1
+      pathMirror: true, // kapalı yolda tayf iki yöne aynalı
+      tunnelSides: 6, // Neon Tünel halkalarının kenar sayısı 3..12
 
       /* Bar yerleşimi (yayın/müzik videosu düzenleri için).
          null = eski davranış: tam genişlik, position alanının verdiği taban

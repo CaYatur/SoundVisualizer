@@ -182,6 +182,17 @@
     'visualizer.spectrum.tilt': ['Eğim (dB/oktav)', -6, 12],
     'visualizer.thickness': ['Genlik / Dolgu', 0.1, 1],
     'visualizer.trailHeight': ['Yükseklik', 0.4, 3],
+    // Çizim Yolu (pathviz)
+    'visualizer.pathSize': ['Boyut', 0.05, 2],
+    'visualizer.pathLength': ['Bar Boyu', 0.05, 1.5],
+    'visualizer.pathPulse': ['Bas Nabzı', 0, 1],
+    'visualizer.pathRotate': ['Döndür', -180, 180],
+    'visualizer.pathSpin': ['Sürekli Dönüş', -180, 180],
+    'visualizer.pathX': ['Yatay Konum', 0, 1],
+    'visualizer.pathY': ['Dikey Konum', 0, 1],
+    'visualizer.pathOutline': ['Yol Çizgisi', 0, 1],
+    'visualizer.pathSmooth': ['Köşe Yumuşatma', 0, 1],
+    'visualizer.tunnelSides': ['Kenar Sayısı', 3, 12],
     // Medya kartı (mediaSlider; aralık şemada)
     'media.audioOpacity': ['Bas → Saydamlık'],
     'media.audioZoom': ['Bas → Yakınlaşma'],

@@ -46,6 +46,8 @@
     V('skyline', 'Şehir Silüeti', 'Temel', { bands: true, gap: true }),
     V('capsules', 'Kapsül Dalga', 'Temel', { bands: true, gap: true }),
     V('stagebars', 'Sahne Ekolayzeri', 'Temel', { bands: true, gap: true }),
+    /* Çizilen (ya da hazır) yolun dışında / içinde barlar: üçgen, yamuk, serbest çizim */
+    V('pathviz', 'Çizim Yolu', 'Temel', { bands: true, gap: true, wave: true }),
     V('hexspectrum', 'Altıgen Tayf', 'Temel', { bands: true, gap: true }),
 
     V('wave', 'Dalga', 'Dalga Formu', { wave: true, thick: true, color2: true }),
@@ -74,6 +76,8 @@
     V('neonrings', 'Neon Halkalar', 'Dairesel', { bands: true, thick: true, color2: true }),
     V('corona', 'Güneş Tacı', 'Dairesel', { bands: true, thick: true, color2: true }),
     V('spiralspectrum', 'Sarmal Tayf', 'Dairesel', { bands: true, thick: true, color2: true }),
+    V('neontunnel', 'Neon Tünel', 'Dairesel', { wave: true }),
+    V('spikecrown', 'Diken Tacı', 'Dairesel', { bands: true, thick: true }),
 
     V('particles', 'Parçacık', 'Parçacık ve Olay'),
     V('fireworks', 'Havai Fişek', 'Parçacık ve Olay', { wave: true }),
@@ -88,6 +92,8 @@
     V('stereotrails', 'Stereo İzler', 'Parçacık ve Olay', { bands: true, wave: true, thick: true, color2: true }),
     V('warpstars', 'Yıldız Sıçraması', 'Parçacık ve Olay', { thick: true, color2: true }),
     V('orbitals', 'Yörüngeler', 'Parçacık ve Olay', { bands: true, thick: true, color2: true }),
+    V('lightstrips', 'Işık Şeritleri', 'Parçacık ve Olay', { bands: true }),
+    V('litblobs', 'Işıklı Damlalar', 'Parçacık ve Olay'),
 
     V('flowfield', 'Akış Alanı', 'Üretken Sistemler'),
     V('flock', 'Sürü', 'Üretken Sistemler'),

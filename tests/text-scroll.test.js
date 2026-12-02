@@ -267,3 +267,30 @@ test('çalan parça kaydırma hızı yazıyı daha çabuk yürütür', () => {
   const last = (calls) => calls.texts.filter((t) => t.txt === LONG).pop().x;
   assert.ok(last(fast) < last(slow));
 });
+
+test('çalan parça: giriş canlandırması kare süresiyle ilerler; donmuş `t` (duraklatılmış çizelge) kartı saydam bırakmaz', () => {
+  const cfg = {
+    visualizer: { type: 'nowplaying' },
+    nowplaying: { enabled: true, source: 'manual', animation: 'slideUp', manual: { title: 'Parça' } },
+  };
+  const alphaAfter = (tOf) => {
+    const h = ctxOf(40);
+    let a = 0;
+    const ctx = h.canvas.getContext();
+    ctx.fillText = () => { a = ctx.globalAlpha; };
+    const mode = new NowMode(h.canvas);
+    for (let i = 0; i < 90; i++) mode.draw({ level: 0, bass: 0 }, cfg, tOf(i), 1 / 60);
+    return a;
+  };
+  assert.ok(alphaAfter(() => 12.5) > 0.99, 'çizelge saati duruyor: kart yine de açılır');
+  assert.ok(alphaAfter((i) => 20 - i / 60) > 0.99, 'geri sarma: kart açılır');
+  assert.ok(alphaAfter((i) => i / 60) > 0.99, 'normal akış aynı');
+  // Dışa aktarma: aynı kare dizisi aynı canlandırma (kare süresiyle, duvar saatinden bağımsız)
+  const h = ctxOf(40);
+  const seen = [];
+  const ctx = h.canvas.getContext();
+  ctx.fillText = () => { seen.push(Math.round(ctx.globalAlpha * 1000)); };
+  const m = new NowMode(h.canvas);
+  for (let i = 0; i < 4; i++) m.draw({ level: 0, bass: 0 }, cfg, i / 30, 1 / 30);
+  assert.ok(seen[0] < seen[seen.length - 1], 'ilk karelerde giriş sürüyor: ' + seen.join(','));
+});

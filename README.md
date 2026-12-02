@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **71 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **76 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4934%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4954%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -57,7 +57,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 <div align="center">
 
-| **71** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
+| **76** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
 | **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
@@ -482,7 +482,7 @@ and 174 BPM signals), with tap tempo and a BPM lock shared by Auto VJ, the clip 
 
 <div align="center">
 
-**All 71 visualizer modes**
+**All 76 visualizer modes**
 
 ![Every visualizer mode](docs/screenshots/modes-visualizer.jpg)
 
@@ -496,24 +496,28 @@ These two sheets are generated from the mode catalogue itself, so a new mode app
 next time the screenshots are rendered. Any visualizer can sit on any background, and with layers
 you can stack as many of each as you like.
 
-**Visualizer modes — 71**
+**Visualizer modes — 76**
 
 - **Basic** — Bars · Center · Blocks (LED equaliser) · Dot Matrix · City Skyline (buildings with lit
   windows) · Capsule Wave (rounded bars opening from the centre, for speech and podcasts) · Stage
-  Equalizer (bars on a perspective floor with their reflection) · Hex Spectrum (a honeycomb lit
-  per band)
+  Equalizer (bars on a perspective floor with their reflection) · Drawn Path (bars, spikes, dots
+  or a wave outside, inside or on both sides of a shape you pick or draw: triangle, trapezoid,
+  star, heart, a freehand line) · Hex Spectrum (a honeycomb lit per band)
 - **Waveform** — Wave (oscilloscope) · Ribbon (waveform history) · 3D Wave (history stacked in
   perspective) · Lissajous (XY oscilloscope) · Strings (each string vibrates with its band) · Terrain
   (perspective wireframe landscape) · Ridgelines · DJ Waveform · Liquid Spectrum (a filled, smoothed curve with a
   reflection) · Dot Wave (a perspective sheet of dots carrying the spectrum history)
 - **Radial** — Circle · Radial Wave · Starburst · Arcs (one arc per band) · Pinwheel · Mandala (polar
   rose curve) · Kaleidoscope · Vortex · Helix · Tunnel · Orb · Radar Chart · Neon Rings (one ring per band) · Corona
-  (mirrored petals around a clear core) · Spiral Spectrum
+  (mirrored petals around a clear core) · Spiral Spectrum · Neon Tunnel (polygon rings rushing
+  forward, edges shaking with the highs) · Spike Crown (curved blades around an empty ring, room for
+  a logo)
 - **Particles and events** — Particle · Fireworks (bursts on the beat) · Lightning (branching bolts
   on bass) · Bubbles · Liquid Drop (metaballs) · Ripple Grid (rings spreading on the beat) ·
   Spectrogram · Confetti · Beat Pads · Bouncing Balls · Stereo Trails (each band launched from its
   place in the stereo image) · Star Warp (streaks from the centre that jump with the bass) · Orbitals
-  (one orbit per band)
+  (one orbit per band) · Light Strips (vertical light strips in the dark, flashing on the beat with
+  colour-split edges) · Lit Blobs (merging coloured blobs with light and highlights)
 - **Generative systems** — Flow Field (particles steered by a noise field) · Flock (boids driven by
   the spectrum) · Voronoi · Truchet · Moiré · Wave Interference · Ropes (verlet physics kicked by
   onsets) · Galaxy · DNA Helix · Isometric City · Attractor Field (discrete maps from the formula
@@ -2406,7 +2410,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4934 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4954 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
