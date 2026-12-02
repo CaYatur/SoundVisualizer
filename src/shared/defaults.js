@@ -301,6 +301,24 @@
       pathPulse: 0.15, // basla büyüme
       pathSmooth: 0, // köşelerde bar yönünü yumuşatma 0..1
       pathMirror: true, // kapalı yolda tayf iki yöne aynalı
+      /* Logo Topu (logoorb). Ortadaki görsel katmanın settings.logo'sunda. */
+      orbBand: 'bass', // tepki aralığı: 'bass' | 'mid' | 'treble' | 'range' (minFreq..maxFreq)
+      orbX: 0.5, // merkez, kadranın oranı
+      orbY: 0.5,
+      orbSize: 0.5, // dururken çap, kısa kenarın oranı
+      orbLength: 0.6, // kabarma, yarıçapın katı
+      orbPeaks: 4, // yarım çevredeki tepe sayısı
+      orbSharp: 3, // tepe keskinliği (üs)
+      orbPulse: 0.12, // topun sesle büyümesi
+      orbRing: 0.08, // halka kalınlığı, yarıçapın oranı
+      orbRotate: 0, // derece; 0 = tepeler üstte başlar, 180 = altta
+      orbSpin: 0, // derece/sn
+      orbEcho: 'rainbow', // arkadaki yankılar: 'rainbow' | 'theme' | 'dark' | 'none'
+      orbEchoes: 5, // yankı katmanı sayısı
+      orbRingColor: '#ffffff',
+      orbFillColor: '#0a0a0c', // diskin rengi
+      orbFillAlpha: 1, // disk opaklığı; 0 = ortası boş halka
+      orbLogoScale: 1, // logonun diskteki boyutu
       tunnelSides: 6, // Neon Tünel halkalarının kenar sayısı 3..12
 
       /* Bar yerleşimi (yayın/müzik videosu düzenleri için).

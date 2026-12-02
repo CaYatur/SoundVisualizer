@@ -96,7 +96,9 @@ test('tablo: her görselleştirici modunda yalnız kendi bölümleri', () => {
     const engine = MC.is('visualizer', id, 'engine');
     assert.strictEqual(lb.includes('Renk Modu'), !engine, id + ': Renk Modu');
     assert.strictEqual(lb.includes('Parlama (Glow)'), !engine && id !== 'spectrogram', id + ': Parlama');
-    assert.strictEqual(lb.includes('Bar Sayısı'), MC.is('visualizer', id, 'bands'), id + ': Bar Sayısı');
+    // Logo Topu bar çizmez: tayfı okur ama sayısı kendi Tepe Sayısı ayarı
+    assert.strictEqual(lb.includes('Bar Sayısı'), MC.is('visualizer', id, 'bands') && id !== 'logoorb', id + ': Bar Sayısı');
+    assert.strictEqual(lb.includes('Tepe Sayısı'), id === 'logoorb', id + ': Tepe Sayısı');
     assert.strictEqual(t.includes('spectrum'), MC.is('visualizer', id, 'bands'), id + ': Tayf Ölçümü');
     assert.ok(!t.includes('lyricslib') && !t.includes('type'), id + ': metin sekmeleri yok');
     assert.ok(lb.includes('Hassasiyet'), id + ': Hassasiyet her modda');

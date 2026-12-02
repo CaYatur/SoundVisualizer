@@ -122,6 +122,38 @@
     return { x: (a.x || []).concat(b.x || []), y: (a.y || []).concat(b.y || []) };
   }
 
+  /* Merkezi ve boyutu (kısa kenarın oranı) olan görselleştiriciler; X, Y, S anahtar adları */
+  const centred = (X, Y, S, def, max) => ({
+    section: 'visualizer',
+    fields: [
+      { key: X, label: 'Yatay', min: 0, max: 1, step: 0.005, def: 0.5 },
+      { key: Y, label: 'Dikey', min: 0, max: 1, step: 0.005, def: 0.5 },
+      { key: S, label: 'Boyut', min: 0.05, max, step: 0.005, def: def },
+    ],
+    move(s, dx, dy) {
+      s[X] = round(clamp(num(s[X], 0.5) + dx, 0, 1));
+      s[Y] = round(clamp(num(s[Y], 0.5) + dy, 0, 1));
+    },
+    resize: S,
+    // Sol üst köşe sabit: merkez, kutunun büyüdüğü yarı kadar kayar
+    resizeItems(s, startBox, startVals, k) {
+      const s0 = num(startVals && startVals[S], def);
+      const s1 = round(clamp(s0 * k, 0.05, max));
+      const real = s0 > 0 ? s1 / s0 : 1;
+      s[S] = s1;
+      s[X] = round(clamp(num(startVals && startVals[X], 0.5) + (startBox.w * (real - 1)) / 2, 0, 1));
+      s[Y] = round(clamp(num(startVals && startVals[Y], 0.5) + (startBox.h * (real - 1)) / 2, 0, 1));
+      return real;
+    },
+    fallbackBox(s, aspect) {
+      const sz = clamp(num(s[S], def), 0.05, max);
+      const a = aspect || 16 / 9;
+      const w = a >= 1 ? sz / a : sz;
+      const h = a >= 1 ? sz : sz * a;
+      return { x: num(s[X], 0.5) - w / 2, y: num(s[Y], 0.5) - h / 2, w, h };
+    },
+  });
+
   /* KONUMLANABİLİR ÖĞELER. Her biri hangi ayar bölümünde, hangi
      parametrelerle durduğunu biliyor. `section` katmanın kendi ayarındaki
      bölüm (layer.settings[section]); katmansız kipte genel yapılandırmanın
@@ -195,36 +227,9 @@
     },
     /* Çizim Yolu (pathviz): yolun merkezi ve boyutu (kısa kenarın oranı). Kutu
        çizicinin bildirdiği (barlar dahil); yoksa yolun kendisi kare kabul edilir. */
-    pathviz: {
-      section: 'visualizer',
-      fields: [
-        { key: 'pathX', label: 'Yatay', min: 0, max: 1, step: 0.005, def: 0.5 },
-        { key: 'pathY', label: 'Dikey', min: 0, max: 1, step: 0.005, def: 0.5 },
-        { key: 'pathSize', label: 'Boyut', min: 0.05, max: 2, step: 0.005, def: 0.55 },
-      ],
-      move(s, dx, dy) {
-        s.pathX = round(clamp(num(s.pathX, 0.5) + dx, 0, 1));
-        s.pathY = round(clamp(num(s.pathY, 0.5) + dy, 0, 1));
-      },
-      resize: 'pathSize',
-      // Sol üst köşe sabit: merkez, kutunun büyüdüğü yarı kadar kayar
-      resizeItems(s, startBox, startVals, k) {
-        const s0 = num(startVals && startVals.pathSize, 0.55);
-        const s1 = round(clamp(s0 * k, 0.05, 2));
-        const real = s0 > 0 ? s1 / s0 : 1;
-        s.pathSize = s1;
-        s.pathX = round(clamp(num(startVals && startVals.pathX, 0.5) + (startBox.w * (real - 1)) / 2, 0, 1));
-        s.pathY = round(clamp(num(startVals && startVals.pathY, 0.5) + (startBox.h * (real - 1)) / 2, 0, 1));
-        return real;
-      },
-      fallbackBox(s, aspect) {
-        const sz = clamp(num(s.pathSize, 0.55), 0.05, 2);
-        const a = aspect || 16 / 9;
-        const w = a >= 1 ? sz / a : sz;
-        const h = a >= 1 ? sz : sz * a;
-        return { x: num(s.pathX, 0.5) - w / 2, y: num(s.pathY, 0.5) - h / 2, w, h };
-      },
-    },
+    pathviz: centred('pathX', 'pathY', 'pathSize', 0.55, 2),
+    // Logo Topu: dururken topun kendisi (kabarma ve nabız kutuyu oynatmaz)
+    logoorb: centred('orbX', 'orbY', 'orbSize', 0.5, 1.5),
     logo: {
       section: 'logo',
       fields: [
@@ -441,6 +446,7 @@
     if (layer.kind === 'logo') return 'logo';
     if (layer.kind === 'visualizer' && layer.type === 'bars') return 'bars';
     if (layer.kind === 'visualizer' && layer.type === 'pathviz') return 'pathviz';
+    if (layer.kind === 'visualizer' && layer.type === 'logoorb') return 'logoorb';
     if (layer.kind === 'visualizer' && layer.type === 'text') return 'text';
     if (layer.kind === 'visualizer' && layer.type === 'shape') return 'shape';
     if (layer.kind === 'input') return 'input';

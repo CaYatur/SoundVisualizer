@@ -4051,7 +4051,7 @@
       if (Array.isArray(c.layers)) {
         c.layers.forEach((l) => {
           if (!l || !l.settings) return;
-          if (l.kind === 'logo' && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
+          if ((l.kind === 'logo' || l.type === 'logoorb') && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
             l.settings.logo.source = 'manual';
             platformTouched = true;
           }

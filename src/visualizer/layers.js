@@ -1258,6 +1258,22 @@
       return null;
     }
 
+    /* Ortasına görsel alan mod (Logo Topu): katmanın KENDİ settings.logo'su; yoksa boş.
+       Sahnenin genel logosuna düşmez: "boş" seçilebilsin. */
+    _centerPicture(l, cfg, audio, t) {
+      const lg = l && l.settings && l.settings.logo;
+      if (!lg || lg.enabled === false) return null;
+      const own = lg.source === 'track' ? lg : Object.assign({}, lg, { source: 'manual' });
+      const src = resolveLogoSrc(own, cfg);
+      if (!src) return null;
+      const gif = this._logoDrawable(own, src, audio, t);
+      if (gif) return gif;
+      if (typeof window !== 'undefined' && window.SVGif && window.SVGif.isAnimatedLogo(own, src)) return null;
+      const img = this._getImage(src);
+      if (!img || !img.naturalWidth) return null;
+      return { source: img, width: img.naturalWidth, height: img.naturalHeight, cover: own.source === 'track' };
+    }
+
     _paintLogo(ctx, drawable, lg, audio, W, H) {
       const minDim = Math.min(W, H);
       const av = bandValue(audio, (lg && lg.audioBand) || 'bass');
@@ -2489,6 +2505,7 @@
            baslar; gercek kare gelince ayni yol canli sinyali surer. */
         this._shareLead(e);
         if ('keepFrame' in e.mode) e.mode.keepFrame = !hasLayerFx(l);
+        if ('center' in e.mode) e.mode.center = this._centerPicture(l, cfg, audio, t);
         e.mode.draw(audio, lcfg, t, dt);
         return;
       }

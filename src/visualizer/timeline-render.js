@@ -90,8 +90,8 @@
           e.sprites.setItems(images.enabled === false ? [] : images.items || []);
           waits.push(e.sprites.whenReady());
         }
-        if (l.kind === 'logo' && typeof window !== 'undefined' && window.SVLayers.logoFileSrc) {
-          const logo = l.settings && l.settings.logo || cfg && cfg.logo;
+        if ((l.kind === 'logo' || l.type === 'logoorb') && typeof window !== 'undefined' && window.SVLayers.logoFileSrc) {
+          const logo = l.settings && l.settings.logo || l.kind === 'logo' && cfg && cfg.logo;
           const src = logo && window.SVLayers.logoFileSrc(logo);
           const img = src && c.stack._getImage(src);
           if (img && img.decode) waits.push(img.decode().catch(() => {}));
