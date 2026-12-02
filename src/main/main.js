@@ -8749,6 +8749,8 @@ function wantsNowPlaying(cfg) {
     if (l.type === 'text' && systemText(over.text || cfg.text)) return true;
     if (l.type === 'text' && lyricsFollow(over.text || cfg.text)) return true;
     if (l.kind === 'logo' && wantsTrackLogoArtwork((l.settings && l.settings.logo) || cfg.logo)) return true;
+    // Logo Topu'nun ortasındaki çalan parça kapağı
+    if (l.type === 'logoorb' && wantsTrackLogoArtwork(over.logo)) return true;
   }
 
   const hasLyricsOrText = (cfg.text && cfg.text.enabled !== false && (cfg.text.source === 'now' || cfg.text.source === 'lyrics'))

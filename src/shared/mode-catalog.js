@@ -77,6 +77,8 @@
     V('corona', 'Güneş Tacı', 'Dairesel', { bands: true, thick: true, color2: true }),
     V('spiralspectrum', 'Sarmal Tayf', 'Dairesel', { bands: true, thick: true, color2: true }),
     V('neontunnel', 'Neon Tünel', 'Dairesel', { wave: true }),
+    /* Ortasında logo, kapak ya da boşluk olan, kenarı sese göre kabaran top */
+    V('logoorb', 'Logo Topu', 'Dairesel', { bands: true }),
     V('spikecrown', 'Diken Tacı', 'Dairesel', { bands: true, thick: true }),
 
     V('particles', 'Parçacık', 'Parçacık ve Olay'),

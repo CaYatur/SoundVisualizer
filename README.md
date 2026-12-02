@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **76 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **77 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4954%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4962%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -57,7 +57,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 <div align="center">
 
-| **76** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
+| **77** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
 | **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
@@ -482,7 +482,7 @@ and 174 BPM signals), with tap tempo and a BPM lock shared by Auto VJ, the clip 
 
 <div align="center">
 
-**All 76 visualizer modes**
+**All 77 visualizer modes**
 
 ![Every visualizer mode](docs/screenshots/modes-visualizer.jpg)
 
@@ -496,7 +496,7 @@ These two sheets are generated from the mode catalogue itself, so a new mode app
 next time the screenshots are rendered. Any visualizer can sit on any background, and with layers
 you can stack as many of each as you like.
 
-**Visualizer modes — 76**
+**Visualizer modes — 77**
 
 - **Basic** — Bars · Center · Blocks (LED equaliser) · Dot Matrix · City Skyline (buildings with lit
   windows) · Capsule Wave (rounded bars opening from the centre, for speech and podcasts) · Stage
@@ -510,7 +510,9 @@ you can stack as many of each as you like.
 - **Radial** — Circle · Radial Wave · Starburst · Arcs (one arc per band) · Pinwheel · Mandala (polar
   rose curve) · Kaleidoscope · Vortex · Helix · Tunnel · Orb · Radar Chart · Neon Rings (one ring per band) · Corona
   (mirrored petals around a clear core) · Spiral Spectrum · Neon Tunnel (polygon rings rushing
-  forward, edges shaking with the highs) · Spike Crown (curved blades around an empty ring, room for
+  forward, edges shaking with the highs) · Logo Orb (a ball whose edge bulges with the
+  bass or the range you pick, with trailing colour echoes; a logo, the album art or nothing in the
+  middle) · Spike Crown (curved blades around an empty ring, room for
   a logo)
 - **Particles and events** — Particle · Fireworks (bursts on the beat) · Lightning (branching bolts
   on bass) · Bubbles · Liquid Drop (metaballs) · Ripple Grid (rings spreading on the beat) ·
@@ -2410,7 +2412,7 @@ npm test
 npm start -- --smoke
 ```
 
-**4954 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**4962 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

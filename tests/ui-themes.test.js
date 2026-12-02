@@ -334,7 +334,8 @@ const JS_CONTENT = {
   'clipdeck-panel.js': { '#4f8cff': [1, 'klip türü renginin yedeği'] },
   'record-panel.js': { '#000': [1, 'kaydın kendi karesi: görüntüden boş kalan kenar'] },
   'scene-panels.js': {
-    '#ff0055': [1, 'renk seçicinin yedeği'], '#ffffff': [3, 'metin ve Now Playing varsayılanı'],
+    '#0a0a0c': [2, 'Logo Topu disk rengi varsayılanı'],
+    '#ff0055': [1, 'renk seçicinin yedeği'], '#ffffff': [5, 'metin, Now Playing ve Logo Topu halkası varsayılanı'],
     '#ffd23f': [2, 'şarkı sözü vurgu varsayılanı'], '#c8c8d0': [1, 'Now Playing ikincil yazı varsayılanı'],
     '#3aa6ff': [2, 'görselleştirici rengi varsayılanı'], '#ff2d3a': [1, 'görselleştirici rengi varsayılanı'],
     '#0a0a12': [3, 'düz arkaplan varsayılanı'],

@@ -229,6 +229,80 @@
     }
   }
 
+  /* LOGO TOPU (logoorb) kartı. Ortadaki görsel katmanın settings.logo'sunda: logo kitaplığı,
+     yedek, paket ve telefon eşitlemesi o alanı zaten tanıyor. */
+  function logoOrbControls(out, l, getV, setV, rerender) {
+    const el = P().el;
+    const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+    const win = isWindowsPlatform();
+    const logo = () => (l.settings && l.settings.logo) || {};
+    const setLogo = (patch) => {
+      l.settings = l.settings || {};
+      l.settings.logo = Object.assign({ enabled: true, source: 'manual', src: '', libraryId: '', kind: '' }, l.settings.logo, patch);
+    };
+    const lg = logo();
+    const what = !l.settings || !l.settings.logo || lg.enabled === false ? 'none' : lg.source === 'track' && win ? 'track' : 'logo';
+    out.push(miniSegment('Ortası', [['logo', 'Logo'], win ? ['track', 'Kapak'] : null, ['none', 'Boş']].filter(Boolean), () => what,
+      (v) => setLogo({ enabled: v !== 'none', source: v === 'track' ? 'track' : 'manual' }), rerender, 'logo'));
+    if (what === 'track') {
+      out.push(el('div', { class: 'studio-note dim-hint', text: 'Çalan parçanın albüm kapağı diski doldurur; parça yokken disk boş kalır.' }));
+    } else if (what === 'logo') {
+      const src = lg.src || (lg.libraryId && window.SVGif && window.SVGif.libraryUrl ? window.SVGif.libraryUrl(lg.libraryId) : '');
+      if (src) out.push(el('img', { class: 'layer-preview', src, alt: '' }));
+      out.push(el('div', { class: 'row' }, [
+        el('button', {
+          class: 'btn small', type: 'button', icon: 'image', text: src ? 'Logoyu Değiştir' : 'Logo Seç',
+          onclick: () => pickImage((dataUrl, fileName) => {
+            setLogo({ enabled: true, source: 'manual', src: dataUrl, libraryId: '', kind: (fileName && /\.gif$/i.test(fileName)) || /^data:image\/gif/i.test(dataUrl) ? 'gif' : 'image' });
+            P().push(true);
+            rerender();
+          }),
+        }),
+        src ? el('button', {
+          class: 'btn ghost small danger', type: 'button', text: 'Kaldır',
+          onclick: () => { setLogo({ src: '', libraryId: '', kind: '' }); P().push(true); rerender(); },
+        }) : null,
+      ].filter(Boolean)));
+      if (window.SVLogoLibUi) {
+        out.push(window.SVLogoLibUi.mount({
+          selectedId: lg.libraryId || '',
+          onPick: (it) => {
+            setLogo({ enabled: true, source: 'manual', libraryId: it.id, src: '', kind: it.kind || '' });
+            if (window.SVLogoRuntime && window.SVLogoRuntime.warm) window.SVLogoRuntime.warm(it.id);
+            P().push(true);
+            rerender();
+          },
+          onRemove: (it) => {
+            if (logo().libraryId !== it.id) return;
+            setLogo({ libraryId: '', kind: logo().src ? logo().kind : '' });
+            P().push(true);
+            rerender();
+          },
+        }));
+      }
+      out.push(miniSlider('Logo Boyutu', () => getV('orbLogoScale', 1), (v) => setV('orbLogoScale', v), { path: 'visualizer.orbLogoScale', min: 0.2, max: 2, step: 0.01, percent: true, def: 1 }));
+    }
+    out.push(miniSelect('Tepki Aralığı', [['bass', 'Bas'], ['mid', 'Orta'], ['treble', 'Tiz'], ['range', 'Özel Aralık (Tayf Ölçümü)']].map(([v, s]) => [v, tr(s)]), () => getV('orbBand', 'bass'), (v) => setV('orbBand', v), rerender, 'bass'));
+    const S = (label, key, def, min, max, step, o) => out.push(miniSlider(label, () => getV(key, def), (v) => setV(key, v), Object.assign({ path: 'visualizer.' + key, min, max, step, def }, o)));
+    const pct = { percent: true };
+    const int = { fmt: (v) => String(Math.round(v)) };
+    S('Boyut', 'orbSize', 0.5, 0.05, 1.5, 0.01, pct);
+    S('Kabarma', 'orbLength', 0.6, 0, 2, 0.01, pct);
+    S('Tepe Sayısı', 'orbPeaks', 4, 2, 24, 1, int);
+    S('Tepe Keskinliği', 'orbSharp', 3, 1, 4, 0.05);
+    S('Ses Nabzı', 'orbPulse', 0.12, 0, 1, 0.01, pct);
+    S('Döndür', 'orbRotate', 0, -180, 180, 1, { fmt: (v) => Math.round(v) + '°' });
+    S('Sürekli Dönüş', 'orbSpin', 0, -180, 180, 1, { fmt: (v) => Math.round(v) + '°/sn' });
+    S('Halka Kalınlığı', 'orbRing', 0.08, 0, 0.5, 0.01, pct);
+    out.push(miniColor('Halka Rengi', () => getV('orbRingColor', '#ffffff'), (v) => setV('orbRingColor', v), '#ffffff'));
+    out.push(miniColor('Disk Rengi', () => getV('orbFillColor', '#0a0a0c'), (v) => setV('orbFillColor', v), '#0a0a0c'));
+    S('Disk Opaklığı', 'orbFillAlpha', 1, 0, 1, 0.01, pct);
+    out.push(miniSelect('Yankı', [['rainbow', 'Gökkuşağı'], ['theme', 'Renk Moduna Göre'], ['dark', 'Disk Renginde Gölge'], ['none', 'Yok']], () => getV('orbEcho', 'rainbow'), (v) => setV('orbEcho', v), rerender, 'rainbow'));
+    if (getV('orbEcho', 'rainbow') !== 'none') S('Yankı Katmanı', 'orbEchoes', 5, 0, 8, 1, int);
+    S('Yatay Konum', 'orbX', 0.5, 0, 1, 0.005, pct);
+    S('Dikey Konum', 'orbY', 0.5, 0, 1, 0.005, pct);
+  }
+
   function miniSelect(label, options, get, set, onAfter, def) {
     const el = P().el;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
@@ -2996,7 +3070,8 @@
       }
 
       // Bar / Band ayarları
-      if (MC().is('visualizer', l.type, 'bands')) {
+      // Logo Topu'nun tepe sayısı kendi ayarı (aşağıda)
+      if (MC().is('visualizer', l.type, 'bands') && l.type !== 'logoorb') {
         out.push(miniSlider('Bar Sayısı', () => getV('barCount', fd('barCount', 64)), (v) => setV('barCount', v), { path: 'visualizer.barCount', min: 16, max: 160, step: 1, def: fd('barCount', 64)}));
       }
       if (MC().is('visualizer', l.type, 'gap')) {
@@ -3007,6 +3082,7 @@
       }
 
       if (l.type === 'pathviz') pathVizControls(out, getV, setV, rerender);
+      if (l.type === 'logoorb') logoOrbControls(out, l, getV, setV, rerender);
 
       if (l.type === 'bars') {
         out.push(miniToggle('Tepe Noktaları', () => getV('cap', true) !== false, (v) => setV('cap', v), rerender, { def: true }));
@@ -3754,6 +3830,20 @@
       class: 'btn ghost small', type: 'button', icon: 'pencil', text: 'Çizim Yolu', 'data-add': 'pathviz',
       onclick: () => {
         const layer = window.SVLayers.normalizeLayer({ name: 'Çizim Yolu', kind: 'visualizer', type: 'pathviz' });
+        seedFactoryVisualizer(layer);
+        list.push(layer);
+        openNew(layer);
+        rerender();
+      },
+    }));
+    // Logo Topu: ortası boş gelir, kart logo seçiciyle açılır
+    addRow.appendChild(el('button', {
+      class: 'btn ghost small', type: 'button', icon: 'target', text: 'Logo Topu', 'data-add': 'logoorb',
+      onclick: () => {
+        const layer = window.SVLayers.normalizeLayer({
+          name: 'Logo Topu', kind: 'visualizer', type: 'logoorb',
+          settings: { logo: { enabled: true, source: 'manual', src: '', libraryId: '', kind: '' } },
+        });
         seedFactoryVisualizer(layer);
         list.push(layer);
         openNew(layer);
