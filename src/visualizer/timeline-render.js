@@ -28,7 +28,13 @@
          oynatıcıları korunur: konumlarını zaten her karede çizelgeden alıyorlar. Eskiden onlar
          da kapatılıyordu; her döngüde video baştan yükleniyor, arada siyah kare görünüyordu. */
       let kept = null;
-      if (this.time != null && plan.time != null && plan.time < this.time - 1e-6) {
+      /* Duraklatınca çıpa, son çizilen kareden bir miktar geride gelir (ileti
+         gecikir, pencere o arada ilerler). Bu küçük geri adım geri sarma
+         değildir: yığını baştan kurmak ekranı bir an siyaha indiriyordu.
+         Gerçek geri sarma ve döngü başı yığını kurmaya devam eder. */
+      const back = this.time != null && plan.time != null ? this.time - plan.time : 0;
+      const pauseSettle = plan.playing !== true && back < 0.75;
+      if (back > 1e-6 && !pauseSettle) {
         kept = new Map();
         for (const [id, c] of this.children) {
           if (c.stack._mediaPool && c.stack._mediaPool.size) { kept.set(id, c.stack._mediaPool); c.stack._mediaPool = null; }
