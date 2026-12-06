@@ -35,11 +35,19 @@
     prepare(plan) {
       /* Geri sarma (döngü başı, geriye sürükleme) yığınları baştan kurar: parçacık, zarf ve
          modülasyon durumu aynı zamanda aynı kareyi versin (dışa aktarımla aynı). Zamana bağlı
-         olmayanlar korunur (keepOnRewind): video oynatıcıları, yüklü resimler, çalan parça kartı.
+         olmayanlar korunur (keepOnRewind): video oynatıcıları, yüklü resimler, çalan parça kartı
+         ve yazının giriş yaşı.
          Eskiden onlar da gidiyordu; her döngüde video siyah kareyle baştan yükleniyor, geriye
-         sürüklerken her karede yeniden kurulan resim ve kart hiç görünmüyordu. */
+         sürüklerken her karede yeniden kurulan resim, kart ve yazı hiç görünmüyordu. */
       let kept = null;
-      if (this.time != null && plan.time != null && plan.time < this.time - 1e-6) {
+      /* Duraklatınca çıpa, son çizilen kareden bir miktar geride gelir (ileti
+         gecikir, pencere o arada ilerler). Bu küçük geri adım geri sarma
+         değildir: yığını baştan kurmak ekranı bir an siyaha indiriyordu.
+         Gerçek geri sarma ve döngü başı yığını kurmaya devam eder. */
+      const back = this.time != null && plan.time != null ? this.time - plan.time : 0;
+      const pauseSettle = this.wasPlaying === true && plan.playing === false && back < 0.75;
+      this.wasPlaying = plan.playing === true;
+      if (back > 1e-6 && !pauseSettle) {
         kept = new Map();
         for (const [id, c] of this.children) kept.set(id, keepOnRewind(c.stack));
         this.dispose();

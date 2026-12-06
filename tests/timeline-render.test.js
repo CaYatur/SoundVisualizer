@@ -60,6 +60,17 @@ test('nonfade style/easing progress and params reach actual compositor, independ
   assert.equal(exit.type, 'wipe'); assert.equal(exit.p, 0.75);
 
 });
+test('a pause a few frames behind does not rebuild the scene', () => {
+  const h = harness(), a = unit('a', 2, []);
+  h.r.draw(h.ctx, { units: [a], time: 4, playing: true }, {}, 1, 0, 64, 32);
+  const stack = h.stacks[0];
+  h.r.draw(h.ctx, { units: [a], time: 3.7, playing: false }, {}, 2, 0, 64, 32);
+  assert.equal(stack.disposed, undefined);
+  assert.equal(h.stacks.length, 1);
+  h.r.draw(h.ctx, { units: [a], time: 3.6, playing: true }, {}, 3, 0, 64, 32);
+  assert.equal(stack.disposed, true, 'scrubbing backward while playing still rebuilds');
+});
+
 test('offline preparation creates current media players before seeking with clip-local time', async () => {
   const h = harness(), a = unit('a', 2, []);
   h.r.prepare({ units: [a] });
@@ -153,4 +164,43 @@ test('geri sarmada yüklü resimler ve görsel nesneler yeni yığına geçer', 
   run(1, -1);
   assert.equal(h.stacks.length, 2); assert.equal(s0.disposed, true);
   assert.equal(h.stacks[1]._imageCache.logo, img); assert.equal(h.stacks[1].entries[1].sprites, spr);
+});
+
+function textRewindHarness() {
+  global.window = global.window || {};
+  require('../src/shared/defaults.js');
+  require('../src/visualizer/modes/text.js');
+  const h = harness(), seen = { alpha: 0 };
+  const base = h.r.env.stack;
+  h.r.env.stack = () => {
+    const s = base();
+    s.setConfig = () => {
+      const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k]
+        : k === 'measureText' ? () => ({ width: 40 })
+          : k === 'fillText' ? () => { seen.alpha = o.globalAlpha; } : () => {}) });
+      const canvas = { width: 800, height: 600, getContext: () => ctx };
+      s.entries = [{ layer: { id: 'tx' }, mode: new global.window.SVModes.text(canvas) }];
+    };
+    s.drawTo = (c, audio, cfg, t, dt) => { seen.alpha = 0; s.entries[0].mode.draw({ level: 0, bass: 0 }, cfg, t, dt); };
+    s.dispose = () => { for (const e of s.entries || []) if (e.mode && e.mode.dispose) e.mode.dispose(); s.disposed = true; };
+    return s;
+  };
+  const u = unit('a', 1, []);
+  u.cfg.visualizer = { type: 'text' };
+  u.cfg.text = { enabled: true, source: 'static', content: 'Parça', animation: 'fade', animDuration: 0.3, colorMode: 'custom', color: '#ffffff' };
+  let time = 10;
+  const run = (n, step) => {
+    const out = [];
+    for (let i = 0; i < n; i++) { time += step; h.r.draw(h.ctx, { units: [u], time }, {}, 0, 1 / 60, 64, 32); out.push(seen.alpha); }
+    return out;
+  };
+  return { h, run };
+}
+
+test('geriye sürüklerken parça adı yazısı açık kalır, giriş baştan başlamaz', () => {
+  const { h, run } = textRewindHarness();
+  assert.ok(run(40, 1 / 60).pop() > 0.99, 'ileri akışta açılır');
+  const back = run(20, -1 / 10);
+  assert.ok(h.stacks.length > 10, 'yığın geri giderken baştan kuruluyor');
+  assert.ok(Math.min(...back) > 0.99, 'geri giderken yazı sönmez: ' + Math.min(...back));
 });
