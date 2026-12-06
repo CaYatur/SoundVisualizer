@@ -406,8 +406,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (FloatingWindow.isShowing) takeBackFromFloating()
         EngineHost.web?.onResume()
-        // Bildirim erişimi ayarlardan yeni verilmiş olabilir
+        notePagePaused(false)
+        // Bildirim erişimi ayarlardan yeni verilmiş olabilir. Dönüşte konum da tazelenir:
+        // sayfa durunca söz saati şarkının gerisinde kalıyordu.
         com.cayadev.visualizer.media.NowPlaying.start(this)
+        com.cayadev.visualizer.player.PlayerHub.replay()
     }
 
     override fun onPause() {
@@ -415,8 +418,20 @@ class MainActivity : ComponentActivity() {
            haber vermeden kapatabilir (sayfa kaydı 300 ms ile 2 sn bekletiyor). */
         EngineHost.bridge?.event("flush", null)
         // PiP'te ve yüzen pencerede motor çizmeye devam eder
-        if (!isInPictureInPictureMode && !FloatingWindow.isShowing) EngineHost.web?.onPause()
+        val paused = !isInPictureInPictureMode && !FloatingWindow.isShowing
+        if (paused) {
+            notePagePaused(true)
+            EngineHost.web?.onPause()
+        }
         super.onPause()
+    }
+
+    /* Sayfa durunca JavaScript saati de durur. Ses ve çalan parça PC'ye
+       uygulamadan gitmeye devam etsin; duran sayfanın kuyruğu şişmesin. */
+    private fun notePagePaused(paused: Boolean) {
+        com.cayadev.visualizer.audio.AudioHub.pagePaused = paused
+        com.cayadev.visualizer.media.NowPlaying.pagePaused = paused
+        com.cayadev.visualizer.link.PcLink.setPagePaused(paused)
     }
 
     override fun onDestroy() {

@@ -7,6 +7,8 @@
 package com.cayadev.visualizer.link
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -49,6 +51,14 @@ object PcLink {
        bağlantının iş parçacığında şifreli yollanır. Ağ yavaşsa kuyruk 24 paketi geçince atılır:
        gecikme birikmesin. */
     @Volatile var sendAudio = false
+        set(value) {
+            field = value
+            exec.execute { syncNpRelay() }
+        }
+    @Volatile private var pagePaused = false
+    private val ui = Handler(Looper.getMainLooper())
+    private var npTask: java.util.concurrent.ScheduledFuture<*>? = null
+    private var npArtKey = ""
     @Volatile var lossless = false
     @Volatile var audioDelayMs = 0
         private set
@@ -125,6 +135,53 @@ object PcLink {
     }
 
     fun audioStats(): JSONObject = JSONObject().put("send", sendAudio).put("sent", audioSent).put("dropped", audioDropped)
+
+    /** Sayfa arka plana geçince JavaScript durur. Çalan parça buradan gitmeye devam eder. */
+    fun setPagePaused(paused: Boolean) {
+        pagePaused = paused
+        exec.execute { syncNpRelay() }
+    }
+
+    private fun syncNpRelay() {
+        val on = sendAudio && pagePaused && state == "connected"
+        if (on && npTask == null) npTask = exec.scheduleAtFixedRate({ relayNowPlaying() }, 0, 2, TimeUnit.SECONDS)
+        else if (!on && npTask != null) { npTask?.cancel(false); npTask = null }
+    }
+
+    /* Konum iki saniyede bir. Kapak yalnız parça değişince: büyük bayt her
+       pakette gidince aktarım tıkanıyordu. Sayfa öndeyken bunu JavaScript yapar. */
+    private fun relayNowPlaying() {
+        if (!pagePaused || !sendAudio || state != "connected") return
+        ui.post {
+            if (!pagePaused || !sendAudio) return@post
+            com.cayadev.visualizer.media.NowPlaying.refresh()
+            val j = com.cayadev.visualizer.media.NowPlaying.snapshot()
+            exec.execute { sendNowPlaying(j) }
+        }
+    }
+
+    private fun sendNowPlaying(j: JSONObject) {
+        if (state != "connected") return
+        val has = j.optBoolean("has")
+        if (!has && !j.optBoolean("ended")) return
+        val title = j.optString("title")
+        val artist = j.optString("artist")
+        val album = j.optString("album")
+        val key = if (has) "$title|$artist|$album" else ""
+        val art = j.optString("artwork")
+        val args = JSONObject()
+            .put("has", has)
+            .put("title", title)
+            .put("artist", artist)
+            .put("album", album)
+            .put("position", j.optDouble("position", 0.0))
+            .put("duration", j.optDouble("duration", 0.0))
+            .put("playing", j.optBoolean("playing"))
+            .put("app", j.optString("app"))
+        if (has && art.length in 1..180000 && npArtKey != key) args.put("artwork", art)
+        if (args.has("artwork")) npArtKey = key else if (key != npArtKey) npArtKey = ""
+        request("nowplaying.set", args) { r -> if (args.has("artwork") && !r.optBoolean("ok")) npArtKey = "" }
+    }
 
     fun init(ctx: Context, events: (String, Any?) -> Unit) {
         emit = events
@@ -404,6 +461,7 @@ object PcLink {
     private fun setState(s: String) {
         state = s
         publish()
+        syncNpRelay()
     }
     private fun publish() = emit("linkState", statusJson())
 

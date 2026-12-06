@@ -87,6 +87,83 @@ test('düzenleyicinin çalar istekleri HOST.md adlarıyla gidiyor', async () => 
   }
 });
 
+test('geciken çalar konumu ölçüldüğü ana bağlı kalır', async () => {
+  const h = host();
+  const seen = [];
+  h.window.api.onNowPlaying((n) => seen.push(n));
+  const at = Date.now() - 20000;
+  h.event('playerState', { has: true, playing: true, state: 'ready', position: 10000, duration: 180000, title: 'Gece', artist: 'A', album: '', at });
+  assert.strictEqual(seen[0].position, 10);
+  assert.strictEqual(seen[0].updated, at);
+  assert.ok(seen[0].received >= at + 20000);
+});
+
+test('sayfa dinlemeden önce çalan parça durumdan okunur', async () => {
+  const sent = [];
+  const native = {
+    postMessage(m) {
+      const msg = JSON.parse(m);
+      sent.push(msg);
+      if (msg.t !== 'req') return;
+      const state = { has: true, playing: true, title: 'Açık', artist: 'Grup', album: '', artwork: '', subtitle: '', app: 'Müzik', position: 12.5, duration: 200, updated: Date.now() - 4000, received: Date.now() - 4000 };
+      Promise.resolve().then(() => native.onmessage({ data: JSON.stringify({ t: 'res', id: msg.id, ok: true, v: { enabled: true, state } }) }));
+    },
+  };
+  const window = { __SV_ANDROID: { debug: true, page: 'test' }, SVNative: native };
+  const ctx = { window, console, performance: { now: () => 0 }, setInterval: () => 0, Promise, JSON, Map, Object, Uint8Array, Array, Error, Date };
+  vm.createContext(ctx);
+  vm.runInContext(read('src/mobile/android-host.js'), ctx, { filename: 'android-host.js' });
+  const seen = [];
+  window.api.onNowPlaying((n) => seen.push(n));
+  const cur = await window.api.nowPlayingCurrent();
+  assert.strictEqual(cur.title, 'Açık');
+  assert.strictEqual(cur.position, 12.5);
+  assert.strictEqual(seen.length, 1);
+  assert.ok(sent.some((m) => m.op === 'nowPlayingStatus'));
+});
+
+test('dinleyici geç kalsa da çalan parça ekranda durur', () => {
+  const h = host();
+  h.event('mediaSession', { has: true, playing: true, title: 'Açık', artist: 'Grup', album: '', artwork: '', subtitle: '', app: 'Müzik', position: 12.5, duration: 200, updated: Date.now(), received: Date.now() });
+  assert.strictEqual(h.window.SVNowLive.state.title, 'Açık');
+  const seen = [];
+  h.window.api.onNowPlaying((n) => seen.push(n.title));
+  assert.deepStrictEqual(seen, ['Açık']);
+});
+
+test('boş çalar ve boş oturum, dışarıda çalan parçayı silmez', () => {
+  const h = host();
+  const song = { has: true, playing: true, title: 'Açık', artist: 'Grup', album: '', artwork: '', subtitle: '', app: 'Müzik', position: 12.5, duration: 200, updated: Date.now(), received: Date.now() };
+  h.event('mediaSession', song);
+  h.event('playerState', { has: false, playing: false, state: 'idle' });
+  h.event('mediaSession', { has: false, playing: false, title: '', artist: '', album: '', artwork: '', subtitle: '', app: '', position: 0, duration: 0, updated: 0 });
+  assert.strictEqual(h.window.SVAndroid.nowPlaying.current().title, 'Açık');
+  assert.strictEqual(h.window.SVNowLive.state.title, 'Açık');
+  h.event('mediaSession', { has: false, playing: false, ended: true, title: '', artist: '', album: '', artwork: '', subtitle: '', app: '', position: 0, duration: 0, updated: 0 });
+  assert.strictEqual(h.window.SVAndroid.nowPlaying.current().has, false);
+});
+
+test('durum sorusu düşen parçayı karta yazar', async () => {
+  const sent = [];
+  const native = {
+    postMessage(m) {
+      const msg = JSON.parse(m);
+      sent.push(msg);
+      if (msg.t !== 'req') return;
+      const state = { has: true, playing: true, title: 'Kapak', artist: 'Grup', album: '', artwork: 'data:image/jpeg;base64,AA==', subtitle: '', app: 'Müzik', position: 4, duration: 90, updated: Date.now(), ended: false };
+      Promise.resolve().then(() => native.onmessage({ data: JSON.stringify({ t: 'res', id: msg.id, ok: true, v: { enabled: true, state, sessions: [] } }) }));
+    },
+  };
+  const window = { __SV_ANDROID: { debug: true, page: 'test' }, SVNative: native };
+  const ctx = { window, console, performance: { now: () => 0 }, setInterval: () => 0, Promise, JSON, Map, Object, Uint8Array, Array, Error, Date };
+  vm.createContext(ctx);
+  vm.runInContext(read('src/mobile/android-host.js'), ctx, { filename: 'android-host.js' });
+  const s = await window.SVAndroid.nowPlaying.status();
+  assert.strictEqual(s.enabled, true);
+  assert.strictEqual(window.SVAndroid.nowPlaying.current().title, 'Kapak');
+  assert.strictEqual(window.SVNowLive.state.artwork, 'data:image/jpeg;base64,AA==');
+});
+
 test('durum değişimi düzenleyiciye de gidiyor', () => {
   const h = host();
   const seen = [];

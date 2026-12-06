@@ -272,7 +272,7 @@
   }
 
   function render(body, ctx) {
-    refs = { bars: [] };
+    refs = { bars: [], root: body, ctx };
     for (let i = 0; i < BANDS; i++) refs.bars.push(h('i'));
     refs.db = h('span', { class: 'mono', text: '' });
     refs.meter = h('div', { class: 'bigmeter', 'aria-hidden': 'true' }, refs.bars);
@@ -340,7 +340,7 @@
   }
   /* Kaynak, sessizlik ya da çalar değişince sayfa yeniden çizilir (açıksa). */
   function paint() {
-    if (refs && refs.ctx && refs.meter && refs.meter.isConnected) refs.ctx.refresh();
+    if (refs && refs.ctx && refs.root && refs.root.isConnected) refs.ctx.refresh();
   }
 
   const page = {

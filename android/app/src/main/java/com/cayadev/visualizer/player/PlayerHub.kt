@@ -53,4 +53,10 @@ object PlayerHub {
     internal fun emit(state: JSONObject) {
         events?.invoke(state)
     }
+
+    /** Sayfa geri gelince konumu yeniden ölçer. Geciken olay eski konumu taşımasın. */
+    fun replay() {
+        val s = service ?: return
+        emit(s.state())
+    }
 }

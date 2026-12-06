@@ -103,6 +103,10 @@ class Bridge(
                 event("powerSource", JSONObject().put("onBattery", PowerWatch.onBattery))
                 com.cayadev.visualizer.EngineHost.activity?.lastInsets?.let { event("insets", it) }
                 com.cayadev.visualizer.EngineHost.sendUiMode(context.applicationContext.resources.configuration)
+                /* Sayfa hazır. Açılıştan önce ölçülen parça bu andan önce
+                   düşmüştü: ekranda yoktu, PC'ye giden kopya duruyordu. */
+                com.cayadev.visualizer.media.NowPlaying.start(context)
+                com.cayadev.visualizer.player.PlayerHub.replay()
             }
             "req" -> {
                 val r = Reply(msg.optInt("id"), proxy)

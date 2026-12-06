@@ -5252,7 +5252,10 @@ function phoneLinkService() {
         phoneAudio.meta = m;
         const same = before && before.has === m.has && before.title === m.title && before.artist === m.artist && before.artwork === m.artwork
           && before.playing === m.playing && Math.abs(before.position - m.position) < 2;
-        if (phoneMetaShown() && !same) forwardBridgeMeta(m);
+        /* Parça bitince de ekran güncellensin. Yalnız `has` iken iletmek,
+           telefon boşalınca PC'de eski adı ve kapağı bırakıyordu. */
+        const show = !!(phoneAudio.input && phoneAudio.input.useBridge);
+        if (show && !same && (m.has || (before && before.has))) forwardBridgeMeta(m);
         return { shown: phoneMetaShown() };
       },
       'audio.bridge': (args, ctx) => {

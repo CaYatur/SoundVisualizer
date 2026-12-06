@@ -41,11 +41,29 @@
       get size() { return list.length; },
     };
   }
+  /* Çalan parça dinleyicisi son örneği saklar. Görüntü sayfası dinlemeye
+     geç kalınca ilk parça düşüyordu; PC'ye giden kopya duruyordu. */
+  function memory() {
+    const base = listeners();
+    let seen = false;
+    let value;
+    return {
+      add(cb) {
+        if (typeof cb !== 'function') return;
+        base.add(cb);
+        if (seen) {
+          try { cb(value); } catch (e) { console.error('[android-host]', e); }
+        }
+      },
+      emit(v) { seen = true; value = v; base.emit(v); },
+      get size() { return base.size; },
+    };
+  }
 
   const ev = {
     link: listeners(), linkEvent: listeners(), target: listeners(), pcShot: listeners(), pcUpload: listeners(), pcDownload: listeners(), pcExport: listeners(), pcLive: listeners(), pcMeter: listeners(), pcError: listeners(), pcUpdates: listeners(), update: listeners(),
     config: listeners(), configPatch: listeners(), audio: listeners(), presets: listeners(),
-    presetsDelta: listeners(), powerSource: listeners(), nowPlaying: listeners(), windowChrome: listeners(),
+    presetsDelta: listeners(), powerSource: listeners(), nowPlaying: memory(), windowChrome: listeners(),
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
@@ -233,11 +251,19 @@
   let nowPlaying = null;
   let playerNow = null; // uygulama içi çalar
   let systemNow = null; // başka uygulamalar (medya oturumu)
+  /* Konumun ölçüldüğü an. Sayfa arka plandayken olay gecikir; "şimdi" yazılırsa
+     söz saati şarkının gerisinde kalır. `at` yoksa varış anı kullanılır. */
+  function measuredAt(v) {
+    const nowMs = Date.now();
+    const at = Number(v && v.at);
+    if (at > 0 && at <= nowMs + 5000) return at;
+    return nowMs;
+  }
   function onPlayerState(v) {
     if (!v || typeof v !== 'object') return;
     player = v;
     ev.player.emit(v);
-    const t = Date.now();
+    const t = measuredAt(v);
     playerNow = v.has ? {
       has: true,
       playing: !!v.playing,
@@ -250,8 +276,8 @@
       position: (Number(v.position) || 0) / 1000,
       duration: (Number(v.duration) || 0) / 1000,
       updated: t,
-      received: t,
-    } : { has: false, playing: false, title: '', artist: '', album: '', artwork: '', subtitle: '', app: '', position: 0, duration: 0, updated: 0, received: t };
+      received: Date.now(),
+    } : { has: false, playing: false, title: '', artist: '', album: '', artwork: '', subtitle: '', app: '', position: 0, duration: 0, updated: 0, received: Date.now() };
     publishNow();
   }
   /* Başka uygulamalarda çalan parça (media/NowPlaying.kt, bildirim erişimiyle): masaüstündeki
@@ -265,18 +291,49 @@
   let timelineHold = false;
   let timelineNp = null;
   let timelineSeq = 1;
+  /* Ekran katmanları olayı kaçırsa da son parçayı buradan okur. */
+  function showLive(st) {
+    const box = window.SVNowLive || (window.SVNowLive = { state: null });
+    box.state = st || null;
+    ev.nowPlaying.emit(st);
+  }
   function emitTimelineNp() {
     if (!(timelineHold && timelineNp && timelineNp.has)) return;
-    ev.nowPlaying.emit(timelineNp);
+    showLive(timelineNp);
     lookupLyrics(timelineNp);
+  }
+  /* Aynı parça yeniden basılınca kabuk her seferinde durumu soruyordu. */
+  function sameLive(a, b) {
+    if (!a || !b) return !a && !b;
+    return !!a.has === !!b.has && (a.title || '') === (b.title || '') && (a.artist || '') === (b.artist || '')
+      && (a.artwork || '') === (b.artwork || '') && !!a.playing === !!b.playing && (a.app || '') === (b.app || '')
+      && Math.abs((Number(a.position) || 0) - (Number(b.position) || 0)) < 0.4;
   }
   function publishNow() {
     if (timelineHold && timelineNp && timelineNp.has) { emitTimelineNp(); return; }
-    const p = playerNow;
+    /* Çaları boş nesnesi (has:false) gerçek parçanın yerine geçmesin. Boş oturum
+       listesi de dış parçayı hemen silmesin: PC son kopyayı tutuyor, telefon boşalıyordu. */
+    const p = playerNow && playerNow.has ? playerNow : null;
     const sys = systemNow && systemNow.has ? systemNow : null;
-    const next = p && p.has && (p.playing || !(sys && sys.playing)) ? p : (sys || p || nowPlaying);
+    let next = p && (p.playing || !(sys && sys.playing)) ? p : (sys || p || null);
+    if (!next) {
+      const external = nowPlaying && nowPlaying.has && nowPlaying.app !== 'SoundVisualizer';
+      if (external && !(systemNow && systemNow.ended)) return;
+      next = (systemNow && systemNow.ended) ? systemNow
+        : (playerNow && playerNow.has === false ? playerNow : (systemNow || playerNow || nowPlaying));
+    }
+    if (!next) return;
+    const quiet = sameLive(nowPlaying, next);
     nowPlaying = next;
-    if (!pcSongOn()) { ev.nowPlaying.emit(next); lookupLyrics(next); }
+    if (!pcSongOn()) {
+      if (quiet) {
+        const box = window.SVNowLive || (window.SVNowLive = { state: null });
+        box.state = next;
+      } else {
+        showLive(next);
+        lookupLyrics(next);
+      }
+    }
     if (typeof pcNowPlaying === 'function') pcNowPlaying(next);
   }
 
@@ -342,7 +399,7 @@
         const a = r && r.ok ? r.result : null;
         if (a && a.artwork && (a.title || '') + '|' + (a.artist || '') === id) {
           pcSongNp = Object.assign({}, pcSongNp, { artwork: a.artwork });
-          ev.nowPlaying.emit(pcSongNp);
+          showLive(pcSongNp);
           return;
         }
         pullArt(id);
@@ -406,13 +463,13 @@
       /* updated yerinde kalır: o anda duyulan konum, PC'nin konumundan `lag` kadar geridedir. */
       pcSongNp.position = Math.max(0, (Number(pcSongNp.position) || 0) - lag / 1000);
     }
-    ev.nowPlaying.emit(pcSongNp);
+    showLive(pcSongNp);
     ev.lyricsLib.emit(shownLyrics());
     ev.lyricsClock.emit(lagClock(toPhoneTime(pcSong.clock, ['epoch']), lag) || null);
   }
   function restoreOwnSong() {
     pcSongNp = null;
-    if (nowPlaying) ev.nowPlaying.emit(nowPlaying);
+    if (nowPlaying) showLive(nowPlaying);
     ev.lyricsLib.emit(shownLyrics());
     ev.lyricsClock.emit(null);
   }
@@ -863,9 +920,43 @@
   }
   // Açılışta bağlantı durumu henüz kurulmamış olabilir (pc ve pcFonts aşağıda tanımlı)
   function fontsLater() { try { if (pc.state === 'connected') scheduleFonts(); } catch (e) { /* henüz kurulmadı */ } }
+  /* Sayfa geri gelince şarkı konumunu yeniden ölç. WebView durunca akan süre
+     söz saatine yazılmıyordu; söz, çıkılan yerden geride devam ediyordu. */
+  function resumeClocks() {
+    if (!native) return;
+    request('playerPosition').then((v) => {
+      if (!v || !v.has) return;
+      const have = playerNow && playerNow.has ? Number(playerNow.updated) || 0 : 0;
+      const at = Number(v.at) || 0;
+      if (have && at && at < have) return;
+      onPlayerState(v);
+    }, () => {});
+    request('nowPlayingStatus').then((s) => {
+      const st = s && s.state;
+      if (!st || !st.has) return;
+      const have = systemNow && systemNow.has ? Number(systemNow.updated) || 0 : 0;
+      const up = Number(st.updated) || 0;
+      if (have && up && up < have) return;
+      onMediaSession(st);
+    }, () => {});
+  }
+  /* Şarkı uygulamadan önce başladıysa ilk okuma boş kalabiliyor. */
+  if (native && typeof setTimeout === 'function') {
+    [400, 1200, 3000, 7000].forEach((ms) => setTimeout(() => {
+      if (nowPlaying && nowPlaying.has) return;
+      request('nowPlayingStatus').then((s) => {
+        const st = s && s.state;
+        if (st && st.has) onMediaSession(st);
+      }, () => {});
+    }, ms));
+  }
+
   if (typeof document !== 'undefined' && document.addEventListener) {
     // Arka plana geçerken ve sayfa kapanırken bekleyen kayıt hemen yazılır
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') profile.flush(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') profile.flush();
+      else resumeClocks();
+    });
   }
   if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => { profile.flush(); });
 
@@ -1701,7 +1792,13 @@
       current: () => (timelineHold && timelineNp && timelineNp.has ? timelineNp : (pcSongOn() && pcSongNp ? pcSongNp : nowPlaying)),
       /** Yalnız başka uygulamalardan gelen (medya oturumu); kart ve sınama için. */
       system: () => systemNow,
-      status: () => request('nowPlayingStatus'),
+      /* Durumun içindeki parça da uygulanır. Olay sayfa hazır olmadan
+         düşmüşse kart boş kalıyor, PC'ye giden kopya duruyordu. */
+      status: () => request('nowPlayingStatus').then((s) => {
+        const st = s && s.state;
+        if (st && (st.has || st.ended)) onMediaSession(st);
+        return s;
+      }),
       openAccess: () => request('nowPlayingAccess'),
       onChange: (cb) => ev.nowPlaying.add(cb),
     }),
@@ -1902,7 +1999,21 @@
     getSharedClock: () => resolved(null),
     onLyricsClock: (cb) => ev.lyricsClock.add(cb),
     onNowPlaying: (cb) => ev.nowPlaying.add(cb),
-    nowPlayingCurrent: () => resolved(nowPlaying),
+    /* İlk olay sayfa dinlemeden gidebiliyor. Elde örnek yoksa uygulamanın
+       son medya oturumu okunur (şarkı açıkken uygulama yeni açıldıysa). */
+    nowPlayingCurrent: () => {
+      if (nowPlaying && nowPlaying.has) return resolved(nowPlaying);
+      if (!native) return resolved(nowPlaying);
+      return request('nowPlayingStatus').then((s) => {
+        const st = s && s.state;
+        if (st && st.has) {
+          const have = nowPlaying && nowPlaying.has ? Number(nowPlaying.updated) || 0 : 0;
+          const up = Number(st.updated) || 0;
+          if (!(have && up && up < have)) onMediaSession(st);
+        }
+        return nowPlaying;
+      }, () => nowPlaying);
+    },
     onNativeAudio: (cb) => { ev.audio.add(cb); startDemo(); },
     // Seviye ölçer: arayüzün üst bilgisindeki çubuklar (~30 Hz)
     sendAudioMeter: (m) => { if (ev.meter.size) ev.meter.emit(m); },
