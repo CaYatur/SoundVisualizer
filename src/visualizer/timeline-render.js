@@ -33,7 +33,8 @@
          değildir: yığını baştan kurmak ekranı bir an siyaha indiriyordu.
          Gerçek geri sarma ve döngü başı yığını kurmaya devam eder. */
       const back = this.time != null && plan.time != null ? this.time - plan.time : 0;
-      const pauseSettle = plan.playing !== true && back < 0.75;
+      const pauseSettle = this.wasPlaying === true && plan.playing === false && back < 0.75;
+      this.wasPlaying = plan.playing === true;
       if (back > 1e-6 && !pauseSettle) {
         kept = new Map();
         for (const [id, c] of this.children) {
