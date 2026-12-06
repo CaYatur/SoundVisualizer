@@ -118,7 +118,16 @@ test('çalan parça kartının "değişince göster" zarfı kare saatiyle ilerli
   const Mode = sandbox.window.SVModes.nowplaying;
   const m = new Mode({ width: 1280, height: 720, getContext: () => ctx });
   const cfg = { nowplaying: { enabled: true, source: 'manual', manual: { title: 'Song', artist: 'Artist' }, mode: 'onChange', speed: 'fast', animation: 'fade' } };
-  const at = (t) => { alphas.push([]); m.draw({ bass: 0, level: 0 }, cfg, t, 1 / 30); const a = alphas[alphas.length - 1]; return a.length ? Math.max(...a) : 0; };
+  /* Dışa aktarma gibi kare kare (t = i/30, dt = 1/30); kartın saati kare sürelerinin
+     toplamı (duraklatılmış çizelgede `t` donar, bkz. text-scroll.test.js). */
+  let cur = null;
+  const at = (t) => {
+    const n = cur == null ? 1 : Math.round((t - cur) * 30);
+    for (let i = 1; i <= n; i++) { alphas.push([]); m.draw({ bass: 0, level: 0 }, cfg, (cur == null ? t : cur + i / 30), 1 / 30); }
+    cur = t;
+    const a = alphas[alphas.length - 1];
+    return a.length ? Math.max(...a) : 0;
+  };
   assert.strictEqual(at(10), 0, 'parça bu karede geldi: henüz görünmez');
   const mid = at(10.14);
   assert.ok(mid > 0 && mid < 1, 'giriş yarıda: ' + mid);

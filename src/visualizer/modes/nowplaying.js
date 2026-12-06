@@ -69,6 +69,8 @@
       this.ctx = canvas.getContext('2d');
       this.tracker = window.SVNowPlaying ? new window.SVNowPlaying.Tracker() : null;
       this.scrollT = 0;
+      // Kartın kendi saati (ms): kare süreleri toplanır, bkz. draw()
+      this.clockMs = 0;
       this.lastKey = '';
       this._coverImg = null;
       this._coverKey = '';
@@ -131,10 +133,15 @@
       const raw = this._source(N, cfg);
       const now = Date.now();
       /* Parça değişiminin yaşı (giriş canlandırması, "değişince göster"
-         zarfı) KARE SAATİNDEN (#539). Duvar saatiyle dışa aktarımda kart,
-         videonun zamanına değil işleme hızına göre girip çıkıyordu. Çalma
-         konumu çıpası duvar saatinde kalır (sistemden gelen damga). */
-      const clock = Number.isFinite(t) ? t * 1000 : now;
+         zarfı) kare sürelerinin toplamından (#539: duvar saatiyle dışa
+         aktarımda kart işleme hızına göre girip çıkıyordu; dışa aktarımda
+         dt bir karenin video süresi). `t` kullanılmaz: zaman çizelgesi
+         bileşiminde `t` çizelgenin saati; duraklatınca donuyor, geri
+         sarınca geriye gidiyor. Kart çizelge dururken ilk karede (giriş
+         canlandırmasının başında, saydam) kalıyor, "yokken göster" de
+         görünmüyordu. Çalma konumu çıpası duvar saatinde kalır. */
+      this.clockMs += Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0.016)) * 1000;
+      const clock = this.clockMs;
       if (this.tracker) this.tracker.update(raw, clock);
       let st = N.resolve(raw, now);
       if (!st.has && c.placeholder) {
@@ -157,8 +164,18 @@
       if (!st.has) return;
 
       // ---- görünürlük zarfı (sürekli mi, değişimde mi)
-      const age = this.tracker ? this.tracker.ageAt(clock) : Infinity;
-      const env = N.envelope(age, c);
+      let age = this.tracker ? this.tracker.ageAt(clock) : Infinity;
+      let env = N.envelope(age, c);
+      /* "Değişince göster" kartı geri sarmadan önce çekilmiş (ya da çekiliyor)
+         olabilir: geri gidilen yerde yeniden görünsün, bekleme baştan başlasın. */
+      if (this._rewound) {
+        this._rewound = false;
+        if (this.tracker && isFinite(age) && (env.phase === 'out' || env.phase === 'done')) {
+          this.tracker.changedAt = clock - Math.max(0.05, N.num(c.animDuration, N.speedOf(c.speed).anim)) * 1000;
+          age = this.tracker.ageAt(clock);
+          env = N.envelope(age, c);
+        }
+      }
       if (env.alpha <= 0.001) return;
 
       const style = N.styleOf(c.style);
@@ -582,6 +599,17 @@
       ctx.restore();
     }
 
+    /* Zaman çizelgesi geri sarınca yığını baştan kurar (timeline-render.js).
+       Kartın yaşı çizelgenin değil parçanın yaşı: yeni örnek kaldığı yerden sürer. */
+    rewindState() {
+      return { tracker: this.tracker, clockMs: this.clockMs, scrollT: this.scrollT, img: this._coverImg, imgKey: this._coverKey };
+    }
+    resumeAfterRewind(s) {
+      if (s.tracker) this.tracker = s.tracker;
+      this.clockMs = s.clockMs; this.scrollT = s.scrollT;
+      this._coverImg = s.img; this._coverKey = s.imgKey;
+      this._rewound = true;
+    }
     dispose() { this.tracker = null; this._coverImg = null; this._coverKey = ''; }
   }
 

@@ -9,6 +9,16 @@
    Mevcut geçiş birleştiricisi (wipe/slide/zoom/maske/…) saf p ile sürülür.
    Canlı LayerStack.draw ve dışa aktarım composeTo AYNI yolu kullanır. */
 (function () {
+  function keepOnRewind(stack) {
+    const out = { media: null, images: stack._imageCache || null, layers: new Map() };
+    // Havuz yığından ayrılır: dispose oynatıcıları kapatmasın
+    if (stack._mediaPool && stack._mediaPool.size) { out.media = stack._mediaPool; stack._mediaPool = null; }
+    for (const e of stack.entries || []) {
+      const mode = e.mode && e.mode.rewindState ? e.mode.rewindState() : null;
+      if (mode || e.sprites) out.layers.set(e.layer.id, { mode, sprites: e.sprites || null });
+    }
+    return out;
+  }
   class Renderer {
     constructor(env) {
       this.env = env || {
@@ -24,15 +34,21 @@
     size(c, w, h) { if (c.width !== w) c.width = w; if (c.height !== h) c.height = h; }
     prepare(plan) {
       /* Geri sarma (döngü başı, geriye sürükleme) yığınları baştan kurar: parçacık, zarf ve
-         modülasyon durumu aynı zamanda aynı kareyi versin (dışa aktarımla aynı). Yalnız video
-         oynatıcıları korunur: konumlarını zaten her karede çizelgeden alıyorlar. Eskiden onlar
-         da kapatılıyordu; her döngüde video baştan yükleniyor, arada siyah kare görünüyordu. */
+         modülasyon durumu aynı zamanda aynı kareyi versin (dışa aktarımla aynı). Zamana bağlı
+         olmayanlar korunur (keepOnRewind): video oynatıcıları, yüklü resimler, çalan parça kartı
+         ve yazının giriş yaşı. Eskiden onlar da gidiyordu; her döngüde video siyah kareyle baştan
+         yükleniyor, geriye sürüklerken her karede yeniden kurulan resim, kart ve yazı görünmüyordu. */
       let kept = null;
-      if (this.time != null && plan.time != null && plan.time < this.time - 1e-6) {
+      /* Duraklatınca çıpa, son çizilen kareden bir miktar geride gelir (ileti
+         gecikir, pencere o arada ilerler). Bu küçük geri adım geri sarma
+         değildir: yığını baştan kurmak ekranı bir an siyaha indiriyordu.
+         Gerçek geri sarma ve döngü başı yığını kurmaya devam eder. */
+      const back = this.time != null && plan.time != null ? this.time - plan.time : 0;
+      const pauseSettle = this.wasPlaying === true && plan.playing === false && back < 0.75;
+      this.wasPlaying = plan.playing === true;
+      if (back > 1e-6 && !pauseSettle) {
         kept = new Map();
-        for (const [id, c] of this.children) {
-          if (c.stack._mediaPool && c.stack._mediaPool.size) { kept.set(id, c.stack._mediaPool); c.stack._mediaPool = null; }
-        }
+        for (const [id, c] of this.children) kept.set(id, keepOnRewind(c.stack));
         this.dispose();
       }
       this.time = plan.time;
@@ -40,12 +56,16 @@
       const active = new Set(units.map((u) => u.id));
       for (const [id, c] of this.children) if (!active.has(id)) { c.stack.dispose(); this.children.delete(id); }
       for (const u of units) {
-        let c = this.children.get(u.id);
+        let c = this.children.get(u.id), keep = null;
         if (!c) {
           c = { stack: this.env.stack(), sig: null, modulator: typeof window !== 'undefined' && window.SVModulation ? new window.SVModulation.Modulator() : null };
           this.children.set(u.id, c);
           // Korunan oynatıcılar aynı klibin yeni yığınına: aynı kaynak anahtarıyla syncMedia yeniden açmaz
-          if (kept && kept.has(u.id)) { c.stack._mediaPool = kept.get(u.id); kept.delete(u.id); }
+          keep = kept && kept.get(u.id);
+          if (keep) {
+            if (keep.media) { c.stack._mediaPool = keep.media; keep.media = null; }
+            if (keep.images) c.stack._imageCache = keep.images;
+          }
         }
         const s = c.stack; c.unit = u;
         // Ana ayar değil yalnız sahne alanları: aygıt/kitaplık değişimi motoru yeniden kurmaz
@@ -56,9 +76,16 @@
           s.setConfig(u.cfg); s.setPostFX(u.cfg.postfx || []);
           if (s.syncMedia) s.syncMedia(u.cfg);
         }
+        // Katman örnekleri setConfig'te kuruldu: durum aynı kimlikli katmana geri verilir
+        if (keep) for (const e of s.entries || []) {
+          const old = keep.layers.get(e.layer.id);
+          if (!old) continue;
+          if (old.sprites) e.sprites = old.sprites;
+          if (old.mode && e.mode && e.mode.resumeAfterRewind) e.mode.resumeAfterRewind(old.mode);
+        }
       }
       // Artık etkin olmayan kliplerin korunan oynatıcıları kapanır
-      if (kept) for (const pool of kept.values()) for (const m of pool.values()) { try { m.dispose(); } catch { /* zaten kapalı */ } }
+      if (kept) for (const k of kept.values()) if (k.media) for (const m of k.media.values()) { try { m.dispose(); } catch { /* zaten kapalı */ } }
     }
     async readyAssets() {
       const waits = [];

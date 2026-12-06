@@ -596,6 +596,28 @@
       ctx.restore();
     }
 
+    /* Geri sarma yığını baştan kurar. Giriş yaşı çizelge saati değil: yeni örnek
+       saydam başlardı ve parça adı, hâlâ görünmesi gereken yerde kaybolurdu. */
+    rewindState() {
+      return {
+        lineAge: this.lineAge, lastNow: this.lastNow, lastLine: this.lastLine, lyricKey: this.lyricKey,
+        scrollT: this.scrollT, scrollKey: this.scrollKey, marquee: this.marquee, t0: this.t0,
+        doc: this.doc, docSrc: this.docSrc,
+      };
+    }
+    resumeAfterRewind(s) {
+      if (!s) return;
+      this.lineAge = s.lineAge || 0;
+      this.lastNow = s.lastNow || '';
+      this.lastLine = s.lastLine == null ? -1 : s.lastLine;
+      this.lyricKey = s.lyricKey || '';
+      this.scrollT = s.scrollT || 0;
+      this.scrollKey = s.scrollKey || '';
+      this.marquee = s.marquee || 0;
+      this.t0 = s.t0 || 0;
+      this.doc = s.doc || null;
+      this.docSrc = s.docSrc || '';
+    }
     dispose() { this.doc = null; }
   }
 
