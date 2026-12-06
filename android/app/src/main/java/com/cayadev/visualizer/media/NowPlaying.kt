@@ -32,7 +32,14 @@ import java.io.ByteArrayOutputStream
    uygulamaların medya oturumlarını (çalan parça, kapak, konum) yalnız bildirim
    erişimi verilmiş bir uygulamaya açıyor; masaüstündeki Windows medya oturumunun
    (SMTC) karşılığı bu. */
-class NowPlayingService : NotificationListenerService()
+class NowPlayingService : NotificationListenerService() {
+    /* Erişim bu servis bağlanınca açılır. Sayfa daha önce start() çağırdıysa
+       oturum listesi boş kalıyordu; şarkı yeniden açılınca ancak görünüyordu. */
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        NowPlaying.start(this)
+    }
+}
 
 /* ÇALAN PARÇA (Faz 4, masaüstündeki src/main/media-session.js'in karşılığı).
 
@@ -59,6 +66,20 @@ object NowPlaying {
     private var last: JSONObject = idle()
     private var artKey: Any? = null
     private var artData = ""
+    /* Sayfa arka plandayken olayı WebView kuyruğuna yazma: kuyruk şişince çizim
+       süreci düşüyor, PC aktarımı da kopuyordu. Son örnek `snapshot` ile okunur. */
+    @Volatile var pagePaused = false
+    private var holdTask: Runnable? = null
+    private var attempt = 0
+    private var rebindAt = 0L
+    private val retryDelays = longArrayOf(400L, 1200L, 3000L, 7000L)
+    private val retry: Runnable = Runnable {
+        refresh()
+        if (!last.optBoolean("has") && attempt < retryDelays.size) {
+            main.postDelayed(retry, retryDelays[attempt])
+            attempt++
+        }
+    }
 
     fun enabled(ctx: Context): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
@@ -74,25 +95,97 @@ object NowPlaying {
         }
     }
 
-    fun status(ctx: Context): JSONObject = JSONObject().put("enabled", enabled(ctx)).put("state", last).put("sessions", sessions())
+    /** Sayfa açılırken olay düşmüş olabilir. Durum sorulunca oturumlar yeniden okunur. */
+    fun status(ctx: Context): JSONObject {
+        if (enabled(ctx) && msm != null) refresh()
+        return JSONObject().put("enabled", enabled(ctx)).put("state", JSONObject(last.toString())).put("sessions", sessions())
+    }
 
-    /** İzlemeyi başlatır (erişim yoksa hiçbir şey yapmaz). Tekrar çağrılabilir. */
+    /** PC aktarımı sayfa durmuşken son örneği buradan alır. */
+    fun snapshot(): JSONObject = JSONObject(last.toString())
+
+    /** İzlemeyi başlatır (erişim yoksa hiçbir şey yapmaz). Tekrar çağrılabilir.
+        Zaten izleniyorsa oturumlar yeniden okunur: sayfa arka plandayken konum
+        donmuş olabilir, dönüşte güncel konum yayınlanır. */
     fun start(ctx: Context) {
         val app = ctx.applicationContext
         ownPackage = app.packageName
         if (!enabled(app)) { stop(); return }
-        if (msm != null) return
+        if (msm == null) {
+            try {
+                val m = app.getSystemService(MediaSessionManager::class.java) ?: return
+                val c = ComponentName(app, NowPlayingService::class.java)
+                m.addOnActiveSessionsChangedListener(sessionsChanged, c, main)
+                msm = m
+                component = c
+            } catch (e: SecurityException) {
+                Log.w(TAG, "medya oturumları okunamadı (erişim yok)", e)
+                stop()
+                return
+            }
+        }
+        attempt = 0
+        main.removeCallbacks(retry)
+        refresh()
+        /* Şarkı uygulamadan önce açıldıysa ilk okuma boş kalabiliyor. Oturum
+           değişmeden tekrar bakılmazsa parça hiç görünmüyordu. */
+        if (!last.optBoolean("has")) {
+            maybeRebind(app)
+            main.postDelayed(retry, retryDelays[0])
+            attempt = 1
+        }
+    }
+
+    /** Açık oturumların konumunu şimdi yeniden ölçer. */
+    fun refresh() {
+        val m = msm ?: return
+        val c = component ?: return
         try {
-            val m = app.getSystemService(MediaSessionManager::class.java) ?: return
-            val c = ComponentName(app, NowPlayingService::class.java)
-            m.addOnActiveSessionsChangedListener(sessionsChanged, c, main)
-            msm = m
-            component = c
-            pick(m.getActiveSessions(c))
+            val list = m.getActiveSessions(c)
+            if (list.isEmpty()) {
+                if (current != null) hold() else pick(emptyList())
+                return
+            }
+            cancelHold()
+            pick(list)
         } catch (e: SecurityException) {
             Log.w(TAG, "medya oturumları okunamadı (erişim yok)", e)
-            stop()
         }
+    }
+
+    /* Boş liste çoğu zaman bir anlık: dinleyici yeni bağlandı ya da uygulama
+       arka plana geçti. Çalanı hemen silmek ekranı boşaltıyor, PC ise son
+       kopyayı tutuyordu. Liste bir süre boş kalırsa gerçekten bitti sayılır. */
+    private fun hold() {
+        if (current == null) { pick(emptyList()); return }
+        publish()
+        if (holdTask != null) return
+        val task = Runnable {
+            holdTask = null
+            val m = msm
+            val c = component
+            val list = if (m != null && c != null) try { m.getActiveSessions(c) } catch (_: SecurityException) { return@Runnable } else emptyList()
+            if (list.isEmpty()) {
+                current = null
+                watch(emptyList())
+                publish(ended = true)
+            } else pick(list)
+        }
+        holdTask = task
+        main.postDelayed(task, 1600)
+    }
+
+    private fun cancelHold() {
+        holdTask?.let { main.removeCallbacks(it) }
+        holdTask = null
+    }
+
+    private fun maybeRebind(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 24) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - rebindAt < 8000) return
+        rebindAt = now
+        try { NotificationListenerService.requestRebind(ComponentName(ctx, NowPlayingService::class.java)) } catch (_: Exception) {}
     }
 
     fun stop() {
@@ -100,10 +193,15 @@ object NowPlaying {
         msm = null
         watch(emptyList())
         current = null
-        publish()
+        cancelHold()
+        main.removeCallbacks(retry)
+        publish(ended = true)
     }
 
-    private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list ?: emptyList()) }
+    private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list ->
+        val items = list ?: emptyList()
+        if (items.isEmpty()) hold() else { cancelHold(); pick(items) }
+    }
 
     /* Bütün oturumlar izlenir. Yalnız seçili oturum izlendiğinde duraklamış ya da kapanmış bir
        uygulamaya takılı kalınıyordu: YouTube çalmaya başlayınca haber gelmiyordu. */
@@ -116,8 +214,13 @@ object NowPlaying {
     private fun repick() {
         val m = msm
         val c = component
-        if (m != null && c != null) try { pick(m.getActiveSessions(c)); return } catch (_: SecurityException) {}
-        pick(watched.values.map { it.controller })
+        if (m != null && c != null) try {
+            val list = m.getActiveSessions(c)
+            if (list.isEmpty()) hold() else { cancelHold(); pick(list) }
+            return
+        } catch (_: SecurityException) {}
+        val left = watched.values.map { it.controller }
+        if (left.isEmpty()) hold() else pick(left)
     }
 
     private fun isLive(c: MediaController): Boolean = when (c.playbackState?.state) {
@@ -198,12 +301,12 @@ object NowPlaying {
         .put("artwork", "").put("subtitle", "").put("app", "").put("position", 0).put("duration", 0)
         .put("updated", 0).put("received", System.currentTimeMillis())
 
-    private fun publish() {
+    private fun publish(ended: Boolean = false) {
         val c = current
         val md = c?.metadata
         val title = titleOf(md)
         val st = c?.playbackState
-        val j = if (c == null || title.isEmpty()) idle() else {
+        val j = if (c == null || title.isEmpty()) idle().put("ended", ended) else {
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
                 ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: ""
@@ -229,7 +332,7 @@ object NowPlaying {
                 .put("received", now)
         }
         last = j
-        events?.invoke(j)
+        if (!pagePaused) events?.invoke(j)
     }
 
     private fun artwork(md: MediaMetadata?): String {

@@ -30,6 +30,10 @@ object AudioHub {
     @Volatile
     var sink: ((ByteArray) -> Boolean)? = null
 
+    /** Sayfa durunca kareyi WebView kuyruğuna yazma. PC aktarımı `tap` ile sürer. */
+    @Volatile
+    var pagePaused = false
+
     /** Durum değişimi (kaynak, hata) için sayfaya olay. */
     @Volatile
     var events: ((String, String) -> Unit)? = null
@@ -135,11 +139,14 @@ object AudioHub {
 
     private fun post(msg: ByteArray) {
         val s = sink
-        if (s == null) {
+        /* Arka planda sayfa kareyi işlemez. Kuyruğa yazmak çizim sürecini
+           şişirip düşürüyordu; PC'ye giden kopya bundan önce `tap` ile ayrıldı. */
+        if (s == null || pagePaused) {
             dropped++
             return
         }
         main.post {
+            if (pagePaused) { dropped++; return@post }
             if (s(msg)) delivered++ else dropped++
         }
     }
