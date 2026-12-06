@@ -60,6 +60,17 @@ test('nonfade style/easing progress and params reach actual compositor, independ
   assert.equal(exit.type, 'wipe'); assert.equal(exit.p, 0.75);
 
 });
+test('a pause a few frames behind does not rebuild the scene', () => {
+  const h = harness(), a = unit('a', 2, []);
+  h.r.draw(h.ctx, { units: [a], time: 4, playing: true }, {}, 1, 0, 64, 32);
+  const stack = h.stacks[0];
+  h.r.draw(h.ctx, { units: [a], time: 3.7, playing: false }, {}, 2, 0, 64, 32);
+  assert.equal(stack.disposed, undefined);
+  assert.equal(h.stacks.length, 1);
+  h.r.draw(h.ctx, { units: [a], time: 3.6, playing: true }, {}, 3, 0, 64, 32);
+  assert.equal(stack.disposed, true, 'scrubbing backward while playing still rebuilds');
+});
+
 test('offline preparation creates current media players before seeking with clip-local time', async () => {
   const h = harness(), a = unit('a', 2, []);
   h.r.prepare({ units: [a] });
