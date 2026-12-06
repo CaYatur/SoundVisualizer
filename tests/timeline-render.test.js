@@ -92,3 +92,114 @@ test('scene readouts are forwarded from active child stacks; hidden/expired clip
   assert.deepEqual(h.r.layerReadouts(), { 'tl~a~md': 'one', 'tl~b~md': 'two' });
   h.r.prepare({ units: [a] }); assert.equal(h.r.read('milkdropMonitor'), 10);
 });
+
+/* Geriye sürükleme: her kare yığını baştan kurar. Zamana bağlı olmayan durum
+   (çalan parça kartı, yazı girişi, yüklü resimler, video oynatıcıları) yeni yığına geçer. */
+function rewindHarness(np) {
+  global.window = global.window || {};
+  require('../src/shared/defaults.js');
+  global.window.SVNowPlaying = require('../src/shared/nowplaying.js');
+  require('../src/visualizer/modes/nowplaying.js');
+  const h = harness(), seen = { alpha: 0 };
+  const base = h.r.env.stack;
+  h.r.env.stack = () => {
+    const s = base();
+    s._imageCache = {};
+    s.setConfig = (cfg) => {
+      const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k]
+        : k === 'measureText' ? () => ({ width: 40 })
+          : k === 'fillText' ? () => { seen.alpha = o.globalAlpha; } : () => {}) });
+      const canvas = { width: 800, height: 600, getContext: () => ctx };
+      s.entries = [{ layer: { id: 'np' }, mode: new global.window.SVModes.nowplaying(canvas) }, { layer: { id: 'spr' } }];
+    };
+    s.drawTo = (ctx, audio, cfg, t, dt) => { seen.alpha = 0; s.entries[0].mode.draw({ level: 0, bass: 0 }, cfg, t, dt); };
+    s.dispose = () => { for (const e of s.entries) if (e.mode) e.mode.dispose(); s.disposed = true; };
+    return s;
+  };
+  const u = unit('a', 1, []);
+  u.cfg.nowplaying = Object.assign({ enabled: true, source: 'manual', animation: 'slideUp', manual: { title: 'Parça' } }, np);
+  let time = 30;
+  const run = (n, step) => {
+    const out = [];
+    for (let i = 0; i < n; i++) { time += step; h.r.draw(h.ctx, { units: [u], time }, {}, 0, 1 / 60, 64, 32); out.push(seen.alpha); }
+    return out;
+  };
+  return { h, run };
+}
+
+test('geriye sürüklerken çalan parça kartı açık kalır, giriş canlandırması baştan başlamaz', () => {
+  const { h, run } = rewindHarness({});
+  assert.ok(run(90, 1 / 60).pop() > 0.99, 'ileri akışta açılır');
+  const back = run(60, -1 / 10);
+  assert.ok(h.stacks.length > 30, 'yığın geri giderken gerçekten baştan kuruluyor');
+  assert.ok(Math.min(...back) > 0.99, 'geri giderken hiçbir karede sönmez: ' + Math.min(...back));
+  assert.ok(Math.min(...run(30, 0)) > 0.99, 'bırakınca açık');
+  const b = rewindHarness({});
+  b.run(1, 0);
+  assert.ok(b.run(90, -1 / 60).pop() > 0.99, 'yalnız geri giderken de açılır');
+});
+
+test('"değişince göster" kartı çekildikten sonra geri sarınca yeniden görünür ve yine çekilir', () => {
+  const { run } = rewindHarness({ mode: 'onChange', holdSeconds: 1, animDuration: 0.2 });
+  run(180, 1 / 60);
+  assert.equal(run(1, 0)[0], 0, 'bekleme bitti: kart çekildi');
+  assert.ok(Math.min(...run(120, -1 / 60)) > 0.9, 'geri giderken görünür');
+  assert.equal(run(120, 0).pop(), 0, 'durunca süresi dolunca çekilir');
+});
+
+test('"değişince göster": süreler verilmemişse (null) hız kademesi geçerli', () => {
+  const N = require('../src/shared/nowplaying.js');
+  const d = { mode: 'onChange', speed: 'normal', animDuration: null, holdSeconds: null };
+  assert.equal(N.envelope(2, d).phase, 'hold');
+  assert.equal(N.envelope(2, d).alpha, 1);
+  assert.equal(N.envelope(6, d).phase, 'done');
+});
+
+test('geri sarmada yüklü resimler ve görsel nesneler yeni yığına geçer', () => {
+  const { h, run } = rewindHarness({});
+  run(1, 0);
+  const s0 = h.stacks[0], img = {}, spr = {};
+  s0._imageCache.logo = img; s0.entries[1].sprites = spr;
+  run(1, -1);
+  assert.equal(h.stacks.length, 2); assert.equal(s0.disposed, true);
+  assert.equal(h.stacks[1]._imageCache.logo, img); assert.equal(h.stacks[1].entries[1].sprites, spr);
+});
+
+function textRewindHarness() {
+  global.window = global.window || {};
+  require('../src/shared/defaults.js');
+  require('../src/visualizer/modes/text.js');
+  const h = harness(), seen = { alpha: 0 };
+  const base = h.r.env.stack;
+  h.r.env.stack = () => {
+    const s = base();
+    s.setConfig = () => {
+      const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k]
+        : k === 'measureText' ? () => ({ width: 40 })
+          : k === 'fillText' ? () => { seen.alpha = o.globalAlpha; } : () => {}) });
+      const canvas = { width: 800, height: 600, getContext: () => ctx };
+      s.entries = [{ layer: { id: 'tx' }, mode: new global.window.SVModes.text(canvas) }];
+    };
+    s.drawTo = (c, audio, cfg, t, dt) => { seen.alpha = 0; s.entries[0].mode.draw({ level: 0, bass: 0 }, cfg, t, dt); };
+    s.dispose = () => { for (const e of s.entries || []) if (e.mode && e.mode.dispose) e.mode.dispose(); s.disposed = true; };
+    return s;
+  };
+  const u = unit('a', 1, []);
+  u.cfg.visualizer = { type: 'text' };
+  u.cfg.text = { enabled: true, source: 'static', content: 'Parça', animation: 'fade', animDuration: 0.3, colorMode: 'custom', color: '#ffffff' };
+  let time = 10;
+  const run = (n, step) => {
+    const out = [];
+    for (let i = 0; i < n; i++) { time += step; h.r.draw(h.ctx, { units: [u], time }, {}, 0, 1 / 60, 64, 32); out.push(seen.alpha); }
+    return out;
+  };
+  return { h, run };
+}
+
+test('geriye sürüklerken parça adı yazısı açık kalır, giriş baştan başlamaz', () => {
+  const { h, run } = textRewindHarness();
+  assert.ok(run(40, 1 / 60).pop() > 0.99, 'ileri akışta açılır');
+  const back = run(20, -1 / 10);
+  assert.ok(h.stacks.length > 10, 'yığın geri giderken baştan kuruluyor');
+  assert.ok(Math.min(...back) > 0.99, 'geri giderken yazı sönmez: ' + Math.min(...back));
+});

@@ -26,6 +26,9 @@
  */
 (function () {
   function num(v, fallback) {
+    /* null "verilmemiş" demek (varsayılan animDuration/holdSeconds: hız kademesinden).
+       Number(null) 0 olduğu için "değişince göster" kartı hiç beklemeden çekiliyordu. */
+    if (v == null) return fallback;
     v = Number(v);
     return isFinite(v) ? v : fallback;
   }
