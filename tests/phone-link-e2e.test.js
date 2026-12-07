@@ -57,7 +57,11 @@ function wsConnect(port, path) {
         sendBin: (b) => send(2, b),
         next: (ms) => new Promise((res2, rej2) => {
           if (queue.length) { res2(queue.shift()); return; }
-          const t = setTimeout(() => rej2(new Error('no message')), ms || 2000);
+          // Zaman aşımı hangi beklemede oldu: yığın zamanlayıcıyı gösteriyor, çağıranı değil
+          const where = new Error().stack.split('\n').slice(4, 6).map((s) => s.trim()).join(' < ');
+          /* 6 sn: yüklü Windows koşucusunda (Node 20) 2 sn bekleme iki kez aynı adımda
+             doldu, yerelde yük altında 0/30. Bekleme yalnız hata durumunu uzatır. */
+          const t = setTimeout(() => rej2(new Error('no message (' + where + ')')), ms || 6000);
           waiters.push((m) => { clearTimeout(t); res2(m); });
         }),
         close: () => socket.destroy(),
