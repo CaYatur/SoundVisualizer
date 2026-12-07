@@ -1079,6 +1079,7 @@
     'Işık Modu': 'Lighting Mode',
     'Aygıtlar': 'Devices',
     'Aygıtları Yenile': 'Refresh Devices',
+    'Ses Sorununu Çöz': 'Fix Sound Problems',
     'Aygıt bulunamadı. OpenRGB içinde aygıtlarınız görünüyor mu?': 'No devices found. Do your devices appear inside OpenRGB itself?',
     'LED': 'LEDs',
     'anlık renk kabul etmiyor': 'does not accept direct color',
@@ -5706,10 +5707,6 @@
     "tr": "Bu işlem bu süreçte yok.",
     "en": "This action is not available in this process."
   },
-  "mcp.err.repairManual": {
-    "tr": "Ses onarımı uygulamada elle bir adım ister. MCP sistem penceresi açmaz.",
-    "en": "Audio repair needs a manual step in the app. MCP will not open a system dialog."
-  },
   "mcp.perm.read": {
     "tr": "İzin: MCP açıkken okuma.",
     "en": "Permission: read while MCP is on."
@@ -6283,8 +6280,8 @@
     "en": "Set projection mapping for one display: enable, corners, crop, edge blend, masks. Does not open a new network bind."
   },
   "mcp.tool.sv_repair_audio": {
-    "tr": "Ses onarımını çalıştırır. Her şey kipini ister. Sistem penceresi açmaz.",
-    "en": "Run audio repair. Requires Everything. Does not open a system dialog."
+    "tr": "Sesi denetler; onarım planını (bulgular, öneriler) ve sonuçları döndürür. Her şey kipini ister. Sistem penceresi açmaz; kullanıcı adımı isteyen öneriler needs-user döner. İsteğe bağlı apply: çalıştırılacak öneri. Mikrofon yalnız wantMic ile önerilir, burada uygulanmaz.",
+    "en": "Diagnose audio and return the repair plan (findings, offers) and results. Requires Everything. Never opens a system dialog; offers that need the user come back as needs-user. Optional apply: an offer id to run. Microphones are suggested only with wantMic and are never applied here."
   },
   "mcp.tool.sv_rotate_stream_token": {
     "tr": "OBS veya uzaktan kumanda yayın jetonunu döndürür. Her şey kipini ister. Bağlantı adresini değiştirmez.",
@@ -6365,6 +6362,318 @@
   "mcp.card.copyPrompt": {
     "tr": "Kurulum istemini kopyala",
     "en": "Copy setup prompt"
+  },
+  "repair.find.installDamaged": {
+    "tr": "Uygulamanın ses bileşeni eksik görünüyor. Kurulum bozulmuş olabilir.",
+    "en": "Part of the app that handles sound looks missing. The installation may be damaged."
+  },
+  "repair.find.engineLoad": {
+    "tr": "Ses bileşeni bu bilgisayarda açılamadı.",
+    "en": "The app's sound component could not start on this computer."
+  },
+  "repair.find.runtimeMissing": {
+    "tr": "Ses bileşenini çalıştıracak çalışma zamanı bulunamadı.",
+    "en": "The runtime that runs the sound component could not be found."
+  },
+  "repair.find.accessDenied.win32": {
+    "tr": "Windows ses erişimini engelliyor.",
+    "en": "Windows is blocking access to sound."
+  },
+  "repair.find.accessDenied.darwin": {
+    "tr": "macOS ses erişimine izin vermiyor.",
+    "en": "macOS is not allowing access to sound."
+  },
+  "repair.find.accessDenied.linux": {
+    "tr": "Ses sunucusu erişimi reddetti.",
+    "en": "The audio server refused access."
+  },
+  "repair.find.serverDown": {
+    "tr": "Ses sunucusu (PulseAudio ya da PipeWire) çalışmıyor gibi görünüyor.",
+    "en": "The audio server (PulseAudio or PipeWire) does not appear to be running."
+  },
+  "repair.find.noDevices.win32": {
+    "tr": "Hiç ses aygıtı bulunamadı.",
+    "en": "No sound devices were found."
+  },
+  "repair.find.noDevices.darwin": {
+    "tr": "Hiç ses aygıtı bulunamadı.",
+    "en": "No sound devices were found."
+  },
+  "repair.find.noDevices.linux": {
+    "tr": "Hiç ses aygıtı bulunamadı.",
+    "en": "No sound devices were found."
+  },
+  "repair.find.helperFailed": {
+    "tr": "Ses aygıtları denetlenirken bir sorun çıktı.",
+    "en": "Something went wrong while checking the sound devices."
+  },
+  "repair.find.intentionalSilence": {
+    "tr": "Şu anda hiçbir ses kaynağı seçili değil; bu bilerek seçilmiş bir durum.",
+    "en": "No sound source is selected right now; this was chosen on purpose."
+  },
+  "repair.find.remoteInput.bridge": {
+    "tr": "Ses şu anda ses köprüsünden geliyor, bu bilgisayarın kendi sesinden değil.",
+    "en": "Sound is coming from the audio bridge right now, not from this computer."
+  },
+  "repair.find.remoteInput.phone": {
+    "tr": "Ses şu anda telefondan geliyor, bu bilgisayarın kendi sesinden değil.",
+    "en": "Sound is coming from the phone right now, not from this computer."
+  },
+  "repair.find.noSystemSource.win32": {
+    "tr": "Sistem sesini verecek bir çıkış aygıtı bulunamadı.",
+    "en": "No output device was found to take the system sound from."
+  },
+  "repair.find.noSystemSource.darwin": {
+    "tr": "macOS sistem sesini kendiliğinden vermiyor. Sistem sesi için sanal bir ses aygıtı gerekiyor.",
+    "en": "macOS does not hand over system sound on its own. A virtual audio device is needed for system sound."
+  },
+  "repair.find.noSystemSource.linux": {
+    "tr": "Sistem sesini verecek bir monitör kaynağı bulunamadı.",
+    "en": "No monitor source was found to take the system sound from."
+  },
+  "repair.find.noDefaultMonitor": {
+    "tr": "Varsayılan çıkışın monitör kaynağı bulunamadı.",
+    "en": "The monitor source of the default output could not be found."
+  },
+  "repair.find.macPermission": {
+    "tr": "Ses kaydı izni kapalı.",
+    "en": "Sound recording permission is off."
+  },
+  "repair.find.macHelper": {
+    "tr": "Uygulama sesi yardımcısı pakette bulunamadı.",
+    "en": "The app audio helper was not found in the package."
+  },
+  "repair.find.sourceMissing": {
+    "tr": "Seçili ses aygıtı artık bağlı değil.",
+    "en": "The selected sound device is no longer connected."
+  },
+  "repair.find.captureStalled": {
+    "tr": "Ses yakalama tekrar tekrar durdu ve yeniden başlayamadı.",
+    "en": "Sound capture keeps stopping and could not restart."
+  },
+  "repair.find.noSignal": {
+    "tr": "Kaynak açık ama birkaç saniyedir hiç ses gelmiyor.",
+    "en": "The source is open but no sound has arrived for a few seconds."
+  },
+  "repair.find.healthy": {
+    "tr": "Ses tarafında bir sorun görünmüyor.",
+    "en": "Nothing looks wrong with the sound."
+  },
+  "repair.offer.reinstall": {
+    "tr": "Uygulamayı yeniden kurmayı nasıl yapacağımı göster",
+    "en": "Show me how to reinstall the app"
+  },
+  "repair.offer.retry": {
+    "tr": "Yeniden dene",
+    "en": "Try again"
+  },
+  "repair.offer.installRuntime": {
+    "tr": "Eksik çalışma zamanını kur (son çare, yönetici onayı isteyebilir)",
+    "en": "Install the missing runtime (last resort, may ask for administrator approval)"
+  },
+  "repair.offer.openPrivacy.win32": {
+    "tr": "Windows gizlilik ayarlarını aç",
+    "en": "Open Windows privacy settings"
+  },
+  "repair.offer.openPrivacy.darwin": {
+    "tr": "Sistem Ayarları'nı aç, izin vereyim",
+    "en": "Open System Settings so I can allow it"
+  },
+  "repair.offer.serverHelp": {
+    "tr": "Ses sunucusunu nasıl başlatacağımı göster",
+    "en": "Show me how to start the audio server"
+  },
+  "repair.offer.openSound.win32": {
+    "tr": "Windows ses ayarlarını aç",
+    "en": "Open Windows sound settings"
+  },
+  "repair.offer.openSound.darwin": {
+    "tr": "macOS ses ayarlarını aç",
+    "en": "Open macOS sound settings"
+  },
+  "repair.offer.restart": {
+    "tr": "Ses yakalamayı yeniden başlat",
+    "en": "Restart sound capture"
+  },
+  "repair.offer.switchDefault": {
+    "tr": "Varsayılan sistem sesine geç",
+    "en": "Switch to the default system sound"
+  },
+  "repair.offer.switchDevice": {
+    "tr": "Bu sistem sesi aygıtına geç",
+    "en": "Switch to this system sound device"
+  },
+  "repair.offer.pickApp": {
+    "tr": "Belirli bir uygulamanın sesini seç",
+    "en": "Pick a specific app's sound"
+  },
+  "repair.offer.switchMic": {
+    "tr": "Bu mikrofona geç",
+    "en": "Switch to this microphone"
+  },
+  "repair.offer.macLoopbackHelp": {
+    "tr": "Sistem sesini nasıl alacağımı göster",
+    "en": "Show me how to get system sound"
+  },
+  "repair.offer.macPermission": {
+    "tr": "İzin iste ya da Sistem Ayarları'nı aç",
+    "en": "Ask for permission or open System Settings"
+  },
+  "repair.offer.replaceMissing": {
+    "tr": "Kaybolan aygıt yerine varsayılan sistem sesini kullan",
+    "en": "Use the default system sound instead of the missing device"
+  },
+  "repair.ui.title": {
+    "tr": "Ses Onarımı",
+    "en": "Sound Repair"
+  },
+  "repair.ui.checking": {
+    "tr": "Ses denetleniyor…",
+    "en": "Checking the sound…"
+  },
+  "repair.ui.state.healthy": {
+    "tr": "Her şey yolunda görünüyor",
+    "en": "Everything looks fine"
+  },
+  "repair.ui.state.intentional": {
+    "tr": "Ses kaynağı bilerek kapalı",
+    "en": "Sound source is off on purpose"
+  },
+  "repair.ui.state.problem": {
+    "tr": "Bir sorun bulundu",
+    "en": "A problem was found"
+  },
+  "repair.ui.offers": {
+    "tr": "Ne yapmamı istersiniz?",
+    "en": "What would you like me to do?"
+  },
+  "repair.ui.tried": {
+    "tr": "Denenenler",
+    "en": "What was tried"
+  },
+  "repair.ui.triedNone": {
+    "tr": "Henüz bir şey denenmedi.",
+    "en": "Nothing has been tried yet."
+  },
+  "repair.ui.expecting": {
+    "tr": "Şu anda bilgisayarda ses çalıyor",
+    "en": "Sound is playing on the computer right now"
+  },
+  "repair.ui.wantMic": {
+    "tr": "Mikrofonları da öner",
+    "en": "Suggest microphones too"
+  },
+  "repair.ui.micNote": {
+    "tr": "Mikrofon yalnız siz seçerseniz kullanılır; ortam sesini dinler, bilgisayarın sesini değil.",
+    "en": "A microphone is used only if you choose it; it hears the room, not the computer's sound."
+  },
+  "repair.ui.recheck": {
+    "tr": "Yeniden denetle",
+    "en": "Check again"
+  },
+  "repair.ui.undo": {
+    "tr": "Son kaynak değişikliğini geri al",
+    "en": "Undo the last source change"
+  },
+  "repair.ui.copyLog": {
+    "tr": "Kaydı kopyala",
+    "en": "Copy log"
+  },
+  "repair.ui.saveLog": {
+    "tr": "Kaydı dosyaya kaydet",
+    "en": "Save log to a file"
+  },
+  "repair.ui.logNote": {
+    "tr": "Kayıt hata raporuna eklenebilir; dosya yolu, belirteç ya da ses içermez.",
+    "en": "You can attach the log to a bug report; it contains no file paths, tokens or audio."
+  },
+  "repair.ui.details": {
+    "tr": "Ayrıntılar",
+    "en": "Details"
+  },
+  "repair.ui.close": {
+    "tr": "Kapat",
+    "en": "Close"
+  },
+  "repair.ui.copied": {
+    "tr": "Onarım kaydı panoya kopyalandı.",
+    "en": "Repair log copied to the clipboard."
+  },
+  "repair.ui.saved": {
+    "tr": "Onarım kaydı kaydedildi.",
+    "en": "Repair log saved."
+  },
+  "repair.ui.undone": {
+    "tr": "Önceki ses kaynağına dönüldü.",
+    "en": "Returned to the previous sound source."
+  },
+  "repair.ui.switched": {
+    "tr": "Ses kaynağı değiştirildi. Beğenmezseniz geri alabilirsiniz.",
+    "en": "Sound source changed. You can undo it if you don't like it."
+  },
+  "repair.ui.needsUser": {
+    "tr": "Bu adımı sizin tamamlamanız gerekiyor. Bitince \"Yeniden denetle\"ye basın.",
+    "en": "This step needs you to finish it. Press \"Check again\" when done."
+  },
+  "repair.ui.confirmInstall": {
+    "tr": "Uygulama Windows Paket Yöneticisi ile resmi Node.js LTS paketini kuracak. Yönetici onayı istenebilir. Devam edilsin mi?",
+    "en": "The app will install the official Node.js LTS package with Windows Package Manager. Administrator approval may be requested. Continue?"
+  },
+  "repair.ui.confirmMic": {
+    "tr": "Mikrofon bilgisayarın sesini değil, ortamdaki sesi dinler. Yine de bu mikrofona geçilsin mi?",
+    "en": "A microphone hears the room, not the computer's sound. Switch to this microphone anyway?"
+  },
+  "repair.ui.confirmSwitch": {
+    "tr": "Kaydedilmiş ses kaynağı değişecek. Devam edilsin mi?",
+    "en": "The saved sound source will change. Continue?"
+  },
+  "repair.result.ok": {
+    "tr": "tamam",
+    "en": "done"
+  },
+  "repair.result.failed": {
+    "tr": "olmadı",
+    "en": "failed"
+  },
+  "repair.result.skipped": {
+    "tr": "atlandı",
+    "en": "skipped"
+  },
+  "repair.result.cancelled": {
+    "tr": "vazgeçildi",
+    "en": "cancelled"
+  },
+  "repair.result.needs-user": {
+    "tr": "sizi bekliyor",
+    "en": "waiting for you"
+  },
+  "repair.help.reinstall": {
+    "tr": "Uygulamayı kapatın, sürümler sayfasından son kurulum dosyasını indirip üzerine kurun. Ayarlarınız korunur.",
+    "en": "Close the app, download the latest installer from the releases page and install over the current copy. Your settings are kept."
+  },
+  "repair.help.linux-server": {
+    "tr": "Bir uçbirimde \"systemctl --user restart pipewire pipewire-pulse\" (PipeWire) ya da \"pulseaudio --start\" (PulseAudio) çalıştırın, sonra \"Yeniden denetle\"ye basın.",
+    "en": "In a terminal run \"systemctl --user restart pipewire pipewire-pulse\" (PipeWire) or \"pulseaudio --start\" (PulseAudio), then press \"Check again\"."
+  },
+  "repair.help.mac-loopback": {
+    "tr": "BlackHole gibi ücretsiz bir sanal ses aygıtı kurun, macOS çıkışını ona yönlendirin ve burada onu seçin.",
+    "en": "Install a free virtual audio device such as BlackHole, route the macOS output through it and select it here."
+  },
+  "repair.ui.apply": {
+    "tr": "Evet, uygula",
+    "en": "Yes, apply"
+  },
+  "repair.find.linuxTools": {
+    "tr": "Uygulama sesini yakalamak için gereken ses araçları kurulu değil.",
+    "en": "The audio tools needed to capture an app's sound are not installed."
+  },
+  "repair.offer.linuxTools": {
+    "tr": "Eksik araçları nasıl kuracağımı göster",
+    "en": "Show me how to install the missing tools"
+  },
+  "repair.help.linux-tools": {
+    "tr": "Uygulama kendisi sistem paketi kurmaz. Bir uçbirimde dağıtımınıza uygun komutu çalıştırın, sonra \"Yeniden denetle\"ye basın. Debian/Ubuntu: sudo apt install pulseaudio-utils · Fedora: sudo dnf install pulseaudio-utils · Arch: sudo pacman -S libpulse",
+    "en": "The app does not install system packages itself. In a terminal run the command for your distribution, then press \"Check again\". Debian/Ubuntu: sudo apt install pulseaudio-utils · Fedora: sudo dnf install pulseaudio-utils · Arch: sudo pacman -S libpulse"
   }
 };
   function mcpText(key, loc) {
