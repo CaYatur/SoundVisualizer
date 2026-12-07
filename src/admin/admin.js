@@ -1842,6 +1842,8 @@
     };
   }
   const AUDIO_REFRESH_DEF = { type: 'button', icon: 'refresh', label: 'Aygıtları Yenile', action: 'refreshDevices' };
+  // Rehberli onarım (#1285): bant yalnız tanılama düşünce çıkıyor; ses gelmiyorsa da buradan
+  const AUDIO_REPAIR_DEF = { type: 'button', icon: 'check-circle', label: 'Ses Sorununu Çöz', action: 'repairAudio' };
 
   /* Ses Kaynakları seçicisi ortak parçada (audio-sources.js): ses
      köprüsünün durum penceresi de aynısını çiziyor (#813). */
@@ -2900,6 +2902,7 @@
           },
           audioSourcesDef(),
           AUDIO_REFRESH_DEF,
+          AUDIO_REPAIR_DEF,
           {
             /* Kendi sesi (#1213): zaman çizelgesi sesi her zaman grafikten
                çözümlenir; bu anahtar yalnız sistem sesinin kendi sürecimiz
@@ -6566,40 +6569,236 @@
     render();
   };
 
+  /* REHBERLİ SES ONARIMI (#1285).
+
+     Karar src/shared/audio-repair.js'te, ölçüm ana süreçte; bu pencere
+     bulguyu sade bir dille söyler, her değişikliği sorar, denenenleri
+     listeler ve son kaynak değişikliğini geri alabilir. Ses kaynağını panel
+     değiştirir (yapılandırmanın sahibi panel). Metinler i18n.js'teki
+     "repair.*" anahtarlarından gelir. */
+  const repairText = (key) => (window.SVI18n && window.SVI18n.mcpText ? window.SVI18n.mcpText(key) : key);
+  let repairOpen = false;
+
   actions.repairAudio = async () => {
-    const button = $('repairAudioBtn');
-    if (button) {
-      button.disabled = true;
-      button.textContent = window.SVI18n?.locale === 'tr' ? 'Onarılıyor…' : 'Repairing…';
+    if (repairOpen || !window.api || !window.api.audioRepairAssess) return;
+    repairOpen = true;
+    const api = window.api;
+    const st = { assessment: null, steps: [], canUndo: false, wantMic: false, expecting: true, busy: false, help: '', needsUser: false };
+    const labels = new Map(); // öneri kimliği → görünen metin (denenenler listesi için)
+
+    const body = el('div', { class: 'repair-body', 'aria-live': 'polite' });
+    const undoBtn = el('button', { class: 'btn ghost small', type: 'button', text: repairText('repair.ui.undo'), onclick: () => undo() });
+    const recheckBtn = el('button', { class: 'btn ghost small', type: 'button', text: repairText('repair.ui.recheck'), onclick: () => assess(false) });
+    const copyBtn = el('button', { class: 'btn ghost small', type: 'button', text: repairText('repair.ui.copyLog'), onclick: () => exportLog('copy') });
+    const saveBtn = el('button', { class: 'btn ghost small', type: 'button', text: repairText('repair.ui.saveLog'), onclick: () => exportLog('save') });
+    const closeBtn = el('button', { class: 'btn primary small', type: 'button', text: repairText('repair.ui.close'), onclick: () => close() });
+
+    /* Üstte bir onay penceresi açıksa Escape onu kapatır, bunu değil. */
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const open = document.querySelectorAll('.ask-backdrop');
+      if (open[open.length - 1] !== backdrop) return;
+      e.preventDefault();
+      close();
+    };
+    const backdrop = el('div', { class: 'ask-backdrop' }, [
+      el('div', { class: 'ask-panel repair-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': repairText('repair.ui.title') }, [
+        el('div', { class: 'ask-title', text: repairText('repair.ui.title') }),
+        body,
+        el('div', { class: 'repair-log-note', text: repairText('repair.ui.logNote') }),
+        el('div', { class: 'ask-actions repair-actions' }, [undoBtn, copyBtn, saveBtn, el('span', { class: 'repair-gap' }), recheckBtn, closeBtn]),
+      ]),
+    ]);
+
+    function close() {
+      document.removeEventListener('keydown', onKey, true);
+      backdrop.remove();
+      repairOpen = false;
+      // Bant ve durum satırı son hali göstersin
+      actions.refreshDevices().catch(() => {});
     }
-    try {
-      const result = await window.api.repairAudio();
-      if (result?.cancelled) return;
-      if (result?.ok) {
-        applyAudioDiagnostic(result.diagnostic, true);
-        render();
+
+    function apply(r) {
+      if (!r) return;
+      if (Array.isArray(r.steps)) st.steps = r.steps;
+      if (typeof r.canUndo === 'boolean') st.canUndo = r.canUndo;
+    }
+
+    function offerLabel(o) {
+      return repairText(o.key) + (o.detail ? ': ' + o.detail : '');
+    }
+
+    function draw() {
+      body.textContent = '';
+      undoBtn.disabled = st.busy || !st.canUndo;
+      recheckBtn.disabled = st.busy;
+      const a = st.assessment;
+      if (!a) {
+        body.appendChild(el('div', { class: 'repair-state', text: repairText('repair.ui.checking') }));
         return;
       }
-      const diagnostic = result?.diagnostic || {};
-      applyAudioDiagnostic(diagnostic, false);
-      if (result?.repairError) {
-        $('bannerDetail').textContent = `${result.repairError.message} [${result.repairError.code}]`;
-      } else if (result?.requiresManualAction) {
-        const suffix = window.SVI18n?.locale === 'tr'
-          ? ' Bu hata için güvenli otomatik kurulum yok; yukarıdaki öneriyi uygulayın.'
-          : ' No safe automatic installation is available for this error; follow the recommendation above.';
-        $('bannerDetail').textContent = diagnosticText(diagnostic) + suffix;
+      body.appendChild(el('div', {
+        class: 'repair-state is-' + a.state,
+        icon: a.state === 'problem' ? 'warning' : 'check-circle',
+        text: repairText('repair.ui.state.' + a.state),
+      }));
+      const fl = el('ul', { class: 'repair-findings' });
+      for (const f of a.findings) {
+        fl.appendChild(el('li', null, [
+          el('span', { text: repairText(f.key) }),
+          f.detail ? el('span', { class: 'repair-detail', text: ' ' + f.detail }) : null,
+        ].filter(Boolean)));
       }
-      $('banner').classList.remove('hidden');
-    } catch (error) {
-      $('bannerDetail').textContent = `${window.SVI18n?.locale === 'tr' ? 'Otomatik onarım başlatılamadı' : 'Automatic repair could not start'}: ${error.message}`;
-      $('banner').classList.remove('hidden');
-    } finally {
-      if (button) {
-        button.disabled = false;
-        button.textContent = window.SVI18n?.locale === 'tr' ? 'Otomatik Onar' : 'Automatic Repair';
+      body.appendChild(fl);
+
+      const opts = el('div', { class: 'repair-opts' }, [
+        el('label', { class: 'repair-check' }, [
+          el('input', { type: 'checkbox', checked: st.expecting, onchange: (e) => { st.expecting = e.target.checked; assess(false); } }),
+          el('span', { text: repairText('repair.ui.expecting') }),
+        ]),
+        el('label', { class: 'repair-check' }, [
+          el('input', { type: 'checkbox', checked: st.wantMic, onchange: (e) => { st.wantMic = e.target.checked; assess(false); } }),
+          el('span', { text: repairText('repair.ui.wantMic') }),
+        ]),
+      ]);
+      body.appendChild(opts);
+      if (st.wantMic) body.appendChild(el('div', { class: 'repair-note', text: repairText('repair.ui.micNote') }));
+
+      if (a.offers.length) {
+        body.appendChild(el('div', { class: 'repair-sub', text: repairText('repair.ui.offers') }));
+        const ol = el('div', { class: 'repair-offers' });
+        for (const o of a.offers) {
+          labels.set(o.id, offerLabel(o));
+          ol.appendChild(el('button', {
+            class: 'btn small repair-offer' + (o.mic ? ' is-mic' : '') + (o.needsGrant ? ' is-grant' : ''),
+            type: 'button',
+            disabled: st.busy,
+            onclick: () => runOffer(o),
+          }, [
+            el('span', { text: repairText(o.key) }),
+            o.detail ? el('span', { class: 'repair-detail', text: o.detail }) : null,
+          ].filter(Boolean)));
+        }
+        body.appendChild(ol);
       }
+      if (st.help) body.appendChild(el('div', { class: 'repair-help', text: repairText(st.help) }));
+      if (st.needsUser) body.appendChild(el('div', { class: 'repair-note', text: repairText('repair.ui.needsUser') }));
+
+      body.appendChild(el('div', { class: 'repair-sub', text: repairText('repair.ui.tried') }));
+      const tried = st.steps.filter((s) => s.kind === 'result' || s.kind === 'undo' || (s.kind === 'choice' && s.choice !== 'accepted'));
+      if (!tried.length) body.appendChild(el('div', { class: 'repair-note', text: repairText('repair.ui.triedNone') }));
+      else {
+        const tl = el('ul', { class: 'repair-tried' });
+        for (const s of tried.slice(-12)) {
+          if (s.kind === 'undo') { tl.appendChild(el('li', { text: repairText('repair.ui.undone') })); continue; }
+          const res = s.kind === 'result' ? s.result : (s.choice === 'declined' ? 'skipped' : 'cancelled');
+          tl.appendChild(el('li', null, [
+            el('span', { text: labels.get(s.offer) || s.offer }),
+            el('span', { class: 'repair-result is-' + res, text: repairText('repair.result.' + res) }),
+          ]));
+        }
+        body.appendChild(tl);
+      }
+
+      const codes = a.findings.map((f) => f.code).join(', ');
+      body.appendChild(el('details', { class: 'repair-codes' }, [
+        el('summary', { text: repairText('repair.ui.details') }),
+        el('code', { text: codes }),
+      ]));
     }
+
+    async function assess(fresh) {
+      st.busy = true;
+      draw();
+      try {
+        const r = await api.audioRepairAssess({ fresh: !!fresh, wantMic: st.wantMic, expecting: st.expecting });
+        if (r) { st.assessment = r.assessment; apply(r); }
+      } catch (_) { /* köprü yok */ }
+      st.busy = false;
+      if (backdrop.isConnected) draw();
+    }
+
+    async function note(n) {
+      try { apply(await api.audioRepairNote(n)); } catch (_) { /* köprü yok */ }
+    }
+
+    function setSources(list) {
+      setPath(cfg, 'audio.sources', list.slice());
+      wantPreviewLive();
+      push(true);
+      render();
+    }
+
+    async function runOffer(o) {
+      if (st.busy) return;
+      const act = o.action || {};
+      st.help = '';
+      st.needsUser = false;
+      if (act.type === 'switch-sources') {
+        const ok = await svConfirm(repairText(o.mic ? 'repair.ui.confirmMic' : 'repair.ui.confirmSwitch') + (o.detail ? '\n\n' + o.detail : ''), {
+          title: repairText('repair.ui.title'), okText: repairText('repair.ui.apply'), defaultCancel: o.mic,
+        });
+        if (!ok) { await note({ kind: 'choice', offer: o.id, choice: 'declined' }); draw(); return; }
+        const prev = JSON.parse(JSON.stringify(selectedAudioSources()));
+        setSources(act.sources);
+        await note({ kind: 'choice', offer: o.id, choice: 'accepted' });
+        await note({ kind: 'sources', prev, next: act.sources });
+        await note({ kind: 'result', offer: o.id, result: 'ok' });
+        svToast(repairText('repair.ui.switched'));
+        await assess(false);
+        return;
+      }
+      if (act.type === 'open-picker') {
+        await note({ kind: 'choice', offer: o.id, choice: 'accepted' });
+        await note({ kind: 'result', offer: o.id, result: 'needs-user' });
+        close();
+        goToCard('audio', 'sources');
+        return;
+      }
+      if (act.type === 'open-help') {
+        st.help = 'repair.help.' + act.topic;
+        await note({ kind: 'choice', offer: o.id, choice: 'accepted' });
+        await note({ kind: 'result', offer: o.id, result: 'needs-user' });
+        draw();
+        return;
+      }
+      if (act.type === 'install-runtime') {
+        const ok = await svConfirm(repairText('repair.ui.confirmInstall'), { title: repairText('repair.ui.title'), okText: repairText('repair.ui.apply'), danger: true, defaultCancel: true });
+        if (!ok) { await note({ kind: 'choice', offer: o.id, choice: 'declined' }); draw(); return; }
+      }
+      st.busy = true;
+      draw();
+      let r = null;
+      try { r = await api.audioRepairRun(o.id); } catch (_) { r = null; }
+      apply(r);
+      st.busy = false;
+      st.needsUser = !!r && r.result === 'needs-user';
+      await assess(false);
+    }
+
+    async function undo() {
+      if (st.busy || !st.canUndo) return;
+      let r = null;
+      try { r = await api.audioRepairUndo(JSON.parse(JSON.stringify(selectedAudioSources()))); } catch (_) { r = null; }
+      apply(r);
+      if (r && Array.isArray(r.sources)) {
+        setSources(r.sources);
+        svToast(repairText('repair.ui.undone'));
+      }
+      await assess(false);
+    }
+
+    async function exportLog(mode) {
+      let r = null;
+      try { r = await api.audioRepairLog(mode); } catch (_) { r = null; }
+      if (r && r.ok) svToast(repairText(mode === 'copy' ? 'repair.ui.copied' : 'repair.ui.saved'));
+    }
+
+    document.body.appendChild(backdrop);
+    document.addEventListener('keydown', onKey, true);
+    closeBtn.focus();
+    draw();
+    await assess(true);
   };
 
   // --------------------------------------------------------------------------
