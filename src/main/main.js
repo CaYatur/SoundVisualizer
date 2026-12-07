@@ -62,6 +62,8 @@ const mqttLite = require('./mqtt-lite');
 const mqttBridge = require('./mqtt-bridge');
 const faultGuardLib = require('./fault-guard');
 const renderRecovery = require('./render-recovery');
+const audioRepair = require('../shared/audio-repair');
+const repairSignal = audioRepair.createSignalWatch();
 
 // Medya katmanının video dosyalarını okuduğu özel protokol.
 // Sayfa file:// (masaüstü) veya http:// (OBS) olsun, CSP tek bir kaynağa
@@ -1710,10 +1712,14 @@ function startVisualizerCapture() {
   lastCaptureSource = all;
   lastCapturePcm = bridgePcmWanted();
   lastCaptureHold = bridgePcmHold();
+  repairSignal.reset();
   bridge.sourceStates = {};
   nativeAudio.startCapture(
     sources,
     (frame) => {
+      /* Onarımın sinyal ölçüsü ham karede (#1285): çizelge sesi karışmadan,
+         köprü/telefon girişine dönmeden önce. */
+      repairSignal.push(frame && frame.time, Date.now());
       // Bu makinenin yakaladığı kare köprüye (#813); köprüden gelen geri gitmez
       const peers = bridge.sender ? bridge.sender.peerCount() : 0;
       if (bridge.sender && (peers > 0 || (BRIDGE_ONLY && bridgeWinVisible()))) {
@@ -3317,54 +3323,233 @@ function runProcess(executable, args, timeoutMs = 10 * 60 * 1000) {
   });
 }
 
-ipcMain.handle('repair-audio', async () => {
-  const before = await nativeAudio.diagnoseAudio();
-  if (before.ok) return { ok: true, repaired: false, diagnostic: before };
+/* REHBERLİ SES ONARIMI (#1285).
 
-  const code = before?.error?.code || 'UNKNOWN';
-  if (code !== 'NODE_NOT_FOUND') {
-    return { ok: false, repaired: false, requiresManualAction: true, diagnostic: before };
-  }
+   Ana süreç yalnız ölçer, yakalamayı yeniden kurar ve kaydı tutar; karar
+   src/shared/audio-repair.js'te. Kaynak listesini (audio.sources) panel
+   değiştirir: yapılandırmanın sahibi o, buradan yazılan değer panelin bir
+   sonraki gönderiminde ezilirdi. Otomasyon (MCP) aynı değişikliği kendi
+   withConfig yolundan yapar. */
+let repairSession = null;
+function repairSessionNow(fresh) {
+  if (fresh || !repairSession) repairSession = audioRepair.createSession({ platform: process.platform });
+  return repairSession;
+}
 
-  const choice = await dialog.showMessageBox(adminWin, {
-    type: 'question',
-    title: trUi('Ses Bileşenini Onar', 'Repair Audio Component'),
-    message: trUi('Node.js LTS eksik. Şimdi otomatik kurulsun mu?', 'Node.js LTS is missing. Install it automatically now?'),
-    detail: trUi(
-      'Uygulama Windows Paket Yöneticisi üzerinden resmi Node.js LTS paketini kuracaktır. Yönetici onayı istenebilir.',
-      'The application will install the official Node.js LTS package through Windows Package Manager. Administrator approval may be requested.'
-    ),
-    buttons: [trUi('Kur ve Tekrar Dene', 'Install and Retry'), trUi('İptal', 'Cancel')],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  });
-  if (choice.response !== 0) return { ok: false, cancelled: true, repaired: false, diagnostic: before };
-
-  const install = await runProcess('winget.exe', [
-    'install', '--id', 'OpenJS.NodeJS.LTS', '-e', '--silent',
-    '--accept-source-agreements', '--accept-package-agreements',
-  ]);
-  if (!install.ok) {
-    const wingetMissing = /ENOENT|not found/i.test(install.error || '');
-    return {
-      ok: false,
-      repaired: false,
-      diagnostic: before,
-      repairError: {
-        code: wingetMissing ? 'WINGET_NOT_FOUND' : 'NODE_INSTALL_FAILED',
-        message: wingetMissing
-          ? 'Windows Package Manager is unavailable. Install Node.js LTS manually and restart the application.'
-          : `Node.js installation failed (${install.error || install.code || 'unknown'}).`,
-      },
+async function gatherRepairFacts(opts) {
+  const o = opts || {};
+  const diagnostic = await nativeAudio.diagnoseAudio();
+  const audio = currentConfig && currentConfig.audio;
+  let sources = ['default'];
+  if (audio && Array.isArray(audio.sources)) sources = audio.sources;
+  else if (audio && audio.source) sources = [audio.source];
+  const facts = {
+    platform: process.platform,
+    packaged: app.isPackaged,
+    diagnostic,
+    sources,
+    inputVia: bridge.input && bridge.input.useBridge ? 'bridge' : (phoneAudio.input && phoneAudio.input.useBridge ? 'phone' : ''),
+    signal: Array.isArray(lastCaptureSource) && lastCaptureSource.some((x) => x !== 'demo') ? repairSignal.state(Date.now()) : { capturing: false, silentMs: null },
+    expecting: o.expecting !== false,
+    wantMic: o.wantMic === true,
+    capture: { restarts: captureRetry, status: lastCaptureStatus ? lastCaptureStatus.type : '' },
+  };
+  /* macOS'ta bu, izni yardımcıyı eşzamanlı çalıştırarak denetler; yalnız
+     kullanıcı onarımı açıkça başlattığında çağrılıyor. */
+  let av = null;
+  try { av = appCapture.availability(); } catch (_) { av = null; }
+  facts.appCapture = !!av && (!!av.available || !!av.canRequest);
+  if (process.platform === 'darwin') {
+    facts.mac = {
+      permission: av && av.available ? true : (av && av.canRequest ? false : undefined),
+      helper: !!appCapture.helperPath && !!appCapture.helperPath(),
+      // Yardımcının tüm sistem kipi (#1283) gelene kadar yok
+      nativeSystem: false,
     };
   }
+  if (process.platform === 'linux') {
+    try { facts.linux = Object.assign({ defaultMonitor: undefined }, appCapture.linuxServers()); } catch (_) { facts.linux = {}; }
+  }
+  return facts;
+}
 
-  nativeAudio.resetNodeCache?.();
-  await new Promise((resolve) => setTimeout(resolve, 1200));
-  const after = await nativeAudio.diagnoseAudio();
-  return { ok: after.ok, repaired: after.ok, diagnostic: after, install };
+async function repairAssess(opts, fresh) {
+  const session = repairSessionNow(fresh);
+  const facts = await gatherRepairFacts(opts);
+  const assessment = audioRepair.assess(facts);
+  session.assessed(assessment, facts);
+  return { assessment, facts, session };
+}
+
+function restartCaptureForRepair() {
+  if (Array.isArray(lastCaptureSource) && lastCaptureSource.some((x) => x !== 'demo')) nativeAudio.stopCapture();
+  lastCaptureSource = null;
+  captureRetry = 0;
+  syncCapture();
+}
+
+/* Yalnız ana sürecin yapabildiği adımlar. Kaynak değişikliği ve seçici
+   panelde; yardım metni zaten pencerede. */
+async function runRepairAction(offer, opts) {
+  const o = opts || {};
+  const a = offer && offer.action ? offer.action : {};
+  switch (a.type) {
+    case 'restart':
+      restartCaptureForRepair();
+      return { result: 'ok' };
+    case 'retry': {
+      nativeAudio.resetNodeCache?.();
+      const d = await nativeAudio.diagnoseAudio();
+      if (d.ok) restartCaptureForRepair();
+      return { result: d.ok ? 'ok' : 'failed', detail: d.ok ? '' : (d.error && d.error.code) || '' };
+    }
+    case 'request-permission': {
+      if (o.automation) return { result: 'needs-user' };
+      const r = requestAppAudioPermission();
+      return { result: r.permission ? 'ok' : 'needs-user' };
+    }
+    case 'open-settings': {
+      if (o.automation) return { result: 'needs-user' };
+      const urls = {
+        'win-sound': 'ms-settings:sound',
+        'win-privacy': 'ms-settings:privacy-microphone',
+        'mac-sound': 'x-apple.systempreferences:com.apple.preference.sound',
+        'mac-microphone': 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+      };
+      const url = urls[a.target];
+      if (!url) return { result: 'skipped' };
+      try { await shell.openExternal(url); } catch (_) { return { result: 'failed' }; }
+      return { result: 'needs-user' };
+    }
+    case 'install-runtime': {
+      // Son çare; pencere ayrıca onay aldı. Otomasyon kurulum başlatamaz.
+      if (o.automation || process.platform !== 'win32') return { result: 'needs-user' };
+      const install = await runProcess('winget.exe', [
+        'install', '--id', 'OpenJS.NodeJS.LTS', '-e', '--silent',
+        '--accept-source-agreements', '--accept-package-agreements',
+      ]);
+      if (!install.ok) {
+        const wingetMissing = /ENOENT|not found/i.test(install.error || '');
+        return { result: 'failed', detail: wingetMissing ? 'WINGET_NOT_FOUND' : 'NODE_INSTALL_FAILED ' + (install.error || install.code || '') };
+      }
+      nativeAudio.resetNodeCache?.();
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const after = await nativeAudio.diagnoseAudio();
+      if (after.ok) restartCaptureForRepair();
+      return { result: after.ok ? 'ok' : 'failed' };
+    }
+    default:
+      return { result: 'skipped' };
+  }
+}
+
+function repairMeta() {
+  return { version: app.getVersion(), arch: process.arch, osRelease: require('os').release(), packaged: app.isPackaged };
+}
+
+function fromAdmin(e) {
+  return !!adminWin && !adminWin.isDestroyed() && e.sender === adminWin.webContents;
+}
+
+ipcMain.handle('audio-repair:assess', async (e, opts) => {
+  if (!fromAdmin(e)) return null;
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const { assessment, session } = await repairAssess({ wantMic: !!o.wantMic, expecting: o.expecting !== false }, !!o.fresh);
+  return { assessment, steps: session.steps(), canUndo: session.canUndo() };
 });
+
+ipcMain.handle('audio-repair:run', async (e, id) => {
+  if (!fromAdmin(e)) return null;
+  const session = repairSessionNow(false);
+  const offer = session.offerById(String(id || ''));
+  if (!offer) return { result: 'skipped' };
+  session.choice(offer.id, 'accepted');
+  const r = await runRepairAction(offer);
+  session.result(offer.id, r.result, r.detail);
+  return Object.assign({ steps: session.steps(), canUndo: session.canUndo() }, r);
+});
+
+/* Panelin bildirdiği seçim ve kaynak değişiklikleri (kayıt ve geri alma). */
+ipcMain.handle('audio-repair:note', (e, n) => {
+  if (!fromAdmin(e) || !n || typeof n !== 'object') return null;
+  const session = repairSessionNow(false);
+  const id = String(n.offer || '').slice(0, 200);
+  if (n.kind === 'choice' && ['accepted', 'declined', 'cancelled'].includes(n.choice)) session.choice(id, n.choice);
+  else if (n.kind === 'result' && ['ok', 'failed', 'skipped', 'cancelled', 'needs-user'].includes(n.result)) session.result(id, n.result, typeof n.detail === 'string' ? n.detail.slice(0, 200) : '');
+  else if (n.kind === 'sources' && Array.isArray(n.prev) && Array.isArray(n.next)) session.sourcesChanged(n.prev, n.next);
+  return { steps: session.steps(), canUndo: session.canUndo() };
+});
+
+ipcMain.handle('audio-repair:undo', (e, current) => {
+  if (!fromAdmin(e)) return null;
+  const session = repairSessionNow(false);
+  const prev = session.takeUndo(Array.isArray(current) ? current : []);
+  return { sources: prev, steps: session.steps(), canUndo: session.canUndo() };
+});
+
+ipcMain.handle('audio-repair:log', (e, mode) => {
+  if (!fromAdmin(e)) return null;
+  const text = repairSessionNow(false).exportText(repairMeta());
+  if (mode === 'copy') {
+    require('electron').clipboard.writeText(text);
+    return { ok: true };
+  }
+  if (mode === 'save') {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    return dialog.showSaveDialog(adminWin, {
+      defaultPath: path.join(app.getPath('documents'), 'soundvisualizer-audio-repair-' + stamp + '.txt'),
+      filters: [{ name: 'Text', extensions: ['txt'] }],
+    }).then((r) => {
+      if (r.canceled || !r.filePath) return { ok: false, cancelled: true };
+      fs.writeFileSync(r.filePath, text, 'utf8');
+      return { ok: true };
+    }).catch((err) => ({ ok: false, error: String((err && err.message) || err) }));
+  }
+  return { ok: true, text };
+});
+
+/* Otomasyon (MCP) yolu: aynı denetim, aynı karar. Sistem penceresi
+   açmaz; izin ya da kullanıcı adımı gerekenler "needs-user" döner.
+   apply verilirse yalnız izin gerektirmeyen bir öneri uygulanır. */
+async function repairAudioForAutomation(args) {
+  const a = args && typeof args === 'object' ? args : {};
+  const { assessment, session } = await repairAssess({ wantMic: !!a.wantMic, expecting: a.expecting !== false }, false);
+  const results = [];
+  let applySources = null;
+  let apply = typeof a.apply === 'string' && a.apply ? a.apply : '';
+  // Eski davranış: sorun yoksa yakalamayı baştan kur
+  if (!apply && assessment.state === 'healthy') apply = 'restart';
+  if (apply) {
+    const offer = session.offerById(apply);
+    if (!offer) {
+      results.push({ offer: apply, result: 'skipped', detail: 'unknown offer' });
+    } else if (offer.needsGrant || offer.explicit) {
+      session.choice(offer.id, 'accepted');
+      session.result(offer.id, 'needs-user');
+      results.push({ offer: offer.id, result: 'needs-user' });
+    } else if (offer.action.type === 'switch-sources') {
+      session.choice(offer.id, 'accepted');
+      applySources = offer.action.sources.slice();
+      results.push({ offer: offer.id, result: 'ok' });
+    } else if (offer.action.type === 'open-picker' || offer.action.type === 'open-help') {
+      session.result(offer.id, 'needs-user');
+      results.push({ offer: offer.id, result: 'needs-user' });
+    } else {
+      session.choice(offer.id, 'accepted');
+      const r = await runRepairAction(offer, { automation: true });
+      session.result(offer.id, r.result, r.detail);
+      results.push({ offer: offer.id, result: r.result, detail: r.detail || '' });
+    }
+  }
+  return {
+    ok: true,
+    state: assessment.state,
+    findings: assessment.findings,
+    offers: assessment.offers.map((x) => ({ id: x.id, key: x.key, action: x.action.type, needsGrant: x.needsGrant || x.action.type === 'open-settings' || x.action.type === 'request-permission', explicit: x.explicit, mic: x.mic, detail: x.detail })),
+    results,
+    applySources,
+  };
+}
 
 ipcMain.handle('get-settings', () => {
   const s = loadSettings();
@@ -3944,18 +4129,10 @@ function ensureMcp() {
     /* Panelin önizleme motorundaki canlı analiz (Ses › Ses Çözümlemesi). */
     analysis: () => mcpAdminCall('(() => { const P = window.SVPreview; const eng = P && P.isLive && P.isLive() && P.audioEngine ? P.audioEngine() : null; const a = eng && eng.analysis; if (!a || a.silent) return null; const pick = (o) => o ? JSON.parse(JSON.stringify(o)) : null; return { key: pick(a.key), chord: pick(a.chord), pitch: pick(a.pitch), loudness: a.loudness, peak: a.peak, dynamics: a.dynamics, crest: a.crest, centroid: a.centroid, spread: a.spread, flatness: a.flatness, rolloff: a.rolloff, flux: a.flux, harmonic: a.harmonic, percussive: a.percussive, width: a.width, correlation: a.correlation, bands: pick(a.bands), hits: pick(a.hits), chroma: Array.from(a.chromaSmooth || []), humDetected: !!a.humDetected }; })()'),
     diagnoseAudio: () => nativeAudio.diagnoseAudio(),
-    /* Sistem penceresi açmadan: bileşen eksikse kullanıcıya bırakılır
-       (kurulum onay ister); sağlamsa yakalama baştan kurulur. */
-    repairAudio: async () => {
-      const before = await nativeAudio.diagnoseAudio();
-      if (!before || !before.ok) return { ok: false, requiresManualAction: true, diagnostic: before };
-      if (lastCaptureSource) {
-        nativeAudio.stopCapture();
-        lastCaptureSource = null;
-      }
-      syncCapture();
-      return { ok: true, repaired: false, restarted: true, diagnostic: before };
-    },
+    /* Rehberli onarımın otomasyon yolu (#1285): plan ve sonuçlar döner,
+       sistem penceresi açılmaz; kullanıcı adımı gerekenler "needs-user". */
+    repairAudio: (args) => repairAudioForAutomation(args),
+    repairAudioNote: (prev, next) => repairSessionNow(false).sourcesChanged(prev, next),
     newStreamToken: () => streamServer.newToken(),
     downloadUpdate: () => downloadUpdate().catch((e) => Object.assign({}, updateState, { ok: false, error: String((e && e.message) || e) })),
     installUpdate: () => installUpdateNow(),

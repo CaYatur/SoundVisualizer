@@ -1677,9 +1677,10 @@ nesnelerinin tamamı **Tam** ister. Tabloda olmayan bir yol **Her şey** ister. 
 `__proto__`, `prototype` ve `constructor` yolları reddedilir.
 
 `sv_updates_download` ve `sv_updates_install` uygulamanın bulduğu güncellemeyi indirir ve kurar.
-`sv_rotate_stream_token` OBS ya da kumanda anahtarını yeniler. `sv_repair_audio` ses bileşeni
-sağlamsa yakalamayı baştan kurar; eksikse bunu söyler, çünkü kurulum kullanıcının onayını ister.
-Dördü de **Her şey** ister. Okuma araçları `sv_diagnose_audio` ve `sv_get_analysis` yakalama
+`sv_rotate_stream_token` OBS ya da kumanda anahtarını yeniler. `sv_repair_audio` uygulamadaki ses
+onarımıyla aynı denetimi yapar; bulguları, önerileri ve denenenleri döndürür, `apply` ile bir öneriyi
+uygular. Sistem penceresi açmaz: izin, ayar ve kurulum adımları `needs-user` döner; mikrofon yalnız
+`wantMic` ile listelenir ve hiçbir zaman uygulanmaz. Dördü de **Her şey** ister. Okuma araçları `sv_diagnose_audio` ve `sv_get_analysis` yakalama
 tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantları) döner.
 
 ---

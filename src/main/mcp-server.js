@@ -82,6 +82,7 @@ function create(deps) {
       analysis: deps.analysis,
       diagnoseAudio: deps.diagnoseAudio,
       repairAudio: deps.repairAudio,
+      repairAudioNote: deps.repairAudioNote,
       newStreamToken: deps.newStreamToken,
       downloadUpdate: deps.downloadUpdate,
       installUpdate: deps.installUpdate,

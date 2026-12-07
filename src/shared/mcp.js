@@ -1336,6 +1336,7 @@
     sv_patch_config: { props: { path: sp('string', 'Dotted config path; list items by index (layers.0.opacity). The top key must exist.'), value: ANY('New value.') }, required: ['path', 'value'] },
     sv_set_audio_sources: { props: { sources: sp('array', 'Audio sources (sv_list_audio_sources shape).') }, required: ['sources'] },
     sv_set_mapping: { props: Object.assign({ displayId: ANY('Display id.'), id: ANY('Same as displayId.') }, MAPPING_KEYS) },
+    sv_repair_audio: { props: { apply: sp('string', 'Offer id from a previous call to run. Offers that need a grant or an explicit choice (runtime install, settings, permission, microphone) come back as needs-user.'), wantMic: sp('boolean', 'Also list microphones as explicit offers. They are never applied here.'), expecting: sp('boolean', 'Sound is playing on the computer now (default true); false skips the no-signal check.') } },
     sv_rotate_stream_token: { props: { which: sp('string', 'remote rotates the remote-control token; anything else the OBS/web token.', { enum: ['token', 'remote'] }) } },
   };
   // Tanıdığı hiçbir argüman verilmezse reddeden ayar araçları (bkz. callTool)
@@ -3067,11 +3068,32 @@
       return { displayId: id };
     });
   });
-  tool('sv_repair_audio', 'repairAudio', 'Run audio repair. Requires Everything. Does not open a system dialog.', function (args, ctx) {
+  /* Rehberli ses onarımı (#1285): masaüstü penceresiyle aynı denetim ve karar.
+     Plan (bulgular, öneriler) ve sonuçlar döner; sistem penceresi açılmaz.
+     İzin ya da kullanıcı adımı isteyen öneriler needs-user olarak döner.
+     apply ile yalnız izin gerektirmeyen bir öneri uygulanır; kaynak
+     değişikliği yapılandırmaya buradan yazılır. */
+  tool('sv_repair_audio', 'repairAudio', 'Diagnose audio and return the repair plan (findings, offers) and results. Requires Everything. Never opens a system dialog; offers that need the user are reported as needs-user. Optional apply: an offer id to run (offers that need no grant). Microphones are suggested only with wantMic and are never applied here.', function (args, ctx) {
     if (!ctx.repairAudio) return fail(text('mcp.err.unavailable', localeOf(ctx)));
-    return Promise.resolve(ctx.repairAudio()).then(function (r) {
-      if (r && r.requiresManualAction) return fail(text('mcp.err.repairManual', localeOf(ctx)));
-      return r && r.ok === false ? r : Object.assign({ ok: true }, r || {});
+    const loc = localeOf(ctx);
+    const a = args && typeof args === 'object' ? args : {};
+    return Promise.resolve(ctx.repairAudio({ apply: typeof a.apply === 'string' ? a.apply : '', wantMic: a.wantMic === true, expecting: a.expecting !== false })).then(function (r) {
+      if (!r || r.ok === false) return r || fail(text('mcp.err.unavailable', loc));
+      const out = {
+        ok: true,
+        state: r.state,
+        findings: (r.findings || []).map(function (f) { return { code: f.code, text: text(f.key, loc), detail: f.detail || '' }; }),
+        offers: (r.offers || []).map(function (o) { return { id: o.id, text: text(o.key, loc), action: o.action, needsGrant: !!o.needsGrant, explicit: !!o.explicit, mic: !!o.mic, detail: o.detail || '' }; }),
+        results: (r.results || []).map(function (x) { return { offer: x.offer, result: x.result, text: text('repair.result.' + x.result, loc), detail: x.detail || '' }; }),
+      };
+      if (!Array.isArray(r.applySources)) return out;
+      return withConfig(ctx, function (cfg) {
+        cfg.audio = Object.assign({}, cfg.audio);
+        const prev = Array.isArray(cfg.audio.sources) ? cfg.audio.sources.slice() : (cfg.audio.source ? [cfg.audio.source] : ['default']);
+        cfg.audio.sources = r.applySources.slice();
+        if (ctx.repairAudioNote) ctx.repairAudioNote(prev, cfg.audio.sources);
+        return out;
+      });
     });
   });
   tool('sv_rotate_stream_token', 'streamToken', 'Rotate the OBS or remote stream token. Requires Everything. Does not change the bind address.', function (args, ctx) {

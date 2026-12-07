@@ -1661,9 +1661,10 @@ A path that holds a stricter one needs that mode too: the whole `stream` object 
 `mcp.*`, `version`, `__proto__`, `prototype` and `constructor` are refused.
 
 `sv_updates_download` and `sv_updates_install` download and install an update the app has found.
-`sv_rotate_stream_token` replaces the OBS or remote token. `sv_repair_audio` restarts capture when
-the audio component is healthy; when it is missing it says so, because installing it needs the
-user's consent. All four need **Everything**. The reads `sv_diagnose_audio` and `sv_get_analysis`
+`sv_rotate_stream_token` replaces the OBS or remote token. `sv_repair_audio` runs the same checks as
+the in-app sound repair and returns the findings, the offers and what was tried; with `apply` it runs
+one offer. It never opens a system dialog: permissions, settings and installs come back as
+`needs-user`, and microphones are listed only with `wantMic` and never applied. All four need **Everything**. The reads `sv_diagnose_audio` and `sv_get_analysis`
 return the capture diagnosis and the live analysis (key, chord, pitch, loudness, drum bands).
 
 ---
