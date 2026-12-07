@@ -53,8 +53,9 @@ test('yardımcı: bekçi saniyede bir, bayat yardımcıyı durdurup adla yeniden
   assert.match(H, /if \(watchTimer\) clearInterval\(watchTimer\);/);
   // Bekleyen uygulama sık aranıyor
   assert.match(H, /if \(!appProcs\[i\]\) attachApp\(wantedApps\[i\], i\);\n  \}\n\}, 2000\) : null;/);
-  // Yardımcı çıkınca da "kapandı"
-  assert.match(H, /process\.stderr\.write\('APP-DETACHED ' \+ app\.match \+ '\\n'\);\n\s+srcState\(app, 'closed'\);/);
+  // Yardımcı çıkınca da "kapandı" (izin reddi hariç: o bir hata, #1283)
+  assert.match(H, /process\.stderr\.write\('APP-DETACHED ' \+ app\.match \+ '\\n'\);/);
+  assert.match(H, /\} else \{\n\s+srcState\(app, 'closed'\);/);
   // Linux: oturum adla izliyor; akış yoksa satır kapandı
   assert.match(H, /if \(m && app\.mode !== 'exclude' && appProcs\[index\] === child\) srcState\(app, Number\(m\[1\]\) > 0 \? 'ok' : 'closed'\);/);
   assert.match(read('src/main/app-capture-linux.js'), /log\('APP-STREAMS ' \+ want\.size/);

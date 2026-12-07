@@ -124,7 +124,8 @@ test('kaynak başına durum: biri düşünce ötekiler sürer, hangisi düştü�
   assert.match(H, /'SRC ' \+ JSON\.stringify\(\{ key: name, state: 'missing' \}\)/);
   assert.match(H, /state: 'failed', message:/);
   assert.match(H, /srcState\(app, 'failed', String\(e\.message \|\| ''\)\.slice\(0, 200\)\);/);
-  assert.match(H, /const key = 'app:' \+ appAudio\.baseName\(app\.match\);/);
+  // macOS tüm sistem sesi "Varsayılan" satırına yazar (#1283)
+  assert.match(H, /const key = app\.system \? 'default' : 'app:' \+ appAudio\.baseName\(app\.match\);/);
   assert.match(H, /srcState\(app, 'ok'\);/);
   const M = read('src/main/main.js');
   assert.match(M, /if \(status && status\.type === 'source'\) \{\n\s+bridge\.sourceStates\[status\.key\] = \{ state: status\.state, message: status\.message \};/);

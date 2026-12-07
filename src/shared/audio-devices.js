@@ -14,8 +14,11 @@
  *   linux   PulseAudio/PipeWire her çıkışa otomatik bir "monitor" kaynağı
  *           verir; bu bir GİRİŞ aygıtıdır. Çıkış arayan kod Linux'ta
  *           hoparlörü seçip onu girişmiş gibi açmaya çalışır ve başarısız olur.
- *   darwin  CoreAudio loopback VERMEZ. Sistem sesi ancak kullanıcının kurduğu
- *           sanal bir aygıtla (BlackHole gibi) duyulur; o da bir giriştir.
+ *   darwin  CoreAudio bir loopback AYGITI vermez. Sistem sesi uygulamanın
+ *           kendi ScreenCaptureKit yardımcısından gelir (#1283; aygıt listesi
+ *           dışında, bkz. internal-audio.planNativeSystem). Bu modül yalnız
+ *           yedek yolu bilir: kullanıcının kurduğu sanal aygıt (BlackHole
+ *           gibi), o da bir giriştir.
  *
  * Burası saf bir modül: çalıştıramadığımız platformların davranışı ancak
  * böyle sınanabilir. Yardımcı süreç de, testler de aynı kuralı kullanır.
@@ -58,8 +61,9 @@
       all.find((d) => d.loopback) ||
       all.find((d) => d.kind === 'output' && d.isDefault) ||
       all.find((d) => d.kind === 'output') ||
-      all[0] ||
-      null
+      /* macOS: sistem sesi istendiğinde mikrofon seçilmez (#1283). Öteki
+         platformlarda eski davranış (ilk aygıt) korunuyor. */
+      ((platform || process.platform) === 'darwin' ? null : (all[0] || null))
     );
   }
 
@@ -73,7 +77,7 @@
       return {
         code: 'NO_LOOPBACK_DARWIN',
         message:
-          'macOS cannot capture system audio on its own. Install a virtual audio device such as BlackHole (free), route your output through it, and select it here.',
+          "macOS's own system audio capture is not available here (it needs macOS 13 or later and the app's capture helper). As a fallback, install a virtual audio device such as BlackHole (free), route your output through it, and select it here.",
       };
     }
     if (p === 'linux') {

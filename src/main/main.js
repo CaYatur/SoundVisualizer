@@ -64,6 +64,29 @@ const faultGuardLib = require('./fault-guard');
 const renderRecovery = require('./render-recovery');
 const audioRepair = require('../shared/audio-repair');
 const repairSignal = audioRepair.createSignalWatch();
+/* LINUX: varsayılan çıkışın monitörü (#1284). Ses sunucusuna sorulur ve
+   izlenir; "Varsayılan" seçiliyken çıkış değişirse yakalama yeni monitöre
+   taşınır. Diğer sistemlerde yok. */
+const linuxSink = process.platform === 'linux' ? require('./linux-default-sink').createWatcher({
+  log: (m) => { if (process.argv.includes('--smoke')) console.log('[LINUX-SINK] ' + m); },
+  onChange: () => followLinuxDefault(),
+}) : null;
+let linuxHintKey = '';
+function linuxCaptureOpts() {
+  if (!linuxSink) return {};
+  const cur = linuxSink.current();
+  const hint = linuxSink.hint();
+  linuxHintKey = JSON.stringify(hint);
+  return { defaultHint: hint, linuxSetup: cur ? cur.code : '' };
+}
+function followLinuxDefault() {
+  if (!linuxSink || JSON.stringify(linuxSink.hint()) === linuxHintKey) return;
+  // Yalnız "Varsayılan" dinleniyorsa; kullanıcının seçtiği aygıta dokunulmaz
+  if (!Array.isArray(lastCaptureSource) || !lastCaptureSource.includes('default')) return;
+  nativeAudio.stopCapture();
+  lastCaptureSource = null;
+  syncCapture();
+}
 
 // Medya katmanının video dosyalarını okuduğu özel protokol.
 // Sayfa file:// (masaüstü) veya http:// (OBS) olsun, CSP tek bir kaynağa
@@ -290,6 +313,7 @@ let mainLoaded = false;
    der. Yüklenmeden kapanışta temizlenecek bir şey yok; çıkış kodu geçerli. */
 app.on('will-quit', () => {
   try { if (layerSources) layerSources.shutdown(); } catch { /* kapanıyor */ }
+  try { if (linuxSink) linuxSink.stop(); } catch { /* kapanıyor */ }
   if (!mainLoaded) { if (pendingExitCode) process.exit(pendingExitCode); return; }
   stopInstanceRegistry();
   /* Kapanırken yarıda kesilen dışa aktarımın dosyası da gitmeli. */
@@ -762,6 +786,8 @@ app.whenReady().then(() => { installSignalHandlers(); setTimeout(installSignalHa
 app.whenReady().then(() => { appMenu.install(require('electron').Menu, process.platform, process.argv.includes('--dev')); });
 // "Cihaz varsayılanı" teması: sistem açık/koyu değişince pencere zemini de (#770)
 app.whenReady().then(() => { nativeTheme.on('updated', syncAdminBackground); });
+// Linux: varsayılan çıkış ilk yakalamadan önce çözülmüş olsun (#1284)
+app.whenReady().then(() => { if (linuxSink) linuxSink.start().catch(() => {}); });
 
 ipcMain.on('confirm-close-approved', () => {
   forceQuitApp = true;
@@ -1601,14 +1627,28 @@ let lastCapturePcm = false;
 let lastCaptureHold = false;
 /* Uygulamanın kendi sesi (#1213). internalFeed: panelin zaman çizelgesi
    sesinden ürettiği kareler. lastCaptureSelf: varsayılan sistem çıkışı
-   kendi sürecimiz HARİÇ yakalanıyor (Windows süreç loopback'i). */
+   kendi sürecimiz HARİÇ yakalanıyor (Windows süreç loopback'i, macOS
+   ScreenCaptureKit tüm sistem kipi). */
 const internalFeed = internalAudio.createInternalFeed();
 let lastCaptureSelf = false;
 
 /* Varsayılan sistem çıkışını kendi sesimiz olmadan yakalama planı. Yalnız
    Windows'ta, uygulama başına yakalama varken ve gösteride zaman çizelgesi
-   sesi varken; ayar audio.excludeSelf (varsayılan açık). */
+   sesi varken; ayar audio.excludeSelf (varsayılan açık).
+   macOS'ta (#1283) 'default' her zaman yardımcının tüm sistem kipine
+   çevrilir (sanal aygıt gerekmez; bu uygulama hariç); sanal aygıt yedek. */
 function selfExclusionPlan(real) {
+  if (process.platform === 'darwin') {
+    let helper = false;
+    try { helper = !!appCapture.helperPath(); } catch { helper = false; }
+    return internalAudio.planNativeSystem(real, {
+      platform: process.platform,
+      helper,
+      code: helper ? appAvailability().code : '',
+      selfPid: process.pid,
+      label: trUi('Sistem sesi (bu uygulama hariç)', 'System audio (without this app)'),
+    });
+  }
   if (process.platform !== 'win32') return { sources: real, applied: false };
   let helper = false;
   try { helper = !!appCapture.helperPath(); } catch { helper = false; }
@@ -1757,7 +1797,7 @@ function startVisualizerCapture() {
       lastCaptureStatus = status ? { type: status.type, code: status.code || '', message: String(status.message || '').slice(0, 300), device: status.device || '' } : null;
       notifyBridge();
     },
-    lastCapturePcm ? { pcm: true, pcmHold: lastCaptureHold, onPcm: (buf, sr, ch) => { if (bridge.sender) bridge.sender.pcm(buf, sr, ch); linkWatchPcm(buf, sr, ch); } } : undefined
+    Object.assign(linuxCaptureOpts(), lastCapturePcm ? { pcm: true, pcmHold: lastCaptureHold, onPcm: (buf, sr, ch) => { if (bridge.sender) bridge.sender.pcm(buf, sr, ch); linkWatchPcm(buf, sr, ch); } } : {})
   );
 }
 
@@ -3291,6 +3331,10 @@ function requestAppAudioPermission() {
       .catch(() => {});
     openedSettings = true;
   }
+  /* İzin şimdi verildiyse önbellekteki "izin yok" 30 sn beklemesin: tüm
+     sistem sesi planı (#1283) yedek aygıttan yerel yakalamaya geçsin. */
+  appAvailCache = null;
+  if (r.permission && captureWanted()) syncCapture();
   return { permission: !!r.permission, openedSettings };
 }
 ipcMain.handle('diagnose-audio', () => nativeAudio.diagnoseAudio());
@@ -3363,12 +3407,22 @@ async function gatherRepairFacts(opts) {
     facts.mac = {
       permission: av && av.available ? true : (av && av.canRequest ? false : undefined),
       helper: !!appCapture.helperPath && !!appCapture.helperPath(),
-      // Yardımcının tüm sistem kipi (#1283) gelene kadar yok
-      nativeSystem: false,
+      /* Yardımcının tüm sistem kipi (#1283): yardımcı var ve macOS yeterli
+         (izin henüz verilmemiş olabilir; onu MAC_PERMISSION_OFF söylüyor).
+         Yalnız bu yokken sanal aygıt önerilir. */
+      nativeSystem: !!av && !!appCapture.helperPath && !!appCapture.helperPath() && (av.code === 'OK' || av.code === 'MAC_NO_PERMISSION'),
     };
   }
   if (process.platform === 'linux') {
     try { facts.linux = Object.assign({ defaultMonitor: undefined }, appCapture.linuxServers()); } catch (_) { facts.linux = {}; }
+    const cur = linuxSink ? linuxSink.current() : null;
+    if (cur) {
+      facts.linux.setupCode = cur.code;
+      facts.linux.monitor = cur.monitor;
+      // Sunucunun monitörü ses modülünün listesinde görünüyor mu (#1284)
+      const dev = cur.monitor ? require('../shared/linux-monitor.js').matchDevice(cur.monitor, diagnostic.devices || []) : null;
+      facts.linux.defaultMonitor = dev ? dev.name : (cur.code === 'OK' || cur.code === 'MONITOR_MISSING' || cur.code === 'NO_DEFAULT_SINK' ? null : undefined);
+    }
   }
   return facts;
 }
