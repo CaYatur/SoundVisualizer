@@ -476,6 +476,7 @@
     'ESC kapatma kapalı. Kapatmak için Kapat düğmesini ya da Ctrl+Shift+Q kullanın.': 'Closing with Esc is off. Use the Close button or Ctrl+Shift+Q.',
     'ESC kapatma kapalı. Kapatmak için Kapat düğmesini ya da Ctrl+Alt+Shift+Esc kullanın.': 'Closing with Esc is off. Use the Close button or Ctrl+Alt+Shift+Esc.',
     'Görselleştirme penceresi beklenmedik biçimde kapandı, kaza koruması geri açtı.': 'The visualizer window closed unexpectedly; accidental-close protection reopened it.',
+    'Bir çıkış penceresinin çizim süreci tekrar tekrar kapandı; yeniden yükleme durduruldu. Pencereyi kapatıp yeniden açın.': 'The render process of an output window keeps exiting; reloading has stopped. Close and reopen the window.',
     'Görselleştirme penceresi sürekli kapanıyor; kaza koruması geri açmayı bıraktı.': 'The visualizer window keeps closing; accidental-close protection has stopped reopening it.',
     'Yanlışlıkla Kapatmayı Önle': 'Prevent Accidental Close',
     'Görselleştirici açıkken uygulamanın yanlışlıkla kapatılmasını engeller; çıkışta onay ister.': 'Prevents the application from accidentally closing while the visualizer is active; asks for confirmation before exiting.',
