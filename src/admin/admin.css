@@ -1166,6 +1166,8 @@ kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 5p
   background: var(--media-bg);
   border: 1px solid rgb(var(--fg-rgb) / .08);
 }
+/* Katman kartı yanlardan 12px boşluk veriyor; %100 genişlik kartın sağından taşıyordu */
+.layer-pane > .layer-preview, .layer-pane .fold-body > .layer-preview { width: calc(100% - 24px); }
 
 
 

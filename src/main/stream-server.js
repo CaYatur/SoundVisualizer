@@ -618,7 +618,7 @@ function handleRequest(req, res) {
   // 1. Health check her zaman açık
   if (p === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, app: 'CAYADEV Visualizer', clients: clients.size }));
+    res.end(JSON.stringify({ ok: true, app: 'CaYaDev SoundVisualizer', clients: clients.size }));
     return;
   }
   if (peerOnly || lanBlocked(req.socket)) { res.writeHead(404).end('not found'); return; }
@@ -994,7 +994,7 @@ function handleUpgrade(req, socket) {
   // açılışta mevcut durum
   sendJson(client, {
     type: 'hello',
-    app: 'CAYADEV Visualizer',
+    app: 'CaYaDev SoundVisualizer',
     /* Kumanda protokolünün sürümü (docs/REMOTE-PROTOCOL.md). Uyumsuz bir değişiklikte artar;
        dış istemciler (telefon uygulaması, gösteri paneli) bununla uyumluluğu denetler. */
     protocol: PROTOCOL,

@@ -1,6 +1,6 @@
 # MilkDrop 2 reference comparison harness
 
-This folder holds **our** tools for checking CAYADEV Visualizer's MilkDrop engine
+This folder holds **our** tools for checking CaYaDev SoundVisualizer's MilkDrop engine
 frame by frame against a reference renderer built from
 [BeatDrop](https://github.com/mvsoft74/BeatDrop)'s MilkDrop 2 sources
 (commit `53d83ee29841e0ae11bc4bd85f67cb09594762a2`, BSD-3).

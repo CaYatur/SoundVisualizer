@@ -2249,7 +2249,7 @@
     });
 
     const identityText = lightingIdentity.portable
-      ? 'Portable sürüm yalnızca CAYADEV Visualizer odaktayken aydınlatmayı kontrol eder.'
+      ? 'Portable sürüm yalnızca CaYaDev SoundVisualizer odaktayken aydınlatmayı kontrol eder.'
       : lightingIdentity.hasIdentity
         ? 'Arka plan Dynamic Lighting kimliği hazır'
         : lightingIdentity.packaged
@@ -2272,7 +2272,7 @@
         ? 'Windows ' + controlAvailable + '/' + controlTotal + ' aygıt için kontrol verdi'
         : lightingIdentity.portable
           ? 'Portable sürüm yalnızca uygulama odaktayken kontrol eder (' + controlAvailable + '/' + controlTotal + ').'
-          : 'Windows arka plan kontrolünü vermedi (' + controlAvailable + '/' + controlTotal + '). Dynamic Lighting ayarlarında CAYADEV Visualizer uygulamasını listenin en üstüne taşıyın.';
+          : 'Windows arka plan kontrolünü vermedi (' + controlAvailable + '/' + controlTotal + '). Dynamic Lighting ayarlarında CaYaDev SoundVisualizer uygulamasını listenin en üstüne taşıyın.';
     const controlStatus = el('div', {
       class: lighting.enabled && controlGranted ? 'lighting-status ok' : 'lighting-status',
       icon: !lighting.enabled ? '' : (controlGranted ? 'check' : 'warning'),
@@ -2288,7 +2288,7 @@
       class: 'lighting-priority-note',
       text: lightingIdentity.portable
         ? 'Not: Portable sürüm yalnızca uygulama odaktayken aydınlatmayı kontrol eder. Başka uygulamalara geçtiğinizde de kontrolün sürmesi gerekiyorsa installer sürümünü kullanın.'
-        : 'Not: Arka planda kontrolün sürmesi için Windows Dynamic Lighting > Arka plan ışık denetimi bölümünde CAYADEV Visualizer uygulamasını listenin en üstüne taşıyın. Başka bir uygulama yine kontrolü alıyorsa “Ön plandaki uyumlu uygulamalar her zaman aydınlatmayı denetler” seçeneğini kapatın.',
+        : 'Not: Arka planda kontrolün sürmesi için Windows Dynamic Lighting > Arka plan ışık denetimi bölümünde CaYaDev SoundVisualizer uygulamasını listenin en üstüne taşıyın. Başka bir uygulama yine kontrolü alıyorsa “Ön plandaki uyumlu uygulamalar her zaman aydınlatmayı denetler” seçeneğini kapatın.',
     });
 
     const children = [
@@ -4051,7 +4051,7 @@
       if (Array.isArray(c.layers)) {
         c.layers.forEach((l) => {
           if (!l || !l.settings) return;
-          if (l.kind === 'logo' && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
+          if ((l.kind === 'logo' || l.type === 'logoorb') && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
             l.settings.logo.source = 'manual';
             platformTouched = true;
           }
@@ -7426,7 +7426,7 @@
   };
 
   actions.importAllSettings = async () => {
-    const result = await window.api.importJson('CAYADEV Visualizer Ayarlarını İçe Aktar');
+    const result = await window.api.importJson('CaYaDev SoundVisualizer Ayarlarını İçe Aktar');
     if (!result || !result.ok) {
       if (result && result.error) svToast('Ayarlar içe aktarılamadı: ' + result.error, 'err');
       return;
@@ -7434,7 +7434,7 @@
     const payload = result.data;
     const incoming = payload && payload.type === 'cayadev-visualizer-settings' ? payload.settings : null;
     if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
-      svToast('Bu dosya geçerli bir CAYADEV Visualizer ayar yedeği değil.', 'err');
+      svToast('Bu dosya geçerli bir CaYaDev SoundVisualizer ayar yedeği değil.', 'err');
       return;
     }
     const proceed = await svConfirm('Mevcut ayarlar yedekteki değerlerle değiştirilecek. Renk şablonlarınız ve sahneleriniz korunacak.', { okText: 'İçe aktar' });
@@ -8250,6 +8250,12 @@
         } else {
           setStatus(true, id != null ? [id] : null);
         }
+      });
+    }
+    /* Çıkış penceresinin çizim süreci kısa sürede tekrar tekrar gitti; yeniden yükleme durdu (#1290) */
+    if (window.api.onRenderGaveUp) {
+      window.api.onRenderGaveUp(() => {
+        svToast(tr('Bir çıkış penceresinin çizim süreci tekrar tekrar kapandı; yeniden yükleme durduruldu. Pencereyi kapatıp yeniden açın.'), 'err');
       });
     }
     if (window.api.onProtectionGaveUp) {

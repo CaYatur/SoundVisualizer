@@ -134,6 +134,7 @@ test('geriye sürüklerken çalan parça kartı açık kalır, giriş canlandır
   assert.ok(h.stacks.length > 30, 'yığın geri giderken gerçekten baştan kuruluyor');
   assert.ok(Math.min(...back) > 0.99, 'geri giderken hiçbir karede sönmez: ' + Math.min(...back));
   assert.ok(Math.min(...run(30, 0)) > 0.99, 'bırakınca açık');
+  // Kart açılmadan geri sürüklenirse giriş yine tamamlanır
   const b = rewindHarness({});
   b.run(1, 0);
   assert.ok(b.run(90, -1 / 60).pop() > 0.99, 'yalnız geri giderken de açılır');

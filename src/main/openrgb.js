@@ -32,7 +32,7 @@ const { createRenderer, DYNAMIC_MODES, withSampledColors } = require('../shared/
 
 const renderer = createRenderer();
 const DEFAULT_PORT = 6742;
-const CLIENT_NAME = 'CAYADEV Visualizer';
+const CLIENT_NAME = 'CaYaDev SoundVisualizer';
 
 /* Sunucu protokol sürümünü bildirmezse eskidir ve 0 varsayılır. Beklemenin
    bir sınırı olmalı: cevap hiç gelmeyebilir. */

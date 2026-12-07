@@ -1,5 +1,5 @@
 {
-  "name": "CAYADEV Visualizer Remote",
+  "name": "SoundVisualizer Remote",
   "short_name": "Visualizer",
   "start_url": "/remote",
   "scope": "/",
