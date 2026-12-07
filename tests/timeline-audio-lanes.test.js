@@ -479,3 +479,44 @@ test('bölücü: iki alanın en küçük boyu korunuyor; çift tık oranı ve sa
   assert.match(css, /> \.tla > \.tla-body[^{]*\{[^}]*overflow-y: auto/, 'ses alanı kendi içinde kayar');
   assert.match(read('src/admin/timeline-audio.js'), /splitEl\.addEventListener\('pointerdown'/);
 });
+
+test('Çalan Parça: çizelge duraklatılmışken de çizgideki klip gider (playing: false), klip dışında null', async () => {
+  const cfg = cfgOf();
+  await mount(cfg);
+  const sent = [];
+  window.api = { timelineAudioNow: (info) => sent.push(info) };
+  try {
+    TP.seek(1.5);
+    AU._tick();
+    assert.strictEqual(sent.length, 1, 'duraklatılmış çizgi klibin üstünde: kart o parçayı alır');
+    assert.strictEqual(sent[0].clip.id, 'a');
+    assert.strictEqual(sent[0].playing, false);
+    AU._tick();
+    assert.strictEqual(sent.length, 1, 'durum değişmeyince yeniden gönderilmez');
+    TP.seek(4.5);
+    AU._tick();
+    assert.strictEqual(sent[1].clip.id, 'c', 'en üstte bu anda klip yoksa alttaki şeridin klibi');
+    TP.seek(30);
+    AU._tick();
+    assert.strictEqual(sent[2], null, 'çizgi klip dışında: kart sisteme döner');
+  } finally {
+    delete window.api;
+    TP.seek(0);
+  }
+});
+
+test('Çalan Parça: kapalı çizelgede duraklatılmış klip sistemin parçasını örtmez', async () => {
+  const cfg = cfgOf();
+  cfg.timeline.enabled = false;
+  await mount(cfg);
+  const sent = [];
+  window.api = { timelineAudioNow: (info) => sent.push(info) };
+  try {
+    TP.seek(1.5);
+    AU._tick();
+    assert.strictEqual(sent.length, 0);
+  } finally {
+    delete window.api;
+    TP.seek(0);
+  }
+});

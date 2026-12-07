@@ -382,8 +382,9 @@
     };
     if (cfg.logo) addLogo(cfg.logo);
     if (Array.isArray(cfg.layers)) cfg.layers.forEach((l) => {
-      if (!l || l.kind !== 'logo' || l.enabled === false) return;
-      addLogo((l.settings && l.settings.logo) || cfg.logo);
+      if (!l || l.enabled === false) return;
+      if (l.kind === 'logo') addLogo((l.settings && l.settings.logo) || cfg.logo);
+      else if (l.type === 'logoorb') addLogo(l.settings && l.settings.logo);
     });
     await Promise.all(Array.from(urls).map((u) => {
       const img = stack._getImage(u);

@@ -226,7 +226,7 @@
       '--channels=' + CHANNELS,
       '--raw',
       '--latency-msec=20',
-      '--client-name=CAYADEV Visualizer',
+      '--client-name=CaYaDev SoundVisualizer',
       '--stream-name=app-capture-' + Number(index),
     ];
   }

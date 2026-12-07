@@ -6,7 +6,7 @@
 !include "${PROJECT_DIR}\scripts\windows-shortcuts.nsh"
 
 !macro customInstall
-  DetailPrint "Registering CAYADEV Visualizer Dynamic Lighting identity..."
+  DetailPrint "Registering CaYaDev SoundVisualizer Dynamic Lighting identity..."
   nsExec::ExecToLog 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\identity\install-identity.ps1" -ExternalLocation "$INSTDIR" -CertificateStore LocalMachine'
   Pop $0
   ${If} $0 != 0
@@ -21,7 +21,7 @@
 
 !macro customUnInstall
   !insertmacro svRemoveWindowsShortcuts
-  DetailPrint "Removing CAYADEV Visualizer Dynamic Lighting identity..."
+  DetailPrint "Removing CaYaDev SoundVisualizer Dynamic Lighting identity..."
   nsExec::ExecToLog 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\identity\uninstall-identity.ps1"'
   Pop $0
 !macroend

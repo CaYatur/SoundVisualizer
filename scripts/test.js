@@ -50,12 +50,10 @@ if (!files.length) {
  *
  * Gerçek sayıyı bilen tek yer koşunun kendisi; o yüzden denetim burada.
  * ROADMAP'in durum tablosundaki 703, v3.1.0'ın YAYINLANDIĞI andaki sayı ve
- * bilerek sabit — desenler yalnızca "şu an main'de" diyen cümleleri tutuyor. */
+ * bilerek sabit — desenler yalnızca "şu an main'de" diyen cümleleri tutuyor.
+ *
+ * README'ler sayı yazmıyor (#1289): rozet CI durumunu gösteriyor, metin "binlerce" diyor. */
 const CLAIMS = [
-  ['README.md', /tests-(\d+)%20passing/, 'test rozeti'],
-  ['README.md', /\*\*(\d+) unit tests, all passing\.\*\*/, 'Tests bölümü'],
-  ['README.tr.md', /test-(\d+)%20geçiyor/, 'test rozeti'],
-  ['README.tr.md', /\*\*(\d+) birim testi, hepsi geçiyor\.\*\*/, 'Testler bölümü'],
   ['ROADMAP.md', /\*\*(\d+) unit tests, all passing\*\* on `main`/, 'Verifiability'],
 ];
 

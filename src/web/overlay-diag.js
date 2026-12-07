@@ -149,7 +149,7 @@
 
     rows.push({
       key: 'version', label: WORDS.version,
-      parts: [{ text: s.version ? (s.app || 'CAYADEV Visualizer') + ' ' + s.version : '—' }],
+      parts: [{ text: s.version ? (s.app || 'CaYaDev SoundVisualizer') + ' ' + s.version : '—' }],
       level: s.version ? 'ok' : 'warn',
     });
 

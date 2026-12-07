@@ -61,6 +61,7 @@ const mcpServer = require('./mcp-server');
 const mqttLite = require('./mqtt-lite');
 const mqttBridge = require('./mqtt-bridge');
 const faultGuardLib = require('./fault-guard');
+const renderRecovery = require('./render-recovery');
 
 // Medya katmanının video dosyalarını okuduğu özel protokol.
 // Sayfa file:// (masaüstü) veya http:// (OBS) olsun, CSP tek bir kaynağa
@@ -153,6 +154,27 @@ const faultGuard = faultGuardLib.createFaultGuard({
   fallback: (key, stack) => dialog.showErrorBox(trUi('Ses Görselleştirici', 'Sound Visualizer'), stack),
 });
 process.on('uncaughtException', (err, origin) => faultGuard.handle(err, origin));
+/* Görselleştirme ve panel sayfasındaki yakalanmamış hata ve reddedilen söz (#1290,
+   shared/renderer-errors.js). Ana süreç hatasıyla aynı kayıt ve aynı panel uyarısı; ama
+   ileti kutusu hiç açılmaz (çıkış penceresinde gösteri sürüyor olabilir) ve öz testin
+   ana süreç hata listesine girmez (sayfa hataları öz testte konsoldan zaten okunuyor). */
+const rendererFaults = faultGuardLib.createFaultGuard({
+  log: (key, stack, count, origin) => {
+    console.error('[renderer] yakalanmamış hata (' + count + ', ' + origin + '): ' + stack);
+    if (SMOKE) return;
+    const line = new Date().toISOString() + ' ' + origin + ' x' + count + '\n' + stack + '\n\n';
+    faultGuardLib.appendCapped(fs, path.join(app.getPath('userData'), 'main-errors.log'), line, 256 * 1024);
+  },
+  hasWindow: () => !!(adminWin && !adminWin.isDestroyed() && !adminWin.webContents.isLoading()),
+  notify: (key, count) => notifyAdmin('main-fault', { message: key, count }),
+  fallback: () => {},
+});
+const rendererErrorsLib = require('../shared/renderer-errors');
+ipcMain.on('renderer-error', (_e, rec) => {
+  const r = rec && typeof rec === 'object' ? rec : {};
+  const origin = 'renderer ' + String(r.page || '?').slice(0, 80) + ' ' + (r.kind === 'rejection' ? 'unhandledRejection' : 'error');
+  rendererFaults.handle(rendererErrorsLib.toError(r), origin);
+});
 /* Pencereler yalnız uygulama sayfalarında kalır; https bağlantıları sistem
    tarayıcısında açılır (nav-guard.js). */
 require('./nav-guard').install(app, shell, path.join(__dirname, '..'), (wc) => !!(layerSources && layerSources.isWebContents(wc)));
@@ -215,6 +237,31 @@ function attachSmoke(win, name) {
   wc.on('render-process-gone', (e, d) => console.log(`[${name}] CRASH ${d.reason}`));
   wc.on('did-fail-load', (e, code, desc) => console.log(`[${name}] FAIL-LOAD ${code} ${desc}`));
   wc.on('preload-error', (e, p, err) => console.log(`[${name}] PRELOAD-ERR ${err}`));
+}
+
+/* Çizim süreci giden pencere aynı yerde yeniden yüklenir (#1290, render-recovery.js):
+   canlı çıkış siyah kalmaz, yeni pencere açılmaz. Kapanırken kurtarılmaz. Sınır aşılınca
+   panel uyarır; panelin kendisi gittiyse engellemeyen bir ileti kutusu çıkar. */
+function attachRenderRecovery(win, name, extra) {
+  return renderRecovery.attach(win, Object.assign({
+    name,
+    shouldSkip: () => quitting || forceQuitApp,
+    log: (line) => {
+      console.warn(line);
+      if (SMOKE) return;
+      // main-errors.log'un kendi biçimi: zaman, köken, sayaç; sonra ileti ve boş satır
+      try { faultGuardLib.appendCapped(fs, path.join(app.getPath('userData'), 'main-errors.log'), new Date().toISOString() + ' render-process-gone x1\n' + line + '\n\n', 256 * 1024); } catch { /* kayıt yazılamadı */ }
+    },
+    onGiveUp: () => {
+      if (name !== 'ADMIN' && adminWin && !adminWin.isDestroyed()) { notifyAdmin('render-gave-up', { name }); return; }
+      dialog.showMessageBox({
+        type: 'error',
+        title: trUi('Ses Görselleştirici', 'Sound Visualizer'),
+        message: trUi('Bir pencerenin çizim süreci tekrar tekrar kapandı; yeniden yükleme durduruldu.', 'A window\'s render process keeps exiting; reloading has stopped.'),
+        detail: trUi('Pencereyi kapatıp yeniden açın ya da uygulamayı yeniden başlatın. Ayrıntılar main-errors.log dosyasında.', 'Close and reopen the window, or restart the app. Details are in main-errors.log.'),
+      }).catch(() => {});
+    },
+  }, extra || {}));
 }
 
 /* app.quit() Node'un process.exitCode degerini DIKKATE ALMAZ: tarayici sureci
@@ -334,6 +381,8 @@ function restoreSmokeSettings() {
    zamana kadarki okumalar aynı sonucu verir. */
 const migrationLogged = new Set();
 function migrateLoaded(cfg) {
+  // Eski varsayılan Spout/Syphon adı yeni ada geçer; kullanıcının yazdığı ad kalır (#1289)
+  require('../shared/brand').migrateTextureShareName(cfg);
   const migrateV4 = require('../shared/migrate-v4');
   if (!migrateV4.needsMigration(cfg)) return cfg;
   try {
@@ -615,7 +664,7 @@ async function checkOtherCopies() {
   const lines = running.map((o) => '• ' + kindName(o.kind) + ' v' + o.version + ' — ' + trUi('açılış', 'started') + ' ' + clock(o.startedAt) + '\n  ' + o.exe);
   const choice = await dialog.showMessageBox({
     type: 'warning',
-    title: trUi('CAYADEV Visualizer zaten açık', 'CAYADEV Visualizer is already running'),
+    title: trUi('CaYaDev SoundVisualizer zaten açık', 'CaYaDev SoundVisualizer is already running'),
     message: trUi('Uygulamanın başka bir kopyası çalışıyor.', 'Another copy of the application is running.'),
     detail: lines.join('\n') + '\n\n' + trUi(
       'İki kopya aynı ayar klasörünü kullanır; birinin kaydettiği ayarlar diğerininkini ezer. Yine de açarsanız bu kopya, ayar dosyası başka biri tarafından değiştirildiğinde üstüne yazmaz ve size sorar.',
@@ -908,7 +957,9 @@ function createAdminWindow() {
   adminWin.webContents.on('did-start-navigation', (details) => {
     if (details && details.isMainFrame && !details.isSameDocument) dropAppMeters();
   });
+  // Panel gidince yeniden yüklenir; abonelikler yeni sayfayla yeniden kurulur (#1290)
   adminWin.webContents.on('render-process-gone', dropAppMeters);
+  attachRenderRecovery(adminWin, 'ADMIN', { onReload: () => { previewSubscribed = false; } });
 
   adminWin.on('closed', () => {
     adminWin = null;
@@ -1103,7 +1154,10 @@ app.whenReady().then(() => {
 
 function sendToVisualizers(channel, payload) {
   if (channel === 'config') payload = rendererConfig(payload);
-  for (const win of openWindows()) win.webContents.send(channel, payload);
+  /* Çizim süreci gitmiş pencereye gönderilmez (#1290): yeniden yüklenene kadar ya da
+     yeniden yükleme sınırı aşıldıysa her ses karesinde (~70 Hz) Electron konsola
+     "Render frame was disposed" yığını basıyordu. */
+  for (const win of openWindows()) if (!win.webContents.isCrashed()) win.webContents.send(channel, payload);
   /* Spout/Syphon penceresi görünmez ve visualizerWins içinde DEĞİL
      (orası ekranlara ait). Ama aynı yapılandırmayı ve aynı ses
      karelerini alması gerekiyor, yoksa donmuş bir kare yayınlar. */
@@ -1206,6 +1260,7 @@ function createVisualizerWindow(display) {
 
   win.loadFile(visualizerPage(), ADAPTIVE_QUERY);
   attachSmoke(win, 'VIS');
+  attachRenderRecovery(win, 'VIS ' + display.id);
 
   /* Beyaz parlama: show:false + show() Electron hatası.
 
@@ -3436,6 +3491,7 @@ function createFloatingWindow() {
   win.setVisibleOnAllWorkspaces(true);
   win.loadFile(visualizerPage(), ADAPTIVE_QUERY);
   attachSmoke(win, 'FLOAT');
+  attachRenderRecovery(win, 'FLOAT');
   applyFloatingPrefs();
   applyGeometryLockAll();
 
@@ -6306,7 +6362,7 @@ function redNotify(kind) {
   const n = RED_NOTES[kind];
   if (!n || SMOKE || !Notification || !Notification.isSupported || !Notification.isSupported()) return;
   const [title, body] = n[appLocale() === 'tr' ? 'tr' : 'en'];
-  try { new Notification({ title: 'CAYADEV Visualizer · ' + title, body, silent: true }).show(); } catch { /* bildirim yok */ }
+  try { new Notification({ title: 'CaYaDev SoundVisualizer · ' + title, body, silent: true }).show(); } catch { /* bildirim yok */ }
 }
 function redTerms() {
   if (!redAuth.terms) redAuth.terms = redundancy.createTermStore(path.join(app.getPath('userData'), 'redundancy', 'term.json'));
@@ -8752,6 +8808,8 @@ function wantsNowPlaying(cfg) {
     if (l.type === 'text' && systemText(over.text || cfg.text)) return true;
     if (l.type === 'text' && lyricsFollow(over.text || cfg.text)) return true;
     if (l.kind === 'logo' && wantsTrackLogoArtwork((l.settings && l.settings.logo) || cfg.logo)) return true;
+    // Logo Topu'nun ortasındaki çalan parça kapağı
+    if (l.type === 'logoorb' && wantsTrackLogoArtwork(over.logo)) return true;
   }
 
   const hasLyricsOrText = (cfg.text && cfg.text.enabled !== false && (cfg.text.source === 'now' || cfg.text.source === 'lyrics'))
@@ -11129,7 +11187,7 @@ async function startExportJobInner(opts, bench, extra) {
     mediaMap,
     analysis: wantAnalysis,
     audioName: path.basename(audioPath),
-    generator: 'CAYADEV Visualizer ' + app.getVersion(),
+    generator: 'CaYaDev SoundVisualizer ' + app.getVersion(),
   });
 
   return { ok: true, audioFrom: silent ? 'none' : useTimelineAudio ? 'timeline' : 'file' };
@@ -11236,7 +11294,7 @@ async function startAnalysisJob(opts) {
     analysisOnly: true,
     audioBuffer: ab,
     audioName: path.basename(audioPath),
-    generator: 'CAYADEV Visualizer ' + app.getVersion(),
+    generator: 'CaYaDev SoundVisualizer ' + app.getVersion(),
     fps,
     cfg: currentConfig || {},
     platform: process.platform,
@@ -15571,6 +15629,16 @@ async function runShots() {
       custom: { custom: { visualizerId: 'sh_specring' } },
       // Fabrika ayarında barlar ortada ve Merkez moduna benziyor; kolajda alttan
       bars: { visualizer: { position: 'bottom' } },
+      // İnce çizgili ve koyu modlar küçük karede kayboluyordu
+      ...Object.fromEntries(['tunnel', 'flowfield', 'moire', 'galaxy', 'ripplegrid', 'cardioid', 'ridges', 'terrain', 'ribbon']
+        .map((id) => [id, { visualizer: { glow: 1, sensitivity: 2, lineWidth: 7, thickness: 0.9 } }])),
+      lissajous: { visualizer: { glow: 1, sensitivity: 4, lineWidth: 6, thickness: 0.9 } },
+      // Ortadaki görsel katmanın kendi ayarında
+      logoorb: { layers: [
+        { id: 'bg', kind: 'background', type: 'solid', name: 'bg', enabled: true, opacity: 1, blend: 'normal' },
+        { id: 'orb', kind: 'visualizer', type: 'logoorb', name: 'orb', enabled: true, opacity: 1, blend: 'normal',
+          settings: { logo: { enabled: true, source: 'manual', src: 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'logo-256.png')).toString('base64') }, visualizer: { orbSize: 0.62, orbEchoes: 8, orbLogoScale: 1.15 } } },
+      ] },
     },
     background: {
       custom: { custom: { backgroundId: 'sh_aurora' } },
@@ -15579,7 +15647,9 @@ async function runShots() {
   const modeSheet = async (kind, name) => {
     let sharp;
     try { sharp = require('sharp'); } catch (e) { console.log('[SHOTS] sharp yok, kolaj atlandı: ' + name); return; }
-    const list = (kind === 'visualizer' ? MC.VISUALIZERS : MC.BACKGROUNDS).filter((m) => m.id !== 'none');
+    const list = (kind === 'visualizer' ? MC.VISUALIZERS : MC.BACKGROUNDS)
+      // 'shape' boş başlayan bir katman aracı: görselleştirici sayılmıyor, karesi de boş çıkıyor
+      .filter((m) => m.id !== 'none' && !(kind === 'visualizer' && m.id === 'shape'));
     const TW = 320, TH = 180, LH = 30, COLS = 6;
     const tiles = [];
     for (const m of list) {
@@ -15602,9 +15672,22 @@ async function runShots() {
       );
       vw.webContents.send('config', cfg);
       // Geçmiş biriktiren ve yavaş kurulan modlar daha uzun bekler
-      await wait(m.engine || /^(spectrogram|ribbon|wave3d|terrain|galaxy|attractorfield|fireworks|flowfield|flock|ropes|stereotrails)$/.test(m.id) ? 3200 : 1800);
-      const img = await vw.webContents.capturePage();
-      tiles.push({ img: await sharp(img.toPNG()).resize(TW, TH).png().toBuffer(), name: label(m.label) });
+      await wait(m.engine || /^(spectrogram|tunnel|ribbon|wave3d|terrain|galaxy|attractorfield|fireworks|flowfield|flock|ropes|stereotrails)$/.test(m.id) ? 3200 : 1800);
+      /* Tek an yetmiyor: şimşek ve havai fişek iki vuruş arasında boş kare veriyordu.
+         Birkaç kareden en dolu ve en renkli olanı kalır. */
+      let best = null;
+      for (let i = 0; i < 8; i++) {
+        if (i) await wait(170);
+        const tile = await sharp((await vw.webContents.capturePage()).toPNG()).resize(TW, TH).png().toBuffer();
+        const px = await sharp(tile).removeAlpha().raw().toBuffer();
+        let score = 0;
+        for (let j = 0; j < px.length; j += 3) {
+          const hi = Math.max(px[j], px[j + 1], px[j + 2]);
+          score += hi + 3 * (hi - Math.min(px[j], px[j + 1], px[j + 2]));
+        }
+        if (!best || score > best.score) best = { tile, score };
+      }
+      tiles.push({ img: best.tile, name: label(m.label) });
     }
     const rows = Math.ceil(tiles.length / COLS);
     const W = COLS * TW, H = rows * (TH + LH);

@@ -17,5 +17,5 @@ to the license, and indicate if changes were made.
 Add "modified" if you changed a preset. In a VJ set, a stream or a video description, one line that credits
 "CaYaDev MilkDrop Presets (CC BY 4.0)" for the whole set is enough.
 
-The rest of this repository, including the CAYADEV Visualizer application, is licensed separately under the MIT
+The rest of this repository, including the CaYaDev SoundVisualizer application, is licensed separately under the MIT
 License (see `LICENSE` in the repository root).
