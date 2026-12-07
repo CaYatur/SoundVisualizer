@@ -114,8 +114,17 @@ if (wanted.length === 0 && wantedApps.length === 0) wanted = ['default'];
 const rtList = makeRt();
 const all = listAll(rtList);
 
+/* Linux (#1284): ana süreç ses sunucusuna varsayılan çıkışın monitörünü
+   sordu ve açıklamasını/adını ipucu olarak verdi. Ses modülü Pulse aygıtını
+   açıklamasıyla adlandırıyor; bulunamazsa ad kalıbına düşülür. */
+const defaultHint = opts.defaultHint && typeof opts.defaultHint === 'object' ? opts.defaultHint : null;
+function hintedDefault() {
+  if (!defaultHint) return null;
+  return require('../shared/linux-monitor.js').matchDevice(defaultHint, all);
+}
+
 function resolveDevice(name) {
-  if (name === 'default') return devices.pickDefault(all);
+  if (name === 'default') return hintedDefault() || devices.pickDefault(all);
   return all.find((d) => d.name === name);
 }
 
@@ -143,7 +152,12 @@ if (resolved.length === 0 && wantedApps.length === 0) {
    Sessizce mikrofonu dinlemek, kullanıcının saatlerce yanlış kaynağı
    dinlemesi demek olurdu. */
 if (wanted.length === 1 && wanted[0] === 'default') {
-  const advice = devices.loopbackAdvice(all);
+  /* Linux (#1284): ses sunucusunun monitörü eşleştiyse sorun yok; ad kalıbı
+     da bir şey bulamadıysa genel metin yerine makineye uyan neden. */
+  const generic = hintedDefault() ? null : devices.loopbackAdvice(all);
+  const linuxCode = typeof opts.linuxSetup === 'string' ? opts.linuxSetup : '';
+  const specific = generic && process.platform === 'linux' && linuxCode ? require('../shared/linux-monitor.js').adviceFor(linuxCode) : null;
+  const advice = specific || generic;
   if (advice) process.stderr.write('NO-LOOPBACK ' + advice.code + ' ' + advice.message + '\n');
 }
 

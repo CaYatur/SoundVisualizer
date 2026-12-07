@@ -46,6 +46,39 @@ jobs:
       - name: Run unit tests
         run: node scripts/test.js
 
+  # Linux system audio against a real PulseAudio server (#1284): two null
+  # sinks, default-output resolution, following a default change through
+  # server events, and the capture helper opening the right monitor. Not
+  # hardware: null sinks only. audify is installed on its own (N-API, no
+  # electron) so the helper enumerates devices the way the app does.
+  linux-audio:
+    name: linux audio (PulseAudio)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PulseAudio
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils libpulse0
+      - name: Start PulseAudio
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
+      - name: Install audify alone
+        run: |
+          VERSION=$(node -p "require('./package-lock.json').packages['node_modules/audify'].version")
+          mkdir -p "$RUNNER_TEMP/aud"
+          cd "$RUNNER_TEMP/aud"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "audify@$VERSION"
+      - name: Run Linux audio checks
+        env:
+          NODE_PATH: ${{ runner.temp }}/aud/node_modules
+        run: node scripts/linux-audio-ci.js
+
   lint:
     name: syntax check
     runs-on: ubuntu-latest

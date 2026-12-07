@@ -97,6 +97,7 @@
       "src/shared/audio-devices.js",
       "src/shared/app-audio.js",
       "src/shared/app-audio-linux.js",
+      "src/shared/linux-monitor.js",
       "src/main/app-capture.js",
       "src/main/app-capture-linux.js",
       "src/main/audio-frame.js",
