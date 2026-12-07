@@ -460,7 +460,7 @@ start the installer. Settings convert once to the v4 format and the old file is 
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Recommended. Registers the Dynamic Lighting identity so lights keep running in the background, and can update itself. |
 | Windows, portable | `…-windows-portable.exe` | No installation. Dynamic Lighting works only while the app is focused. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio is captured natively (macOS 13+, Screen Recording permission); a virtual device such as BlackHole is only a fallback. |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio needs a virtual device such as BlackHole. |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | Needs PulseAudio or PipeWire. The AppImage can update itself. |
 
 Nothing else needs to be installed: the audio helper runs on the application's own binary.
@@ -591,13 +591,8 @@ The sections above are the short version. Everything below is the full list, by 
 reads the device — WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio or PipeWire on Linux
 — computes the FFT, and sends frames to every renderer.
 
-- On **macOS**, system audio is captured with the operating system's own ScreenCaptureKit through
-  the app's capture helper (macOS 13 or later): no virtual driver, and this app's own output is left
-  out. It needs the Screen Recording permission (System Settings › Privacy & Security › Screen &
-  System Audio Recording); the app asks only when you choose system or per-app audio, and
-  **Fix Sound Problems** can request it or open the pane. A virtual device such as **BlackHole** is
-  only a fallback, used when the native path is unavailable. Microphones work directly. Not yet
-  verified on real Mac hardware.
+- On **macOS**, system audio needs a virtual device such as **BlackHole**; microphones work
+  directly. macOS has no loopback of its own, so there is no way around this.
 - On **Linux**, system audio is the PulseAudio or PipeWire **monitor** of your output device. It is
   an *input* device; the application marks it as loopback and prefers it by default.
 
@@ -2035,9 +2030,8 @@ Yes. CaYaDev SoundVisualizer is open source under the MIT licence. There is no p
 no watermark.
 
 **Do I need Stereo Mix or a virtual audio cable?**
-Not on Windows: system audio is captured straight from the output device. On macOS 13 and later,
-system audio is captured natively once you allow Screen Recording; BlackHole is only a fallback
-(microphones work directly). On Linux, the PulseAudio or
+Not on Windows: system audio is captured straight from the output device. On macOS, system audio
+needs a virtual device such as BlackHole (microphones work directly). On Linux, the PulseAudio or
 PipeWire monitor source is used automatically.
 
 **Does it work with Spotify, YouTube, Apple Music or a DAW?**
@@ -2536,15 +2530,11 @@ macOS 15 or later. Drag the app to Applications and remove the flag once:
 xattr -dr com.apple.quarantine "/Applications/CAYADEV Visualizer.app"
 ```
 
-It then opens normally every time. To capture system audio, allow **Screen Recording** when asked
-(or in System Settings › Privacy & Security). A virtual device such as **BlackHole** is only needed
-as a fallback.
+It then opens normally every time. Capturing system audio there also needs a virtual device such as
+**BlackHole**.
 
 **Linux** needs PulseAudio or PipeWire. The `.deb` declares `libpulse0` among its dependencies; the
-AppImage expects the same library to already be present. With **Default** selected, the app asks the
-audio server for the default output and listens to that output's monitor; when you switch output
-(headphones, HDMI, USB) capture follows it. PipeWire needs its PulseAudio layer (`pipewire-pulse`). When
-this cannot work, Fix Sound Problems names the reason for that machine.
+AppImage expects the same library to already be present.
 
 ### Publishing the files to a release
 
