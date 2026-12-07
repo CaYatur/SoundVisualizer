@@ -463,7 +463,7 @@ olarak saklanır.
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Önerilen. Işıklar arka planda da çalışsın diye Dynamic Lighting kimliğini kaydeder ve kendini güncelleyebilir. |
 | Windows, taşınabilir | `…-windows-portable.exe` | Kurulum yok. Dynamic Lighting yalnız uygulama odaktayken çalışır. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi için BlackHole gibi sanal bir aygıt gerekir. |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
 
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.
@@ -593,8 +593,12 @@ Yukarısı kısa sürümdü. Aşağısı, kategori kategori tam liste.
 yardımcı aygıtı okuyor — Windows'ta WASAPI loopback, macOS'ta CoreAudio, Linux'ta PulseAudio ya da
 PipeWire — FFT'yi hesaplıyor ve kareleri her çiziciye gönderiyor.
 
-- **macOS**'ta sistem sesi için **BlackHole** gibi sanal bir aygıt gerekir; mikrofonlar doğrudan
-  çalışır. macOS'un kendi loopback'i yok, dolayısıyla başka yolu da yok.
+- **macOS**'ta sistem sesi, uygulamanın yakalama yardımcısı üzerinden işletim sisteminin kendi
+  ScreenCaptureKit'iyle yakalanır (macOS 13 ve üstü): sanal sürücü gerekmez, bu uygulamanın kendi sesi
+  dışarıda kalır. Ekran Kaydı izni gerekir (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem
+  Sesi Kaydı); uygulama yalnız sistem ya da uygulama sesini seçtiğinizde sorar, **Ses Sorununu Çöz**
+  izni isteyebilir ya da ayar sayfasını açabilir. **BlackHole** gibi sanal bir aygıt yalnız yerleşik yol
+  kullanılamadığında yedektir. Mikrofonlar doğrudan çalışır. Henüz gerçek bir Mac'te doğrulanmadı.
 - **Linux**'ta sistem sesi, çıkış aygıtınızın PulseAudio ya da PipeWire **monitor** kaynağıdır. Bu bir
   *giriş* aygıtıdır; uygulama onu loopback olarak işaretler ve varsayılan olarak tercih eder.
 
@@ -2042,8 +2046,9 @@ bilgisayardaki gösteri için canlı kumanda ve editör olur. Bkz.
 Evet. CaYaDev SoundVisualizer MIT lisansıyla açık kaynak. Ücretli katman, hesap ya da filigran yok.
 
 **Stereo Mix ya da sanal ses kablosu gerekiyor mu?**
-Windows'ta hayır: sistem sesi doğrudan çıkış aygıtından yakalanıyor. macOS'ta sistem sesi için
-BlackHole gibi sanal bir aygıt gerekiyor (mikrofonlar doğrudan çalışıyor). Linux'ta PulseAudio ya da
+Windows'ta hayır: sistem sesi doğrudan çıkış aygıtından yakalanıyor. macOS 13 ve üstünde Ekran
+Kaydı iznini verince sistem sesi yerleşik olarak yakalanıyor; BlackHole yalnız yedek (mikrofonlar
+doğrudan çalışıyor). Linux'ta PulseAudio ya da
 PipeWire monitor kaynağı kendiliğinden kullanılıyor.
 
 **Spotify, YouTube, Apple Music ya da bir DAW ile çalışır mı?**
@@ -2543,11 +2548,15 @@ Uygulamalar'a sürükleyin ve bayrağı bir kez kaldırın:
 xattr -dr com.apple.quarantine "/Applications/CAYADEV Visualizer.app"
 ```
 
-Sonra her seferinde normal açılıyor. Orada sistem sesini yakalamak için ayrıca **BlackHole** gibi sanal
-bir aygıt gerekiyor.
+Sonra her seferinde normal açılıyor. Sistem sesini yakalamak için sorulduğunda **Ekran Kaydı** iznini
+verin (ya da Sistem Ayarları › Gizlilik ve Güvenlik'ten). **BlackHole** gibi sanal bir aygıt yalnız
+yedek olarak gerekir.
 
 **Linux** PulseAudio ya da PipeWire istiyor. `.deb` bağımlılıkları arasında `libpulse0`'ı bildiriyor;
-AppImage aynı kitaplığın zaten kurulu olmasını bekliyor.
+AppImage aynı kitaplığın zaten kurulu olmasını bekliyor. **Varsayılan** seçiliyken uygulama ses
+sunucusuna varsayılan çıkışı sorar ve o çıkışın monitörünü dinler; çıkışı değiştirdiğinizde (kulaklık,
+HDMI, USB) yakalama onu izler. PipeWire'ın PulseAudio katmanı (`pipewire-pulse`) gerekir. Bu çalışamıyorsa
+Ses Sorununu Çöz o makineye uyan nedeni söyler.
 
 ### Dosyaları sürüme yükleme
 

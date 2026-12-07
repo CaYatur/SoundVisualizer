@@ -24,6 +24,10 @@
 //   app-audio-helper --capture <pid> [include|exclude]
 //       48 kHz stereo float32 (küçük endian, araya serpiştirilmiş) ham PCM'i
 //       stdout'a akıtır. Durum satırları stderr'e.
+//   app-audio-helper --system [pid]
+//       Tüm sistem sesi, bu uygulama (pid ve paket kimliği) hariç (#1283).
+//       Sanal ses aygıtı gerekmez. Biçim ve durum satırları --capture ile
+//       aynı; başlarken SYSTEM-CAPTURE-START, pid kapanınca çıkar.
 //   app-audio-helper --check
 //       {"permission": true|false} — CGPreflightScreenCaptureAccess, pencere açmaz.
 //   app-audio-helper --request
@@ -334,6 +338,55 @@ func capture(pid: pid_t, exclude: Bool) async -> Int32 {
         filter = SCContentFilter(display: display, including: [target], exceptingWindows: [])
     }
 
+    return await runStream(
+        filter: filter,
+        startLine: "APP-CAPTURE-START pid=\(pid) mode=\(exclude ? "exclude" : "include") sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit",
+        watchPid: pid,
+        exitLine: "TARGET-EXITED pid=\(pid)"
+    )
+}
+
+/* TÜM SİSTEM SESİ (#1283): sanal ses aygıtı olmadan, bu uygulamanın kendi
+   sesi hariç. Aynı ScreenCaptureKit akışı; hedef uygulama yerine ekranın
+   tamamı, uygulamamız (ana süreç ve aynı paket kimliğindeki yardımcıları)
+   dışarıda. Hedef listede olmasa da çalışır: süzgeç "hariç tut" listesi.
+   selfPid: uygulamanın ana süreci; o kapanınca yardımcı da çıkar. */
+func captureSystem(selfPid: pid_t) async -> Int32 {
+    guard CGPreflightScreenCaptureAccess() else {
+        err("PERMISSION-DENIED ekran kaydi izni yok")
+        return 3
+    }
+    let content: SCShareableContent
+    do {
+        content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+    } catch {
+        if isPermissionError(error) { err("PERMISSION-DENIED " + error.localizedDescription); return 3 }
+        err("CONTENT-FAIL " + error.localizedDescription)
+        return 1
+    }
+    guard let display = content.displays.first else { err("NO-DISPLAY"); return 1 }
+    let myBundle = Bundle.main.bundleIdentifier ?? ""
+    let parent = selfPid > 0 ? selfPid : getppid()
+    var excluded: [SCRunningApplication] = []
+    for app in content.applications {
+        let b = app.bundleIdentifier
+        if app.processID == parent || (!myBundle.isEmpty && b == myBundle)
+            || b == "com.cayadev.visualizer" || b.hasPrefix("com.cayadev.visualizer.") {
+            excluded.append(app)
+        }
+    }
+    let filter = SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: [])
+    return await runStream(
+        filter: filter,
+        startLine: "SYSTEM-CAPTURE-START excluded=\(excluded.count) sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit",
+        watchPid: parent,
+        exitLine: "PARENT-EXITED pid=\(parent)"
+    )
+}
+
+/* Ortak akış: ses tamponlarını 48 kHz stereo float32 olarak stdout'a yazar;
+   watchPid kapanınca ya da akış durunca döner. */
+func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exitLine: String) async -> Int32 {
     let cfg = SCStreamConfiguration()
     // Görüntü istenmiyor ama akış bir görüntü boyutu şart koşuyor: en küçüğü
     cfg.width = 2
@@ -358,11 +411,13 @@ func capture(pid: pid_t, exclude: Bool) async -> Int32 {
         err("START-FAIL " + error.localizedDescription)
         return 1
     }
-    err("APP-CAPTURE-START pid=\(pid) mode=\(exclude ? "exclude" : "include") sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit")
+    err(startLine)
     cap.startSilenceClock()
 
-    /* Hedef uygulama kapanınca çık: ana süreç bunu görüp uygulama yeniden
-       açıldığında ada göre yeniden bağlanıyor (Windows yardımcısıyla aynı). */
+    /* İzlenen süreç kapanınca çık. Uygulama başına yakalamada bu hedef
+       uygulamadır: ana süreç uygulama yeniden açıldığında ada göre yeniden
+       bağlanıyor (Windows yardımcısıyla aynı). Tüm sistemde uygulamanın
+       kendisidir: yardımcı öksüz kalmasın. */
     let reason: String = await withCheckedContinuation { (cont: CheckedContinuation<String, Never>) in
         var done = false
         let lock = NSLock()
@@ -373,10 +428,18 @@ func capture(pid: pid_t, exclude: Bool) async -> Int32 {
             cont.resume(returning: why)
         }
         cap.onStop = finish
+        /* Doğrudan ebeveyn yakalama sürecidir (loopback-helper); kaynak her
+           değiştiğinde yeniden kuruluyor. Ebeveyn değişirse (öldürüldü,
+           launchd'ye devredildik) akış açık kalmasın: kayıt göstergesi
+           yanık kalır ve kullanıcı kaynağı değiştirdiği halde yakalama
+           sürerdi. stdout yazımı da EPIPE'te çıkıyor; bu ikinci güvence. */
+        let startParent = getppid()
         let watch = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
         watch.schedule(deadline: .now() + 1, repeating: 1)
         watch.setEventHandler {
-            if kill(pid, 0) != 0 && errno == ESRCH { finish("TARGET-EXITED pid=\(pid)") }
+            let pp = getppid()
+            if pp != startParent || pp == 1 { finish("PARENT-EXITED orphaned") }
+            if watchPid > 0 && kill(watchPid, 0) != 0 && errno == ESRCH { finish(exitLine) }
         }
         watch.resume()
         cap.watch = watch // kapanana dek saat yaşasın
@@ -411,8 +474,12 @@ enum AppAudioHelper {
             } else {
                 code = await capture(pid: pid, exclude: args.count > 3 && args[3] == "exclude")
             }
+        } else if args.count > 1 && args[1] == "--system" {
+            // Tüm sistem sesi, bu uygulama hariç (#1283); isteğe bağlı ana süreç kimliği
+            let selfPid = args.count > 2 ? (pid_t(args[2]) ?? 0) : 0
+            code = await captureSystem(selfPid: selfPid)
         } else {
-            err("BAD-ARGS kullanim: --list | --check | --request | --capture <pid> [include|exclude]")
+            err("BAD-ARGS kullanim: --list | --check | --request | --capture <pid> [include|exclude] | --system [pid]")
         }
         exit(code)
     }
@@ -429,3 +496,6 @@ enum AppAudioHelper {
 //     gereksiz mi)?
 //  6. Penceresi olmayan (yalnız menü çubuğunda duran) bir oynatıcı
 //     SCShareableContent.applications içinde görünüyor mu?
+//  7. --system: tüm uygulamaların sesi geliyor, görselleştiricinin kendi
+//     sesi (zaman çizelgesi, demo) gelmiyor mu? Ana süreç kapanınca
+//     yardımcı birkaç saniyede çıkıyor mu (PARENT-EXITED)?

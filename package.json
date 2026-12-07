@@ -98,6 +98,7 @@
       "src/shared/audio-devices.js",
       "src/shared/app-audio.js",
       "src/shared/app-audio-linux.js",
+      "src/shared/linux-monitor.js",
       "src/main/app-capture.js",
       "src/main/app-capture-linux.js",
       "src/main/audio-frame.js",
@@ -194,6 +195,7 @@
       "identity": null,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "CaYaDev SoundVisualizer listens to the audio you choose so the visuals can react to it.",
+        "NSAudioCaptureUsageDescription": "CaYaDev SoundVisualizer captures the sound your Mac is playing, without this app's own output, so the visuals can react to it.",
         "CFBundleDisplayName": "CaYaDev SoundVisualizer"
       },
       "artifactName": "CAYADEV-Visualizer-${version}-macos-${arch}.${ext}"
