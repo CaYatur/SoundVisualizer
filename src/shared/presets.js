@@ -565,7 +565,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord){
       name: (meta && meta.name) || 'CAYADEV Preset Paketi',
       author: (meta && meta.author) || '',
       createdAt: Date.now(),
-      app: 'CAYADEV Visualizer',
+      app: 'CaYaDev SoundVisualizer',
       presets: (list || []).map((p) => {
         const c = normalize(p);
         delete c.builtin;

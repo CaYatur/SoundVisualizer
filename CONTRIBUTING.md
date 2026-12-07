@@ -1,4 +1,4 @@
-# Contributing to CAYADEV Visualizer
+# Contributing to CaYaDev SoundVisualizer
 
 Thanks for helping. Bug reports, ideas, translations, presets and code are all welcome. You can
 write in English or Turkish.

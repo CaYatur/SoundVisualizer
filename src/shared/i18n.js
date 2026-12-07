@@ -342,13 +342,13 @@
     'Ses Tepkisi': 'Audio Reactivity',
     'Güncelleme Hızı': 'Update Rate',
     'Arka plan Dynamic Lighting kimliği hazır': 'Background Dynamic Lighting identity is ready',
-    'Portable sürüm yalnızca CAYADEV Visualizer odaktayken aydınlatmayı kontrol eder.': 'The portable build controls lighting only while CAYADEV Visualizer is focused.',
+    'Portable sürüm yalnızca CaYaDev SoundVisualizer odaktayken aydınlatmayı kontrol eder.': 'The portable build controls lighting only while CaYaDev SoundVisualizer is focused.',
     'Ön plan kontrol durumu, Dynamic Lighting etkinleştirildiğinde izlenir.': 'Foreground control status is monitored when Dynamic Lighting is enabled.',
     'Not: Portable sürüm yalnızca uygulama odaktayken aydınlatmayı kontrol eder. Başka uygulamalara geçtiğinizde de kontrolün sürmesi gerekiyorsa installer sürümünü kullanın.': 'Note: The portable build controls lighting only while the application is focused. Use the installer build if control must continue after switching to another application.',
     'Arka plan kimliği bulunamadı; ön plan kontrolü kullanılabilir.': 'Background identity was not found; foreground control is still available.',
     'Geliştirme modunda yalnızca ön plan kontrolü kullanılabilir.': 'Only foreground control is available in development mode.',
     'Arka plan Dynamic Lighting kimliği kurulamadı.': 'Background Dynamic Lighting identity could not be installed.',
-    'Not: Arka planda kontrolün sürmesi için Windows Dynamic Lighting > Arka plan ışık denetimi bölümünde CAYADEV Visualizer uygulamasını listenin en üstüne taşıyın. Başka bir uygulama yine kontrolü alıyorsa “Ön plandaki uyumlu uygulamalar her zaman aydınlatmayı denetler” seçeneğini kapatın.': 'Note: To keep control in the background, move CAYADEV Visualizer to the top of Windows Dynamic Lighting > Background light control. If another application still takes control, turn off “Compatible apps in the foreground always control lighting.”',
+    'Not: Arka planda kontrolün sürmesi için Windows Dynamic Lighting > Arka plan ışık denetimi bölümünde CaYaDev SoundVisualizer uygulamasını listenin en üstüne taşıyın. Başka bir uygulama yine kontrolü alıyorsa “Ön plandaki uyumlu uygulamalar her zaman aydınlatmayı denetler” seçeneğini kapatın.': 'Note: To keep control in the background, move CaYaDev SoundVisualizer to the top of Windows Dynamic Lighting > Background light control. If another application still takes control, turn off “Compatible apps in the foreground always control lighting.”',
     'Görselleştirici Renk Akışı': 'Visualizer Color Flow',
     'Görselleştiricinin bar renklerini aygıt ve LED’lere yayar.': 'Spreads the visualizer bar colors across devices and LEDs.',
     'Bar Spektrum Eşleme': 'Bar Spectrum Mapping',
@@ -1115,7 +1115,7 @@
     'Dışa aktarılacak şablon yok.': 'There are no presets to export.',
     'Dışa aktarılacak sahne yok.': 'There are no scenes to export.',
     'Dosyada sahne bulunamadı.': 'No scenes found in the file.',
-    'Bu dosya geçerli bir CAYADEV Visualizer ayar yedeği değil.': 'This file is not a valid CAYADEV Visualizer settings backup.',
+    'Bu dosya geçerli bir CaYaDev SoundVisualizer ayar yedeği değil.': 'This file is not a valid CaYaDev SoundVisualizer settings backup.',
 
     // ---- Ek arkaplan modları ----
 
@@ -1161,7 +1161,7 @@
     'Ekranla Eşitle, her ekran yenilemesinde bir kare çizer; en akıcı sonucu verir. Ekranınızın yenileme hızının tam böleni olmayan bir sınır (75 Hz ekranda 60 gibi) kare aralıklarını eşitsiz yapabilir.': 'Match Display draws one frame per screen refresh, which is the smoothest result. A limit that is not an exact divisor of your refresh rate (such as 60 on a 75 Hz screen) can make frame intervals uneven.',
 
     // ---- Aydınlatma panelinde çevirisi eksik kalan metinler ----
-    'Windows arka plan kontrolünü vermedi (0/3). Dynamic Lighting ayarlarında CAYADEV Visualizer uygulamasını listenin en üstüne taşıyın.': 'Windows did not grant background control (0/3). In Dynamic Lighting settings, move the CAYADEV Visualizer app to the top of the list.',
+    'Windows arka plan kontrolünü vermedi (0/3). Dynamic Lighting ayarlarında CaYaDev SoundVisualizer uygulamasını listenin en üstüne taşıyın.': 'Windows did not grant background control (0/3). In Dynamic Lighting settings, move the CaYaDev SoundVisualizer app to the top of the list.',
     'Bütün ışıklara tek sabit renk uygular.': 'Applies a single fixed color to all lights.',
     'Her aydınlatma aygıtına ayrı renk atar.': 'Assigns a separate color to each lighting device.',
     'Her LED veya bölgeyi tek tek ayarlamanızı sağlar.': 'Lets you set each LED or zone individually.',
@@ -3211,7 +3211,7 @@
     'Studio Preset': 'Studio Preset',
     'Çıkışı': 'Output',
     'Ekranla Eşitle': 'Sync to Display',
-    'CAYADEV Visualizer Ayarlarını İçe Aktar': 'Import CAYADEV Visualizer Settings',
+    'CaYaDev SoundVisualizer Ayarlarını İçe Aktar': 'Import CaYaDev SoundVisualizer Settings',
     'Ayarlar dışa aktarılamadı:': 'Could not export settings:',
     'Ayarlar içe aktarılamadı:': 'Could not import settings:',
     'Panel başlatılamadı': 'Could not initialize panel',
@@ -3835,12 +3835,12 @@
     // Hedef katalogu grupları ve alan adları
 
     // ---- Mobil uzaktan kumanda (yayın sunucusunun servis ettiği sayfa) ----
-    'CAYADEV Visualizer — Uzaktan Kumanda': 'CAYADEV Visualizer — Remote Control',
-    'CAYADEV Visualizer — Yayın Katmanı': 'CAYADEV Visualizer — Streaming Overlay',
+    'CaYaDev SoundVisualizer — Uzaktan Kumanda': 'CaYaDev SoundVisualizer — Remote Control',
+    'CaYaDev SoundVisualizer — Yayın Katmanı': 'CaYaDev SoundVisualizer — Streaming Overlay',
     'DEV Kumanda': 'DEV Remote',
     'Bağlanıyor…': 'Connecting…',
     'Bağlı': 'Connected',
-    'CAYADEV Visualizer ile bağlantı yok — uygulama açık mı?': 'No connection to CAYADEV Visualizer — is the application running?',
+    'CaYaDev SoundVisualizer ile bağlantı yok — uygulama açık mı?': 'No connection to CaYaDev SoundVisualizer — is the application running?',
     // Yayın katmanı tanı kartı, ?debug=1 (#565) — sayılar ayrı düğümde
     'Yayın katmanı tanılaması': 'Overlay diagnostics',
     'Bağlantı': 'Connection',
@@ -5497,7 +5497,7 @@
         n + ' preset' + (Number(n) === 1 ? '' : 's') + ' imported.')
       // Dynamic Lighting kontrol durumu (sayı içerdiği için sözlükle eşleşmez)
       .replace(/Windows (\d+)\/(\d+) aygıt için kontrol verdi/g, 'Windows granted control for $1/$2 device(s)')
-      .replace(/Windows arka plan kontrolünü vermedi \((\d+)\/(\d+)\)\. Dynamic Lighting ayarlarında CAYADEV Visualizer uygulamasını listenin en üstüne taşıyın\./g, 'Windows did not grant background control ($1/$2). Move CAYADEV Visualizer to the top of the list in Dynamic Lighting settings.')
+      .replace(/Windows arka plan kontrolünü vermedi \((\d+)\/(\d+)\)\. Dynamic Lighting ayarlarında CaYaDev SoundVisualizer uygulamasını listenin en üstüne taşıyın\./g, 'Windows did not grant background control ($1/$2). Move CaYaDev SoundVisualizer to the top of the list in Dynamic Lighting settings.')
       .replace(/^CC (\d+)( · k(\d+))?$/g, (m, cc, _s, ch) => 'CC ' + cc + (ch ? ' · ch' + ch : ''))
       .replace(/^Nota (\d+)( · k(\d+))?$/g, (m, n, _s, ch) => 'Note ' + n + (ch ? ' · ch' + ch : ''))
       // MIDI sinyal çipi: "Nota 60 · kanal 1 → 100" (' · ' ve ' → ' parçalara bölünüp gelir)

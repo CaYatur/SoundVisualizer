@@ -1175,7 +1175,7 @@
     // Windows, Syphon bir macOS teknolojisi ve Linux'ta yerleşik eşdeğeri yok.
     textureShare: {
       enabled: false,
-      name: 'CAYADEV Visualizer', // alıcıda görünecek kaynak adı
+      name: 'CaYaDev SoundVisualizer', // alıcıda görünecek kaynak adı
       width: 1920,
       height: 1080,
       fps: 60,

@@ -54,7 +54,7 @@ function loadBridge() {
   return bridge;
 }
 
-const DEFAULTS = { name: 'CAYADEV Visualizer', width: 1920, height: 1080, fps: 60 };
+const DEFAULTS = { name: 'CaYaDev SoundVisualizer', width: 1920, height: 1080, fps: 60 };
 
 let win = null;
 let sender = null;

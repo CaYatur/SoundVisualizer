@@ -116,9 +116,9 @@
     /* Kaynak adı: alıcı uygulamada BU ad görünecek. */
     nodes.push(P().row('Kaynak Adı', el('input', {
       type: 'text',
-      value: t.name || 'CAYADEV Visualizer',
+      value: t.name || 'CaYaDev SoundVisualizer',
       onchange: (e) => {
-        t.name = e.target.value.trim() || 'CAYADEV Visualizer';
+        t.name = e.target.value.trim() || 'CaYaDev SoundVisualizer';
         P().push(true);
         window.api.textureSync().catch(() => {});
       },
@@ -165,7 +165,7 @@
     if (senders.length) {
       const list = el('div', { class: 'orgb-devices' });
       for (const s of senders) {
-        const mine = s.name === (t.name || 'CAYADEV Visualizer');
+        const mine = s.name === (t.name || 'CaYaDev SoundVisualizer');
         const row = el('div', { class: 'orgb-device' });
         row.appendChild(el('span', { class: 'orgb-name', text: s.name }));
         if (mine) row.appendChild(el('span', { class: 'orgb-meta', text: 'bu uygulama' }));
