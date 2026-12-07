@@ -160,6 +160,10 @@
       pid: Number(src.pid) > 0 ? Number(src.pid) : 0,
       // Kendi sürecimizi hariç tutan sistem sesi (#1213): hedef ada göre aranmaz
       ...(src.self === true ? { self: true } : {}),
+      /* macOS tüm sistem sesi (#1283): yardımcının --system kipi, hedef süreç
+         yok. fallback 'default': izin yoksa sanal aygıt varsa ona dönülür. */
+      ...(src.system === true ? { system: true } : {}),
+      ...(src.system === true && src.fallback === 'default' ? { fallback: 'default' } : {}),
     };
   }
 

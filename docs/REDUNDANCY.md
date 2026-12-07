@@ -59,8 +59,8 @@ check warns "Old pairing".
   `netsh advfirewall firewall add rule name="SoundVisualizer" dir=in action=allow protocol=TCP localport=8722`
   (repeat for 8741 TCP and 8742/6454 UDP). Virtual adapters (Hyper-V, WSL, VPN) can carry the
   bridge beacon; the receiver prefers an address on its own subnet.
-- **macOS:** allow incoming connections when macOS asks. Capturing a single app needs Screen
-  Recording permission (macOS 13+); system audio needs BlackHole or Loopback. The app holds an App
+- **macOS:** allow incoming connections when macOS asks. Capturing system audio or a single app
+  needs Screen Recording permission (macOS 13+); BlackHole or Loopback is only a fallback. The app holds an App
   Nap exception while a role is on, so an unfocused backup keeps its timers.
 - **Linux:** `sudo ufw allow 8722/tcp` (and 8741/tcp, 8742/udp, 6454/udp) or the firewalld
   equivalent. PipeWire and PulseAudio monitor sources both work. The tray needs an AppIndicator

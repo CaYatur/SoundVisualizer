@@ -6656,8 +6656,8 @@
     "en": "In a terminal run \"systemctl --user restart pipewire pipewire-pulse\" (PipeWire) or \"pulseaudio --start\" (PulseAudio), then press \"Check again\"."
   },
   "repair.help.mac-loopback": {
-    "tr": "BlackHole gibi ücretsiz bir sanal ses aygıtı kurun, macOS çıkışını ona yönlendirin ve burada onu seçin.",
-    "en": "Install a free virtual audio device such as BlackHole, route the macOS output through it and select it here."
+    "tr": "macOS'un kendi sistem sesi yakalaması burada kullanılamıyor (macOS 13 ve uygulamanın yakalama yardımcısı gerekir; yardımcı eksikse uygulamayı yeniden kurun). Yedek olarak BlackHole gibi ücretsiz bir sanal ses aygıtı kurun, macOS çıkışını ona yönlendirin ve burada onu seçin.",
+    "en": "macOS's own system audio capture is not available here (it needs macOS 13 and the app's capture helper; reinstall the app if the helper is missing). As a fallback, install a free virtual audio device such as BlackHole, route the macOS output through it and select it here."
   },
   "repair.ui.apply": {
     "tr": "Evet, uygula",

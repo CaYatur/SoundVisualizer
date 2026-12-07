@@ -8659,8 +8659,9 @@
         setAudioState(s.state === 'fallback' ? 'Telefon sessiz: yerel giriş kullanılıyor' : 'Telefondan ses bekleniyor', 'warn', 'warning');
       } else if (s.type === 'no-loopback') {
         /* Bu platformda sistem sesini veren bir aygıt yok. Hata değil,
-           eksik bir kurulum: macOS'ta CoreAudio loopback vermez ve
-           kullanıcının BlackHole gibi sanal bir aygıt kurması gerekir.
+           eksik bir kurulum. macOS'ta sistem sesi uygulamanın kendi
+           yardımcısından gelir (#1283); bu ileti yalnız o kullanılamıyorsa
+           gelir ve yedek olarak BlackHole gibi sanal bir aygıt önerir.
            Sessiz kalmak, kullanıcının neden hiçbir şey görmediğini
            anlamaması demek olurdu. */
         audioUiKind = 'err';

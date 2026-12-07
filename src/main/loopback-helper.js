@@ -114,6 +114,21 @@ if (wanted.length === 0 && wantedApps.length === 0) wanted = ['default'];
 const rtList = makeRt();
 const all = listAll(rtList);
 
+/* macOS tüm sistem sesi (#1283). Ana süreç "Varsayılan"ı yardımcının
+   --system kipine çevirdi; Ekran Kaydı izni yoksa (fallback 'default') ve
+   kullanıcının kurduğu sanal bir aygıt (BlackHole gibi) varsa o kullanılır:
+   kurulu yedek çalışırken izin hatası gösterilmesin. Sanal aygıt yoksa
+   sistem kaynağı kalır; yardımcı izin hatasıyla çıkar ve satır nedenini
+   söyler (mikrofona sessizce düşülmez). */
+{
+  const at = wantedApps.findIndex((a) => a.system && a.fallback === 'default');
+  if (at >= 0 && devices.markLoopback(all).some((d) => d.loopback)) {
+    wantedApps.splice(at, 1);
+    if (wanted.indexOf('default') < 0) wanted.push('default');
+    process.stderr.write('SYSTEM-FALLBACK virtual-device\n');
+  }
+}
+
 /* Linux (#1284): ana süreç ses sunucusuna varsayılan çıkışın monitörünü
    sordu ve açıklamasını/adını ipucu olarak verdi. Ses modülü Pulse aygıtını
    açıklamasıyla adlandırıyor; bulunamazsa ad kalıbına düşülür. */
@@ -147,8 +162,9 @@ if (resolved.length === 0 && wantedApps.length === 0) {
 }
 
 /* Varsayılan istendi ama bu platformda sistem sesini veren bir aygıt yoksa,
-   çalışmaya devam etmek yerine NEDENİNİ söyle. macOS'ta bu normaldir:
-   CoreAudio loopback vermez, kullanıcının sanal bir aygıt kurması gerekir.
+   çalışmaya devam etmek yerine NEDENİNİ söyle. macOS'ta buraya yalnız
+   yerleşik sistem yakalaması (#1283) kullanılamıyorsa gelinir (yardımcı
+   yok ya da eski macOS); o zaman yedek olarak sanal bir aygıt gerekir.
    Sessizce mikrofonu dinlemek, kullanıcının saatlerce yanlış kaynağı
    dinlemesi demek olurdu. */
 if (wanted.length === 1 && wanted[0] === 'default') {
@@ -331,7 +347,8 @@ const appWatch = []; // bağlı uygulamanın bekçisi: { pid, lastData, attached
 let lastSrc = {};
 // Uygulama satırının durumu ana sürece (SRC satırı); aynısı yinelenmez
 function srcState(app, state, message) {
-  const key = 'app:' + appAudio.baseName(app.match);
+  // macOS tüm sistem sesi "Varsayılan" satırının yerini alıyor (#1283)
+  const key = app.system ? 'default' : 'app:' + appAudio.baseName(app.match);
   if (lastSrc[key] === state && !message) return;
   lastSrc[key] = state;
   process.stderr.write('SRC ' + JSON.stringify(message ? { key, state, message } : { key, state }) + '\n');
@@ -350,12 +367,22 @@ const appSources = wantedApps.map(() => {
    Yeniden deneme şart: kullanıcı "Spotify'ı dinle" deyip Spotify'ı sonra
    açıyor. Tek seferlik bir denemede yakalama ölür ve uygulama açıldığında
    kendiliğinden gelmezdi; kullanıcı da sebebini göremezdi. */
+/* İzin yüzünden çıkan sistem yakalaması her 2 sn'de bir yeniden
+   başlatılmasın; izin sonradan verilirse yine de birkaç saniyede bağlanır
+   (yardımcı her açılışta izni yeniden okuyor). */
+const DENIED_RETRY_MS = 10000;
+const appDeniedUntil = [];
+
 function attachApp(app, index) {
   if (appProcs[index]) return true;
+  if (appDeniedUntil[index] && Date.now() < appDeniedUntil[index]) return false;
   let target;
+  /* macOS tüm sistem sesi (#1283): hedef süreç yok; yardımcı ana süreci
+     (app.pid) izliyor. */
+  if (app.system) target = { pid: app.pid > 0 ? app.pid : 0, name: 'system', matched: 'system' };
   /* Kendi sürecimiz (#1213, hariç tutma): süreç listesi kendimizi
      göstermiyor (withoutSelf), kimlik doğrudan ana sürecinki. */
-  if (app.self && app.pid > 0) target = { pid: app.pid, name: app.match, matched: 'self' };
+  else if (app.self && app.pid > 0) target = { pid: app.pid, name: app.match, matched: 'self' };
   else try {
     target = appCapture.resolve(app);
   } catch (e) {
@@ -365,8 +392,11 @@ function attachApp(app, index) {
   }
   if (!target) return false;
 
-  const child = appCapture.spawn(target.pid, app.mode, target.name);
-  if (!child) return false;
+  const child = app.system ? appCapture.spawnSystem(target.pid) : appCapture.spawn(target.pid, app.mode, target.name);
+  if (!child) {
+    if (app.system) srcState(app, 'failed', 'The macOS system audio helper is missing from this build.');
+    return false;
+  }
   appProcs[index] = child;
   /* Kimlik: süreç kimliği (pid) her açılışta değişir; uygulama ADIYLA
      (app.match: exe adı / paket adı) yeniden bulunur. pid yalnız bu
@@ -406,13 +436,23 @@ function attachApp(app, index) {
   child.on('error', (e) => process.stderr.write('APP-SPAWN-FAIL ' + e.message + '\n'));
   /* Hedef uygulama kapanırsa yardımcı da biter. Tamponu sıfırlayıp yeniden
      denemeye bırakıyoruz; kullanıcı uygulamayı yeniden açtığında bağlanır. */
-  child.on('exit', () => {
+  child.on('exit', (code) => {
     if (appProcs[index] === child) {
       appProcs[index] = null;
       appWatch[index] = null;
       src.reset();
       process.stderr.write('APP-DETACHED ' + app.match + '\n');
-      srcState(app, 'closed');
+      /* İzin reddi "kapandı" değil: kullanıcıya neyin eksik olduğu söylenmeli
+         (#1283; Ses Sorununu Çöz izni isteyip Sistem Ayarları'nı açabiliyor). */
+      if (code === appCapture.EXIT_PERMISSION) {
+        appDeniedUntil[index] = Date.now() + DENIED_RETRY_MS;
+        process.stderr.write('APP-PERMISSION-DENIED ' + app.match + '\n');
+        srcState(app, 'failed', app.system
+          ? 'macOS Screen Recording permission is off, so system audio cannot be captured. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording.'
+          : 'macOS Screen Recording permission is off. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording.');
+      } else {
+        srcState(app, 'closed');
+      }
     }
   });
 
@@ -424,7 +464,7 @@ function attachApp(app, index) {
 
 wantedApps.forEach((app, i) => {
   appProcs[i] = null;
-  if (!attachApp(app, i)) {
+  if (!attachApp(app, i) && !app.system) {
     process.stderr.write('APP-NOT-RUNNING ' + app.match + '\n');
     srcState(app, 'waiting');
   }

@@ -262,8 +262,9 @@ over Opus: no native or wasm encoder to ship on three OSes, and the LAN has the 
 The bridge uses the same capture code as the normal app (`loopback-helper.js` on audify/RtAudio):
 
 - **Windows:** WASAPI loopback of the output device.
-- **macOS:** CoreAudio. System audio needs a virtual loopback device (BlackHole, Loopback), as it
-  already does in the normal app, or the app-audio helper (ScreenCaptureKit).
+- **macOS:** CoreAudio for devices. System audio comes from the app's ScreenCaptureKit helper
+  (macOS 13+, Screen Recording permission), as it does in the normal app; a virtual loopback device
+  (BlackHole, Loopback) is only a fallback.
 - **Linux:** PulseAudio, or PipeWire through `pipewire-pulse`, using the monitor source of the
   output, with ALSA as a fallback.
 
