@@ -16,7 +16,7 @@
      buildFrame        örneklerden kare (loopback-helper.js ile aynı pencere,
                        FFT ve dB ölçeği: barlar iki yoldan aynı görünsün)
      mixFrames         iki kareyi karıştırır (zaman toplamı, güç toplamı)
-     createInternalFeed / captureCarriesSelf / planSelfExclusion
+     createInternalFeed / captureCarriesSelf / planSelfExclusion / planNativeSystem
                        hangi karenin ne zaman karışacağı, kendi sesimizin
                        yakalamaya girip girmediği
      decaySilence      kare gelmeyince donmak yerine sessizliğe süzülme */
@@ -167,8 +167,8 @@
      karışımı verir ama bizim sesimiz olmadan. Yalnız gösteride zaman
      çizelgesi sesi varken uygulanır: kaynak listesi gösteri sırasında
      değişmesin (çalmaya başlarken yakalamayı yeniden kurmak boşluk
-     yapardı). macOS'ta 'default' sanal bir giriş aygıtı, Linux'ta
-     monitör kaynağı; orada aynı anlamı veren bir hariç tutma yok, kural
+     yapardı). macOS'ta bunun yerine planNativeSystem (#1283); Linux'ta
+     'default' monitör kaynağı, aynı anlamı veren bir hariç tutma yok, kural
      captureCarriesSelf ile çift sayımı önler. */
   function planSelfExclusion(sources, o) {
     const opt = o || {};
@@ -187,6 +187,41 @@
       label: String(opt.label || 'System audio (without this app)'),
     };
     return { sources: list, applied: true };
+  }
+
+  /* macOS TÜM SİSTEM SESİ (#1283). Core Audio'da loopback aygıtı yok;
+     'default' eskiden kullanıcının kurduğu sanal aygıta (BlackHole gibi)
+     bağlıydı. Uygulamanın kendi ScreenCaptureKit yardımcısı (macOS 13+)
+     ekranın tamamının sesini bu uygulama hariç verebiliyor: 'default' her
+     zaman (yalnız zaman çizelgesi sesi varken değil) bu kaynağa çevrilir,
+     sanal aygıt yalnız yedek kalır.
+       code  app-capture.availability() kodu: 'OK' ya da 'MAC_NO_PERMISSION'
+             (izin henüz yok/verilmedi). Öteki kodlarda (eski macOS, yardımcı
+             yok) eski yol sürer.
+     İzin yoksa kaynağa fallback 'default' eklenir: yakalama yardımcısı sanal
+     bir aygıt bulursa ona döner; bulamazsa sistem kaynağı izin hatasıyla
+     kalır ve kullanıcıya söylenir (izin penceresi burada açılmaz, yalnız
+     kullanıcı isteyince). applied: kendi sesimiz yakalamada yok (izin varken;
+     captureCarriesSelf yanlış, çizelge sesi panel karesiyle karışır). İzin
+     yokken yedek sanal aygıt bizim sesimizi taşıyabilir: applied false. */
+  function planNativeSystem(sources, o) {
+    const opt = o || {};
+    const list = Array.isArray(sources) ? sources.slice() : [];
+    const no = { sources: list, applied: false };
+    if (opt.platform !== 'darwin' || !opt.helper || opt.enabled === false) return no;
+    if (opt.code !== 'OK' && opt.code !== 'MAC_NO_PERMISSION') return no;
+    const at = list.indexOf('default');
+    if (at < 0) return no;
+    // "Şu uygulama hariç her şey" zaten seçiliyse ikinci bir tüm-sistem akışı aynı sesi iki kez sayardı
+    if (list.some((s) => s && typeof s === 'object' && s.kind === 'app' && s.mode === 'exclude')) return no;
+    const src = {
+      kind: 'app', mode: 'exclude', self: true, system: true,
+      match: 'system', pid: opt.selfPid > 0 ? opt.selfPid : 0,
+      label: String(opt.label || 'System audio (without this app)'),
+    };
+    if (opt.code === 'MAC_NO_PERMISSION') src.fallback = 'default';
+    list[at] = src;
+    return { sources: list, applied: opt.code === 'OK', native: true };
   }
 
   // Ayar audio.excludeSelf (varsayılan açık)
@@ -333,7 +368,7 @@
 
   const api = {
     FFT_SIZE, BINS, MIN_DB, MAX_DB, FRESH_MS, EXTERNAL_MS, STALE_MS, DECAY_TAU,
-    createFrameBuilder, mixFrames, captureCarriesSelf, planSelfExclusion,
+    createFrameBuilder, mixFrames, captureCarriesSelf, planSelfExclusion, planNativeSystem,
     hasTimelineAudio, selfExclusionEnabled, createInternalFeed, decaySilence,
     DUCK_DEF, duckSettings, createDucker, scaleFrame,
   };

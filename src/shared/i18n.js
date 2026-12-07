@@ -4993,6 +4993,10 @@
       'The audio capture helper was not found; this build may have been made without the Swift helper.',
     'Uygulama sesini dinlemek için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.':
       'Listening to an application needs the Screen Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording.',
+    'Sistem sesini yakalamak için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.':
+      'Capturing system audio needs the Screen Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording.',
+    'Sistem sesi yakalanamadı; yeniden deneniyor.':
+      'System audio could not be captured; retrying.',
     'Ekran Kaydı İzni İste': 'Request Screen Recording Permission',
     'Ses sunucusuna bağlanılamadı; PulseAudio ya da pipewire-pulse çalışıyor mu?':
       'Could not connect to the sound server; is PulseAudio or pipewire-pulse running?',
@@ -6656,8 +6660,8 @@
     "en": "In a terminal run \"systemctl --user restart pipewire pipewire-pulse\" (PipeWire) or \"pulseaudio --start\" (PulseAudio), then press \"Check again\"."
   },
   "repair.help.mac-loopback": {
-    "tr": "BlackHole gibi ücretsiz bir sanal ses aygıtı kurun, macOS çıkışını ona yönlendirin ve burada onu seçin.",
-    "en": "Install a free virtual audio device such as BlackHole, route the macOS output through it and select it here."
+    "tr": "macOS'un kendi sistem sesi yakalaması burada kullanılamıyor (macOS 13 ve uygulamanın yakalama yardımcısı gerekir; yardımcı eksikse uygulamayı yeniden kurun). Yedek olarak BlackHole gibi ücretsiz bir sanal ses aygıtı kurun, macOS çıkışını ona yönlendirin ve burada onu seçin.",
+    "en": "macOS's own system audio capture is not available here (it needs macOS 13 and the app's capture helper; reinstall the app if the helper is missing). As a fallback, install a free virtual audio device such as BlackHole, route the macOS output through it and select it here."
   },
   "repair.ui.apply": {
     "tr": "Evet, uygula",

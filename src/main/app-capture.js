@@ -164,6 +164,21 @@ function spawnCapture(pid, mode, name) {
   });
 }
 
+/* macOS tüm sistem sesi (#1283): sanal aygıt olmadan, bu uygulama hariç.
+   selfPid ana süreç: yardımcı onu izler, kapanınca çıkar (öksüz kalmasın).
+   Yalnız macOS; öteki platformlarda sistem sesi aygıt yolundan geliyor. */
+function spawnSystem(selfPid) {
+  if (process.platform !== 'darwin') return null;
+  const exe = helperPath();
+  if (!exe) return null;
+  const args = ['--system'];
+  if (selfPid > 0) args.push(String(selfPid));
+  return spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+// Yardımcının çıkış kodu: Ekran Kaydı izni yok
+const EXIT_PERMISSION = 3;
+
 /* Bağlı bir uygulama yakalamasının bekçi kararı (#813), saf:
      'pid-gone'   hedef süreç yok (uygulama kapandı)
      'restarted'  ~2 sn veri yok ve uygulama artık başka bir pid'de
@@ -339,7 +354,7 @@ function createMeterStream(opts) {
 }
 
 module.exports = {
-  helperPath, availability, list, resolve, spawn: spawnCapture, linuxServers, staleVerdict, STALE_MS,
+  helperPath, availability, list, resolve, spawn: spawnCapture, spawnSystem, EXIT_PERMISSION, linuxServers, staleVerdict, STALE_MS,
   createMeterStream, METER_SEND_MS, METER_STOP_GRACE_MS, METER_MAX_FAILURES,
   requestPermission,
 };

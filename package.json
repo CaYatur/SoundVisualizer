@@ -193,6 +193,7 @@
       "identity": null,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "CaYaDev SoundVisualizer listens to the audio you choose so the visuals can react to it.",
+        "NSAudioCaptureUsageDescription": "CaYaDev SoundVisualizer captures the sound your Mac is playing, without this app's own output, so the visuals can react to it.",
         "CFBundleDisplayName": "CaYaDev SoundVisualizer"
       },
       "artifactName": "CAYADEV-Visualizer-${version}-macos-${arch}.${ext}"

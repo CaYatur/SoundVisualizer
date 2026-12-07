@@ -1627,14 +1627,28 @@ let lastCapturePcm = false;
 let lastCaptureHold = false;
 /* Uygulamanın kendi sesi (#1213). internalFeed: panelin zaman çizelgesi
    sesinden ürettiği kareler. lastCaptureSelf: varsayılan sistem çıkışı
-   kendi sürecimiz HARİÇ yakalanıyor (Windows süreç loopback'i). */
+   kendi sürecimiz HARİÇ yakalanıyor (Windows süreç loopback'i, macOS
+   ScreenCaptureKit tüm sistem kipi). */
 const internalFeed = internalAudio.createInternalFeed();
 let lastCaptureSelf = false;
 
 /* Varsayılan sistem çıkışını kendi sesimiz olmadan yakalama planı. Yalnız
    Windows'ta, uygulama başına yakalama varken ve gösteride zaman çizelgesi
-   sesi varken; ayar audio.excludeSelf (varsayılan açık). */
+   sesi varken; ayar audio.excludeSelf (varsayılan açık).
+   macOS'ta (#1283) 'default' her zaman yardımcının tüm sistem kipine
+   çevrilir (sanal aygıt gerekmez; bu uygulama hariç); sanal aygıt yedek. */
 function selfExclusionPlan(real) {
+  if (process.platform === 'darwin') {
+    let helper = false;
+    try { helper = !!appCapture.helperPath(); } catch { helper = false; }
+    return internalAudio.planNativeSystem(real, {
+      platform: process.platform,
+      helper,
+      code: helper ? appAvailability().code : '',
+      selfPid: process.pid,
+      label: trUi('Sistem sesi (bu uygulama hariç)', 'System audio (without this app)'),
+    });
+  }
   if (process.platform !== 'win32') return { sources: real, applied: false };
   let helper = false;
   try { helper = !!appCapture.helperPath(); } catch { helper = false; }
@@ -3317,6 +3331,10 @@ function requestAppAudioPermission() {
       .catch(() => {});
     openedSettings = true;
   }
+  /* İzin şimdi verildiyse önbellekteki "izin yok" 30 sn beklemesin: tüm
+     sistem sesi planı (#1283) yedek aygıttan yerel yakalamaya geçsin. */
+  appAvailCache = null;
+  if (r.permission && captureWanted()) syncCapture();
   return { permission: !!r.permission, openedSettings };
 }
 ipcMain.handle('diagnose-audio', () => nativeAudio.diagnoseAudio());
@@ -3389,8 +3407,10 @@ async function gatherRepairFacts(opts) {
     facts.mac = {
       permission: av && av.available ? true : (av && av.canRequest ? false : undefined),
       helper: !!appCapture.helperPath && !!appCapture.helperPath(),
-      // Yardımcının tüm sistem kipi (#1283) gelene kadar yok
-      nativeSystem: false,
+      /* Yardımcının tüm sistem kipi (#1283): yardımcı var ve macOS yeterli
+         (izin henüz verilmemiş olabilir; onu MAC_PERMISSION_OFF söylüyor).
+         Yalnız bu yokken sanal aygıt önerilir. */
+      nativeSystem: !!av && !!appCapture.helperPath && !!appCapture.helperPath() && (av.code === 'OK' || av.code === 'MAC_NO_PERMISSION'),
     };
   }
   if (process.platform === 'linux') {

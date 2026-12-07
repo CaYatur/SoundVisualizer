@@ -57,8 +57,8 @@ daha bağlanabilir; gösteri öncesi denetim "Eski eşleşme" uyarısı verir.
   `netsh advfirewall firewall add rule name="SoundVisualizer" dir=in action=allow protocol=TCP localport=8722`
   (8741 TCP ve 8742/6454 UDP için de). Sanal kartlar (Hyper-V, WSL, VPN) köprü işaretini taşıyabilir;
   alıcı kendi alt ağındaki adresi seçer.
-- **macOS:** macOS sorduğunda gelen bağlantılara izin verin. Tek bir uygulamanın sesi için Ekran
-  Kaydı izni gerekir (macOS 13+); sistem sesi için BlackHole ya da Loopback. Rol açıkken uygulama
+- **macOS:** macOS sorduğunda gelen bağlantılara izin verin. Sistem sesi ya da tek bir uygulamanın
+  sesi için Ekran Kaydı izni gerekir (macOS 13+); BlackHole ya da Loopback yalnız yedektir. Rol açıkken uygulama
   App Nap dışında tutulur; arka plandaki yedeğin zamanlayıcıları gecikmez.
 - **Linux:** `sudo ufw allow 8722/tcp` (ve 8741/tcp, 8742/udp, 6454/udp) ya da firewalld karşılığı.
   PipeWire ve PulseAudio izleme kaynakları ikisi de çalışır. GNOME'da tepsi simgesi için AppIndicator
