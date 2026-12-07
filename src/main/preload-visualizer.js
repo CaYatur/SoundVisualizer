@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('SV_FLOATING',
   process.argv.some((a) => a === '--sv-floating=1' || a.startsWith('--sv-floating=')));
 
 contextBridge.exposeInMainWorld('api', {
+  // Sayfadaki yakalanmamış hata ana sürecin kaydına (#1290, shared/renderer-errors.js)
+  reportRendererError: (rec) => ipcRenderer.send('renderer-error', rec),
   requestConfig: () => ipcRenderer.invoke('request-config'),
   onConfig: (cb) => ipcRenderer.on('config', (e, config) => cb(config)),
   onConfigPatch: (cb) => ipcRenderer.on('config-patch', (e, patch) => cb(patch)),

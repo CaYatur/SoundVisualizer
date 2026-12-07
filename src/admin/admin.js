@@ -8252,6 +8252,12 @@
         }
       });
     }
+    /* Çıkış penceresinin çizim süreci kısa sürede tekrar tekrar gitti; yeniden yükleme durdu (#1290) */
+    if (window.api.onRenderGaveUp) {
+      window.api.onRenderGaveUp(() => {
+        svToast(tr('Bir çıkış penceresinin çizim süreci tekrar tekrar kapandı; yeniden yükleme durduruldu. Pencereyi kapatıp yeniden açın.'), 'err');
+      });
+    }
     if (window.api.onProtectionGaveUp) {
       window.api.onProtectionGaveUp(() => {
         svToast(tr('Görselleştirme penceresi sürekli kapanıyor; kaza koruması geri açmayı bıraktı.'), 'err');

@@ -61,6 +61,7 @@ const mcpServer = require('./mcp-server');
 const mqttLite = require('./mqtt-lite');
 const mqttBridge = require('./mqtt-bridge');
 const faultGuardLib = require('./fault-guard');
+const renderRecovery = require('./render-recovery');
 
 // Medya katmanının video dosyalarını okuduğu özel protokol.
 // Sayfa file:// (masaüstü) veya http:// (OBS) olsun, CSP tek bir kaynağa
@@ -153,6 +154,27 @@ const faultGuard = faultGuardLib.createFaultGuard({
   fallback: (key, stack) => dialog.showErrorBox(trUi('Ses Görselleştirici', 'Sound Visualizer'), stack),
 });
 process.on('uncaughtException', (err, origin) => faultGuard.handle(err, origin));
+/* Görselleştirme ve panel sayfasındaki yakalanmamış hata ve reddedilen söz (#1290,
+   shared/renderer-errors.js). Ana süreç hatasıyla aynı kayıt ve aynı panel uyarısı; ama
+   ileti kutusu hiç açılmaz (çıkış penceresinde gösteri sürüyor olabilir) ve öz testin
+   ana süreç hata listesine girmez (sayfa hataları öz testte konsoldan zaten okunuyor). */
+const rendererFaults = faultGuardLib.createFaultGuard({
+  log: (key, stack, count, origin) => {
+    console.error('[renderer] yakalanmamış hata (' + count + ', ' + origin + '): ' + stack);
+    if (SMOKE) return;
+    const line = new Date().toISOString() + ' ' + origin + ' x' + count + '\n' + stack + '\n\n';
+    faultGuardLib.appendCapped(fs, path.join(app.getPath('userData'), 'main-errors.log'), line, 256 * 1024);
+  },
+  hasWindow: () => !!(adminWin && !adminWin.isDestroyed() && !adminWin.webContents.isLoading()),
+  notify: (key, count) => notifyAdmin('main-fault', { message: key, count }),
+  fallback: () => {},
+});
+const rendererErrorsLib = require('../shared/renderer-errors');
+ipcMain.on('renderer-error', (_e, rec) => {
+  const r = rec && typeof rec === 'object' ? rec : {};
+  const origin = 'renderer ' + String(r.page || '?').slice(0, 80) + ' ' + (r.kind === 'rejection' ? 'unhandledRejection' : 'error');
+  rendererFaults.handle(rendererErrorsLib.toError(r), origin);
+});
 /* Pencereler yalnız uygulama sayfalarında kalır; https bağlantıları sistem
    tarayıcısında açılır (nav-guard.js). */
 require('./nav-guard').install(app, shell, path.join(__dirname, '..'), (wc) => !!(layerSources && layerSources.isWebContents(wc)));
@@ -215,6 +237,31 @@ function attachSmoke(win, name) {
   wc.on('render-process-gone', (e, d) => console.log(`[${name}] CRASH ${d.reason}`));
   wc.on('did-fail-load', (e, code, desc) => console.log(`[${name}] FAIL-LOAD ${code} ${desc}`));
   wc.on('preload-error', (e, p, err) => console.log(`[${name}] PRELOAD-ERR ${err}`));
+}
+
+/* Çizim süreci giden pencere aynı yerde yeniden yüklenir (#1290, render-recovery.js):
+   canlı çıkış siyah kalmaz, yeni pencere açılmaz. Kapanırken kurtarılmaz. Sınır aşılınca
+   panel uyarır; panelin kendisi gittiyse engellemeyen bir ileti kutusu çıkar. */
+function attachRenderRecovery(win, name, extra) {
+  return renderRecovery.attach(win, Object.assign({
+    name,
+    shouldSkip: () => quitting || forceQuitApp,
+    log: (line) => {
+      console.warn(line);
+      if (SMOKE) return;
+      // main-errors.log'un kendi biçimi: zaman, köken, sayaç; sonra ileti ve boş satır
+      try { faultGuardLib.appendCapped(fs, path.join(app.getPath('userData'), 'main-errors.log'), new Date().toISOString() + ' render-process-gone x1\n' + line + '\n\n', 256 * 1024); } catch { /* kayıt yazılamadı */ }
+    },
+    onGiveUp: () => {
+      if (name !== 'ADMIN' && adminWin && !adminWin.isDestroyed()) { notifyAdmin('render-gave-up', { name }); return; }
+      dialog.showMessageBox({
+        type: 'error',
+        title: trUi('Ses Görselleştirici', 'Sound Visualizer'),
+        message: trUi('Bir pencerenin çizim süreci tekrar tekrar kapandı; yeniden yükleme durduruldu.', 'A window\'s render process keeps exiting; reloading has stopped.'),
+        detail: trUi('Pencereyi kapatıp yeniden açın ya da uygulamayı yeniden başlatın. Ayrıntılar main-errors.log dosyasında.', 'Close and reopen the window, or restart the app. Details are in main-errors.log.'),
+      }).catch(() => {});
+    },
+  }, extra || {}));
 }
 
 /* app.quit() Node'un process.exitCode degerini DIKKATE ALMAZ: tarayici sureci
@@ -910,7 +957,9 @@ function createAdminWindow() {
   adminWin.webContents.on('did-start-navigation', (details) => {
     if (details && details.isMainFrame && !details.isSameDocument) dropAppMeters();
   });
+  // Panel gidince yeniden yüklenir; abonelikler yeni sayfayla yeniden kurulur (#1290)
   adminWin.webContents.on('render-process-gone', dropAppMeters);
+  attachRenderRecovery(adminWin, 'ADMIN', { onReload: () => { previewSubscribed = false; } });
 
   adminWin.on('closed', () => {
     adminWin = null;
@@ -1208,6 +1257,7 @@ function createVisualizerWindow(display) {
 
   win.loadFile(visualizerPage(), ADAPTIVE_QUERY);
   attachSmoke(win, 'VIS');
+  attachRenderRecovery(win, 'VIS ' + display.id);
 
   /* Beyaz parlama: show:false + show() Electron hatası.
 
@@ -3438,6 +3488,7 @@ function createFloatingWindow() {
   win.setVisibleOnAllWorkspaces(true);
   win.loadFile(visualizerPage(), ADAPTIVE_QUERY);
   attachSmoke(win, 'FLOAT');
+  attachRenderRecovery(win, 'FLOAT');
   applyFloatingPrefs();
   applyGeometryLockAll();
 

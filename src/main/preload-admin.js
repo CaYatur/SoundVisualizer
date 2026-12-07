@@ -42,6 +42,10 @@ contextBridge.exposeInMainWorld('SV_PLATFORM', {
 });
 
 contextBridge.exposeInMainWorld('api', {
+  // Sayfadaki yakalanmamış hata ana sürecin kaydına (#1290, shared/renderer-errors.js)
+  reportRendererError: (rec) => ipcRenderer.send('renderer-error', rec),
+  // Çizim süreci tekrar tekrar giden çıkış penceresi (#1290)
+  onRenderGaveUp: (cb) => ipcRenderer.on('render-gave-up', (e, info) => cb(info)),
   // Pano (yerel Electron API güvencesi)
   copyToClipboard: (text) => {
     try {
