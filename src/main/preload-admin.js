@@ -107,7 +107,12 @@ contextBridge.exposeInMainWorld('api', {
   saveSnapshot: (dataUrl) => ipcRenderer.invoke('record:snapshot', { dataUrl }),
   getOutputDevices: () => ipcRenderer.invoke('get-output-devices'),
   diagnoseAudio: () => ipcRenderer.invoke('diagnose-audio'),
-  repairAudio: () => ipcRenderer.invoke('repair-audio'),
+  // Rehberli ses onarımı (#1285)
+  audioRepairAssess: (opts) => ipcRenderer.invoke('audio-repair:assess', opts),
+  audioRepairRun: (id) => ipcRenderer.invoke('audio-repair:run', id),
+  audioRepairNote: (n) => ipcRenderer.invoke('audio-repair:note', n),
+  audioRepairUndo: (current) => ipcRenderer.invoke('audio-repair:undo', current),
+  audioRepairLog: (mode) => ipcRenderer.invoke('audio-repair:log', mode),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   visualizerIsOpen: () => ipcRenderer.invoke('visualizer-is-open'),
   getVisualizerStatus: () => ipcRenderer.invoke('get-visualizer-status'),
