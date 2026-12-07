@@ -2386,7 +2386,10 @@ Sonra her seferinde normal açılıyor. Orada sistem sesini yakalamak için ayr�
 bir aygıt gerekiyor.
 
 **Linux** PulseAudio ya da PipeWire istiyor. `.deb` bağımlılıkları arasında `libpulse0`'ı bildiriyor;
-AppImage aynı kitaplığın zaten kurulu olmasını bekliyor.
+AppImage aynı kitaplığın zaten kurulu olmasını bekliyor. **Varsayılan** seçiliyken uygulama ses
+sunucusuna varsayılan çıkışı sorar ve o çıkışın monitörünü dinler; çıkışı değiştirdiğinizde (kulaklık,
+HDMI, USB) yakalama onu izler. PipeWire'ın PulseAudio katmanı (`pipewire-pulse`) gerekir. Bu çalışamıyorsa
+Ses Sorununu Çöz o makineye uyan nedeni söyler.
 
 ### Dosyaları sürüme yükleme
 

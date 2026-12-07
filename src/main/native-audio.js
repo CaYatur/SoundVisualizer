@@ -130,15 +130,21 @@ function findNode() {
    selfRunner: uygulamanın kendi ikilisi, node kipinde. Paketlenmiş
    uygulamada HER ZAMAN vardır; kurulum gerektirmez, indirme büyütmez.
    externalRunner: sistemdeki node. Yalnızca yedek. */
+/* Linux AppImage: ses modülü Pulse istemci kütüphanesini sistemden yüklesin,
+   paketin usr/lib'inden değil (#1284). Diğer sistemlerde ortam aynen kalır. */
+function baseEnv() {
+  return process.platform === 'linux' ? require('../shared/linux-monitor.js').systemEnv(process.env) : Object.assign({}, process.env);
+}
+
 function selfRunner() {
-  const env = Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' });
+  const env = Object.assign(baseEnv(), { ELECTRON_RUN_AS_NODE: '1' });
   /* Alt süreç bir pencere açmaya çalışmasın. */
   delete env.ELECTRON_NO_ATTACH_CONSOLE;
   return { exe: process.execPath, env, kind: 'self' };
 }
 
 function externalRunner() {
-  const env = Object.assign({}, process.env);
+  const env = baseEnv();
   delete env.ELECTRON_RUN_AS_NODE;
   return { exe: findNode(), env, kind: 'external' };
 }
@@ -306,7 +312,11 @@ function startCapture(devices, onFrame, onStatus, opts) {
 
   // Geriye dönük uyum: tek string veya dizi kabul edilir
   const arr = Array.isArray(devices) ? devices : [devices || 'default'];
-  const arg = JSON.stringify(opts && opts.pcm ? { devices: arr, pcm: true, pcmHold: opts.pcmHold === true } : { devices: arr });
+  const payload = opts && opts.pcm ? { devices: arr, pcm: true, pcmHold: opts.pcmHold === true } : { devices: arr };
+  // Linux: varsayılan çıkışın monitörü (#1284)
+  if (opts && opts.defaultHint && typeof opts.defaultHint === 'object') payload.defaultHint = { description: String(opts.defaultHint.description || ''), name: String(opts.defaultHint.name || '') };
+  if (opts && typeof opts.linuxSetup === 'string') payload.linuxSetup = opts.linuxSetup;
+  const arg = JSON.stringify(payload);
   let child;
   /* Listeleme hangi çalıştırıcıyla başardıysa yakalama da onunla olsun. */
   const runner = _runner || selfRunner();

@@ -30,15 +30,11 @@ const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const L = require('../shared/app-audio-linux.js');
 
-const ENV = Object.assign({}, process.env, L.C_LOCALE_ENV);
 /* AppImage'ın başlatıcısı (AppRun) kendi usr/lib'ini LD_LIBRARY_PATH'in başına
    ekliyor. Sistemin pactl/parec'i o yolu miras alıp paketteki kütüphaneyle
-   yüklenmesin; bugün pakette pulse kütüphanesi yok ama bu tesadüf. */
-if (process.env.APPDIR && ENV.LD_LIBRARY_PATH) {
-  const appdir = process.env.APPDIR;
-  ENV.LD_LIBRARY_PATH = ENV.LD_LIBRARY_PATH.split(':').filter((p) => p && !p.startsWith(appdir)).join(':');
-  if (!ENV.LD_LIBRARY_PATH) delete ENV.LD_LIBRARY_PATH;
-}
+   yüklenmesin. Kural ortak: sistem sesi yakalaması ve aygıt listesi de aynısını
+   kullanıyor (src/shared/linux-monitor.js, #1284). */
+const ENV = require('../shared/linux-monitor.js').systemEnv(process.env, L.C_LOCALE_ENV);
 const RESCAN_MS = 2000;   // olay kaçarsa yedek yoklama
 const TICK_MS = 10;       // karıştırıcı saati
 const RESPAWN_MS = 1000;  // aynı akış için parec'i bu sıklıktan sık açma

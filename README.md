@@ -2369,7 +2369,10 @@ It then opens normally every time. Capturing system audio there also needs a vir
 **BlackHole**.
 
 **Linux** needs PulseAudio or PipeWire. The `.deb` declares `libpulse0` among its dependencies; the
-AppImage expects the same library to already be present.
+AppImage expects the same library to already be present. With **Default** selected, the app asks the
+audio server for the default output and listens to that output's monitor; when you switch output
+(headphones, HDMI, USB) capture follows it. PipeWire needs its PulseAudio layer (`pipewire-pulse`). When
+this cannot work, Fix Sound Problems names the reason for that machine.
 
 ### Publishing the files to a release
 

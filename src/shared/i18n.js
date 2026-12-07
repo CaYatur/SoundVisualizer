@@ -6674,6 +6674,42 @@
   "repair.help.linux-tools": {
     "tr": "Uygulama kendisi sistem paketi kurmaz. Bir uçbirimde dağıtımınıza uygun komutu çalıştırın, sonra \"Yeniden denetle\"ye basın. Debian/Ubuntu: sudo apt install pulseaudio-utils · Fedora: sudo dnf install pulseaudio-utils · Arch: sudo pacman -S libpulse",
     "en": "The app does not install system packages itself. In a terminal run the command for your distribution, then press \"Check again\". Debian/Ubuntu: sudo apt install pulseaudio-utils · Fedora: sudo dnf install pulseaudio-utils · Arch: sudo pacman -S libpulse"
+  },
+  "repair.find.linux.noPulseLayer": {
+    "tr": "PipeWire çalışıyor ama PulseAudio katmanı yok; bu yüzden sistem sesi görünmüyor.",
+    "en": "PipeWire is running without its PulseAudio layer, so system sound is not visible."
+  },
+  "repair.find.linux.alsaOnly": {
+    "tr": "Bu sistemde PulseAudio ya da PipeWire yok; çıkışın sesini dinlemenin bir yolu yok.",
+    "en": "This system has no PulseAudio or PipeWire, so there is no way to listen to the output."
+  },
+  "repair.find.linux.noDefaultSink": {
+    "tr": "Ses sunucusunda varsayılan çıkış seçili değil.",
+    "en": "The audio server has no default output selected."
+  },
+  "repair.find.linux.notVisible": {
+    "tr": "Ses sunucusunda varsayılan çıkışın monitörü var ama uygulama onu göremiyor.",
+    "en": "The audio server has a monitor for the default output, but the app cannot see it."
+  },
+  "repair.offer.linuxPulseHelp": {
+    "tr": "PulseAudio katmanını nasıl kuracağımı göster",
+    "en": "Show me how to install the PulseAudio layer"
+  },
+  "repair.offer.pickSource": {
+    "tr": "Ses kaynağını elle seçeyim",
+    "en": "Let me pick the sound source by hand"
+  },
+  "repair.offer.linuxLibHelp": {
+    "tr": "Eksik kütüphaneyi nasıl kuracağımı göster",
+    "en": "Show me how to install the missing library"
+  },
+  "repair.help.linux-pulse-layer": {
+    "tr": "Bir uçbirimde dağıtımınıza uygun komutu çalıştırın, oturumu yeniden açın ve \"Yeniden denetle\"ye basın. Debian/Ubuntu: sudo apt install pipewire-pulse · Fedora: sudo dnf install pipewire-pulseaudio · Arch: sudo pacman -S pipewire-pulse",
+    "en": "In a terminal run the command for your distribution, log in again and press \"Check again\". Debian/Ubuntu: sudo apt install pipewire-pulse · Fedora: sudo dnf install pipewire-pulseaudio · Arch: sudo pacman -S pipewire-pulse"
+  },
+  "repair.help.linux-client-lib": {
+    "tr": "Uygulama ses sunucusuyla sistemin PulseAudio istemci kütüphanesi üzerinden konuşur; AppImage bu kütüphaneyi içermez. Debian/Ubuntu: sudo apt install libpulse0 · Fedora: sudo dnf install pulseaudio-libs · Arch: sudo pacman -S libpulse. Sonra uygulamayı yeniden başlatın.",
+    "en": "The app talks to the audio server through the system PulseAudio client library; the AppImage does not include it. Debian/Ubuntu: sudo apt install libpulse0 · Fedora: sudo dnf install pulseaudio-libs · Arch: sudo pacman -S libpulse. Then restart the app."
   }
 };
   function mcpText(key, loc) {

@@ -217,19 +217,40 @@
     }
 
     // Sistem sesi kaynağı olması gerekirken yok
+    const L = p === 'linux' ? (F.linux || {}) : null;
+    /* Linux'ta ses sunucusuna sorulan durum (#1284): genel "monitör yok"
+       yerine makineye uyan neden ve bir sonraki adım. */
+    const LINUX_SETUP = {
+      NO_PULSE_LAYER: ['LINUX_NO_PULSE_LAYER', 'repair.find.linux.noPulseLayer', offer('linux-pulse', 'repair.offer.linuxPulseHelp', { type: 'open-help', topic: 'linux-pulse-layer' })],
+      ALSA_ONLY: ['LINUX_ALSA_ONLY', 'repair.find.linux.alsaOnly', offer('pick-source', 'repair.offer.pickSource', { type: 'open-picker' })],
+      NO_DEFAULT_SINK: ['LINUX_NO_DEFAULT_SINK', 'repair.find.linux.noDefaultSink', offer('pick-source', 'repair.offer.pickSource', { type: 'open-picker' })],
+      MONITOR_MISSING: ['LINUX_MONITOR_MISSING', 'repair.find.noDefaultMonitor', offer('pick-source', 'repair.offer.pickSource', { type: 'open-picker' })],
+    };
     if (!hasLoopback && !nativeMac) {
-      if (p === 'linux' && F.linux && F.linux.server === false) {
+      if (L && (L.server === false || L.setupCode === 'SERVER_DOWN')) {
         findings.push({ code: 'LINUX_SERVER_DOWN', key: 'repair.find.serverDown' });
         offers.push(offer('server-help', 'repair.offer.serverHelp', { type: 'open-help', topic: 'linux-server' }));
+      } else if (L && L.monitor && L.defaultMonitor === null) {
+        findings.push({ code: 'LINUX_MONITOR_NOT_VISIBLE', key: 'repair.find.linux.notVisible' });
+        offers.push(offer('linux-lib', 'repair.offer.linuxLibHelp', { type: 'open-help', topic: 'linux-client-lib' }));
+      } else if (L && LINUX_SETUP[L.setupCode]) {
+        const [code, key, o] = LINUX_SETUP[L.setupCode];
+        findings.push({ code: code, key: key });
+        offers.push(o);
       } else {
         findings.push({ code: 'NO_LOOPBACK_' + p.toUpperCase(), key: 'repair.find.noSystemSource.' + p });
         if (p === 'darwin') offers.push(offer('mac-help', 'repair.offer.macLoopbackHelp', { type: 'open-help', topic: 'mac-loopback' }));
         else if (p === 'linux') offers.push(offer('server-help', 'repair.offer.serverHelp', { type: 'open-help', topic: 'linux-server' }));
         else offers.push(offer('open-settings', 'repair.offer.openSound.win32', { type: 'open-settings', target: 'win-sound' }));
       }
-    } else if (p === 'linux' && F.linux && F.linux.defaultMonitor === null) {
-      /* Varsayılan çıkışın monitörü çözülemedi (#1284 doldurur). */
+    } else if (L && L.monitor && L.defaultMonitor === null) {
+      /* Sunucunun monitörü var ama ses modülü görmüyor; "Varsayılan" ad
+         kalıbına düşüyor ve başka bir çıkışın monitörünü dinliyor olabilir. */
+      findings.push({ code: 'LINUX_MONITOR_NOT_VISIBLE', key: 'repair.find.linux.notVisible' });
+      offers.push(offer('linux-lib', 'repair.offer.linuxLibHelp', { type: 'open-help', topic: 'linux-client-lib' }));
+    } else if (L && L.defaultMonitor === null) {
       findings.push({ code: 'LINUX_NO_DEFAULT_MONITOR', key: 'repair.find.noDefaultMonitor' });
+      offers.push(offer('pick-source', 'repair.offer.pickSource', { type: 'open-picker' }));
     }
 
     // macOS uygulama/sistem sesi izni
@@ -438,13 +459,15 @@
     'repair.find.serverDown', 'repair.find.noDevices.win32', 'repair.find.noDevices.darwin', 'repair.find.noDevices.linux',
     'repair.find.helperFailed', 'repair.find.intentionalSilence', 'repair.find.remoteInput.bridge', 'repair.find.remoteInput.phone',
     'repair.find.noSystemSource.win32', 'repair.find.noSystemSource.darwin', 'repair.find.noSystemSource.linux',
-    'repair.find.noDefaultMonitor', 'repair.find.linuxTools','repair.find.macPermission', 'repair.find.macHelper', 'repair.find.sourceMissing',
+    'repair.find.noDefaultMonitor', 'repair.find.linuxTools', 'repair.find.linux.noPulseLayer', 'repair.find.linux.alsaOnly',
+    'repair.find.linux.noDefaultSink', 'repair.find.linux.notVisible', 'repair.find.macPermission', 'repair.find.macHelper', 'repair.find.sourceMissing',
     'repair.find.captureStalled', 'repair.find.noSignal', 'repair.find.healthy',
     'repair.offer.reinstall', 'repair.offer.retry', 'repair.offer.installRuntime',
     'repair.offer.openPrivacy.win32', 'repair.offer.openPrivacy.darwin', 'repair.offer.serverHelp',
     'repair.offer.openSound.win32', 'repair.offer.openSound.darwin', 'repair.offer.restart',
     'repair.offer.switchDefault', 'repair.offer.switchDevice', 'repair.offer.pickApp', 'repair.offer.switchMic',
     'repair.offer.macLoopbackHelp', 'repair.offer.macPermission', 'repair.offer.linuxTools', 'repair.offer.replaceMissing',
+    'repair.offer.linuxPulseHelp', 'repair.offer.pickSource', 'repair.offer.linuxLibHelp',
   ];
 
   const api = {
