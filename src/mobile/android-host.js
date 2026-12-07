@@ -2023,6 +2023,9 @@
     releaseCamRelay: noop,
     sendCamFrame: noop,
     sendCamStatus: noop,
+    // Yakalanmamış sayfa hataları (src/shared/renderer-errors.js): masaüstünde
+    // main-errors.log'a yazılır; burada WebView konsolu üzerinden logcat'e gider.
+    reportRendererError: (rec) => { console.error('[renderer]', JSON.stringify(rec)); },
     screenSources: () => resolved([]),
     /* Kullanıcı presetleri uygulamanın profil klasöründen (masaüstündeki presets
        klasörü). Liste MilkDrop kaynağını taşımaz; kaynak çizilecekken istenir. */

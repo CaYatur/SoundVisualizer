@@ -60,6 +60,7 @@ Status: **Real** (implemented, phase in brackets) · **Local** (answered inside 
 | `releaseCamRelay` | Empty | |
 | `sendCamFrame` | Empty | |
 | `sendCamStatus` | Empty | |
+| `reportRendererError` | Local (6) | Uncaught page errors and rejections (`src/shared/renderer-errors.js`). The desktop writes them to `main-errors.log`; the phone prints them to the WebView console, which ends up in logcat. |
 | `screenSources` | Empty | Resolves `[]`. Screen capture as a layer is not planned. |
 | `getPresets` | Real (2) | User presets from `files/profile/presets/<id>.json` (the desktop layout). The list is lean as on the desktop (`preset-lean.js`): MilkDrop presets carry `lazy: true` and `fRating` (read from the source with the desktop pattern, `PresetRating.kt`) instead of the source. Order: last changed first, then id. |
 | `milkdropPresetSource` | Real (2) | Source text of a MilkDrop preset (`''` when missing; ids are checked, no paths). |
