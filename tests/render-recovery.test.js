@@ -192,3 +192,9 @@ test('the animation loop books the next frame before drawing', () => {
   const v = read('src/visualizer/visualizer.js');
   assert.match(v, /function frame\(now\) \{\r?\n    raf = requestAnimationFrame\(frame\);/);
 });
+
+test('audio frames and config are not sent to a window whose render process is gone', () => {
+  const main = read('src/main/main.js');
+  const fn = main.slice(main.indexOf('function sendToVisualizers'), main.indexOf('function sendToVisualizers') + 900);
+  assert.match(fn, /for \(const win of openWindows\(\)\) if \(!win\.webContents\.isCrashed\(\)\) win\.webContents\.send\(channel, payload\);/);
+});

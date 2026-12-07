@@ -1154,7 +1154,10 @@ app.whenReady().then(() => {
 
 function sendToVisualizers(channel, payload) {
   if (channel === 'config') payload = rendererConfig(payload);
-  for (const win of openWindows()) win.webContents.send(channel, payload);
+  /* Çizim süreci gitmiş pencereye gönderilmez (#1290): yeniden yüklenene kadar ya da
+     yeniden yükleme sınırı aşıldıysa her ses karesinde (~70 Hz) Electron konsola
+     "Render frame was disposed" yığını basıyordu. */
+  for (const win of openWindows()) if (!win.webContents.isCrashed()) win.webContents.send(channel, payload);
   /* Spout/Syphon penceresi görünmez ve visualizerWins içinde DEĞİL
      (orası ekranlara ait). Ama aynı yapılandırmayı ve aynı ses
      karelerini alması gerekiyor, yoksa donmuş bir kare yayınlar. */
