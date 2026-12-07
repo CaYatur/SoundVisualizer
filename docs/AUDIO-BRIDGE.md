@@ -36,7 +36,7 @@ folder.
 | OS / build | How to start the bridge |
 |---|---|
 | Installed, portable, AppImage, deb, dev | Panel → Audio Bridge → "Open Audio Bridge Separately" (the app stays open; a running bridge comes to the front) |
-| Windows, installer | Start menu → "CAYADEV Visualizer Audio Bridge" (added by the installer) |
+| Windows, installer | Start menu → CaYaDev Audio Tools → "CaYaDev Audio Bridge" (added by the installer) |
 | Windows, portable | Panel → Audio Bridge → "Open Audio Bridge Separately", "Audio Bridge Only" (the machine runs only the bridge), or `CAYADEV-Visualizer-<version>-windows-portable.exe --bridge` |
 | macOS | `open -n -a "CAYADEV Visualizer" --args --bridge` (`-n` starts a second copy next to the normal app) |
 | Linux, AppImage | `./CAYADEV-Visualizer-<version>-linux-x86_64.AppImage --bridge` |

@@ -334,6 +334,8 @@ function restoreSmokeSettings() {
    zamana kadarki okumalar aynı sonucu verir. */
 const migrationLogged = new Set();
 function migrateLoaded(cfg) {
+  // Eski varsayılan Spout/Syphon adı yeni ada geçer; kullanıcının yazdığı ad kalır (#1289)
+  require('../shared/brand').migrateTextureShareName(cfg);
   const migrateV4 = require('../shared/migrate-v4');
   if (!migrateV4.needsMigration(cfg)) return cfg;
   try {
@@ -615,7 +617,7 @@ async function checkOtherCopies() {
   const lines = running.map((o) => '• ' + kindName(o.kind) + ' v' + o.version + ' — ' + trUi('açılış', 'started') + ' ' + clock(o.startedAt) + '\n  ' + o.exe);
   const choice = await dialog.showMessageBox({
     type: 'warning',
-    title: trUi('CAYADEV Visualizer zaten açık', 'CAYADEV Visualizer is already running'),
+    title: trUi('CaYaDev SoundVisualizer zaten açık', 'CaYaDev SoundVisualizer is already running'),
     message: trUi('Uygulamanın başka bir kopyası çalışıyor.', 'Another copy of the application is running.'),
     detail: lines.join('\n') + '\n\n' + trUi(
       'İki kopya aynı ayar klasörünü kullanır; birinin kaydettiği ayarlar diğerininkini ezer. Yine de açarsanız bu kopya, ayar dosyası başka biri tarafından değiştirildiğinde üstüne yazmaz ve size sorar.',
@@ -6303,7 +6305,7 @@ function redNotify(kind) {
   const n = RED_NOTES[kind];
   if (!n || SMOKE || !Notification || !Notification.isSupported || !Notification.isSupported()) return;
   const [title, body] = n[appLocale() === 'tr' ? 'tr' : 'en'];
-  try { new Notification({ title: 'CAYADEV Visualizer · ' + title, body, silent: true }).show(); } catch { /* bildirim yok */ }
+  try { new Notification({ title: 'CaYaDev SoundVisualizer · ' + title, body, silent: true }).show(); } catch { /* bildirim yok */ }
 }
 function redTerms() {
   if (!redAuth.terms) redAuth.terms = redundancy.createTermStore(path.join(app.getPath('userData'), 'redundancy', 'term.json'));
@@ -11128,7 +11130,7 @@ async function startExportJobInner(opts, bench, extra) {
     mediaMap,
     analysis: wantAnalysis,
     audioName: path.basename(audioPath),
-    generator: 'CAYADEV Visualizer ' + app.getVersion(),
+    generator: 'CaYaDev SoundVisualizer ' + app.getVersion(),
   });
 
   return { ok: true, audioFrom: silent ? 'none' : useTimelineAudio ? 'timeline' : 'file' };
@@ -11235,7 +11237,7 @@ async function startAnalysisJob(opts) {
     analysisOnly: true,
     audioBuffer: ab,
     audioName: path.basename(audioPath),
-    generator: 'CAYADEV Visualizer ' + app.getVersion(),
+    generator: 'CaYaDev SoundVisualizer ' + app.getVersion(),
     fps,
     cfg: currentConfig || {},
     platform: process.platform,

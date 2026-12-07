@@ -1,6 +1,6 @@
 # CaYaDev MilkDrop Presets
 
-Original MilkDrop presets made for [CAYADEV Visualizer](https://github.com/CaYatur/SoundVisualizer). They are
+Original MilkDrop presets made for [CaYaDev SoundVisualizer](https://github.com/CaYatur/SoundVisualizer). They are
 built into the app, and you can also use them in any MilkDrop-compatible player.
 
 Every preset here was written from scratch (no code from community presets) and checked before it was added:
@@ -9,13 +9,13 @@ Every preset here was written from scratch (no code from community presets) and 
 - **Stability:** 90 seconds of looped music without fading to black, washing out to white, or freezing.
 - **Speed:** 60 fps at 1080p on an entry-level integrated GPU (measured on an AMD Radeon 610M).
 - **MilkDrop 2 match:** MilkDrop 2 presets were rendered in MilkDrop 2 itself (the BeatDrop port) and look the
-  same as in CAYADEV Visualizer.
+  same as in CaYaDev SoundVisualizer.
 - **Refresh rate:** they look the same at 60 Hz and 144 Hz, because trails fade by time, not by frame count.
 - **No extra files:** only MilkDrop's built-in noise textures are used, so no texture pack is needed.
 
 ## Presets
 
-Each picture is a frame from CAYADEV Visualizer playing music; click it to open the preset file.
+Each picture is a frame from CaYaDev SoundVisualizer playing music; click it to open the preset file.
 
 <!-- gallery: node scripts/preset-pack.js -->
 <table>

@@ -191,7 +191,7 @@
       "hardenedRuntime": false,
       "identity": null,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "CAYADEV Visualizer reads audio so the visuals can react to it. To visualize what your computer is playing, select a loopback input (for example BlackHole) as the source.",
+        "NSMicrophoneUsageDescription": "CaYaDev SoundVisualizer listens to the audio you choose so the visuals can react to it.",
         "CFBundleDisplayName": "CaYaDev SoundVisualizer"
       },
       "artifactName": "CAYADEV-Visualizer-${version}-macos-${arch}.${ext}"

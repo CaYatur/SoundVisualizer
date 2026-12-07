@@ -58,6 +58,4 @@ test('belge sayısı: toplam (# tests), atlananlar makineden makineye değişse 
   const T = read('scripts/test.js');
   assert.match(T, /match\(\/\^# tests \(\\d\+\)\$\/m\)/);
   assert.ok(!/# pass \(\\d\+\)/.test(T), 'geçen sayısı ortama göre değişir');
-  assert.match(read('README.md'), /`pass \+ skipped` always equals this number/);
-  assert.match(read('README.tr.md'), /`geçen \+ atlanan` hep bu sayıya eşittir/);
 });

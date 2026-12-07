@@ -81,7 +81,7 @@ test('ana süreç: ızgara atışta, yedekte birincilin saatinden çevrilip pane
     assert.ok(MAIN.slice(i, i + 400).includes('if (!redAuth.gates.oscOut) return;'), ch);
   }
   // Bildirim: devralma, iki yönetici, birincil geri çekildi; sessiz (ses panelde, isteğe bağlı)
-  assert.match(MAIN, /new Notification\(\{ title: 'CAYADEV Visualizer · ' \+ title, body, silent: true \}\)/);
+  assert.match(MAIN, /new Notification\(\{ title: 'CaYaDev SoundVisualizer · ' \+ title, body, silent: true \}\)/);
   assert.match(MAIN, /if \(st\.state === 'active' && !red\.wasActive\) redNotify\('takeover'\);/);
   const av = read('src/admin/autovj.js');
   assert.match(av, /reportGrid\(tempo, now\);/);

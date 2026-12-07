@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="assets/icon.svg" alt="CAYADEV Visualizer logo" width="120" height="120" />
+<img src="assets/icon.svg" alt="CaYaDev SoundVisualizer logo" width="120" height="120" />
 
 # CaYaDev SoundVisualizer
 
 ### Free, open-source music visualizer and VJ software for every screen you own
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
-audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **77 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60+ presets of our
+own**, **70+ visualizer modes**, layers and **40+ GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -19,7 +19,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-4964%20passing-2ea043.svg)](#tests)
+[![Tests](https://github.com/CaYatur/SoundVisualizer/actions/workflows/test.yml/badge.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -31,7 +31,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 **[FAQ](#faq)** ·
 **[Türkçe](README.tr.md)**
 
-<img src="docs/screenshots/hero.webp" alt="CAYADEV Visualizer showreel: rainbow centre bars around a logo on a cyan and violet gradient, two of the newest CaYaDev MilkDrop presets (Hologram Globe and Stained Glass), the multi-pass Ink Flow shader under Liquid Spectrum, Corona over a night sky, a 3D Lorenz attractor, synthwave and a broadcast title card, all reacting to music" width="800" />
+<img src="docs/screenshots/hero.webp" alt="CaYaDev SoundVisualizer showreel: rainbow centre bars around a logo on a cyan and violet gradient, two of the newest CaYaDev MilkDrop presets (Hologram Globe and Stained Glass), the multi-pass Ink Flow shader under Liquid Spectrum, Corona over a night sky, a 3D Lorenz attractor, synthwave and a broadcast title card, all reacting to music" width="800" />
 
 </div>
 
@@ -57,11 +57,11 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 <div align="center">
 
-| **77** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
+| **70+** visualizer modes | **50+** backgrounds | **40+** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
-| **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
-| **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
-| **12** video export formats | **60** CaYaDev MilkDrop presets | **7** interface themes | **0.4–0.5 s** hot-standby takeover after a crash |
+| **80+** ready-made scenes | **90+** formulas and 3D solids | **40+** built-in GLSL shaders | **50+** colour palettes |
+| **10,347** MilkDrop presets tested | **100+** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
+| **12** video export formats | **60+** CaYaDev MilkDrop presets | **7** interface themes | **0.4–0.5 s** hot-standby takeover after a crash |
 
 </div>
 
@@ -103,7 +103,7 @@ Stream Deck, which installs into Companion.
 </tr>
 <tr>
 <td width="50%" valign="top"><b>Shader sketching</b><br />GLSL with a live preview, multi-pass buffers, and Shadertoy and ISF import. What you write becomes a layer you can use in a show. <a href="#studio--write-your-own-shader">&rarr;&nbsp;Studio</a></td>
-<td width="50%" valign="top"><b>Shows built by an AI agent</b><br />An MCP server with 108 tools lets Claude, Codex, Cursor and other agents read the show, build scenes and run the outputs, behind permission levels. <a href="#mcp--control-from-an-ai-agent">&rarr;&nbsp;MCP</a></td>
+<td width="50%" valign="top"><b>Shows built by an AI agent</b><br />An MCP server with 100+ tools lets Claude, Codex, Cursor and other agents read the show, build scenes and run the outputs, behind permission levels. <a href="#mcp--control-from-an-ai-agent">&rarr;&nbsp;MCP</a></td>
 </tr>
 </table>
 
@@ -204,8 +204,8 @@ fluid gradient backgrounds that move with the music.
 - **A rebuilt Layout Editor.** Undo that works, multi-select, align and distribute, lock and hide
   from the element list, Shift-constrained drags and a shortcut list on F1.
   [→ Layout editor](#broadcast-layout-editor)
-- **More to start from.** 71 visualizer modes and 51 backgrounds (19 new), 60 CaYaDev MilkDrop
-  presets (4 new), 43 built-in GLSL shaders, and every mode picker shows a real rendered preview.
+- **More to start from.** New visualizer modes, 19 new backgrounds, 4 new CaYaDev MilkDrop
+  presets, more built-in GLSL shaders, and every mode picker shows a real rendered preview.
 - **Ready on first launch.** One button on the empty Live page sets up eight example scenes (F1–F8),
   so the scene grid, TAKE, the T-bar and Auto VJ work before you have saved anything.
 - **MilkDrop layers that run on their own.** Each MilkDrop layer can keep its own preset and advance
@@ -242,7 +242,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
 
 ---
 
-## Why CAYADEV Visualizer
+## Why CaYaDev SoundVisualizer
 
 - **No Stereo Mix, no virtual cable on Windows.** System audio is captured straight from your
   speakers or headphones (WASAPI loopback), alongside microphones and line inputs — or from **one
@@ -254,10 +254,10 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
 - **MilkDrop that really runs your presets.** Per-frame and per-pixel equations, the warp mesh,
   HLSL shaders translated to GLSL, measured against **10,347 real presets** and frame by frame
   against a reference MilkDrop 2 renderer. Import whole libraries, browse them as thumbnails, edit presets live,
-  or generate new ones. **60 CaYaDev presets** of our own are built in, free for any MilkDrop player
+  or generate new ones. **60+ CaYaDev presets** of our own are built in, free for any MilkDrop player
   under CC BY 4.0. [→ MilkDrop](#milkdrop)
 - **A compositor, not a single effect.** Unlimited layers, 17 blend modes, masks, an A/B
-  crossfader, 45 GPU effects per layer or on the whole frame, and a modulation matrix that routes
+  crossfader, 40+ GPU effects per layer or on the whole frame, and a modulation matrix that routes
   LFOs, envelopes and live audio analysis to any setting. [→ Layers](#layers-masks-and-effects)
 - **Bring other apps and the web in.** A **Spout / Syphon input** puts TouchDesigner, Resolume, OBS
   or a camera app on a layer over the GPU, and a **web page layer** adds alerts, chat, a scoreboard or
@@ -287,7 +287,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
   and short-video guides. Reveal animations, logo swapping on the beat, broadcast text styles, and
   layouts saved as files. What you place is what the export renders, checked pixel by pixel.
   [→ Layout editor](#broadcast-layout-editor)
-- **AI-ready.** A local **MCP server** with 108 tools lets Claude, Codex, Cursor and other agents
+- **AI-ready.** A local **MCP server** with 100+ tools lets Claude, Codex, Cursor and other agents
   read the show, build scenes and run the outputs — behind five permission levels, on `127.0.0.1`
   only. [→ MCP](#mcp--control-from-an-ai-agent)
 - **Private and offline.** No account, no telemetry, no cloud. The only call the application
@@ -320,7 +320,7 @@ Nothing else needs to be installed: the audio helper runs on the application's o
    **audio sources** under **Audio**.
 2. Click **Open Visualizer**. The visual opens full-screen on every selected display.
 3. Change anything on the right — it applies immediately and saves itself.
-4. Or start from a finished look: **Library → Preset** holds the 83 ready-made templates.
+4. Or start from a finished look: **Library → Preset** holds the ready-made templates.
 5. For streaming, turn on **Output → Streaming Output (OBS / Web)** and paste the address into an OBS
    **Browser Source**.
 6. Press **ESC** on any visualization window to close them all.
@@ -357,8 +357,8 @@ If the audio helper reports `INVALID_HELPER_OUTPUT`, run `npm run rebuild:audio`
 | **A music producer or label** | Frame-exact video export from your track in 12 formats, one-click profiles for YouTube, Shorts and Spotify Canvas, restrained music-video layouts with your logo and the track title, a layout editor to place them, Title and End Cards, YouTube chapters and a thumbnail, and a recorder for the live output. |
 | **A venue, event or installation** | Projection mapping, edge blending, aspect correction for LED walls, cue markers with GO and MIDI Time Code, Art-Net input from the lighting desk, a pre-show check, a second machine as a hot standby, a full backup of the show, accidental-close protection, crash recovery, and a display that never goes to sleep mid-show. |
 | **An RGB or ambient lighting fan** | Windows Dynamic Lighting, OpenRGB, WLED, sACN and Art-Net/DMX driven by the music, MQTT for Home Assistant, and a screen-saver-style template group for background visuals. |
-| **A MilkDrop fan** | A MilkDrop engine that loads `.milk` and `.milk2`, imports whole libraries, shows thumbnails, keeps favourites, ratings and tags, lets you edit or generate presets, and comes with 60 CaYaDev presets of our own. |
-| **A developer or AI tinkerer** | A GLSL editor with multi-pass buffers and Shadertoy and ISF import, an MCP server with 108 tools, an OpenAPI HTTP API, a documented remote protocol and config, and 4,500+ tests that check answers rather than lines. |
+| **A MilkDrop fan** | A MilkDrop engine that loads `.milk` and `.milk2`, imports whole libraries, shows thumbnails, keeps favourites, ratings and tags, lets you edit or generate presets, and comes with 60+ CaYaDev presets of our own. |
+| **A developer or AI tinkerer** | A GLSL editor with multi-pass buffers and Shadertoy and ISF import, an MCP server with 100+ tools, an OpenAPI HTTP API, a documented remote protocol and config, and 4,500+ tests that check answers rather than lines. |
 
 ---
 
@@ -482,11 +482,11 @@ and 174 BPM signals), with tap tempo and a BPM lock shared by Auto VJ, the clip 
 
 <div align="center">
 
-**All 77 visualizer modes**
+**All visualizer modes**
 
 ![Every visualizer mode](docs/screenshots/modes-visualizer.jpg)
 
-**All 51 backgrounds**
+**All backgrounds**
 
 ![Every background](docs/screenshots/modes-background.jpg)
 
@@ -496,7 +496,7 @@ These two sheets are generated from the mode catalogue itself, so a new mode app
 next time the screenshots are rendered. Any visualizer can sit on any background, and with layers
 you can stack as many of each as you like.
 
-**Visualizer modes — 77**
+**Visualizer modes**
 
 - **Basic** — Bars · Center · Blocks (LED equaliser) · Dot Matrix · City Skyline (buildings with lit
   windows) · Capsule Wave (rounded bars opening from the centre, for speech and podcasts) · Stage
@@ -537,7 +537,7 @@ Colour comes from the scene palette, a custom colour pair, or **rainbow**. Bars 
 stand on a baseline above the bottom edge can cast a **floor reflection** that fades downward
 (strength and length).
 
-**Backgrounds — 51**
+**Backgrounds**
 
 - **Fluid** — Fluid Gradient (an audio-reactive mesh gradient with flow, wander, orbit, swirl, warp,
   grain and audio hue shift) · Ink (liquid blobs that swirl as they flow) · Nebula (soft gas clouds)
@@ -587,9 +587,9 @@ shaders are translated to GLSL and run on the GPU.
 - **A MilkDrop Fidelity switch** follows MilkDrop 2's own rules — its compiler, its audio chain, its
   mesh transform, its default values and its fixed-function pipeline. The details are in
   [MilkDrop engine notes](#milkdrop-engine-notes) at the end of this page.
-- **60 CaYaDev MilkDrop presets of our own ship with the app**, so the engine shows what it does before you import anything. No
+- **60+ CaYaDev MilkDrop presets of our own ship with the app**, so the engine shows what it does before you import anything. No
   third-party preset pack is bundled.
-- **CaYaDev MilkDrop Presets: 60 shader presets of our own, built in.** Each one has warp and comp shaders, and
+- **CaYaDev MilkDrop Presets: 60+ shader presets of our own, built in.** Each one has warp and comp shaders, and
   each was checked against MilkDrop 2 itself, for 90 s of stability, at 60 and 144 Hz, and for 60 fps at 1080p on
   an entry-level integrated GPU. They are also free to use in any MilkDrop player under CC BY 4.0: get them from
   [`presets`](presets/README.md) (with a picture of each) or as the zip on each release. MilkDrop 2 originals are in
@@ -655,7 +655,7 @@ decay sliders, four wave styles, and bass-driven zoom and rotation for the class
 - **One broken layer no longer takes the frame with it**, and layers hidden under
   an opaque MilkDrop layer are not drawn at all.
 
-**Post-processing — 45 GPU effects**, orderable, each with its own opacity, toggleable, and
+**Post-processing — 40+ GPU effects**, orderable, each with its own opacity, toggleable, and
 available per layer as well as on the composite. An effect on a single layer keeps that layer's
 transparency, so the layers below stay visible.
 
@@ -757,7 +757,7 @@ Any parameter of any effect can be driven by the modulation matrix.
   current frame of the buffers drawn before it (`sv_bufA`…`sv_bufD`) and `channels=` wires
   `iChannel0`–`3`, so multi-buffer code can be pasted pass by pass. Buffers are half-float where the
   GPU allows and survive a resolution change. ISF `PASSES` import as real passes.
-- **43 built-in shaders**, all compiled on a real GPU by the self-test:
+- **40+ built-in shaders**, all compiled on a real GPU by the self-test:
   - **Backgrounds (26)** — Cloud Layers · Curl Flow · Lava Lamp · Ink Bleed · Smoke Rings · Hex Flow
     · Warped Grid · Truchet Weave · Moiré Interference · Crystal Cave · Mandelbrot Zoom · Julia Set ·
     Burning Ship · Apollonian Gasket · Kaleidoscopic IFS · Menger Sponge · Mandelbulb · Light Tunnel
@@ -791,7 +791,7 @@ Any parameter of any effect can be driven by the modulation matrix.
 MilkDrop and visual objects — under a name. Restore with one click, update from the current look,
 export and import as JSON.
 
-**83 templates in ten groups.** One click, and your audio device, display selection, streaming
+**80+ templates in ten groups.** One click, and your audio device, display selection, streaming
 and lighting settings are left alone — trying a template must not damage a working setup, and a
 test asserts it.
 
@@ -842,7 +842,7 @@ Flash · Glitch · Blur. Six easing curves, a duration in seconds or in beats, a
 them off. They fire on a change of *scene*, never on a slider, so dragging a control never starts
 one.
 
-**Colour.** Five colour stops, **58 built-in palettes** in seven groups (Classics, Warm, Cool, Neon &
+**Colour.** Five colour stops, **50+ built-in palettes** in seven groups (Classics, Warm, Cool, Neon &
 Cyber, Dark, Light, Monochrome Families) and your own saved palettes apply to every background, to
 Studio and to the 3D engine. Every visualizer can follow the palette (*theme* colour mode).
 
@@ -1450,7 +1450,7 @@ a local model behind an MCP client and uses that same command.
 
 The server speaks JSON-RPC `initialize`, `ping`, `tools/list` and `tools/call`. It accepts protocol
 versions `2024-11-05`, `2025-03-26` and `2025-06-18`, and answers `2024-11-05` for any other
-version. The server name is `soundvisualizer`. There are **108 tools**.
+version. The server name is `soundvisualizer`. There are **more than 100 tools**.
 
 The client spawns the stdio bridge. The bridge posts to `http://127.0.0.1:<port>/mcp` with a bearer
 token. The socket binds `127.0.0.1` only. The port is **38471** unless you set another. Port
@@ -1530,7 +1530,7 @@ The master switch is enough. These calls only read.
 - `sv_list_scenes` and `sv_get_scene` read saved scenes. `sv_list_modes` lists every visualizer and
   background id, layer kind and blend mode; the mode and layer tools reject an id it does not list.
   `sv_list_effects` lists the global chain,
-  each layer's chain, and the 40 built-in effect types. `sv_list_presets` lists library presets
+  each layer's chain, and every built-in effect type. `sv_list_presets` lists library presets
   (the built-in MilkDrop presets too, marked `builtin`) and user colour palettes. `sv_list_displays` lists screens.
 - `sv_get_output_status` reads which visualizer windows are open, the stream switch, port and LAN
   flag, and the Spout/Syphon name. `sv_get_timeline`, `sv_get_clipdeck` and `sv_get_autovj` read
@@ -1860,7 +1860,7 @@ Protocol and security model: [docs/PHONE-LINK.md](docs/PHONE-LINK.md).
 ## FAQ
 
 **Is it free?**
-Yes. CAYADEV Visualizer is open source under the MIT licence. There is no paid tier, no account and
+Yes. CaYaDev SoundVisualizer is open source under the MIT licence. There is no paid tier, no account and
 no watermark.
 
 **Do I need Stereo Mix or a virtual audio cable?**
@@ -1874,12 +1874,12 @@ Yes — it visualizes whatever your computer plays. On Windows you can capture o
 system media session.
 
 **Is there free VJ software for beginners?**
-Yes. CAYADEV Visualizer is free VJ software that starts with ready-made templates and Auto VJ, so a
+Yes. CaYaDev SoundVisualizer is free VJ software that starts with ready-made templates and Auto VJ, so a
 first show needs no setup. When you want more, the Live page has scenes on the F keys, a T-bar,
 a beat-quantised clip deck, a timeline, MIDI and OSC.
 
 **How do I add an audio visualizer to a Twitch or YouTube live stream?**
-Add CAYADEV Visualizer to OBS as a browser source (a transparent overlay) or through Spout/Syphon.
+Add SoundVisualizer to OBS as a browser source (a transparent overlay) or through Spout/Syphon.
 It reacts to the music on your computer and can show the track title and cover.
 
 **How do I make a music visualizer video for YouTube, Shorts or Spotify Canvas?**
@@ -1951,7 +1951,7 @@ it off restores the engine's earlier look.
 - **Measured against 10,347 real presets** from the projectM original and cream-of-the-crop packs:
   every one loads and runs, 10,344 of them with no skipped statement at all.
 - **`.milk` import**, including multi-file packs with per-file compile errors reported.
-- **60 CaYaDev MilkDrop presets of our own ship with the application.** They were written here, so the engine shows what it does before you import a pack of your own. They join auto
+- **60+ CaYaDev MilkDrop presets of our own ship with the application.** They were written here, so the engine shows what it does before you import a pack of your own. They join auto
   advance like any other preset. The pictures on this page are rendered from them.
 - **The CaYaDev MilkDrop Presets** ([`presets/original`](presets/original), CC BY 4.0) are those built-in files: shader presets written from scratch, MilkDrop 2 and MilkDrop 3. The folder README lists the checks each
   one passed; the zip on each release holds the same files.
@@ -2342,7 +2342,7 @@ npm run dist:linux
 
 | Platform | Output | Built on |
 |----------|--------|----------|
-| Windows | `CAYADEV Visualizer Setup ….exe` (installer), `…-portable.exe` | Windows |
+| Windows | `CAYADEV-Visualizer-…-windows-setup.exe` (installer), `…-windows-portable.exe` | Windows |
 | macOS | `….dmg` and `….zip` (the `.app` inside) — Apple Silicon | macOS |
 | Linux | `….AppImage` and `….deb` — x64 | Linux |
 
@@ -2412,9 +2412,9 @@ npm test
 npm start -- --smoke
 ```
 
-**4964 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**Thousands of unit tests, all passing.** They are written to check answers, not to exercise lines:
 
-_The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
+_A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so the skipped count may be 0 on one machine and 1–4 on another._
 
 - **Formulas** are checked against values derived by hand from their definitions — Viviani's curve
   staying on its sphere, the torus tube radius, Chladni's m↔n antisymmetry, every attractor staying
