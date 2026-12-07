@@ -428,10 +428,18 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
             cont.resume(returning: why)
         }
         cap.onStop = finish
+        /* Doğrudan ebeveyn yakalama sürecidir (loopback-helper); kaynak her
+           değiştiğinde yeniden kuruluyor. Ebeveyn değişirse (öldürüldü,
+           launchd'ye devredildik) akış açık kalmasın: kayıt göstergesi
+           yanık kalır ve kullanıcı kaynağı değiştirdiği halde yakalama
+           sürerdi. stdout yazımı da EPIPE'te çıkıyor; bu ikinci güvence. */
+        let startParent = getppid()
         let watch = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
         watch.schedule(deadline: .now() + 1, repeating: 1)
         watch.setEventHandler {
-            if kill(watchPid, 0) != 0 && errno == ESRCH { finish(exitLine) }
+            let pp = getppid()
+            if pp != startParent || pp == 1 { finish("PARENT-EXITED orphaned") }
+            if watchPid > 0 && kill(watchPid, 0) != 0 && errno == ESRCH { finish(exitLine) }
         }
         watch.resume()
         cap.watch = watch // kapanana dek saat yaşasın

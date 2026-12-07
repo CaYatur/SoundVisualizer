@@ -371,11 +371,12 @@ const appSources = wantedApps.map(() => {
    başlatılmasın; izin sonradan verilirse yine de birkaç saniyede bağlanır
    (yardımcı her açılışta izni yeniden okuyor). */
 const DENIED_RETRY_MS = 10000;
-const appDeniedUntil = [];
+const SYSTEM_RETRY_MS = 5000;
+const appBackoffUntil = [];
 
 function attachApp(app, index) {
   if (appProcs[index]) return true;
-  if (appDeniedUntil[index] && Date.now() < appDeniedUntil[index]) return false;
+  if (appBackoffUntil[index] && Date.now() < appBackoffUntil[index]) return false;
   let target;
   /* macOS tüm sistem sesi (#1283): hedef süreç yok; yardımcı ana süreci
      (app.pid) izliyor. */
@@ -394,7 +395,7 @@ function attachApp(app, index) {
 
   const child = app.system ? appCapture.spawnSystem(target.pid) : appCapture.spawn(target.pid, app.mode, target.name);
   if (!child) {
-    if (app.system) srcState(app, 'failed', 'The macOS system audio helper is missing from this build.');
+    if (app.system) srcState(app, 'failed', 'Ses yakalama yardımcısı bulunamadı; bu paket Swift yardımcısı olmadan derlenmiş olabilir.');
     return false;
   }
   appProcs[index] = child;
@@ -445,11 +446,18 @@ function attachApp(app, index) {
       /* İzin reddi "kapandı" değil: kullanıcıya neyin eksik olduğu söylenmeli
          (#1283; Ses Sorununu Çöz izni isteyip Sistem Ayarları'nı açabiliyor). */
       if (code === appCapture.EXIT_PERMISSION) {
-        appDeniedUntil[index] = Date.now() + DENIED_RETRY_MS;
+        appBackoffUntil[index] = Date.now() + DENIED_RETRY_MS;
         process.stderr.write('APP-PERMISSION-DENIED ' + app.match + '\n');
+        // Metinler Türkçe; panel ve durum penceresi İngilizce sözlükten çevirir
         srcState(app, 'failed', app.system
-          ? 'macOS Screen Recording permission is off, so system audio cannot be captured. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording.'
-          : 'macOS Screen Recording permission is off. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording.');
+          ? 'Sistem sesini yakalamak için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.'
+          : 'Uygulama sesini dinlemek için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.');
+      } else if (app.system && code) {
+        /* Tüm sistem yakalaması açılamadı (ekran kilitli, ekran yok, akış
+           başlamadı): 2 sn'de bir sessizce yeniden başlatmak yerine biraz
+           bekle ve satırda söyle; nedeni günlükte (yardımcının stderr'i). */
+        appBackoffUntil[index] = Date.now() + SYSTEM_RETRY_MS;
+        srcState(app, 'failed', 'Sistem sesi yakalanamadı; yeniden deneniyor.');
       } else {
         srcState(app, 'closed');
       }

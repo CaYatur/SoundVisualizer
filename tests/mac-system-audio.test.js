@@ -159,6 +159,9 @@ test('Swift yardımcısı --system kipini taşır ve kendini/uygulamayı dışar
   assert.match(sw, /excludingApplications: excluded/);
   assert.match(sw, /cfg\.excludesCurrentProcessAudio = true/);
   assert.match(sw, /PARENT-EXITED/, 'ana süreç kapanınca yardımcı öksüz kalmaz');
+  // Yakalama süreci yeniden kurulunca (kaynak değişti) eski akış kapanır
+  assert.match(sw, /let startParent = getppid\(\)/);
+  assert.match(sw, /if pp != startParent \|\| pp == 1 \{ finish\("PARENT-EXITED orphaned"\) \}/);
   // İzin penceresini kendiliğinden açmaz: yalnız --request açar
   const sys = sw.slice(sw.indexOf('func captureSystem'), sw.indexOf('func runStream'));
   assert.ok(!/CGRequestScreenCaptureAccess/.test(sys));
@@ -177,6 +180,19 @@ test('Node tarafı: yardımcı --system ile başlar, izin reddi "kapandı" deği
   assert.match(lh, /code === appCapture\.EXIT_PERMISSION/);
   assert.match(lh, /app\.system \? 'default'/, 'satır "Varsayılan" anahtarıyla raporlanır');
   assert.match(lh, /a\.system && a\.fallback === 'default'/);
+  // Açılamayan tüm sistem yakalaması 2 sn'de bir sessizce dönmez
+  assert.match(lh, /appBackoffUntil\[index\] = Date\.now\(\) \+ SYSTEM_RETRY_MS;/);
+});
+
+test('satır iletileri Türkçe, İngilizce sözlükte karşılıkları var', () => {
+  const lh = read('src/main/loopback-helper.js');
+  const dict = read('src/shared/i18n.js');
+  const msgs = [];
+  const re = /srcState\(app, 'failed', (?:app\.system\s*\?\s*)?'([^']+)'(?:\s*:\s*'([^']+)')?\)/g;
+  let m;
+  while ((m = re.exec(lh))) { msgs.push(m[1]); if (m[2]) msgs.push(m[2]); }
+  assert.ok(msgs.length >= 4, msgs.join(' | '));
+  for (const s of msgs) assert.ok(dict.includes("'" + s + "':"), 'İngilizce karşılığı yok: ' + s);
 });
 
 test('ana süreç: macOS planı her yakalamada, izin verilince önbellek düşer', () => {

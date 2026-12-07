@@ -4993,6 +4993,10 @@
       'The audio capture helper was not found; this build may have been made without the Swift helper.',
     'Uygulama sesini dinlemek için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.':
       'Listening to an application needs the Screen Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording.',
+    'Sistem sesini yakalamak için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.':
+      'Capturing system audio needs the Screen Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording.',
+    'Sistem sesi yakalanamadı; yeniden deneniyor.':
+      'System audio could not be captured; retrying.',
     'Ekran Kaydı İzni İste': 'Request Screen Recording Permission',
     'Ses sunucusuna bağlanılamadı; PulseAudio ya da pipewire-pulse çalışıyor mu?':
       'Could not connect to the sound server; is PulseAudio or pipewire-pulse running?',
