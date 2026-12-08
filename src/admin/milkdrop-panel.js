@@ -358,7 +358,10 @@
   let thumbListening = false;
   // Gözlemci (IntersectionObserver) yoksa istenen ilk hücre sayısı
   const THUMB_FIRST = 24;
-  const thumbUrl = (key) => 'sv-thumb://t/' + key + '.webp';
+  /* Tarayıcı sürümünde ana süreç yok: ev sahibi adresi kendisi kurar (src/web-app/web-host.js). */
+  const thumbUrl = (key) => (typeof window !== 'undefined' && typeof window.SV_THUMB_URL === 'function'
+    ? window.SV_THUMB_URL(key)
+    : 'sv-thumb://t/' + key + '.webp');
 
   // Denetçideki ve katman satırındaki resim: anahtar henüz yoksa bir sonraki çizimde
   /* Ekranda çizilen presetin kimliği. Hiç preset seçilmemişse (presetId ve kaynak boş) motor

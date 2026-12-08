@@ -4936,6 +4936,8 @@
     'Ekranları Uygula': 'Apply Displays',
     'Görselleştirmeyi Aç': 'Open Visualizer',
     'Yakalanıyor: çıkış': 'Capturing: output',
+    'Yakalanıyor: örnek ses': 'Capturing: demo sound',
+    'örnek ses': 'demo sound',
     'Sistem sesi yakalanamıyor': 'System audio cannot be captured',
     'Bu sistemde sistem sesini veren bir aygıt bulunamadı.': 'No audio output device found on this system.',
     'Ses yakalanamadı': 'Could not capture audio',

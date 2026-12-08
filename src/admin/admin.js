@@ -2859,7 +2859,24 @@
   //   group    — kart içindeki alt başlık
   //   advanced — "Gelişmiş" kapalıyken gizlenir (yeni ayarların varsayılanı)
   // --------------------------------------------------------------------------
+  /* Yetenek kuralı (shared/capabilities.js): ev sahibinin desteklemediği
+     kartlar şemadan tamamen çıkar — gezinme, arama ve sıfırlama onları görmez.
+     SV_CAPS yoksa (masaüstü) liste aynen döner. */
   function sectionSchema() {
+    const all = sectionSchemaAll();
+    const C = window.SVCaps;
+    return C && C.active() ? all.filter((s) => C.sectionAllowed(s.id)) : all;
+  }
+  /* Bütün kartları yetenek yüzünden gizlenen sekme kategorisi de gizlenir.
+     Hiç şema kartı olmayan kategoriler (kendi sayfası olanlar) etkilenmez. */
+  function categoryCapHidden(catId) {
+    const C = window.SVCaps;
+    if (!C || !C.active()) return false;
+    const own = sectionSchemaAll().filter((s) => s.category === catId);
+    return own.length > 0 && own.every((s) => !C.sectionAllowed(s.id));
+  }
+
+  function sectionSchemaAll() {
     const v = cfg.visualizer;
     /* Kendi ayar kartı olan motor (MilkDrop, 3B geometri, geri besleme)
        kullanımdayken kartı görünür. Motorlar ayarlarını sahneden okuyor
@@ -4179,7 +4196,7 @@
   let navRailSig = '';
   function renderNav() {
     const tabs = $('pageTabs');
-    const tabCats = CATEGORIES.filter((c) => !c.setup);
+    const tabCats = CATEGORIES.filter((c) => !c.setup && !categoryCapHidden(c.id));
     const tabsSig = activeCategory + '|' + tabCats.map((c) => c.id + ':' + tr(c.title) + ':' + tr(c.desc) + ':' + (c.adv ? 1 : 0)).join('|');
     if (tabs && (tabsSig !== navTabsSig || tabs.childElementCount !== tabCats.length)) {
       navTabsSig = tabsSig;
@@ -5045,7 +5062,7 @@
   }
 
   function buildCard(sec) {
-    const visible = sec.controls.filter((def) => !def.show || def.show());
+    const visible = sec.controls.filter((def) => (!def.show || def.show()) && (!window.SVCaps || window.SVCaps.controlAllowed(def)));
     // tail: eylem panelleri (ör. dışa aktarma düğmesi) en sona, gelişmiş bloğun
     // da altına yerleşir — ayarların "başlat" düğmesinden sonra gelmemesi için
     const basics = visible.filter((d) => !d.advanced && !d.tail);
@@ -6260,7 +6277,8 @@
       let name = null;
       if (s === 'demo') continue;
       if (AA && AA.isAppSource(s)) name = s.label || s.match || null;
-      else if (s === 'default') name = pickDefaultDeviceName();
+      // Sistem çıkışını yakalayamayan ev sahibinde (tarayıcı) 'default' örnek sese düşer
+      else if (s === 'default') name = window.SVCaps && !window.SVCaps.has('systemAudio') ? null : pickDefaultDeviceName();
       else if (s != null && s !== '') name = String(s);
       if (!name || seen.has(name)) continue;
       seen.add(name);
@@ -6269,9 +6287,14 @@
     return names.length ? names.join(' + ') : null;
   }
 
+  // Sistem çıkışını yakalayamayan ev sahibinde (tarayıcı) seçili canlı kaynak yoksa örnek ses çalar
+  function fallbackCaptureLabel() {
+    return window.SVCaps && !window.SVCaps.has('systemAudio') ? 'örnek ses' : 'çıkış';
+  }
+
   function markAudioCapturing(device) {
     if (device) audioCaptureDevice = device;
-    const label = audioCaptureDevice || resolveSelectedCaptureLabel() || 'çıkış';
+    const label = audioCaptureDevice || resolveSelectedCaptureLabel() || fallbackCaptureLabel();
     audioCaptureDevice = label;
     audioCaptureFromStatus = true;
     audioUiKind = 'capture';
@@ -6292,7 +6315,7 @@
     audioCaptureDevice = label;
     audioUiKind = 'capture';
     if (label) setAudioState('Yakalanıyor: ' + label, 'ok', 'record');
-    else setAudioState('Yakalanıyor: ' + (resolveSelectedCaptureLabel() || 'çıkış'), 'ok', 'record');
+    else setAudioState('Yakalanıyor: ' + (resolveSelectedCaptureLabel() || fallbackCaptureLabel()), 'ok', 'record');
   }
 
   /* Ölçek olarak yazılıyor, genişlik değil (bkz. admin.css .meter .bar i,
@@ -8003,7 +8026,7 @@
     // Arayüz durumunu geri yükle
     const advBox = $('advToggle');
     if (advBox) advBox.checked = advancedOn;
-    if (!CATEGORIES.some((c) => c.id === activeCategory)) activeCategory = CATEGORIES[0].id;
+    if (!CATEGORIES.some((c) => c.id === activeCategory) || categoryCapHidden(activeCategory)) activeCategory = CATEGORIES[0].id;
     if (platformAdjust(cfg)) push(true);
 
 
@@ -8323,7 +8346,7 @@
     document.addEventListener('keydown', (e) => {
       // Alt + 1..5: sayfalar. Kapsüldeki sırayla
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '5') {
-        const tops = CATEGORIES.filter((c) => !c.setup && !(simpleOn && c.adv));
+        const tops = CATEGORIES.filter((c) => !c.setup && !(simpleOn && c.adv) && !categoryCapHidden(c.id));
         const c = tops[Number(e.key) - 1];
         if (c) { e.preventDefault(); setCategory(c.id); }
         return;

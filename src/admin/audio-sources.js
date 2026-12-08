@@ -96,7 +96,10 @@
     const devices = typeof def.devices === 'function' ? def.devices() : (def.devices || []);
     /* Demo ses: örnek ses (120 BPM), gerçek kaynak yokken ya da denemek için. Gerçek bir
        kaynakla birlikte seçilirse gerçek ses kazanır. */
-    const rows = [makeRow('default', 'speaker', 'Varsayılan Çıkış (Aktif Hoparlör)'), makeRow('demo', 'wave', 'Örnek ses (demo)')];
+    /* Sistem çıkışını yakalayamayan ev sahibinde (tarayıcı) "Varsayılan Çıkış"
+       satırı yok (shared/capabilities.js); kaynaklar aygıt listesinden gelir. */
+    const sysOut = !window.SVCaps || window.SVCaps.has('systemAudio');
+    const rows = (sysOut ? [makeRow('default', 'speaker', 'Varsayılan Çıkış (Aktif Hoparlör)')] : []).concat([makeRow('demo', 'wave', 'Örnek ses (demo)')]);
     devices.forEach((d) => {
       const icon = d.kind === 'input' ? 'mic' : 'speaker';
       const suffix = d.isDefault ? ' (' + tr('varsayılan') + ')' : '';
@@ -112,8 +115,12 @@
     const status = typeof def.appStatus === 'function' ? def.appStatus() : null;
     const selectedApps = getCur().filter((s) => AA && AA.isAppSource(s));
 
-    kids.push(el('label', { class: 'lbl', text: 'Uygulama Sesi' }));
-    if (!AA || (status && status.available === false)) {
+    /* Uygulama başına yakalama yoksa (tarayıcı) bölüm hiç çizilmez. */
+    const appCap = !window.SVCaps || window.SVCaps.has('appAudio');
+    if (appCap) kids.push(el('label', { class: 'lbl', text: 'Uygulama Sesi' }));
+    if (!appCap) {
+      /* yetenek yok: bölüm gizli */
+    } else if (!AA || (status && status.available === false)) {
       kids.push(el('div', { class: 'studio-note dim-hint',
         text: (status && status.message) || 'Uygulama başına ses yakalama kullanılamıyor.' }));
       /* macOS: izin eksikse sebebi yazmak yetmez, istemenin yolu da olmalı.
