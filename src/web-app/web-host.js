@@ -37,8 +37,12 @@
           : /Linux|CrOS/i.test(ua) ? 'linux' : 'unknown';
   /* İşletim sistemine özgü (Windows/macOS) yollar tarayıcıda yok: hepsi false.
      Kararları SV_CAPS veriyor; `browserOs` yalnız bilgi. */
+  /* `isWindows` burada false DEĞİL, null (bilinmiyor): logo görselini çözen motor (layers.js
+     resolveLogoSrc) `=== false` olanı "kapak okunamaz" sayıp şarkı resmini hiç denemiyor.
+     Tarayıcıda kapağı içe aktarılan dosyanın etiketi veriyor (SV_CAPS.nowPlayingFeed). Panelde
+     `isWindows` hep doğruluk için sınanıyor: null da yanlış sayılır, hiçbir Windows yolu açılmaz. */
   window.SV_PLATFORM = Object.freeze({
-    os: 'web', browserOs, isWindows: false, isMac: false, isLinux: false, isAndroid: false, isWeb: true,
+    os: 'web', browserOs, isWindows: null, isMac: false, isLinux: false, isAndroid: false, isWeb: true,
   });
   window.SV_DISPLAY_ID = null;
   window.SV_SHARED_EPOCH = null;
@@ -126,6 +130,22 @@
 
   // ---------------------------------------------------------------- ayar
   let current = load('settings', null);
+  /* Bir kerelik: eski web sürümü yeni Şarkı Sözü katmanını "Çalan Parçayı İzle" kapalı
+     açıyordu (pencere Windows değil diye). Masaüstü Windows'taki gibi açık olsun: yalnız
+     söz kaynağı seçili, elle yüklenmiş dosyası olmayan katmanlar açılır; dosya yüklenmişse
+     kapalı bırakmak bilinçli bir seçim olabilir, dokunulmaz. Bir kez çalışır. */
+  (function migrateLyricsFollow() {
+    if (load('mig-follow-v1', false)) return;
+    save('mig-follow-v1', true);
+    if (!current || typeof current !== 'object') return;
+    const fix = (t) => {
+      if (t && typeof t === 'object' && t.source === 'lyrics' && t.lyricsFollow !== true && !t.lyricsSource) { t.lyricsFollow = true; return true; }
+      return false;
+    };
+    let touched = fix(current.text);
+    if (Array.isArray(current.layers)) current.layers.forEach((l) => { if (l && l.settings && fix(l.settings.text)) touched = true; });
+    if (touched) save('settings', current);
+  })();
   let saveTimer = null;
   function persistSoon() {
     clearTimeout(saveTimer);

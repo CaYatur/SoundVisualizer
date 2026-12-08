@@ -87,6 +87,24 @@ unchanged.
 Saved settings are never rewritten for the browser: like the Android "engine view",
 lighting/network outputs are switched off only in the config sent to the engine.
 
+## Details added after the first review round
+
+* First launch: the audio popover opens once (with a short hint) so the audio button is
+  discoverable; a `sv-web:audio-intro` flag is stored and later visits do not force it open.
+  The audio button reopens it.
+* The seek bar follows playback continuously (animation frame loop plus a 250 ms fallback
+  timer). Files whose duration the browser reports as `Infinity` (streamed webm/ogg/opus,
+  mp3 without a header) are decoded once to learn the length. A stuck drag state is released
+  on right-click, drag end, focus loss or a pointer move with no button down.
+* `SV_PLATFORM.isWindows` is `null` (unknown), not `false`, on the web: the logo renderer
+  treats `false` as "cannot read cover art" and never tries the song artwork. Every panel
+  check tests it for truthiness, so no Windows-only path opens. The logo layer's song
+  artwork, the Now Playing layer and the lyrics layer now share the same cover and tags
+  (manual file and timeline clip). Desktop and Android set the real values and are unchanged.
+* New "Şarkı Sözü" layers start with "Çalan Parçayı İzle" on, as on Windows. Once per
+  browser, saved lyrics layers that have no lyric file loaded and follow off are switched on
+  (the old web build forced it off); a layer with a loaded file is left alone.
+
 ## Known gaps
 
 * Storage is `localStorage` (about 5 MB); large imported preset libraries may not fit.
@@ -96,8 +114,8 @@ lighting/network outputs are switched off only in the config sent to the engine.
 * Timeline: audio clips work; video clips' film strip, video export, and media on disk
   (paths, proxies, collect) do not. Timeline media lives in IndexedDB, limited by the
   browser's storage quota.
-* The logo layer's "song artwork" source stays desktop/Android only (the cover shows in
-  the Now Playing layer).
+* The cover comes only from the tags of a file you open or a timeline clip: there is no
+  operating-system "now playing" to read in a browser. Files without a cover leave it empty.
 * Tested in headless Chromium only. Firefox/Safari untested; WebGL2 is required.
 * CaYaDev pack thumbnails come from `presets/previews`; Visual/Background thumbnails from `assets/mode-thumbs` (keys computed at build time like the desktop app, `web-mode-thumbs.js`).
 * Browser-drawn MilkDrop thumbnails are not persisted; they are redrawn on the next visit. Presets that need textures are drawn without them.

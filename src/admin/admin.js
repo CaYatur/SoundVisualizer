@@ -4068,13 +4068,13 @@
       }
       /* Web sürümü çalan parçayı içe aktarılan dosyanın etiketinden alıyor (SV_CAPS.nowPlayingFeed,
          yalnız web-host.js kuruyor): kayıtlı "sistemden" seçimleri ve söz takibi olduğu gibi kalıyor.
-         Logo katmanının şarkı resmi web'de yok: o yine elle seçilen resme çekiliyor. */
+         Logo katmanının şarkı resmi de aynı beslemeden geliyor, o da olduğu gibi kalıyor. */
       const feed = !!(window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true);
       if (c.nowplaying && !feed) {
         if (c.nowplaying.source === 'system') { c.nowplaying.source = 'manual'; platformTouched = true; }
         if (c.nowplaying.coverSource !== 'manual') { c.nowplaying.coverSource = 'manual'; platformTouched = true; }
       }
-      if (c.logo && c.logo.source && c.logo.source !== 'manual') {
+      if (!feed && c.logo && c.logo.source && c.logo.source !== 'manual') {
         c.logo.source = 'manual';
         platformTouched = true;
       }
@@ -4089,7 +4089,7 @@
       if (Array.isArray(c.layers)) {
         c.layers.forEach((l) => {
           if (!l || !l.settings) return;
-          if ((l.kind === 'logo' || l.type === 'logoorb') && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
+          if (!feed && (l.kind === 'logo' || l.type === 'logoorb') && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
             l.settings.logo.source = 'manual';
             platformTouched = true;
           }

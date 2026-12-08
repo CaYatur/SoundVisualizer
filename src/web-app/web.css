@@ -80,3 +80,9 @@
 }
 .sv-web .md-thumb-box.failed::after { display: none; }
 .svw-btnrow .svw-icon:not(.svw-play) .svi { width: 20px; height: 20px; }
+
+/* İlk açılış notu ve ses düğmesinin dikkat çekmesi */
+.svw-hint { margin: 0 0 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+#audioChip.svw-nudge { box-shadow: 0 0 0 2px var(--accent); animation: svw-nudge 1.6s ease-in-out 3; }
+@keyframes svw-nudge { 50% { box-shadow: 0 0 0 5px rgb(var(--fg-rgb) / .12); } }
+@media (prefers-reduced-motion: reduce) { #audioChip.svw-nudge { animation: none; } }

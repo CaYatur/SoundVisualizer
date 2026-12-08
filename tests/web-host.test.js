@@ -93,7 +93,8 @@ test('görselleştirici yüzeyi: masaüstündeki her yöntem tanımlı', () => {
 
 test('platform: tarayıcıda işletim sistemine özgü bayraklar kapalı, karar yeteneklerde', () => {
   const w = loadHost('/app/admin/index.html');
-  assert.strictEqual(w.SV_PLATFORM.isWindows, false);
+  assert.ok(!w.SV_PLATFORM.isWindows, "Windows yolları kapalı");
+  assert.strictEqual(w.SV_PLATFORM.isWindows, null, "logo şarkı resmi için \"bilinmiyor\" (false değil)");
   assert.strictEqual(w.SV_PLATFORM.browserOs, 'win32');
   assert.strictEqual(w.SV_CAPS.dynamicLighting, false);
   assert.strictEqual(w.SV_CAPS.network, false);
@@ -313,4 +314,27 @@ test('çalan parça beslemesi yalnız web ev sahibinde: masaüstü ve Android ku
   for (const f of ['src/main/preload-admin.js', 'src/main/preload-visualizer.js', 'src/mobile/android-host.js']) {
     assert.ok(!/SV_CAPS\s*=/.test(read(f)), f + ' SV_CAPS kurmamalı');
   }
+});
+
+test('söz katmanı: web\'de de Windows gibi "Çalan Parçayı İzle" açık başlar, yeni ayar bir kez düzeltilir', () => {
+  const panel = read('src/admin/scene-panels.js');
+  assert.match(panel, /lyricsFollow: nowPlayingPlatform\(\)/);
+  assert.ok(!/lyricsFollow: isWindowsPlatform\(\)/.test(panel), 'masaüstü kuralı korunuyor: bayrak yoksa nowPlayingPlatform = isWindowsPlatform');
+  const host = read('src/web-app/web-host.js');
+  assert.match(host, /mig-follow-v1/);
+  assert.match(host, /!t\.lyricsSource/, 'dosya yüklenmiş katmana dokunulmaz');
+});
+
+test('ses paneli: ilk açılışta bir kez kendiliğinden açılır, iki dilde not taşır', () => {
+  const ui = read('src/web-app/web-ui.js');
+  assert.match(ui, /sv-web:audio-intro/);
+  assert.match(ui, /Pick an audio source or open an audio file to start/);
+  assert.match(ui, /Başlamak için bir ses kaynağı seçin/);
+});
+
+test('konum çubuğu: süresi bilinmeyen dosyada da dolar, takılı "seeking" kalmaz', () => {
+  const ui = read('src/web-app/web-ui.js');
+  assert.match(ui, /decodeAudioData/);
+  assert.match(ui, /ev\.buttons === 0/);
+  assert.match(ui, /setInterval\(\(\) => \{[\s\S]{0,200}paintTime\(\)/);
 });

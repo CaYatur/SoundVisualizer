@@ -234,7 +234,7 @@
   function logoOrbControls(out, l, getV, setV, rerender) {
     const el = P().el;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
-    const win = isWindowsPlatform();
+    const win = nowPlayingPlatform();
     const logo = () => (l.settings && l.settings.logo) || {};
     const setLogo = (patch) => {
       l.settings = l.settings || {};
@@ -2380,7 +2380,7 @@
         lg[k] = val;
       };
 
-      const logoWin = isWindowsPlatform();
+      const logoWin = nowPlayingPlatform();
       if (!logoWin) lg.source = 'manual';
       if (logoWin) {
         out.push(miniSelect('Resim Kaynağı', [
@@ -2983,7 +2983,7 @@
           const setNp = (k, val) => { np[k] = val; };
           out.push(miniColor('Parça Adı', () => getNp('color', '#ffffff'), (v) => setNp('color', v)));
           out.push(miniColor('İkincil Yazı', () => getNp('colorDim', '#c8c8d0'), (v) => setNp('colorDim', v)));
-          if (isWindowsPlatform() && ((cfg.nowplaying && cfg.nowplaying.source) || 'system') === 'system') {
+          if (nowPlayingPlatform() && ((cfg.nowplaying && cfg.nowplaying.source) || 'system') === 'system') {
             out.push(miniColor('Çubuk', () => getNp('colorBar', '#3aa6ff'), (v) => setNp('colorBar', v)));
           }
         } else if (l.type === 'text') {
@@ -3706,7 +3706,7 @@
           { key: 'type', label: 'Yazı', build: () => textTypeKids(txt) },
           { key: 'motion', label: 'Hareket', build: () => textMotionKids(txt) });
         /* Kütüphane kendi katlanır başlığını taşımasın; Yazı ile aynı şeritte dursun. */
-        if ((txt.source || 'static') === 'lyrics' && isWindowsPlatform()
+        if ((txt.source || 'static') === 'lyrics' && nowPlayingPlatform()
           && window.SVLyricsLibUi && window.SVLyricsLibUi.library) {
           tabs.splice(2, 0, {
             key: 'lyricslib', label: 'Söz Kütüphanesi',
@@ -3803,7 +3803,7 @@
           class: 'btn ghost small', type: 'button', icon: TEXT_ADD_ICONS[preset.spec && preset.spec.source] || 'text', text: preset.label,
           onclick: () => {
             const layer = window.SVLayers.makeTextLayer
-              ? window.SVLayers.makeTextLayer(preset.spec.source === 'lyrics' ? Object.assign({}, preset.spec, { lyricsFollow: isWindowsPlatform() }) : preset.spec)
+              ? window.SVLayers.makeTextLayer(preset.spec.source === 'lyrics' ? Object.assign({}, preset.spec, { lyricsFollow: nowPlayingPlatform() }) : preset.spec)
               : window.SVLayers.normalizeLayer({
                 name: preset.spec.name,
                 kind: 'visualizer',

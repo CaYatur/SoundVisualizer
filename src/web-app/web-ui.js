@@ -109,10 +109,33 @@
     const seek = h('input', { type: 'range', class: 'svw-seek', min: '0', max: '1000', step: '1', value: '0', 'aria-label': L('Konum', 'Position') });
     let seeking = false;
     function elem() { return A.element && A.element(); }
+    /* Bazı dosyalarda (akış olarak yazılmış webm/ogg/opus, başlıksız mp3) tarayıcı süreyi
+       bilmiyor: duration = Infinity. Çubuk hep 0'da kalıyor, elle sarınca tarayıcı süreyi
+       öğrenince boyanıyordu. Süre bilinmiyorsa dosya çözülüp uzunluğu buradan alınıyor. */
+    let knownDur = 0;
+    let curFile = null;
+    function dur() {
+      const el = elem();
+      if (el && isFinite(el.duration) && el.duration > 0) return el.duration;
+      return knownDur;
+    }
+    function resolveDuration() {
+      const el = elem();
+      const f = curFile;
+      if (!el || !f || (isFinite(el.duration) && el.duration > 0) || knownDur) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx || !f.arrayBuffer || f.size > 400 * 1024 * 1024) return;
+      f.arrayBuffer().then((ab) => {
+        const ctx = new Ctx();
+        return ctx.decodeAudioData(ab).then((b) => { try { ctx.close(); } catch (e) { /* */ } return b.duration; },
+          (e) => { try { ctx.close(); } catch (e2) { /* */ } throw e; });
+      }).then((d) => { if (f === curFile && d > 0) { knownDur = d; paintTime(); } }).catch(() => {});
+    }
     function jump(delta) {
       const el = elem();
-      if (!el || !isFinite(el.duration)) return;
-      el.currentTime = Math.max(0, Math.min(el.duration - 0.05, el.currentTime + delta));
+      const d = dur();
+      if (!el || !d) return;
+      el.currentTime = Math.max(0, Math.min(d - 0.05, el.currentTime + delta));
       paintTime();
     }
     const back = h('button', { type: 'button', class: 'svw-btn svw-icon', title: L('10 sn geri', 'Back 10 s'), 'aria-label': L('10 sn geri', 'Back 10 s'), on: { click: () => jump(-10) } }, [icon('back10')]);
@@ -122,14 +145,15 @@
        olunca ya da klavyeyle değiştirince "seeking" açık kalıyor, mavi düğme ile ses ayrışıyordu. */
     function seekTo(frac) {
       const el = elem();
-      if (!el || !isFinite(el.duration) || !el.duration) return;
-      el.currentTime = Math.max(0, Math.min(el.duration - 0.05, frac * el.duration));
+      const d = dur();
+      if (!el || !d) return;
+      el.currentTime = Math.max(0, Math.min(d - 0.05, frac * d));
     }
     seek.addEventListener('pointerdown', () => { seeking = true; });
     seek.addEventListener('input', () => {
       seekTo(Number(seek.value) / 1000);
-      const el = elem();
-      if (el && isFinite(el.duration)) tNow.textContent = fmtT((Number(seek.value) / 1000) * el.duration);
+      const d = dur();
+      if (d) tNow.textContent = fmtT((Number(seek.value) / 1000) * d);
       paintFill();
     });
     const endSeek = () => { if (!seeking) return; seeking = false; paintTime(); };
@@ -137,15 +161,20 @@
     window.addEventListener('pointerup', endSeek, true);
     window.addEventListener('pointercancel', endSeek, true);
     seek.addEventListener('blur', endSeek);
+    /* Sağ tık, sürükle-bırak ya da pencere dışı bırakma "pointerup" getirmeyebilir: "seeking"
+       açık kalırsa çalarken çubuk hiç ilerlemiyordu. Düğme basılı değilse hemen bırak. */
+    window.addEventListener('pointermove', (ev) => { if (seeking && ev.buttons === 0) endSeek(); }, true);
+    ['lostpointercapture', 'contextmenu', 'dragend'].forEach((n) => seek.addEventListener(n, endSeek));
+    window.addEventListener('blur', endSeek);
     function paintFill() { seek.style.setProperty('--svw-f', String(Number(seek.value) / 1000)); }
     function paintTime() {
       const el = elem();
       if (!el) return;
-      const d = isFinite(el.duration) ? el.duration : 0;
-      tDur.textContent = fmtT(d);
+      const d = dur();
+      tDur.textContent = d ? fmtT(d) : '–:––';
       if (!seeking) {
         tNow.textContent = fmtT(el.currentTime);
-        seek.value = String(d ? Math.round((el.currentTime / d) * 1000) : 0);
+        seek.value = String(d ? Math.min(1000, Math.round((el.currentTime / d) * 1000)) : 0);
         paintFill();
       }
     }
@@ -169,6 +198,7 @@
       if (!el || wired === el) return;
       wired = el;
       ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked'].forEach((e) => el.addEventListener(e, paintTime));
+      ['loadedmetadata', 'durationchange', 'playing'].forEach((e) => el.addEventListener(e, resolveDuration));
       ['play', 'pause', 'ended'].forEach((e) => el.addEventListener(e, paintPlay));
       ['play', 'playing', 'seeked'].forEach((e) => el.addEventListener(e, kick));
     }
@@ -183,6 +213,8 @@
       const f = fileInput.files && fileInput.files[0];
       if (!f) return;
       A.loadFile(f);
+      curFile = f;
+      knownDur = 0;
       // Dosyanın etiketi (ad, sanatçı, kapak, gömülü söz) Çalan Parça'ya (web-host.js)
       if (window.SVWebNowFile) window.SVWebNowFile(f);
       wireElement();
@@ -190,7 +222,16 @@
       fileLoaded = true;
       transport.hidden = false;
       setTimeout(() => { paintPlay(); paintTime(); }, 100);
+      setTimeout(resolveDuration, 800);
+      kick();
     });
+    /* Yedek: olaylar kaçsa da (sekme arka planda, öğe değişti) çalarken çubuk 4 kez/sn yenilenir */
+    setInterval(() => {
+      const el = elem();
+      if (transport.hidden || !el) return;
+      if (el !== wired) wireElement();
+      if (!el.paused) paintTime();
+    }, 250);
 
     const seg = h('div', { class: 'svw-seg', role: 'group', 'aria-label': L('Ses kaynağı', 'Audio source') }, [
       btn('demo', 'wave', L('Örnek ses', 'Demo'), L('Örnek ses (120 BPM, sessiz)', 'Demo signal (120 BPM, silent)'), () => choose('demo')),
@@ -260,6 +301,27 @@
     window.addEventListener('resize', () => { if (!dock.hidden) place(); });
     window.SVWebDock.open = open;
     window.SVWebDock.close = close;
+
+    /* İlk açılış: üst çubuktaki ses düğmesinin bir panel açtığını bilmeyen kişi bulamıyordu.
+       Bu tarayıcıda ilk kez açılınca panel kendiliğinden açılır ve kısa bir not gösterir;
+       "gösterildi" işareti yazılır, sonraki açılışlarda zorlanmaz. Düğme yeniden açar. */
+    const SEEN = 'sv-web:audio-intro';
+    let seen = false;
+    try { seen = window.localStorage.getItem(SEEN) === '1'; } catch (e) { seen = true; }
+    if (!seen) {
+      const hint = h('p', { class: 'svw-hint', text: L(
+        'Başlamak için bir ses kaynağı seçin ya da bir ses dosyası açın. Bu paneli üstteki ses düğmesinden yeniden açabilirsiniz.',
+        'Pick an audio source or open an audio file to start. You can reopen this panel from the audio button at the top.') });
+      dock.insertBefore(hint, dock.querySelector('.svw-seg'));
+      const done = () => { hint.remove(); };
+      try { window.localStorage.setItem(SEEN, '1'); } catch (e) { /* işaret yazılamazsa her açılışta çıkmasın diye aşağıda da açılmaz */ seen = true; }
+      if (!seen) {
+        setTimeout(() => { place(); open(); chip.classList.add('svw-nudge'); }, 700);
+        chip.addEventListener('click', () => chip.classList.remove('svw-nudge'), true);
+        // Kapandıktan sonra not kaybolur; panel normal hâline döner
+        new MutationObserver(() => { if (dock.hidden) { done(); chip.classList.remove('svw-nudge'); } }).observe(dock, { attributes: true, attributeFilter: ['hidden'] });
+      }
+    }
   }
 
   ready(() => {
