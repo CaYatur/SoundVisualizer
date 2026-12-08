@@ -15,6 +15,7 @@
    dir: `npm run web:build` çıktısı (dist/web klasörünün içeriği). */
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream');
 
 const CSP = [
   "default-src 'self'",
@@ -104,9 +105,11 @@ function createHandler(opts) {
     if (inm && inm.split(/\s*,\s*/).includes(etag)) { res.statusCode = 304; return res.end(); }
     res.setHeader('Content-Length', sst.size);
     if (req.method === 'HEAD') return res.end();
-    const stream = fs.createReadStream(sendPath);
-    stream.on('error', (err) => { if (!res.headersSent) next(err); else res.destroy(err); });
-    stream.pipe(res);
+    // pipeline: ziyaretçi bağlantıyı erken keserse dosya akışı da kapanır (pipe bunu yapmaz; Windows'ta
+    // açık kalan tutamaç eski sürüm klasörünün silinmesini engeller)
+    pipeline(fs.createReadStream(sendPath), res, (err) => {
+      if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE' && !res.headersSent) next(err);
+    });
   };
 }
 
