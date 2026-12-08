@@ -487,3 +487,44 @@ test('sunucu modülü: önek altında yönlendirme, sıkıştırılmış dosya, 
     fs.rmSync(path.join(path.dirname(dir), path.basename(dir) + '-secret.txt'), { force: true });
   }
 });
+
+test('bağımsız sunucu: önekli ve öneksiz (vekil kesmiş) iletim, vekil başlığı, X-Forwarded-Prefix', async () => {
+  const http = require('node:http');
+  const os = require('node:os');
+  const { createServer } = require('../scripts/web-server.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svsrv-'));
+  fs.mkdirSync(path.join(dir, 'app'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>root');
+  fs.writeFileSync(path.join(dir, 'app', 'a.js'), 'a');
+  const srv = createServer({ dir, prefix: '/soundvisualizer' });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const get = (u, headers) => fetch(base + u, { headers: headers || {}, redirect: 'manual' });
+  try {
+    let r = await get('/soundvisualizer/');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('x-cayadev-proxy-aware'), '1');
+    assert.strictEqual(await r.text(), '<!doctype html>root');
+    r = await get('/soundvisualizer');
+    assert.strictEqual(r.status, 301);
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/');
+    // vekil öneki kesmiş
+    r = await get('/');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('cache-control'), 'no-cache');
+    r = await get('/app/a.js');
+    assert.strictEqual(await r.text(), 'a');
+    r = await get('/app');
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/app/');
+    r = await get('/app', { 'x-forwarded-prefix': '/sv' });
+    assert.strictEqual(r.headers.get('location'), '/sv/app/');
+    r = await get('/app', { 'x-forwarded-prefix': '/x y<' });
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/app/', 'geçersiz önek yok sayılır');
+    r = await get('/yok.js');
+    assert.strictEqual(r.status, 404);
+    assert.strictEqual(r.headers.get('x-cayadev-proxy-aware'), '1');
+  } finally {
+    srv.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

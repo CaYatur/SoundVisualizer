@@ -70,9 +70,48 @@ Build flags: `--no-bundle` (one file per script, for debugging), `--no-compress`
 
 ### Published address: app.cayadev.com/soundvisualizer/
 
-The app is served from the existing `app.cayadev.com` Express service under `/soundvisualizer/`,
-using the option B module below with `prefix: '/soundvisualizer'`. The product page links to
-this address (`webApp.url` in the product page strings) and the app links back to the product page.
+`app.cayadev.com` is a reverse proxy managed from the site's admin panel: each service is a process on
+its own port, opened at `app.cayadev.com/<slug>`. `scripts/web-server.js` is that process for the web
+build (no dependencies; it uses `web-express-mount.js` next to it).
+
+Server folder:
+
+```
+SoundVisualizerWebApp/
+  web-server.js
+  web-express-mount.js
+  sv-web/            <- contents of dist/web
+```
+
+Admin panel, "Yeni Servis Ekle":
+
+| Field | Value |
+| --- | --- |
+| Name | SoundVisualizer |
+| Proxy type | HTTP |
+| Access | Slug, slug `soundvisualizer` |
+| Target | Host + Port, HTTP, `127.0.0.1`, a free port (e.g. `3091`) |
+| Startup command | `node web-server.js --port=3091` (enabled) |
+| Startup folder | the `SoundVisualizerWebApp` folder |
+
+What the server does behind the proxy:
+
+- Sends `X-CaYaDev-Proxy-Aware: 1`, so the proxy streams responses untouched: no HTML/JS rewriting, no
+  injected script, Brotli and `ETag` kept. Without it the proxy would buffer and rewrite the 6 MB
+  bundles.
+- Works whether the proxy forwards `/soundvisualizer/...` or strips the slug (it does); redirects use
+  the proxy's `X-Forwarded-Prefix`.
+- Verified with the real proxy module (`proxy/app-proxy.js` of the site) in front of it: the bundle
+  arrives Brotli-encoded and byte-identical, `/soundvisualizer` and `/soundvisualizer/app` redirect to
+  their trailing-slash addresses, the app's CSP reaches the browser unchanged, and the page loads with
+  32 requests / 2.1 MB and no console errors.
+
+Updating: replace the contents of `sv-web/` with a new `dist/web`. HTML is `no-cache` and bundle names
+carry a hash, so visitors get the new version on their next load; no restart is needed.
+
+For an existing Express site instead of the panel, use the option B module below with
+`prefix: '/soundvisualizer'`. The product page links to this address (`webApp.url` in the product page
+strings) and the app links back to the product page.
 
 Things to know about sharing `app.cayadev.com` with other apps:
 
