@@ -27,8 +27,8 @@ full screen with F11.
 ## Publishing
 
 `npm run web:build` writes a production build to `dist/web`. All paths are relative, so the same
-files work at a domain root (`https://web.cayadev.com/soundvisualizer/`) or under a path
-(`https://cayadev.com/web/`). The server only sends files; audio, rendering and storage run in the
+files work at a domain root or under a path. The published address is
+`https://app.cayadev.com/soundvisualizer/` (option B below on the `app.cayadev.com` server). The server only sends files; audio, rendering and storage run in the
 visitor's browser.
 
 What the build does for hosting:
@@ -68,7 +68,24 @@ node scripts/build-web.js --serve --prefix=/web/   # http://localhost:8790/web/
 Build flags: `--no-bundle` (one file per script, for debugging), `--no-compress` (skip `.br`/`.gz`),
 `--out=DIR`.
 
-### Option A: subdomain on Cloudflare Pages (recommended)
+### Published address: app.cayadev.com/soundvisualizer/
+
+The app is served from the existing `app.cayadev.com` Express service under `/soundvisualizer/`,
+using the option B module below with `prefix: '/soundvisualizer'`. The product page links to
+this address (`webApp.url` in the product page strings) and the app links back to the product page.
+
+Things to know about sharing `app.cayadev.com` with other apps:
+
+- Same origin: `localStorage`, IndexedDB and the storage quota (about 5 MB of `localStorage`)
+  are shared with every other app on `app.cayadev.com`. Every key this build writes starts with
+  `sv-` or `sv-web:`, so nothing collides, but a large preset library in one app leaves less room
+  for the others.
+- Session cookies of other apps on that host should be `HttpOnly` and `SameSite`, as noted below.
+- Check after deploying: `https://app.cayadev.com/soundvisualizer` redirects to the trailing-slash
+  address, `bundle.*.js` answers with `Content-Encoding: br` and the one-year cache header, and
+  `index.html` answers with `no-cache`.
+
+### Option A: subdomain on Cloudflare Pages
 
 - Build with `node scripts/build-web.js --no-compress` (Cloudflare compresses itself; the copies only
   add files) and upload `dist/web` as a Pages project, or connect the repository with that build
@@ -84,44 +101,31 @@ Cloudflare keeps the bundles and images at the edge, so the home server sends ea
 per edge location per release instead of once per visitor. Without them (Express sends
 `max-age=0` by default) every visit reaches the home server.
 
-```js
-// app.js of the site — mount before the site's own routes
-const path = require('path');
-const fs = require('fs');
-const { cacheControlFor, CSP } = require('/path/to/SoundVisualizer/scripts/build-web.js'); // or copy the two values
-const WEB = '/path/to/dist/web';
-const PREFIX = '/web';
+`scripts/web-express-mount.js` does this and has no dependencies: copy it next to the site's
+`app.js`. Its CSP and cache table are the build's (`tests/web-host.test.js` keeps them equal).
 
-// Relative paths need the trailing slash: /web -> /web/
-app.get(PREFIX, (req, res, next) => (req.originalUrl === PREFIX ? res.redirect(301, PREFIX + '/') : next()));
-app.use(PREFIX, (req, res, next) => {
-  const rel = decodeURIComponent(req.path);
-  const file = path.join(WEB, rel.endsWith('/') ? rel + 'index.html' : rel);
-  if (!file.startsWith(WEB + path.sep)) return res.sendStatus(403);
-  const ae = String(req.headers['accept-encoding'] || '');
-  const enc = /\bbr\b/.test(ae) && fs.existsSync(file + '.br') ? 'br'
-    : /\bgzip\b/.test(ae) && fs.existsSync(file + '.gz') ? 'gzip' : '';
-  res.set({
-    'Cache-Control': cacheControlFor(req.originalUrl),
-    'Content-Security-Policy': CSP,
-    'X-Content-Type-Options': 'nosniff',
-    Vary: 'Accept-Encoding',
-  });
-  if (!enc) return res.sendFile(file, (err) => err && next());
-  res.type(path.extname(file)).set('Content-Encoding', enc);
-  res.sendFile(file + (enc === 'br' ? '.br' : '.gz'), (err) => err && next());
-});
+```js
+// app.js of the site: before the compression middleware and the site's own routes
+const mountSoundVisualizer = require('./sv-web/web-express-mount');
+mountSoundVisualizer(app, { dir: '/srv/sv-web', prefix: '/soundvisualizer' });
 ```
+
+What it does: `/soundvisualizer` redirects to `/soundvisualizer/` (the app uses relative paths);
+`.br` / `.gz` copies are sent when the browser accepts them; `ETag` answers repeat visits with
+304; the CSP, `nosniff` and the cache table go on every file; paths outside `dir`, dotfiles and
+`_headers` are refused; missing files fall through to the site's own 404.
 
 Notes for option B:
 
 - If the site already uses the `compression` middleware, mount this route before it, or the
   precompressed files are compressed a second time.
+- The same goes for a site-wide `helmet` or CSP middleware: a second `Content-Security-Policy`
+  header is enforced together with this one, and the site's policy can block the app's workers,
+  `blob:` media or the lyrics provider. Mount this module before it.
 - Under a path on the main domain the app shares the site's origin: it can read non-`HttpOnly`
   cookies and `localStorage`, and same-origin requests carry the visitor's session. Keep session
   cookies `HttpOnly` and `SameSite`. A subdomain on the same server (an Express virtual host for
   `web.cayadev.com`) avoids this and needs no other change.
-- `cayadev.com/web` without a trailing slash is redirected to `/web/`: the app uses relative paths.
 
 ### Size guide
 
