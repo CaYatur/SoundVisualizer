@@ -25,7 +25,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const outArg = args.find((a) => a.startsWith('--out='));
-const OUT = outArg ? path.resolve(outArg.slice(6)) : path.join(ROOT, 'dist', 'web');
+const OUT_DEFAULT = outArg ? path.resolve(outArg.slice(6)) : path.join(ROOT, 'dist', 'web');
 
 /* Tarayıcı sayfalarının CSP'si. Betikler yalnız aynı kökenden (eval yok:
    MilkDrop denklemleri kapanışa derleniyor, src/shared/milkdrop.js). Panelin
@@ -270,7 +270,8 @@ const INDEX = `<!DOCTYPE html>
 </html>
 `;
 
-function build() {
+function build(outDir) {
+  const OUT = outDir ? path.resolve(outDir) : OUT_DEFAULT;
   fs.rmSync(OUT, { recursive: true, force: true });
   const app = path.join(OUT, 'app');
   for (const d of DIRS) copyDir(path.join(ROOT, 'src', d), path.join(app, d));
@@ -321,6 +322,61 @@ function build() {
 }
 const report = { bundles: {}, version: '', compressed: null };
 
+/* Sürümlü yayın (--release-dir=DIR): derleme DIR/.building-* klasörüne yapılır, bitince DIR/<sürüm>
+   adını alır ve DIR/current dosyası o sürümü gösterir. scripts/web-server.js bu işaretçiyi izler: yeni
+   sürüme geçiş yeniden başlatmasız ve yarım kopya görünmeden olur; açık dosyası olan klasör hiç
+   yeniden adlandırılmaz (Windows). Yayındaki sürümün yanında geri dönüş için en fazla `keep` eski
+   sürüm kalır (varsayılan 2); yalnız sürüm adı biçimindeki klasörler silinir. */
+const RELEASE_NAME = /^[0-9a-f]{10}$/;
+function readCurrent(dir) {
+  try {
+    const v = fs.readFileSync(path.join(dir, 'current'), 'utf8').trim();
+    return RELEASE_NAME.test(v) && fs.existsSync(path.join(dir, v)) ? v : null;
+  } catch (e) { return null; }
+}
+function setCurrent(dir, version) {
+  const tmp = path.join(dir, 'current.' + process.pid + '.tmp');
+  fs.writeFileSync(tmp, version + '\n');
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(tmp, path.join(dir, 'current')); return; } catch (e) {
+      if (i >= 20) { fs.rmSync(tmp, { force: true }); throw e; }
+      const until = Date.now() + 50; while (Date.now() < until) { /* okuyan bırakana dek kısa bekle */ }
+    }
+  }
+}
+function pruneReleases(dir, keep) {
+  const cur = readCurrent(dir);
+  const list = fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && RELEASE_NAME.test(e.name) && e.name !== cur)
+    .map((e) => ({ name: e.name, t: fs.statSync(path.join(dir, e.name)).mtimeMs }))
+    .sort((a, b) => b.t - a.t);
+  const removed = [];
+  for (const r of list.slice(Math.max(1, keep))) {
+    try { fs.rmSync(path.join(dir, r.name), { recursive: true, force: true }); removed.push(r.name); } catch (e) { /* açık dosya: sonraki yayında */ }
+  }
+  // Yarıda kalmış eski derlemeler (bir saatten eski)
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory() || !e.name.startsWith('.building-')) continue;
+    const f = path.join(dir, e.name);
+    try { if (Date.now() - fs.statSync(f).mtimeMs > 3600e3) fs.rmSync(f, { recursive: true, force: true }); } catch (err) { /* */ }
+  }
+  return removed;
+}
+function releaseBuild(dir, opts) {
+  const root = path.resolve(dir);
+  fs.mkdirSync(root, { recursive: true });
+  const tmp = path.join(root, '.building-' + process.pid + '-' + Date.now());
+  build(tmp);
+  const version = report.version;
+  const target = path.join(root, version);
+  if (fs.existsSync(target)) fs.rmSync(tmp, { recursive: true, force: true });   // aynı içerik zaten yayında
+  else fs.renameSync(tmp, target);
+  const previous = readCurrent(root);
+  setCurrent(root, version);
+  const removed = pruneReleases(root, opts && opts.keep != null ? opts.keep : 2);
+  return { dir: target, version, previous, changed: previous !== version, removed };
+}
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
@@ -368,8 +424,12 @@ function serve(dir, port, prefix) {
 }
 
 if (require.main === module) {
-  const dir = build();
+  const relArg = args.find((a) => a.startsWith('--release-dir='));
+  const keepArg = args.find((a) => a.startsWith('--keep='));
+  const rel = relArg ? releaseBuild(relArg.slice(14), { keep: keepArg ? Math.max(1, Number(keepArg.slice(7)) || 2) : 2 }) : null;
+  const dir = rel ? rel.dir : build();
   console.log('Üretildi: ' + path.relative(ROOT, dir) + ' (sürüm ' + report.version + ')');
+  if (rel) console.log(rel.changed ? '  yayında: ' + rel.version + (rel.previous ? ' (önceki ' + rel.previous + ')' : '') : '  yayındaki sürümle aynı: ' + rel.version);
   for (const [page, list] of Object.entries(report.bundles)) {
     for (const b of list) console.log('  ' + page + '/' + b.name + ': ' + b.files + ' betik, ' + Math.round(b.bytes / 1024) + ' KB');
   }
@@ -384,4 +444,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { transformPage, transformThumbsPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };
+module.exports = { releaseBuild, readCurrent, pruneReleases, transformPage, transformThumbsPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };
