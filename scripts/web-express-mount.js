@@ -1,3 +1,9 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
 'use strict';
 /* Web sürümünü var olan bir Express sunucusunda bir yol altında yayınlar (app.cayadev.com/soundvisualizer/).
    Bağımlılığı yok: bu dosya tek başına sunucuya kopyalanır. CSP ve önbellek kuralları scripts/build-web.js
