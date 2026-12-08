@@ -94,7 +94,7 @@ test('scene readouts are forwarded from active child stacks; hidden/expired clip
 });
 
 /* Geriye sürükleme: her kare yığını baştan kurar. Zamana bağlı olmayan durum
-   (çalan parça kartı, yüklü resimler, video oynatıcıları) yeni yığına geçer. */
+   (çalan parça kartı, yazı girişi, yüklü resimler, video oynatıcıları) yeni yığına geçer. */
 function rewindHarness(np) {
   global.window = global.window || {};
   require('../src/shared/defaults.js');

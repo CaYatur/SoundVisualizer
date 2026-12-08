@@ -1021,6 +1021,7 @@
     if (window.api.onShowClock) window.api.onShowClock((a) => { showAnchor = a; });
     if (window.api.onMomentaryFx) window.api.onMomentaryFx((list) => { if (stack) stack.setMomentary(list); });
     if (window.api.onMediaScrub) window.api.onMediaScrub((m) => { if (stack && m) stack.scrubMedia(m.layerId, m.frac); });
+    if (window.SVTbarHold) window.SVTbarHold.attach(stack);
     if (window.api.onTbar) window.api.onTbar((m) => { if (stack) stack.tbar(m); });
     /* Dondur / sessiz (#1168): donukken çizim atlanır, tuval son kareyi gösterir; ses çözümlemesi sürer. */
     /* Donunca oynayan DOM videoları da durur (yoksa video katmanı kareyi ilerletirdi);

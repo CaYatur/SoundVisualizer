@@ -7,20 +7,21 @@
 ### Sahip olduğunuz her ekran için ücretsiz, açık kaynak müzik görselleştirici ve VJ yazılımı
 
 Bilgisayarınızda ne çalıyorsa — Spotify, YouTube, bir DAW, bir DJ seti, bir oyun — bir ekranda ya
-da on ekranda sese tepki veren görsellere dönüştürür. **60+ kendi presetiyle** gerçek bir
-**MilkDrop** motoru, **70+ görselleştirici modu**, katmanlar ve **40+ GPU efekti**, bir **OBS
+da on ekranda sese tepki veren görsellere dönüştürür. **60 kendi presetiyle** gerçek bir
+**MilkDrop** motoru, **71 görselleştirici modu**, katmanlar ve **45 GPU efekti**, bir **OBS
 katmanı**, giriş ve çıkış olarak **Spout / Syphon**, **projeksiyon haritalama**, **RGB aydınlatma**,
 canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde video dışa aktarma**, bir
 **yayın düzeni editörü**, **sıcak yedek** ikinci bir makine ve **MCP üzerinden yapay zekâ
 kontrolü**.
 
 **Windows** · **macOS** · **Linux** — hesap yok, telemetri yok, MIT lisanslı.
+**Android** uygulaması son denemelerde — [telefonda görün](#telefonunuzda-android).
 
 [![Son sürüm](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=s%C3%BCr%C3%BCm&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://github.com/CaYatur/SoundVisualizer/actions/workflows/test.yml/badge.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-4954%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -58,11 +59,11 @@ altta presetler, görseller, arkaplanlar, şablonlar ve kayıtlı sahneler tek t
 
 <div align="center">
 
-| **70+** görselleştirici modu | **50+** arkaplan | **40+** GPU efekti | **18** sahne geçişi |
+| **71** görselleştirici modu | **51** arkaplan | **45** GPU efekti | **18** sahne geçişi |
 |:---:|:---:|:---:|:---:|
-| **80+** hazır sahne | **90+** formül ve 3B katı cisim | **40+** yerleşik GLSL shader | **50+** renk paleti |
+| **83** hazır sahne | **98** formül + **13** 3B katı cisim | **43** yerleşik GLSL shader | **58** renk paleti |
 | **10.347** MilkDrop presetiyle sınandı | Yapay zekâ ajanları için **106** MCP aracı | **17** katman karışım kipi | **2** dil (TR / EN) |
-| **12** video dışa aktarma biçimi | **60+** CaYaDev MilkDrop preseti | **7** arayüz teması | Çökmede sıcak yedeğe **0,4–0,5 sn**'de geçiş |
+| **12** video dışa aktarma biçimi | **60** CaYaDev MilkDrop preseti | **7** arayüz teması | Çökmede sıcak yedeğe **0,4–0,5 sn**'de geçiş |
 
 </div>
 
@@ -104,7 +105,7 @@ Companion'a kurulan Companion modülü.
 </tr>
 <tr>
 <td width="50%" valign="top"><b>Shader taslakları</b><br />Canlı önizlemeli GLSL, çok geçişli tamponlar, Shadertoy ve ISF içe aktarma. Yazdığınız şey bir gösteride kullanılabilen bir katman olur. <a href="#studio--kendi-shaderınızı-yazın">&rarr;&nbsp;Studio</a></td>
-<td width="50%" valign="top"><b>Yapay zekâ ajanının kurduğu gösteriler</b><br />100+ araçlı bir MCP sunucusu Claude, Codex, Cursor ve başka ajanların gösteriyi okumasını, sahne kurmasını ve çıkışları sürmesini izin düzeyleri ardında sağlar. <a href="#mcp--bir-yapay-zekâ-ajanıyla-kontrol">&rarr;&nbsp;MCP</a></td>
+<td width="50%" valign="top"><b>Yapay zekâ ajanının kurduğu gösteriler</b><br />108 araçlı bir MCP sunucusu Claude, Codex, Cursor ve başka ajanların gösteriyi okumasını, sahne kurmasını ve çıkışları sürmesini izin düzeyleri ardında sağlar. <a href="#mcp--bir-yapay-zekâ-ajanıyla-kontrol">&rarr;&nbsp;MCP</a></td>
 </tr>
 </table>
 
@@ -170,6 +171,154 @@ arkaplanlar üzerinde, hâlâ tek tıkla.
 
 ---
 
+## Telefonunuzda (Android)
+
+**CaYaDev SoundVisualizer Android, Android telefonlar ve tabletler için ücretsiz, açık kaynak bir müzik
+görselleştirici uygulamasıdır.** Cihazınızda çalan müziği — Spotify'dan, YouTube Music'ten ya da
+başka bir uygulamadan, yerleşik çalardan veya mikrofondan — anında sese tepki veren görsellere
+dönüştürür. Masaüstüyle aynı görsel motoru (MilkDrop presetleri, shader'lar, katmanlar ve efektler)
+çalıştırır, telefonda müzik videosu yapar, diğer uygulamaların üstünde yüzer ve bilgisayarınızdaki
+CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
+
+**Ücretsiz** · **Açık kaynak (MIT)** · **Reklam yok** · **Hesap yok** · **Analiz/izleme yok** ·
+**Filigran yok** · **Android 10 ve sonrası, telefon ve tablet**
+
+<div align="center">
+
+<img src="docs/screenshots/android-demo.webp" alt="Android telefonda CaYaDev SoundVisualizer: görseller müziğe tepki verirken Kitaplık'tan Kulüp şablonları seçiliyor" width="230" />
+<img src="docs/screenshots/android-scene.webp" alt="Android telefonda müziğe tepki veren Mandala Drop şablonu; ses kaynağı, BPM, Otomatik VJ ve alt sekmeler" width="230" />
+<img src="docs/screenshots/android-floating.webp" alt="Yüzen pencere: görselleştirici başka uygulamaları kullanırken Android ana ekranının üstünde kalır" width="230" />
+
+**Tek dokunuşla görünüm seçin** · **Vuruşu izleyen görseller** · **Her uygulamanın üstünde yüzen pencere**
+
+<img src="docs/screenshots/android-library.webp" alt="Android'de Kitaplık: Strobe Wall, Hyper Tunnel, Laser Grid ve Mandala Drop gibi Kulüp, Ambiyans, Yayın ve Müzik Videosu şablonları; MilkDrop, Shader ve Sahneler sekmeleri" width="180" />
+<img src="docs/screenshots/android-layers.webp" alt="Android'de Katmanlar: arka plan katmanının üstünde görselleştirici katmanı; görünürlük düğmeleri ve sürükleyerek sıralama" width="180" />
+<img src="docs/screenshots/android-audio.webp" alt="Android'de Ses: seviye göstergesi ve dört kaynak (uygulama içi çalar, sistem sesi, çıkış karışımı, mikrofon), Şimdi Çalıyor ve tempo" width="180" />
+
+**Kitaplık** · **Katmanlar** · **Ses kaynakları**
+
+<img src="docs/screenshots/android-tablet-scene.webp" alt="Yatay Android tablette CaYaDev SoundVisualizer: tam genişlikte Hyper Tunnel şablonu ve yan gezinme çubuğu" width="720" />
+
+<img src="docs/screenshots/android-tablet-library.webp" alt="Android tablette Kitaplık: görseller oynarken şablonlar yan panelde açılır" width="355" />
+<img src="docs/screenshots/android-tablet-layers.webp" alt="Android tablette Katmanlar: Retro Grid arka planı üstünde görselleştirici, yan panelde düzenleniyor" width="355" />
+
+**Tablette** görseller tüm ekranı kullanır, düzenleyiciler yan panelde açılır.
+
+</div>
+
+### Neden yüklemeli
+
+- **Zaten dinlediğiniz müzikle çalışır.** Şarkılarınızı başka bir çalara taşımanız gerekmez: sistem
+  sesi yakalama Spotify'ı, YouTube Music'i, bir oyunu ya da videoyu duyar, görseller anında tepki
+  verir.
+- **Tek dokunuşla güzel görünür.** Kulüp, ambiyans, yayın ve müzik videosu görünümleri için hazır
+  şablonlar ve müzikle sahne değiştiren Otomatik VJ; hiçbir şey öğrenmeden gösteri.
+- **İstediğiniz kadar derine iner.** Masaüstüyle aynı katmanlar, MilkDrop presetleri, GLSL
+  shader'lar ve GPU efektleri; bilgisayarda yapılan sahneler telefonda da aynı görünür.
+- **Yalnız görsel değil, video da yapar.** Bir şarkıyı Reels, Shorts, TikTok ya da YouTube için
+  dikey veya yatay MP4 olarak dışa aktarın; kodlama telefonda yapılır.
+- **Yolunuza çıkmaz.** Tam ekran, resim içinde resim ya da boyutlanabilen, saydamlaşabilen ve
+  dokunuşları geçirebilen yüzen pencere; siz başka uygulamaları kullanırken.
+- **Sıradan bir telefonda akıcı çalışır.** Orta sınıf Redmi Note 9 Pro'da (Adreno 618, Android 12)
+  ölçüldü: **60 fps, düşen kare yok**; uzun oturumda bellek sabit.
+- **Dürüst bir yazılımdır.** MIT lisansıyla ücretsiz ve açık kaynak; reklam, hesap, analiz ve
+  uygulama içi satın alma yok.
+
+### Neler yapabilir
+
+**Ses**
+- Dört kaynak: **sistem sesi** (diğer uygulamaların çaldığı, Android 10+; Android her oturumda izin
+  sorar), **çıkış karışımı** (yakalamayı engelleyen uygulamalar için), **mikrofon** ve kendi
+  dosyalarınızdan en temiz ses için **uygulama içi çalar**.
+- Masaüstündeki gibi her katmanı besleyen tek ses çözümlemesi: bantlar, vuruşlar, otomatik **BPM**
+  ve **elle tempo**.
+
+**Görseller, katmanlar ve efektler**
+- **Katmanları** üst üste koyun: görselleştiriciler (sayısı, stili, yüksekliği, aralığı ve aynası
+  ayarlanan barlar ve daha birçok mod), **arka planlar**, **MilkDrop** presetleri, **Studio shader**
+  presetleri, **kamera**, **video**, **logo** ve **yazı** katmanları.
+- Her katmanda **GPU efektleri**, karışım modları, görünürlük, konum, boyut, döndürme, parlama ve
+  anahtar renk (chroma key).
+- **Yol üstünde yazı** (yay, çember, dalga), **videoyu geri oynatma** ve canlı kamera kaynakları
+  için **kare gecikmesi**.
+- Kendi **.milk** MilkDrop presetlerinizi, resimlerinizi, logolarınızı ve videolarınızı
+  **Kitaplık**'a ekleyin. İçe aktarma dosyayı uygulamaya kopyalar. Tek bir öğeyi silebilir, ya da
+  uzun basıp birkaçını seçerek birlikte silebilirsiniz. Hazır presetler ve bilgisayarda duran presetler silinmez. Logo, video ya da
+  resim katmanı eklerken kitaplık ya da yeni bir içe aktarma sorulur. Zaman çizelgesindeki bir logo
+  klibi bu kitaplıktaki resmi kullanabilir; bilgisayar yedeğinden gelen logolar da burada görünür.
+
+**Sahneler, şablonlar ve Otomatik VJ**
+- Dört grupta **şablonlar**: Kulüp, Ambiyans, Yayın ve Müzik Videosu. Kendi sahnelerinizi şablon
+  olarak kaydedin.
+- Sahneler arası **geçişler**, beş noktalı paletle **renk temaları**, karartma animasyonu ve
+  müzikle sonraki sahneyi seçen **Otomatik VJ**.
+
+**Şimdi Çalıyor ve sözler**
+- Müzik uygulamanızda çalan şarkının **adı, kapağı ve konumu** sahnede (bildirim erişimiyle;
+  uygulama yalnız çalan parçaya bakar). Aynı kapak Telefon bağlantısıyla bilgisayara da gidebilir.
+- **Zamanlı sözler**: açarsanız söz sağlayıcılarından otomatik bulunur, şarkı dosyasında varsa
+  oradan okunur ve telefonda önbelleğe alınır. Kendi söz dosyalarınızı da kitaplıkta tutabilirsiniz.
+
+**Görüntüleme**
+- **Tam ekran**, **resim içinde resim** ve görünürlük, dokunuş geçirme, konum kilidi, oran kilidi
+  ve üç boyutlu **yüzen pencere**. Pencereye çift dokununca uygulamaya dönülür.
+- Yan gezinme çubuğu ve yan panel düzenleyicileriyle **tablet düzeni**.
+- Çözünürlük sınırı (720p, 1080p ya da ekran), çizim ölçeği, 30 ya da 60 fps, **pildeyken düşük
+  güç modu** ve ekranı açık tutma.
+
+**Video dışa aktarma ve zaman çizelgesi**
+- Çözünürlük, kare hızı, kalite, süre ve yön seçerek **MP4 (H.264)** dışa aktarın; şarkı ses
+  izi olarak, kodlama telefonda. Dahil edilen çizelgede ses varken şarkı seçici kilitlidir;
+  **Başka şarkı kullan** bunu geçersiz kılar, **Karışımı dinle** dışa aktarmadan önce karışımı çalar.
+- Şarkı saatine göre sahne değişimleri olan, geri alma ve yinelemeli bir **zaman çizelgesi**;
+  dışa aktarımda tam oynadığı gibi.
+- Görsel şeritlerin altında, aynı saatte **ses şeritleri**. **Ses ekle** telefondan dosyayı
+  uygulamaya kopyalar; klipler dalga biçimiyle görünür, dokunmak seçer, sürüklemek taşır, seçili
+  kenardan sürüklemek kırpar. Her şeritte sessiz ve solo var. Klip panelinde kazanç, geçişler,
+  sustur, kafada böl ve sil; şerit panelinde ses düzeyi, denge, sessiz, solo ve sil var.
+  Bilgisayardan gelen projeler ses yollarını korur. Telefonda olmayan dosya **Yeniden bağla** ile
+  listelenir; seçilen dosya o yolu kullanan bütün kliplere bağlanır ve dışa aktarma düşmek yerine
+  bunu bekler. Hedef bilgisayarken şeritler görünür, düzenleme bilgisayarda yapılır.
+
+**Bilgisayarınız için kumanda (Telefon bağlantısı)**
+- Windows, macOS ya da Linux'taki CaYaDev SoundVisualizer ile Wi-Fi üzerinden **QR koduyla** eşleşin;
+  her yeni telefon bilgisayarda onaylanır.
+- **Canlı sekmesi**: karartma, sahneler, T-bar ve Geç, basılı anlık efektler, klip destesi,
+  makrolar, Otomatik VJ ve elle tempo; hepsi bilgisayarın çıkışında.
+- Telefondan **bilgisayarın sahnelerini düzenleyin**, bilgisayarın **gerçek çıkışını** görün,
+  **telefonun sesini**, çalan parçayı ve kapağı bilgisayara gönderin; çıkışları, ses aygıtlarını,
+  kaydı ve ışıkları yönetin. Video, logo, söz, preset ve çizelge sesi de bağlantıdan geçebilir.
+- Yalnız yerel ağ, şifreli (ECDH P-256, AES-256-GCM). Bkz.
+  [Telefon bağlantısı](#telefon-bağlantısı-android).
+
+**Diğer her şey**
+- Sahnelerinizi ve ayarlarınızı **yedekleme ve geri yükleme**, sekiz tema, Türkçe ve İngilizce,
+  yeni sürüm çıkınca güncelleme bildirimi.
+
+### Neden güvenebilirsiniz
+
+| | |
+|---|---|
+| **Fiyat** | Ücretsiz. Reklam, uygulama içi satın alma, abonelik ve dışa aktarımda filigran yok. |
+| **Kaynak kod** | MIT lisansıyla açık kaynak, bu depoda. |
+| **Hesap ve izleme** | Hesap yok, analiz yok, izleme yok. |
+| **İnternet** | Yalnız GitHub'da yeni sürüm denetimi (kapatılabilir), açarsanız söz arama ve yerel ağdaki kendi bilgisayarınızla konuşmak için. |
+| **Mikrofon** | Mikrofon kaynağı ve Android'de sistem sesi yakalama için gerekir. Ses canlı çözümlenir; kaydedilmez, yüklenmez. |
+| **Ekran yakalama izni** | Android'in sistem sesi yakalamaya izin verme yolu. Yalnız ses kullanılır; ekrandaki hiçbir şey kaydedilmez. |
+| **Diğer uygulamaların üzerinde göster** | Yalnız yüzen pencere için. |
+| **Bildirim erişimi** | Yalnız çalan parçayı (ad, kapak, konum) okumak için. Bildirimleriniz okunmaz. |
+| **Kamera** | Yalnız kamera katmanı eklerseniz. |
+| **Kalite** | Her değişiklikte 4.948 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
+| **İndirme** | APK'lar GitHub Sürümler sayfasında SHA-256 sağlamasıyla. Uygulama kendi kendine hiçbir şey kurmaz. |
+
+### Durum
+
+Android uygulaması gerçek telefonlarda son denemelerde. İlk sürüm (`android-v1.0.0`)
+[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest) sayfasında APK olarak yayınlanacak;
+uygulama yeni sürüm çıkınca haber verir.
+
+---
+
 ## v4'te yeni
 
 - **Tek model ve yeni bir panel.** Her sahne, şablon ve kayıtlı görünüm artık bir katman listesi;
@@ -202,8 +351,8 @@ arkaplanlar üzerinde, hâlâ tek tıkla.
 - **Baştan yazılan Düzen Editörü.** Çalışan geri alma, çoklu seçim, hizalama ve dağıtma, öğe
   listesinden kilitleme ve gizleme, Shift ile tek eksende sürükleme ve F1'de kısayol listesi.
   [→ Düzen editörü](#yayın-düzeni-editörü)
-- **Başlamak için daha çok şey.** Yeni görselleştirici modları, 19 yeni arkaplan, 4 yeni CaYaDev
-  MilkDrop preseti, daha çok yerleşik GLSL shader; her mod seçicide gerçekten çizilmiş bir
+- **Başlamak için daha çok şey.** 71 görselleştirici modu ve 51 arkaplan (19'u yeni), 60 CaYaDev
+  MilkDrop preseti (4'ü yeni), 43 yerleşik GLSL shader; her mod seçicide gerçekten çizilmiş bir
   önizleme var.
 - **İlk açılışta hazır.** Boş Canlı sayfasındaki tek düğme sekiz örnek sahne kuruyor (F1–F8); siz
   daha hiçbir şey kaydetmeden sahne ızgarası, AL, T-bar ve Otomatik VJ çalışıyor.
@@ -258,10 +407,10 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 - **Presetlerinizi gerçekten çalıştıran MilkDrop.** Kare ve piksel denklemleri, warp ağı, GLSL'e
   çevrilen HLSL shader'lar; **10.347 gerçek presetle** ve kare kare bir MilkDrop 2 başvuru
   çizicisiyle ölçüldü. Bütün kütüphaneleri içe aktarın, küçük resimlerle gezin, presetleri canlı
-  düzenleyin ya da yenilerini üretin. Kendi yaptığımız **60+ CaYaDev preseti** yerleşik geliyor;
+  düzenleyin ya da yenilerini üretin. Kendi yaptığımız **60 CaYaDev preseti** yerleşik geliyor;
   CC BY 4.0 ile her MilkDrop oynatıcısında ücretsiz kullanılabilir. [→ MilkDrop](#milkdrop)
 - **Tek bir efekt değil, bir birleştirici.** Sınırsız katman, 17 karışım kipi, maskeler, A/B
-  geçiş sürgüsü, katman başına ya da tüm kareye 40+ GPU efekti, ve LFO'ları, zarfları ve canlı ses
+  geçiş sürgüsü, katman başına ya da tüm kareye 45 GPU efekti, ve LFO'ları, zarfları ve canlı ses
   çözümlemesini herhangi bir ayara yönlendiren bir modülasyon matrisi.
   [→ Katmanlar](#katmanlar-maskeler-ve-efektler)
 - **Başka uygulamaları ve web'i içeri alın.** **Spout / Syphon girişi** TouchDesigner, Resolume, OBS
@@ -292,7 +441,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
   video kılavuzlarıyla. Açılış animasyonları, vuruşla logo değiştirme, yayın yazı biçemleri ve
   dosya olarak kaydedilen düzenler. Yerleştirdiğiniz neyse dışa aktarım onu çizer; piksel piksel
   denetlendi. [→ Düzen editörü](#yayın-düzeni-editörü)
-- **Yapay zekâya hazır.** 100+ araçlı yerel bir **MCP sunucusu**; Claude, Codex, Cursor ve diğer
+- **Yapay zekâya hazır.** 108 araçlı yerel bir **MCP sunucusu**; Claude, Codex, Cursor ve diğer
   ajanlar gösteriyi okur, sahne kurar ve çıkışları yönetir — beş izin düzeyinin ardında, yalnız
   `127.0.0.1` üzerinde. [→ MCP](#mcp--bir-yapay-zekâ-ajanıyla-kontrol)
 - **Gizli ve çevrimdışı.** Hesap yok, telemetri yok, bulut yok. Uygulamanın kendiliğinden yaptığı
@@ -325,7 +474,7 @@ Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi i
    fazla **ses kaynağı** seçin.
 2. **Görselleştirmeyi Aç**'a tıklayın. Görüntü seçili her ekranda tam ekran açılır.
 3. Sağdaki her şeyi değiştirin — anında uygulanır ve kendini kaydeder.
-4. Ya da hazır bir görünümden başlayın: **Kitaplık → Şablon**'da hazır şablonlar var.
+4. Ya da hazır bir görünümden başlayın: **Kitaplık → Şablon**'da 83 hazır şablon var.
 5. Yayın için **Çıkış → Yayın Çıkışı (OBS / Web)**'nı açın ve adresi bir OBS **Tarayıcı Kaynağı**na yapıştırın.
 6. Tüm pencereleri kapatmak için herhangi bir görselleştirme penceresinde **ESC**'ye basın.
 
@@ -362,8 +511,8 @@ npm start
 | **Müzik yapımcısı ya da plak şirketiyseniz** | Parçanızdan 12 biçimde kare kare video dışa aktarma, YouTube, Shorts ve Spotify Canvas için tek tıkla profiller, logonuz ve parça adıyla sade müzik videosu düzenleri, onları yerleştirmek için bir düzen editörü, Başlık ve Kapanış Kartları, YouTube bölümleri ve küçük resim, ve canlı çıkış için bir kayıt aracı. |
 | **Mekân, etkinlik ya da enstalasyonsanız** | Projeksiyon haritalama, kenar harmanlama, LED duvarlar için basıklık düzeltme, GO ile cue işaretleri ve MIDI Zaman Kodu, ışık masasından Art-Net girişi, gösteri öncesi denetim, sıcak yedek olarak ikinci bir makine, gösterinin tam yedeği, kaza koruması, çökme kurtarma ve gösterinin ortasında asla uyumayan bir ekran. |
 | **RGB ya da ortam ışığı meraklısıysanız** | Müzikle sürülen Windows Dynamic Lighting, OpenRGB, WLED, sACN ve Art-Net/DMX; Home Assistant için MQTT; arka plan görselleri için ekran koruyucu tadında bir şablon grubu. |
-| **MilkDrop hayranıysanız** | `.milk` ve `.milk2` yükleyen, bütün kütüphaneleri içe aktaran, küçük resim gösteren, favori, puan ve etiket tutan, presetleri düzenleyip üretmenizi sağlayan ve kendi yaptığımız 60+ CaYaDev presetiyle gelen bir MilkDrop motoru. |
-| **Geliştirici ya da yapay zekâ meraklısıysanız** | Çok geçişli tamponlu, Shadertoy ve ISF içe aktarmalı bir GLSL düzenleyici, 100+ araçlı bir MCP sunucusu, OpenAPI belgeli HTTP API, belgelenmiş kumanda protokolü ve yapılandırma, ve satır değil cevap denetleyen 4.500'ü aşkın test. |
+| **MilkDrop hayranıysanız** | `.milk` ve `.milk2` yükleyen, bütün kütüphaneleri içe aktaran, küçük resim gösteren, favori, puan ve etiket tutan, presetleri düzenleyip üretmenizi sağlayan ve kendi yaptığımız 60 CaYaDev presetiyle gelen bir MilkDrop motoru. |
+| **Geliştirici ya da yapay zekâ meraklısıysanız** | Çok geçişli tamponlu, Shadertoy ve ISF içe aktarmalı bir GLSL düzenleyici, 108 araçlı bir MCP sunucusu, OpenAPI belgeli HTTP API, belgelenmiş kumanda protokolü ve yapılandırma, ve satır değil cevap denetleyen 4.500'ü aşkın test. |
 
 ---
 
@@ -491,11 +640,11 @@ paylaştığı bir BPM kilidiyle.
 
 <div align="center">
 
-**Görselleştirici modlarının hepsi**
+**71 görselleştirici modunun hepsi**
 
 ![Tüm görselleştirici modları](docs/screenshots/modes-visualizer.jpg)
 
-**Arkaplanların hepsi**
+**51 arkaplanın hepsi**
 
 ![Tüm arkaplanlar](docs/screenshots/modes-background.jpg)
 
@@ -506,30 +655,23 @@ Bu iki pafta doğrudan mod kataloğundan üretiliyor; yeni bir mod, ekran görü
 Her görselleştirici her arkaplanın üzerinde durabilir; katmanlarla her birinden istediğiniz kadar
 üst üste koyabilirsiniz.
 
-**Görselleştirici modları**
+**Görselleştirici modları — 71**
 
 - **Temel** — Barlar · Merkez · Segment (LED ekolayzer) · Nokta Matris · Şehir Silüeti (pencereleri
   yanan binalar) · Kapsül Dalga (ortadan açılan yuvarlak uçlu çubuklar; konuşma ve podcast için) ·
-  Sahne Ekolayzeri (perspektifli zeminde barlar ve yansımaları) · Çizim Yolu (seçtiğiniz ya da
-  çizdiğiniz şeklin dışında, içinde ya da iki yanında bar, diken, nokta veya dalga: üçgen, yamuk,
-  yıldız, kalp, serbest çizgi) · Altıgen Tayf (bant başına yanan petek)
+  Sahne Ekolayzeri (perspektifli zeminde barlar ve yansımaları) · Altıgen Tayf (bant başına yanan petek)
 - **Dalga formu** — Dalga (osiloskop) · Şerit (dalga geçmişi) · 3B Dalga (perspektifte yığılmış geçmiş)
   · Lissajous (XY osiloskop) · Teller (her tel kendi bandıyla titrer) · Arazi (perspektif tel kafes
   manzara) · Sırt Çizgileri · DJ Dalga Formu · Sıvı Tayf (dolgulu, yumuşak eğri ve yansıması) · Nokta
   Dalgası (tayf geçmişini taşıyan perspektifli nokta örtüsü)
 - **Dairesel** — Çember · Dairesel Dalga · Işın · Yaylar (bant başına bir yay) · Fırıldak · Mandala
   (kutupsal gül eğrisi) · Kaleydoskop · Girdap · Helis · Tünel · Küre · Radar Grafiği · Neon Halkalar (bant başına
-  bir halka) · Güneş Tacı (saydam çekirdeğin çevresinde aynalı yapraklar) · Sarmal Tayf · Neon Tünel
-  (öne akan çokgen halkalar; kenarlar tizlerle titrer) · Logo Topu (kenarı basla ya da
-  seçtiğiniz aralıkla kabaran, arkasında renkli yankı bırakan top; ortasında logo, albüm kapağı ya da
-  hiçbir şey) · Diken Tacı (boş halkanın çevresinde kavisli
-  bıçaklar; ortaya logo konabilir)
+  bir halka) · Güneş Tacı (saydam çekirdeğin çevresinde aynalı yapraklar) · Sarmal Tayf
 - **Parçacık ve olay** — Parçacık · Havai Fişek (vuruşta patlamalar) · Şimşek (basta dallanan
   yıldırımlar) · Baloncuk · Sıvı Damla (metatoplar) · Dalgalı Izgara (vuruşta yayılan halkalar) ·
   Spektrogram · Konfeti · Vuruş Pedleri · Zıplayan Toplar · Stereo İzler (her bant stereo görüntüdeki
   yerinden fırlar) · Yıldız Sıçraması (basla hızlanan, merkezden çıkan izler) · Yörüngeler (bant başına
-  bir yörünge) · Işık Şeritleri (karanlıkta dikey ışık şeritleri; vuruşta parlar, kenarlarda renk
-  ayrışması) · Işıklı Damlalar (ışık ve parlamayla birleşen renkli damlalar)
+  bir yörünge)
 - **Üretken sistemler** — Akış Alanı (gürültü alanının yönlendirdiği parçacıklar) · Sürü (tayfın sürdüğü
   boid'ler) · Voronoi · Truchet · Moiré · Dalga Girişimi · İpler (vuruşlarla itilen verlet fiziği) ·
   Galaksi · DNA Sarmalı · İzometrik Şehir · Çekici Alanı (formül kitaplığından iki parametresi sese
@@ -547,7 +689,7 @@ paletinden, özel bir renk çiftinden ya da **gökkuşağından** geliyor. Alt k
 bir taban çizgisinde duran barlar aşağı doğru sönen bir **zemin yansıması** bırakabiliyor (güç ve
 boy).
 
-**Arkaplanlar**
+**Arkaplanlar — 51**
 
 - **Akışkan** — Akışkan Gradyan (akış, dolanma, yörünge, girdap, bükülme, gren ve ses tonu kaymasıyla
   sese tepki veren bir ağ degradesi) · Mürekkep (aktıkça dönen sıvı lekeler) · Bulutsu (yumuşak gaz
@@ -595,9 +737,9 @@ composite shader'ları GLSL'e çevrilip GPU'da çalışıyor.
 - **MilkDrop Uyumu anahtarı** MilkDrop 2'nin kendi kurallarını izliyor — derleyicisini, ses zincirini,
   ağ dönüşümünü, varsayılan değerlerini ve sabit işlevli boru hattını. Ayrıntılar bu sayfanın sonundaki
   [MilkDrop motoru notları](#milkdrop-motoru-notları) bölümünde.
-- **Uygulama kendi 60+ CaYaDev MilkDrop presetiyle geliyor**, böylece motor, siz hiçbir şey içe aktarmadan ne yaptığını
+- **Uygulama kendi 60 CaYaDev MilkDrop presetiyle geliyor**, böylece motor, siz hiçbir şey içe aktarmadan ne yaptığını
   gösteriyor. Üçüncü taraf preset paketi gelmiyor.
-- **CaYaDev MilkDrop Presetleri: 60+ shader presetimiz uygulamaya gömülü.** Her birinde warp ve comp shader'ı var.
+- **CaYaDev MilkDrop Presetleri: 60 shader presetimiz uygulamaya gömülü.** Her birinde warp ve comp shader'ı var.
   Her biri MilkDrop 2'nin kendisiyle karşılaştırıldı, 90 sn kararlılık testinden geçti, 60 ve 144 Hz'te denendi
   ve giriş seviyesi bir tümleşik GPU'da 1080p'de 60 fps'ye ölçüldü. CC BY 4.0 ile her MilkDrop oynatıcısında
   ücretsiz kullanılabilirler: [`presets`](presets/README.md) klasöründen (her birinin görseliyle) ya da
@@ -667,7 +809,7 @@ sürgüleri, dört dalga biçimi, ve klasik sonsuz tünel için basla sürülen 
 - **Bozuk bir katman artık bütün kareyi götürmüyor**, ve opak bir MilkDrop katmanının
   altında kalan katmanlar hiç çizilmiyor.
 
-**Son işlem — 40+ GPU efekti**; sıralanabilir, her birinin kendi opaklığı var, açılıp kapanabilir, hem
+**Son işlem — 45 GPU efekti**; sıralanabilir, her birinin kendi opaklığı var, açılıp kapanabilir, hem
 katman başına hem de birleştirilmiş görüntüde kullanılabilir. Tek bir katmandaki efekt o katmanın
 saydamlığını koruyor; alttaki katmanlar görünür kalıyor.
 
@@ -769,7 +911,7 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   çizilen tamponların bu karesini okuyor (`sv_bufA`…`sv_bufD`), `channels=` `iChannel0`–`3`'ü bağlıyor;
   çok tamponlu kod geçiş geçiş yapıştırılabiliyor. Tamponlar GPU izin veriyorsa yarım kayan noktalı
   ve çözünürlük değişiminde korunuyor. ISF `PASSES` gerçek geçişler olarak geliyor.
-- **40+ yerleşik shader**, hepsi öz testte gerçek GPU'da derleniyor:
+- **43 yerleşik shader**, hepsi öz testte gerçek GPU'da derleniyor:
   - **Arkaplanlar (26)** — Bulut Katmanları · Kıvrım Akışı · Lav Lambası · Mürekkep Yayılması · Duman
     Halkaları · Petek Akışı · Bükülmüş Izgara · Truchet Örgü · Moiré Girişimi · Kristal Mağara ·
     Mandelbrot Yakınlaşması · Julia Kümesi · Yanan Gemi · Apollonius Çemberleri · Kaleydoskopik IFS ·
@@ -803,7 +945,7 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
 modülasyon, MilkDrop ve görsel nesneler — bir ad altında saklıyor. Tek tıkla geri yükleyin, güncel
 görünümden güncelleyin, JSON olarak dışa ve içe aktarın.
 
-**On grupta 80+ hazır şablon.** Tek tık; ses aygıtınız, ekran seçiminiz, yayın ve aydınlatma
+**On grupta 83 hazır şablon.** Tek tık; ses aygıtınız, ekran seçiminiz, yayın ve aydınlatma
 ayarlarınız olduğu gibi kalıyor — bir şablonu denemek çalışan bir kurulumu bozmamalı, bunu bir test
 doğruluyor.
 
@@ -854,7 +996,7 @@ Darbesi · İtme · Kaydırma · Parlama · Glitch · Bulanık Geçiş. Altı yu
 vuruş cinsinden süre, ve kapatma anahtarı. Bir *sahne* değişiminde tetikleniyorlar, sürgüde asla;
 bir denetimi sürüklemek geçiş başlatmıyor.
 
-**Renk.** Beş renk noktası, yedi grupta **50+ yerleşik palet** (Klasikler, Sıcak, Soğuk, Neon ve Siber,
+**Renk.** Beş renk noktası, yedi grupta **58 yerleşik palet** (Klasikler, Sıcak, Soğuk, Neon ve Siber,
 Karanlık, Aydınlık, Tek Renk Aileleri) ve kendi kayıtlı paletleriniz her arkaplana, Studio'ya ve 3B
 motora uygulanıyor. Her görselleştirici paleti izleyebiliyor (*tema* renk kipi).
 
@@ -1117,6 +1259,16 @@ gösteriyi oynatıyor.
   Çizelge dahil ama sesi yoksa ve dosya seçilmediyse dosya istenmez: video sessiz ve çizelge
   uzunluğunda çıkar. Çizelge dahil değilse hiçbir şey değişmez. Kuyruktaki her iş kendi seçimini saklar, eksik ses dosyası işi render
   başlamadan adıyla durdurur ve geçici karışım iş bitince, iptal edilince ya da hata verince silinir.
+- **Telefonda çizelge sesi (Android)** — telefondaki çizelgede görsel şeritlerin altında aynı zaman
+  ekseninde ses şeritleri var: **Ses ekle** telefondan dosya seçer (uygulamaya kopyalanır), klipler
+  dalga biçimiyle görünür; dokunmak seçer, sürüklemek taşır, seçili klibin kenarından sürüklemek
+  kırpar. Her şeritte sessiz (M) ve solo (S); klip panelinde kazanç, geçişler, sustur, kafada böl ve
+  sil, şerit panelinde ses düzeyi, denge, sessiz, solo ve sil var. Ses çizelgenin kafasıyla çalar.
+  Dışa aktarma masaüstündeki kurala uyar: dahil edilen çizelgede ses varken şarkı seçici kilitli,
+  **Başka şarkı kullan** geçersiz kılar, **Karışımı dinle** karışımı çalar ve dışa aktarma şeritleri
+  telefonda karıştırır. Bilgisayardan gelen projeler ses yollarını korur; telefonda olmayan dosya
+  **Yeniden bağla** ile listelenir, seçilen dosya o yolu kullanan bütün kliplere bağlanır ve dışa
+  aktarma düşmek yerine bunu bekler. Hedef bilgisayarken şeritler görünür, düzenleme ve çalma bilgisayarda.
 - **MIDI Zaman Kodu takibi** — çizelge gelen MTC'yi 24, 25, 29,97 drop-frame ve 30 fps'te izliyor;
   01:00:00:00'da başlayan bir gösteri için kaydırma verilebiliyor.
 
@@ -1465,7 +1617,7 @@ kullanır.
 
 Sunucu JSON-RPC `initialize`, `ping`, `tools/list` ve `tools/call` konuşur. `2024-11-05`,
 `2025-03-26` ve `2025-06-18` sürümlerini kabul eder; başka bir sürüm isteğine `2024-11-05` ile
-yanıt verir. Sunucu adı `soundvisualizer`. **100'den fazla araç** vardır.
+yanıt verir. Sunucu adı `soundvisualizer`. **108 araç** vardır.
 
 İstemci stdio köprüsünü başlatır. Köprü, taşıyıcı jetonla `http://127.0.0.1:<port>/mcp` adresine
 yazar. Soket yalnız `127.0.0.1` adresine bağlanır. Port, siz başkasını seçmedikçe **38471**'dir.
@@ -1545,7 +1697,7 @@ Ana anahtar yeter. Bu çağrılar yalnız okur.
 - `sv_list_scenes` ve `sv_get_scene` kayıtlı sahneleri okur. `sv_list_modes` bütün görselleştirici ve
   arkaplan kimliklerini, katman türlerini ve karışım kiplerini listeler; mod ve katman araçları
   listede olmayan kimliği reddeder. `sv_list_effects` genel zinciri, her
-  katmanın zincirini ve bütün hazır efekt türlerini listeler. `sv_list_presets` kütüphane presetlerini
+  katmanın zincirini ve 40 hazır efekt türünü listeler. `sv_list_presets` kütüphane presetlerini
   (yerleşik MilkDrop presetleri de, `builtin` işaretiyle) ve kullanıcı renk paletlerini listeler. `sv_list_displays` ekranları listeler.
 - `sv_get_output_status` hangi görselleştirici pencerelerin açık olduğunu, yayın anahtarını,
   portunu ve LAN bayrağını, Spout/Syphon adını okur. `sv_get_timeline`, `sv_get_clipdeck` ve
@@ -1681,10 +1833,9 @@ nesnelerinin tamamı **Tam** ister. Tabloda olmayan bir yol **Her şey** ister. 
 `__proto__`, `prototype` ve `constructor` yolları reddedilir.
 
 `sv_updates_download` ve `sv_updates_install` uygulamanın bulduğu güncellemeyi indirir ve kurar.
-`sv_rotate_stream_token` OBS ya da kumanda anahtarını yeniler. `sv_repair_audio` uygulamadaki ses
-onarımıyla aynı denetimi yapar; bulguları, önerileri ve denenenleri döndürür, `apply` ile bir öneriyi
-uygular. Sistem penceresi açmaz: izin, ayar ve kurulum adımları `needs-user` döner; mikrofon yalnız
-`wantMic` ile listelenir ve hiçbir zaman uygulanmaz. Dördü de **Her şey** ister. Okuma araçları `sv_diagnose_audio` ve `sv_get_analysis` yakalama
+`sv_rotate_stream_token` OBS ya da kumanda anahtarını yeniler. `sv_repair_audio` ses bileşeni
+sağlamsa yakalamayı baştan kurar; eksikse bunu söyler, çünkü kurulum kullanıcının onayını ister.
+Dördü de **Her şey** ister. Okuma araçları `sv_diagnose_audio` ve `sv_get_analysis` yakalama
 tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantları) döner.
 
 ---
@@ -1819,7 +1970,7 @@ Telefon Bağlantısı**'ndan açın, QR kodla ya da adres ve kodla eşleşin; ik
 görünür ve her yeni telefon bilgisayarda onaylanır. Sonra telefonda hedef olarak bilgisayarı seçin:
 
 - **Bütün düzenleyiciler bilgisayarda çalışır**: sahneler, katmanlar, efektler, renkler, metin,
-  zaman çizelgesi. Yalnız değişen kısım gider; panel tek yazar kalır, telefon ile panel birbirinin
+  zaman çizelgesi ve ses şeritleri. Yalnız değişen kısım gider; panel tek yazar kalır, telefon ile panel birbirinin
   yazdığını ezmez. Telefon kendi temasını korur.
 - **Canlı sekmesi**: önizleme ve program, T-bar ve Geç, karartma, dokunarak tempo, basılı tutulan
   anlık efektler, klip destesi, makrolar, Otomatik VJ, MilkDrop gezintisi, çizelge taşıması ve
@@ -1829,7 +1980,7 @@ görünür ve her yeni telefon bilgisayarda onaylanır. Sonra telefonda hedef ol
   dönülür. Telefon bilgisayarın görünümünü bilgisayarın sesiyle kendisi çizebilir, bilgisayarın
   gerçek çıkışını gösterebilir ya da ek ekran olabilir.
 - **Telefondan PC ayarları**: çıkışlar, ses aygıtı, kayıt, dışa aktarma (şarkı telefondan gider),
-  MilkDrop kitaplığı, video, logo, söz ve preset gönderme, ışık ve güç, iki yönlü sahne aktarma.
+  MilkDrop kitaplığı, video, logo, söz, preset, çizelge sesi ve kapak gönderme, ışık ve güç, iki yönlü sahne aktarma.
 
 Yalnız yerel; bulut ya da dış hizmet yok. El sıkışmadan sonraki her şey şifreli (ECDH P-256,
 AES-256-GCM). Bağlantıyı açmak yayın sayfalarını ve dosyaları ağa açmaz. Telefonların erişim düzeyi
@@ -1881,6 +2032,16 @@ modeli: [docs/PHONE-LINK.tr.md](docs/PHONE-LINK.tr.md).
 
 ## SSS
 
+**Spotify ya da YouTube Music ile çalışan bir Android müzik görselleştirici var mı?**
+Evet — CaYaDev SoundVisualizer Android uygulaması diğer uygulamaların çaldığı sesi yakalar (Android 10 ve
+sonrası); Spotify'a, YouTube Music'e ya da herhangi bir çalara tepki verir, parçayı ve zamanlı
+sözleri gösterir. Ücretsiz ve açık kaynak. Bkz. [Telefonunuzda](#telefonunuzda-android).
+
+**Telefonum bilgisayardaki görselleri yönetebilir mi?**
+Evet. Android uygulamasını masaüstü uygulamasıyla Wi-Fi üzerinden QR koduyla eşleştirin; telefon
+bilgisayardaki gösteri için canlı kumanda ve editör olur. Bkz.
+[Telefon bağlantısı](#telefon-bağlantısı-android).
+
 **Ücretsiz mi?**
 Evet. CaYaDev SoundVisualizer MIT lisansıyla açık kaynak. Ücretli katman, hesap ya da filigran yok.
 
@@ -1901,7 +2062,7 @@ ilk gösteri için kurulum gerekmez. Daha fazlası için Canlı sayfasında F tu
 vuruşa oturan klip destesi, zaman çizelgesi, MIDI ve OSC var.
 
 **Twitch ya da YouTube canlı yayınına ses görselleştirici nasıl eklenir?**
-SoundVisualizer'ı OBS'e tarayıcı kaynağı (saydam katman) olarak ya da Spout/Syphon üzerinden
+CaYaDev SoundVisualizer'ı OBS'e tarayıcı kaynağı (saydam katman) olarak ya da Spout/Syphon üzerinden
 ekleyin. Bilgisayardaki müziğe tepki verir, parçanın adını ve kapağını gösterebilir.
 
 **YouTube, Shorts ya da Spotify Canvas için müzik görselleştirici videosu nasıl yapılır?**
@@ -1919,7 +2080,7 @@ aynı ağdaki başka bir bilgisayarda olabilir. GPU paylaşımı için Spout (Wi
 **MilkDrop presetlerimi yükleyebilir mi?**
 Evet: tek `.milk` dosyaları, MilkDrop 3 `.milk2` çift presetleri, ZIP paketleri,
 klasörler ya da bilgisayarınızda bir arama. Görsel kullanan presetler için uygulamayı bir MilkDrop
-`textures` klasörüne yönlendirin. Üçüncü taraf preset paketi gelmiyor; 60'tan fazla özgün CaYaDev preseti geliyor.
+`textures` klasörüne yönlendirin. Üçüncü taraf preset paketi gelmiyor; 60 özgün CaYaDev preseti geliyor.
 
 **Bir Winamp ya da projectM eklentisi mi?**
 Hayır. WebGL2'de kendi MilkDrop uyumlu motoru olan bağımsız bir uygulama. projectM'i ya da MilkDrop'u
@@ -1972,7 +2133,7 @@ kapatmak motorun önceki görünümünü geri getiriyor.
 - **10.347 gerçek preset üzerinde ölçüldü**, projectM'in özgün ve cream-of-the-crop paketlerinden:
   hepsi yükleniyor ve çalışıyor, 10.344'ünde tek bir deyim bile atlanmıyor.
 - **`.milk` içe aktarma**, çok dosyalı paketler dahil; derleme hataları dosya dosya bildiriliyor.
-- **Uygulama kendi 60+ CaYaDev MilkDrop presetiyle geliyor.** Hepsi
+- **Uygulama kendi 60 CaYaDev MilkDrop presetiyle geliyor.** Hepsi
   burada yazıldı, yani kendi paketinizi eklemeden de motorun ne yaptığı görünüyor. Otomatik geçişe
   de öteki presetler gibi giriyorlar. Bu sayfadaki görseller onlardan alındı.
 - **CaYaDev MilkDrop Presetleri** ([`presets/original`](presets/original), CC BY 4.0) bu gömülü dosyalardır:
@@ -2365,7 +2526,7 @@ npm run dist:linux
 
 | Platform | Çıktı | Derlendiği yer |
 |----------|-------|----------------|
-| Windows | `CAYADEV-Visualizer-…-windows-setup.exe` (kurulum), `…-windows-portable.exe` | Windows |
+| Windows | `CAYADEV Visualizer Setup ….exe` (kurulum), `…-portable.exe` | Windows |
 | macOS | `….dmg` ve `….zip` (içinde `.app`) — Apple Silicon | macOS |
 | Linux | `….AppImage` ve `….deb` — x64 | Linux |
 
@@ -2438,9 +2599,9 @@ npm test
 npm start -- --smoke
 ```
 
-**Binlerce birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**4954 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
-_Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
+_Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 
 - **Formüller**, tanımlarından elle türetilmiş değerlerle sınanıyor — Viviani eğrisinin küre üzerinde
   kalması, simidin boru yarıçapı, Chladni'nin m↔n antisimetrisi, her çekicinin sınırlı kalması ve görüş

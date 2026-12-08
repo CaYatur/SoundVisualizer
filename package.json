@@ -1,6 +1,6 @@
 {
   "name": "soundvisualizer",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "CaYaDev Visualizer — free, open-source music visualizer and VJ software: multi-monitor output, a MilkDrop engine, OBS overlay, Spout/Syphon, projection mapping, RGB lighting and a GLSL shader studio (Windows, macOS, Linux)",
   "main": "src/main/main.js",
   "author": {
@@ -75,6 +75,7 @@
     },
     "files": [
       "src/**/*",
+      "!src/mobile/**",
       "assets/**/*",
       "build/icon.ico",
       "package.json",
@@ -101,7 +102,8 @@
       "src/main/app-capture.js",
       "src/main/app-capture-linux.js",
       "src/main/audio-frame.js",
-      "src/main/loopback-helper.js"
+      "src/main/loopback-helper.js",
+      "src/shared/audio-spectrum.js"
     ],
     "win": {
       "target": [

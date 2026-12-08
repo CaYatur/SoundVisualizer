@@ -127,7 +127,8 @@ test('bağlantılar: medya sunucusu kopyayı canlıya verir, dışa aktarmaya ve
   // Çizici: adrese p eklenir (yalnız uygulama penceresinde), kaynak anahtarında da var
   const media = read('src/visualizer/modes/media.js');
   assert.match(media, /const px = !this\.offline && !http \? proxyKeyOf\(file\) : '';\n\s+return px && \/\^sv-media:\/\.test\(url\) \? url \+ \(url\.indexOf\('\?'\) >= 0 \? '&' : '\?'\) \+ 'p=' \+ px : url;/);
-  assert.match(media, /cfg\.loop \? 1 : 0, px\]\.join\('\|'\);/);
+  // dev/android'de anahtarın sonunda telefonun "Yeniden Dene" damgası (cfg.retry) da var
+  assert.match(media, /cfg\.loop \? 1 : 0, px(, cfg\.retry \|\| '')?\]\.join\('\|'\);/);
   // Panelden gelen adres yalnız ayardaki ya da kitaplıktaki dosya için
   assert.match(main, /if \(!isConfiguredMedia\(currentConfig, raw, mediaUrl\) && !mediaLibrary\.ownsPath\(mediaLibDir\(\), raw\)\) throw/);
   for (const ch of ['status', 'analyze', 'build', 'cancel', 'remove', 'usage', 'clear']) assert.match(main, new RegExp("ipcMain\\.handle\\('media-proxy:" + ch + "'"));

@@ -41,13 +41,31 @@
       get size() { return list.length; },
     };
   }
+  /* Çalan parça dinleyicisi son örneği saklar. Görüntü sayfası dinlemeye
+     geç kalınca ilk parça düşüyordu; PC'ye giden kopya duruyordu. */
+  function memory() {
+    const base = listeners();
+    let seen = false;
+    let value;
+    return {
+      add(cb) {
+        if (typeof cb !== 'function') return;
+        base.add(cb);
+        if (seen) {
+          try { cb(value); } catch (e) { console.error('[android-host]', e); }
+        }
+      },
+      emit(v) { seen = true; value = v; base.emit(v); },
+      get size() { return base.size; },
+    };
+  }
 
   const ev = {
-    link: listeners(), linkEvent: listeners(), target: listeners(), pcShot: listeners(), pcUpload: listeners(), pcExport: listeners(), pcLive: listeners(), pcMeter: listeners(), pcError: listeners(),
+    link: listeners(), linkEvent: listeners(), target: listeners(), pcShot: listeners(), pcUpload: listeners(), pcDownload: listeners(), pcExport: listeners(), pcLive: listeners(), pcMeter: listeners(), pcError: listeners(), pcUpdates: listeners(), update: listeners(),
     config: listeners(), configPatch: listeners(), audio: listeners(), presets: listeners(),
-    presetsDelta: listeners(), powerSource: listeners(), nowPlaying: listeners(), windowChrome: listeners(),
-    showClock: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
-    texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(),
+    presetsDelta: listeners(), powerSource: listeners(), nowPlaying: memory(), windowChrome: listeners(),
+    showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
+    texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
     insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(),
   };
@@ -84,13 +102,34 @@
     }
   }) : null;
   function now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
+  /* PC'den gelen PCM görüntüyü sürer ama yerel yakalama durumu "demo" kalıyordu. */
+  let pcAudioUntil = 0;
+  let pcAudioTimer = 0;
+  function notePcPcm() {
+    const fresh = pcAudioUntil > now();
+    pcAudioUntil = now() + REAL_FRAME_TIMEOUT;
+    /* Demo saati `state.source === 'demo'` iken de kare basıyor. PC sesi
+       gelirken kaynak adı değişmezse demo, gerçek karelerin üstüne biner. */
+    state.source = 'pc';
+    if (!fresh) ev.audioStatus.emit({ source: 'pc', state: 'running' });
+    clearTimeout(pcAudioTimer);
+    pcAudioTimer = setTimeout(() => {
+      if (pcAudioUntil > now()) return;
+      if (state.source === 'pc') state.source = 'demo';
+      ev.audioStatus.emit(state.audioStatus || { source: '', state: 'stopped' });
+    }, REAL_FRAME_TIMEOUT + 40);
+  }
+  function pcAudioLive() { return pcAudioUntil > now(); }
 
   function onBinary(buf) {
     const h = M && M.readHeader(buf);
     if (!h || !input) { state.badBinary++; return; }
     if (h.type === M.TYPE_PCM) {
       const m = M.readPcm(buf);
-      if (m) input.pushPcm(m); else state.badBinary++;
+      /* Çizelge sesi seçiliyken, ya da hedef bu telefonken PC paketi görüntünün üstüne binmez.
+         PC sesi yalnız hedef PC iken (akıcı önizleme) ya da kullanıcı açınca gelir. */
+      if (m && m.source === 'pc' && (timelineHold || !followPcAudio())) return;
+      if (m) { input.pushPcm(m); if (m.source === 'pc') notePcPcm(); } else state.badBinary++;
     } else if (h.type === M.TYPE_WAVE) {
       const m = M.readWave(buf);
       if (m) input.pushWave(m); else state.badBinary++;
@@ -135,6 +174,7 @@
   }
 
   let insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  let appUpdate = null; // son bilinen yeni sürüm durumu (update/AppUpdate.kt)
   let systemDark = null; // cihazın gece kipi (uygulamadan; WebView'in prefers-color-scheme'i izlemiyor)
   const systemDarkEv = listeners();
   function onEvent(name, v) {
@@ -166,7 +206,8 @@
       // Kaynak değişti ya da durdu: sessizlik sayacı baştan
       if (silence) silence.reset();
       if (state.silent) { state.silent = false; ev.silence.emit({ silent: false, source: v && v.source }); }
-      ev.audioStatus.emit(v);
+      /* Çizelge kaynağı durdurulan yakalamanın "durdu" olayına yenilmesin. */
+      if (!timelineHold) ev.audioStatus.emit(v);
     } else if (name === 'playerState') {
       onPlayerState(v);
     } else if (name === 'mediaSession') {
@@ -187,9 +228,17 @@
       ev.link.emit(v);
     } else if (name === 'linkEvent') {
       ev.linkEvent.emit(v);
+    } else if (name === 'updateState') {
+      // Telefon uygulamasının yeni sürüm denetimi bitti (update/AppUpdate.kt)
+      appUpdate = v || null;
+      ev.update.emit(appUpdate);
     } else if (name === 'linkUpload') {
       // PC'ye dosya gönderiminin ilerlemesi (link/LinkUpload.kt)
+      onUploadDone(v);
       ev.pcUpload.emit(v);
+    } else if (name === 'linkDownload') {
+      // PC'nin videosunun telefona indirilmesi (link/LinkDownload.kt)
+      ev.pcDownload.emit(v);
     }
   }
 
@@ -202,11 +251,19 @@
   let nowPlaying = null;
   let playerNow = null; // uygulama içi çalar
   let systemNow = null; // başka uygulamalar (medya oturumu)
+  /* Konumun ölçüldüğü an. Sayfa arka plandayken olay gecikir; "şimdi" yazılırsa
+     söz saati şarkının gerisinde kalır. `at` yoksa varış anı kullanılır. */
+  function measuredAt(v) {
+    const nowMs = Date.now();
+    const at = Number(v && v.at);
+    if (at > 0 && at <= nowMs + 5000) return at;
+    return nowMs;
+  }
   function onPlayerState(v) {
     if (!v || typeof v !== 'object') return;
     player = v;
     ev.player.emit(v);
-    const t = Date.now();
+    const t = measuredAt(v);
     playerNow = v.has ? {
       has: true,
       playing: !!v.playing,
@@ -219,8 +276,8 @@
       position: (Number(v.position) || 0) / 1000,
       duration: (Number(v.duration) || 0) / 1000,
       updated: t,
-      received: t,
-    } : { has: false, playing: false, title: '', artist: '', album: '', artwork: '', subtitle: '', app: '', position: 0, duration: 0, updated: 0, received: t };
+      received: Date.now(),
+    } : { has: false, playing: false, title: '', artist: '', album: '', artwork: '', subtitle: '', app: '', position: 0, duration: 0, updated: 0, received: Date.now() };
     publishNow();
   }
   /* Başka uygulamalarda çalan parça (media/NowPlaying.kt, bildirim erişimiyle): masaüstündeki
@@ -231,13 +288,52 @@
     systemNow = Object.assign({}, v, { received: Date.now() });
     publishNow();
   }
+  let timelineHold = false;
+  let timelineNp = null;
+  let timelineSeq = 1;
+  /* Ekran katmanları olayı kaçırsa da son parçayı buradan okur. */
+  function showLive(st) {
+    const box = window.SVNowLive || (window.SVNowLive = { state: null });
+    box.state = st || null;
+    ev.nowPlaying.emit(st);
+  }
+  function emitTimelineNp() {
+    if (!(timelineHold && timelineNp && timelineNp.has)) return;
+    showLive(timelineNp);
+    lookupLyrics(timelineNp);
+  }
+  /* Aynı parça yeniden basılınca kabuk her seferinde durumu soruyordu. */
+  function sameLive(a, b) {
+    if (!a || !b) return !a && !b;
+    return !!a.has === !!b.has && (a.title || '') === (b.title || '') && (a.artist || '') === (b.artist || '')
+      && (a.artwork || '') === (b.artwork || '') && !!a.playing === !!b.playing && (a.app || '') === (b.app || '')
+      && Math.abs((Number(a.position) || 0) - (Number(b.position) || 0)) < 0.4;
+  }
   function publishNow() {
-    const p = playerNow;
+    if (timelineHold && timelineNp && timelineNp.has) { emitTimelineNp(); return; }
+    /* Çaları boş nesnesi (has:false) gerçek parçanın yerine geçmesin. Boş oturum
+       listesi de dış parçayı hemen silmesin: PC son kopyayı tutuyor, telefon boşalıyordu. */
+    const p = playerNow && playerNow.has ? playerNow : null;
     const sys = systemNow && systemNow.has ? systemNow : null;
-    const next = p && p.has && (p.playing || !(sys && sys.playing)) ? p : (sys || p || nowPlaying);
+    let next = p && (p.playing || !(sys && sys.playing)) ? p : (sys || p || null);
+    if (!next) {
+      const external = nowPlaying && nowPlaying.has && nowPlaying.app !== 'SoundVisualizer';
+      if (external && !(systemNow && systemNow.ended)) return;
+      next = (systemNow && systemNow.ended) ? systemNow
+        : (playerNow && playerNow.has === false ? playerNow : (systemNow || playerNow || nowPlaying));
+    }
+    if (!next) return;
+    const quiet = sameLive(nowPlaying, next);
     nowPlaying = next;
-    ev.nowPlaying.emit(next);
-    lookupLyrics(next);
+    if (!pcSongOn()) {
+      if (quiet) {
+        const box = window.SVNowLive || (window.SVNowLive = { state: null });
+        box.state = next;
+      } else {
+        showLive(next);
+        lookupLyrics(next);
+      }
+    }
     if (typeof pcNowPlaying === 'function') pcNowPlaying(next);
   }
 
@@ -255,7 +351,128 @@
     if (lyricsAuto && lyricsAuto.text) out.push(lyricsAuto);
     return out;
   }
-  function emitLyrics() { ev.lyricsLib.emit(withAuto(lyricsItems || [])); }
+  /* PC'nin bu parçaya bulduğu söz. Telefon kendi parçasını yollarken PC kitaplığı
+     önce gelir; PC'de yoksa telefonun kitaplığı ve otomatik araması kalır. */
+  let pcOwn = { items: [], title: '', artist: '' };
+  function shownLyrics() {
+    const LP = window.SVLinkPhone;
+    if (!LP) return pcSongOn() ? [] : withAuto(lyricsItems || []);
+    const pcItems = pcSongOn() && pcSong ? pcSong.items : pcOwn.items;
+    return LP.lyricChoice({
+      followPc: pcSongOn(),
+      connected: pc.state === 'connected',
+      audioSend,
+      track: nowPlaying,
+      pcTitle: pcSongOn() && pcSong && pcSong.np ? pcSong.np.title : pcOwn.title,
+      pcArtist: pcSongOn() && pcSong && pcSong.np ? pcSong.np.artist : pcOwn.artist,
+      pcItems,
+      phoneItems: lyricsItems || [],
+      phoneAuto: lyricsAuto,
+    }).items;
+  }
+  function emitLyrics() { if (!pcSongOn()) ev.lyricsLib.emit(shownLyrics()); }
+  function rememberPcLyrics(m) {
+    if (!audioSend || pc.state !== 'connected' || !m || !m.np) return;
+    pcOwn = { items: Array.isArray(m.items) ? m.items : [], title: m.np.title || '', artist: m.np.artist || '' };
+    if (!pcSongOn()) ev.lyricsLib.emit(shownLyrics());
+  }
+  /* PC'NİN PARÇASI VE SÖZLERİ (PC bağlantısı): telefon PC'nin sahnesini çizerken söz katmanı ve
+     Şimdi Çalıyor PC'de çalanı gösterir (PC'nin 'song' olayı / song.get). Telefonun kendi parçası
+     o sırada saklanır; "Bu telefon"a dönünce geri gelir. */
+  let pcSong = null;
+  let pcSongNp = null;
+  let artPull = { id: '', n: 0, timer: 0 };
+  /* Parça iletisindeki kapak düşerse song.art küçük yanıtı şarkı boyunca
+     sorulur. Üç denemede bırakınca kapak bir sonraki parçaya kadar yoktu. */
+  function pullArt(id) {
+    if (artPull.id !== id) { if (artPull.timer) clearTimeout(artPull.timer); artPull = { id, n: 0, timer: 0 }; }
+    if (artPull.n >= 24 || artPull.timer) return;
+    const wait = artPull.n === 0 ? 500 : 3000;
+    artPull.n += 1;
+    artPull.timer = setTimeout(() => {
+      artPull.timer = 0;
+      if (!wantsPcSong() || !pcSongNp || pcSongNp.artwork) return;
+      if ((pcSongNp.title || '') + '|' + (pcSongNp.artist || '') !== id) return;
+      pcAsk('song.art').then((r) => {
+        if (!wantsPcSong() || !pcSongNp || pcSongNp.artwork) return;
+        if ((pcSongNp.title || '') + '|' + (pcSongNp.artist || '') !== id) return;
+        const a = r && r.ok ? r.result : null;
+        if (a && a.artwork && (a.title || '') + '|' + (a.artist || '') === id) {
+          pcSongNp = Object.assign({}, pcSongNp, { artwork: a.artwork });
+          showLive(pcSongNp);
+          return;
+        }
+        pullArt(id);
+      }, () => pullArt(id));
+    }, wait);
+  }
+  /* PC'nin parçası: hedef PC iken, ya da telefon PC'nin sesini kullanırken.
+     "PC'ye gönder" açıkken telefonun kendi parçası kalır. wantsPcSong aşağıda kurulur. */
+  let wantsPcSong = () => false;
+  function pcSongOn() { try { return !!(wantsPcSong() && pcSong); } catch (e) { return false; } }
+  /* SAAT FARKI: PC'nin damgaları (parça konumu, söz ve gösteri çıpası) PC'nin saatiyle. Telefonun
+     saati ileri ya da geri olabilir; sözler o kadar önde ya da geride gidiyordu. Her iletideki
+     `at` (PC'nin o anki saati) ile fark ölçülür, damgalar telefonun saatine çevrilir. Ağ gecikmesi
+     farkı yalnız büyütür: en küçük ölçüm en doğrusu, eskiyenler yavaşça bırakılır. */
+  let pcSkew = null;
+  function noteSkew(at) {
+    const a = Number(at);
+    if (!(a > 0)) return;
+    const d = Date.now() - a;
+    pcSkew = pcSkew == null || d < pcSkew || Math.abs(d - pcSkew) > 2000 ? d : pcSkew + (d - pcSkew) * 0.05;
+  }
+  function toPhoneTime(o, keys) {
+    if (!o || typeof o !== 'object' || !pcSkew) return o;
+    const r = Object.assign({}, o);
+    for (const k of keys) if (Number(r[k]) > 0) r[k] = Number(r[k]) + pcSkew;
+    return r;
+  }
+  function syncLagMs(fromSong) {
+    if (!pcIn.lossless || pcIn.syncDelay === false || audioSend) return 0;
+    const n = Number(fromSong ? pc.watchDelayMs : pc.audioDelayMs) || 0;
+    return n > 0 ? Math.min(2500, n) : 0;
+  }
+  function lagClock(clock, ms) {
+    if (!clock || !ms) return clock;
+    const o = Object.assign({}, clock);
+    /* Çıpa `time + (now - epoch)`. İkisini birden kaydırmak gecikmeyi siler.
+       Yalnız süre geri alınır; epoch duyulduğu an olarak kalır. */
+    if (Number(o.time) > 0) o.time = Math.max(0, Number(o.time) - ms / 1000);
+    return o;
+  }
+  function applyPcSong(s) {
+    if (!wantsPcSong()) return;
+    pcSong = s && typeof s === 'object' ? s : null;
+    if (pcSong) {
+      noteSkew(pcSong.at);
+      pc.watchDelayMs = Math.max(0, Math.min(2500, Math.round(Number(pcSong.audioDelayMs) || 0)));
+    }
+    if (!pcSongOn()) return;
+    const np = pcSong.np;
+    const prevNp = pcSongNp;
+    pcSongNp = np ? toPhoneTime(Object.assign({ has: !!np.title }, np, { received: Date.now() }), ['updated']) : { has: false, playing: false, title: '', artist: '', album: '', artwork: '', position: 0, duration: 0, received: Date.now() };
+    /* Konum tazelenirken kapak yeniden gelmez. Boş kapak, aynı parçanın
+       elimizdeki kapağını silmesin. */
+    if (pcSongNp && pcSongNp.has && !pcSongNp.artwork && prevNp && prevNp.artwork && prevNp.title === pcSongNp.title && prevNp.artist === pcSongNp.artist) pcSongNp.artwork = prevNp.artwork;
+    /* Kapaklı ileti düşerse parça kapaksız kalıyordu. Aynı parça için birkaç
+       kez song.get: o yanıt baytı her zaman taşır. */
+    if (pcSongNp && pcSongNp.has && pcSongNp.title && !pcSongNp.artwork) pullArt(pcSongNp.title + '|' + (pcSongNp.artist || ''));
+    else if (artPull.timer) { clearTimeout(artPull.timer); artPull.timer = 0; }
+    const lag = syncLagMs(true);
+    if (lag && pcSongNp && pcSongNp.playing) {
+      /* updated yerinde kalır: o anda duyulan konum, PC'nin konumundan `lag` kadar geridedir. */
+      pcSongNp.position = Math.max(0, (Number(pcSongNp.position) || 0) - lag / 1000);
+    }
+    showLive(pcSongNp);
+    ev.lyricsLib.emit(shownLyrics());
+    ev.lyricsClock.emit(lagClock(toPhoneTime(pcSong.clock, ['epoch']), lag) || null);
+  }
+  function restoreOwnSong() {
+    pcSongNp = null;
+    if (nowPlaying) showLive(nowPlaying);
+    ev.lyricsLib.emit(shownLyrics());
+    ev.lyricsClock.emit(null);
+  }
   function followsLyrics(cfg) {
     if (!cfg) return false;
     const texts = [];
@@ -284,7 +501,12 @@
   }
   function lookupLyrics(st) {
     const cfg = config;
-    const L = cfg && cfg.lyricsLookup;
+    let shown = cfg;
+    try { shown = viewCfg() || cfg; } catch (e) { shown = cfg; }
+    const phoneL = cfg && cfg.lyricsLookup;
+    const shownL = shown && shown.lyricsLookup;
+    /* Telefonun kendi söz ayarı yedek. Kapalıysa ekrandaki (PC) sahnenin ayarı. */
+    const L = phoneL && phoneL.enabled === true ? phoneL : (shownL && shownL.enabled === true ? shownL : phoneL);
     const enabled = !!(L && L.enabled === true);
     const cs = enabled ? JSON.stringify(L) : '';
     if (cs !== lyricsCfgSig) {
@@ -292,7 +514,8 @@
       lyricsSig = '';
       if (!enabled && lyricsAuto) { lyricsAuto = null; emitLyrics(); }
     }
-    if (!enabled || !native || !followsLyrics(cfg) || !st || !st.has || !st.title) return;
+    const follow = followsLyrics(shown) || followsLyrics(cfg);
+    if (!enabled || !native || !follow || !st || !st.has || !st.title) return;
     const meta = { title: st.title || '', artist: st.artist || '', album: st.album || '', duration: st.duration > 0 ? st.duration : 0 };
     const sig = meta.artist + '\u0001' + meta.title;
     if (sig === lyricsSig) return;
@@ -522,8 +745,11 @@
     if (b) {
       committed = await request('importCommit', {
         ids: on.has('presets') ? b.presetIds : [], textures: on.has('textures') ? b.textures : [],
-        libs: ['logos', 'lyrics', 'videos'].filter((k) => on.has(k)).map((k) => (k === 'videos' ? 'media' : k)),
+        libs: ['logos', 'lyrics', 'videos'].filter((k) => on.has(k)).map((k) => (k === 'videos' ? 'media' : k))
+          // Yazı tipleri (#1176): kendi bölümü yok; metni taşıyan ayar bölümleriyle gelir
+          .concat(['settings', 'scenes', 'timeline'].some((k) => on.has(k)) ? ['fonts'] : []),
       });
+      if (committed && committed.libraries && committed.libraries.fonts > 0) fillFontMeta();
     }
     /* Masaüstü kitaplıklarından gelen videolar (store/LibraryRestore.kt): sahnelerdeki eski
        yollar telefondaki adrese eşlenir (masaüstündeki remapMedia; yedek çoğu kez Windows'tan,
@@ -662,6 +888,7 @@
     lookupLyrics(nowPlaying);
     emitLowPower();
     syncAwake();
+    fontsLater();
   }
   /* Ekranı açık tut (masaüstündeki power.keepAwake, varsayılan açık): görselleştirici
      izlenirken telefon kararmasın. Dışa aktarım sayfasında her zaman açık. */
@@ -689,10 +916,47 @@
     profile.save(config);
     if (p.power) syncAwake();
     if (p.lyricsLookup || p.layers || p.text) lookupLyrics(nowPlaying);
+    fontsLater();
   }
+  // Açılışta bağlantı durumu henüz kurulmamış olabilir (pc ve pcFonts aşağıda tanımlı)
+  function fontsLater() { try { if (pc.state === 'connected') scheduleFonts(); } catch (e) { /* henüz kurulmadı */ } }
+  /* Sayfa geri gelince şarkı konumunu yeniden ölç. WebView durunca akan süre
+     söz saatine yazılmıyordu; söz, çıkılan yerden geride devam ediyordu. */
+  function resumeClocks() {
+    if (!native) return;
+    request('playerPosition').then((v) => {
+      if (!v || !v.has) return;
+      const have = playerNow && playerNow.has ? Number(playerNow.updated) || 0 : 0;
+      const at = Number(v.at) || 0;
+      if (have && at && at < have) return;
+      onPlayerState(v);
+    }, () => {});
+    request('nowPlayingStatus').then((s) => {
+      const st = s && s.state;
+      if (!st || !st.has) return;
+      const have = systemNow && systemNow.has ? Number(systemNow.updated) || 0 : 0;
+      const up = Number(st.updated) || 0;
+      if (have && up && up < have) return;
+      onMediaSession(st);
+    }, () => {});
+  }
+  /* Şarkı uygulamadan önce başladıysa ilk okuma boş kalabiliyor. */
+  if (native && typeof setTimeout === 'function') {
+    [400, 1200, 3000, 7000].forEach((ms) => setTimeout(() => {
+      if (nowPlaying && nowPlaying.has) return;
+      request('nowPlayingStatus').then((s) => {
+        const st = s && s.state;
+        if (st && st.has) onMediaSession(st);
+      }, () => {});
+    }, ms));
+  }
+
   if (typeof document !== 'undefined' && document.addEventListener) {
     // Arka plana geçerken ve sayfa kapanırken bekleyen kayıt hemen yazılır
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') profile.flush(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') profile.flush();
+      else resumeClocks();
+    });
   }
   if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => { profile.flush(); });
 
@@ -709,7 +973,177 @@
   };
   try { pc.wanted = localStorage.getItem(TARGET_KEY) === 'pc'; } catch (e) { pc.wanted = false; }
   const viewCfg = () => (pc.on && pc.cfg && PR() ? PR().view(pc.cfg, config) : config);
-  const engineOf = (c) => engineView(pc.on && PR() ? PR().engine(c, config) : c);
+  const engineOf = (c) => engineView(pc.on && PR() ? localMedia(PR().engine(c, config)) : c);
+  const pcEnginePatch = (p) => engineView(localMedia(PR().enginePatch(p)));
+  /* PC'NİN VİDEOLARI (docs/PHONE-LINK.md "Videos"). PC'nin ayarındaki video adresi telefonda
+     açılmaz; motora giden kopyada telefonun adresine çevrilir (pc-remote.js localizeMedia).
+     Karşılık: telefonun kitaplığında aynı kimlik, telefondan PC'ye yollanmış video ya da
+     uygulamanın `media.fetch` ile indirdiği kopya (link/LinkDownload.kt). Sahne listesindeki
+     videolar çizilmez, indirilmez. */
+  const MEDIA_ORIGIN = 'https://appassets.androidplatform.net/files/lib-media/';
+  const pcMedia = { byId: {}, byRef: {}, loaded: false, busy: false, again: false, failed: {} };
+  const uploadWait = new Map(); // gönderim anahtarı → { resolve, reject, url }
+  function localMedia(v) { return PR() && PR().localizeMedia ? PR().localizeMedia(v, pcMedia) : v; }
+  /* PC'NİN YAZI TİPLERİ (#1176, docs/PHONE-LINK.md "Fonts"). Metin kitaplık yazı tipini kimlikle
+     anar; dosya PC'de. Bağlantı açıkken çizilen ayarın (hedef PC'yken PC'ninki, değilse telefonun)
+     kullandığı her kimlik telefonun yazı tipi kitaplığında yoksa, o ailenin PC'deki BÜTÜN yüzleri
+     indirilir (kalınlık kaydırıcısı kalın dosyayı da seçebilsin; link/LinkFonts.kt). Motor onları
+     /font-list ve /font-file'dan okur (src/shared/font-runtime.js, OBS sayfasıyla aynı yol).
+     Eski PC işlemi tanımıyorsa sessizce vazgeçilir; bulunamayan kimlik bir daha istenmez.
+     PC'ye kurulu (sistem) yazı tipiyle seçilen metnin kimliği yoktur: o aile adıyla istenir. */
+  const pcFonts = { busy: false, again: false, failed: {}, timer: 0 };
+  function scheduleFonts() {
+    clearTimeout(pcFonts.timer);
+    pcFonts.timer = setTimeout(() => { syncFonts().catch(() => {}); }, 400);
+  }
+  async function syncFonts() {
+    const FR = window.SVFontRuntime;
+    if (!native || !FR || !FR.usedIds || pc.state !== 'connected') return;
+    if (pcFonts.busy) { pcFonts.again = true; return; }
+    pcFonts.busy = true;
+    try {
+      do {
+        pcFonts.again = false;
+        const drawn = pc.on && pc.cfg ? Object.assign({}, pc.cfg, { scenes: null }) : config;
+        const used = Array.from(FR.usedIds(drawn || {}));
+        // Kimliksiz seçilen aileler: PC'ye KURULU yazı tipi (Sistem grubu), yalnız CSS ailesi var.
+        // Her `font` dizisinin yalnız ilk ailesi; yedek yığın (Segoe UI, Roboto…) istenmez.
+        const usedFams = FR.usedFamilies ? Array.from(FR.usedFamilies(drawn || {})) : [];
+        if (!used.length && !usedFams.length) break;
+        const local = await FR.fetchList(true);
+        const have = new Set((local || []).map((f) => f && f.id));
+        // toLocaleLowerCase değil: Türkçe yerelde I → ı olur
+        const fam = (f) => String((f && f.family) || '').trim().toLowerCase();
+        const haveFams = new Set((local || []).map(fam));
+        const missing = used.filter((id) => !have.has(id) && !pcFonts.failed[id]);
+        const missingFams = usedFams.filter((x) => !haveFams.has(x) && !pcFonts.failed['family:' + x]).slice(0, 16);
+        if (!missing.length && !missingFams.length) break;
+        // Hata olayı yok (eski PC 'font.list'i tanımaz): doğrudan istek. Eski PC `families`'i yok sayar.
+        const r = await request('linkRequest', { op: 'font.list', args: missingFams.length ? { families: missingFams } : {} }).catch(() => null);
+        if (!r || r.ok === false || !r.result || !Array.isArray(r.result.items)) {
+          for (const id of missing) pcFonts.failed[id] = 'no-list';
+          for (const x of missingFams) pcFonts.failed['family:' + x] = 'no-list';
+          break;
+        }
+        const items = r.result.items.filter((f) => f && typeof f.id === 'string');
+        const fams = new Set(items.filter((f) => missing.indexOf(f.id) >= 0).map(fam));
+        for (const id of missing) if (!items.some((f) => f.id === id)) pcFonts.failed[id] = 'missing';
+        for (const x of missingFams) {
+          if (items.some((f) => fam(f) === x)) fams.add(x);
+          else pcFonts.failed['family:' + x] = 'missing'; // PC'de de yok ya da kopyalanamaz (kısıtlı lisans)
+        }
+        let got = 0;
+        for (const f of items) {
+          if (!fams.has(fam(f)) || have.has(f.id) || pcFonts.failed[f.id] || pc.state !== 'connected') continue;
+          try { await request('linkFontFetch', { face: f }); got++; } catch (e) { pcFonts.failed[f.id] = String((e && e.message) || 'failed'); }
+        }
+        if (got) await FR.refresh();
+      } while (pcFonts.again && pc.state === 'connected');
+    } finally { pcFonts.busy = false; }
+  }
+  /* Masaüstü yedeğinden gelen yazı tiplerinin kaydında yüz bilgisi yok (masaüstü onu dosyadan
+     okuyor). Sayfa dosyayı /font-file'dan alıp ortak ayrıştırıcıyla (src/shared/font-meta.js)
+     okur ve kayda yazar. TTF/OTF okunur; WOFF ve WOFF2 sıkıştırılmış, burada açılamaz: aile adı
+     dosya adından, kalınlık ekinden (Bold, Light…) çıkarılır. Açılışta ve geri yüklemeden sonra. */
+  const WEIGHT_WORDS = [[/thin|hairline/i, 100], [/extra.?light|ultra.?light/i, 200], [/light/i, 300], [/medium/i, 500], [/semi.?bold|demi.?bold/i, 600], [/extra.?bold|ultra.?bold/i, 800], [/black|heavy/i, 900], [/bold/i, 700]];
+  function metaFromName(name, id) {
+    const base = String(name || id || '').replace(/\.[A-Za-z0-9]{2,6}$/, '');
+    const m = /^(.*?)[\s_-]+((?:extra|ultra|semi|demi)?[\s_-]?(?:thin|hairline|light|regular|book|medium|bold|black|heavy)?[\s_-]?(?:italic|oblique)?)$/i.exec(base);
+    const tail = m && m[2] ? m[2] : '';
+    const family = (m && m[1] && tail ? m[1] : base).replace(/[_]+/g, ' ').trim() || String(id);
+    let weight = 400;
+    for (const [re, w] of WEIGHT_WORDS) if (re.test(tail)) { weight = w; break; }
+    return { family, style: tail, weight, weightMin: weight, weightMax: weight, italic: /italic|oblique/i.test(tail), variable: false };
+  }
+  let fontFill = null;
+  function fillFontMeta() {
+    if (!native || fontFill) return fontFill;
+    fontFill = (async () => {
+      const M = window.SVFontMeta;
+      const all = await request('fontLibList').catch(() => null);
+      let n = 0;
+      for (const it of Array.isArray(all) ? all : []) {
+        if (!it || !it.id || it.family) continue;
+        let meta = null;
+        try {
+          const r = await fetch('/font-file?id=' + encodeURIComponent(it.id), { cache: 'no-store' });
+          const f = r.ok && M && M.faces ? M.faces(new Uint8Array(await r.arrayBuffer()))[0] : null;
+          if (f && f.family) meta = { family: f.family, style: f.style || '', weight: f.weight, weightMin: f.weightMin, weightMax: f.weightMax, italic: !!f.italic, variable: !!f.variable, axes: Array.isArray(f.axes) ? f.axes : [] };
+        } catch (e) { /* okunamadı: addan */ }
+        try { await request('fontMetaSet', { id: it.id, meta: meta || metaFromName(it.name, it.id) }); n++; } catch (e) { /* kayıt yok */ }
+      }
+      const FR = window.SVFontRuntime;
+      if (n && FR && FR.refresh) await FR.refresh();
+    })().catch(() => {}).finally(() => { fontFill = null; });
+    return fontFill;
+  }
+  if (native && typeof setTimeout === 'function') setTimeout(() => { fillFontMeta(); }, 2500);
+  async function syncPcMedia() {
+    scheduleFonts();
+    if (!pc.on || !pc.cfg || !native || !PR() || !PR().missingMedia) return;
+    if (pcMedia.busy) { pcMedia.again = true; return; }
+    pcMedia.busy = true;
+    try {
+      if (!pcMedia.loaded) {
+        pcMedia.loaded = true;
+        const list = await request('libraryList', { key: 'media' }).catch(() => null);
+        for (const it of Array.isArray(list) ? list : []) {
+          if (it && it.id && it.file && !pcMedia.byId[it.id]) pcMedia.byId[it.id] = MEDIA_ORIGIN + encodeURIComponent(it.file);
+        }
+      }
+      do {
+        pcMedia.again = false;
+        const drawn = Object.assign({}, pc.cfg, { scenes: null });
+        const want = PR().missingMedia(drawn, pcMedia).filter((m) => !pcMedia.failed[m.id || m.file]);
+        for (const m of want) {
+          if (!pc.on) return;
+          let r = null;
+          try { r = await request('linkMediaFetch', { id: m.id, file: m.file }); } catch (e) { pcMedia.failed[m.id || m.file] = String((e && e.message) || 'failed'); }
+          if (!r || !r.url) continue;
+          if (m.id) pcMedia.byId[m.id] = r.url; else pcMedia.byRef[m.file] = r.url;
+          if (pc.on) ev.config.emit(engineOf(viewCfg()));
+        }
+      } while (pcMedia.again && pc.on);
+    } finally { pcMedia.busy = false; }
+  }
+  /* Telefonda seçilen video PC'ye: kitaplığa girer, kimliği döner. Katman telefonun adresi ve
+     bu kimlikle yazılır; PC adresi kendi dosyasına çevirir (src/main/link-media.js). */
+  function sendLogo(f) {
+    if (!f || !f.uri) return Promise.reject(new Error('no-uri'));
+    return request('linkUpload', { uri: f.uri, name: f.name || '', kind: 'logo' }).then((r) => new Promise((resolve, reject) => {
+      if (!r || !r.key) { reject(new Error('failed')); return; }
+      uploadWait.set(r.key, { resolve, reject });
+    }));
+  }
+  function sendVideo(f) {
+    if (!f || !f.uri) return Promise.reject(new Error('no-uri'));
+    return request('linkUpload', { uri: f.uri, name: f.name || '', kind: 'video' }).then((r) => new Promise((resolve, reject) => {
+      if (!r || !r.key) { reject(new Error('failed')); return; }
+      uploadWait.set(r.key, { resolve, reject, url: f.url || '' });
+    }));
+  }
+  /* Çizelge sesi: aynı parça parça aktarım. Bitince PC'nin sv-media adresi ve süresi. */
+  function sendTimelineAudio(f) {
+    if (!f || !f.uri) return Promise.reject(new Error('no-uri'));
+    return request('linkUpload', { uri: f.uri, name: f.name || '', kind: 'audio', use: 'timeline' }).then((r) => new Promise((resolve, reject) => {
+      if (!r || !r.key) { reject(new Error('failed')); return; }
+      uploadWait.set(r.key, { resolve, reject, full: true });
+    }));
+  }
+  function onUploadDone(u) {
+    const w = u && uploadWait.get(u.key);
+    if (!w || (u.state !== 'done' && u.state !== 'error' && u.state !== 'cancelled')) return;
+    uploadWait.delete(u.key);
+    if (w.full) {
+      if (u.state === 'done' && u.result && u.result.url) w.resolve(u.result);
+      else w.reject(new Error(u.error || u.state || 'failed'));
+      return;
+    }
+    const id = u.state === 'done' && u.result && u.result.id;
+    if (!id) { w.reject(new Error(u.error || u.state)); return; }
+    if (w.url) pcMedia.byId[id] = w.url;
+    w.resolve(String(id));
+  }
   function pcAsk(op, args) {
     const t0 = Date.now();
     return request('linkRequest', { op, args: args || {} }).then((r) => {
@@ -727,7 +1161,7 @@
   function targetInfo() {
     return {
       target: pc.on ? 'pc' : 'phone', wanted: pc.wanted, name: pc.name, state: pc.state, rtt: pc.rtt, standby: pc.standby, loading: pc.loading,
-      audioSend, preview: previewMode, usePcAudio, level: pc.level || '', readOnly: readOnly(), undo: undoStack.length, error: pc.error || '',
+      audioSend, preview: previewMode, usePcAudio, playPc, pcGain, audioIn: pcIn, level: pc.level || '', readOnly: readOnly(), undo: undoStack.length, error: pc.error || '',
     };
   }
   async function pcLoad() {
@@ -737,6 +1171,7 @@
     pc.loading = false;
     if (!r.ok || !r.result || !r.result.config) { emitTarget(); return false; }
     pc.cfg = r.result.config;
+    pc.srv = Object.assign({}, pc.cfg);
     pc.rev = Number(r.result.rev) || 0;
     pc.writing = {};
     pc.deferred = {};
@@ -759,6 +1194,12 @@
     if (!(await pcLoad())) return targetInfo();
     pc.on = true;
     ev.config.emit(engineOf(viewCfg()));
+    pcMedia.failed = {};
+    syncPcMedia();
+    pcAsk('song.get').then((r) => { if (r && r.ok && pc.on) { applyPcSong(r.result); if (r.result && r.result.show !== undefined) applyPcShow(r.result.show, r.result.at); } });
+    schedulePcPresets();
+    pcHeld = '';
+    paintPcHeld();
     setControlFocus(sheetOpen);
     syncAudio();
     emitTarget();
@@ -777,6 +1218,13 @@
     setControlFocus(false);
     clearInterval(pc.ping);
     if (was) ev.config.emit(engineView(config));
+    if (was) {
+      // Telefonun kendi kipinde PC'nin basılı efektleri ve parçası kalmaz
+      pcHeld = '';
+      ev.momentaryFx.emit([]);
+      ev.showClock.emit(ownShow);
+      if (pcSong) { pcSong = null; songArmed = false; restoreOwnSong(); }
+    }
     syncAudio();
     emitTarget();
   }
@@ -784,7 +1232,11 @@
     const st = (v && v.state) || 'idle';
     pc.state = st;
     pc.error = (v && v.error) || '';
-    if (v && v.pc && v.pc.name) pc.name = v.pc.name;
+    if (v && v.pc && typeof v.pc === 'object') {
+      if (v.pc.id) pc.id = String(v.pc.id);
+      if (v.pc.name) pc.name = String(v.pc.name);
+    }
+    if (v && Number.isFinite(Number(v.audioDelayMs))) pc.audioDelayMs = Math.max(0, Math.min(2500, Math.round(Number(v.audioDelayMs))));
     const was = pc.lastState;
     pc.lastState = st;
     pc.level = (v && v.level) || pc.level || '';
@@ -792,21 +1244,56 @@
     else if (st === 'connected' && pc.wanted && !pc.on) setTarget('pc');
     else emitTarget();
     // Bağlanınca "PC'ye gönder" kaldığı yerden; kopunca bilgisayarın sesi beklenmez
-    if (st !== was && (st === 'connected' || was === 'connected')) { if (st !== 'connected') watching = false; syncAudio(); }
+    if (st !== was && (st === 'connected' || was === 'connected')) {
+      if (st !== 'connected') { watching = false; clearPcPresets(); }
+      else { schedulePcPresets(); pcFonts.failed = {}; scheduleFonts(); }
+      syncAudio();
+    }
   }
   const evLog = []; // son ayar olayları (tanılama: sürüm ve anahtarlar)
+  /* PC'de basılı anlık efektler (Canlı özeti `held`) telefonun çizdiği PC sahnesinde de görünür.
+     Yalnız değişince motora gider. */
+  /* Gösteri saati (zaman çizelgesi): PC hedefindeyken PC'nin çıpası; dönünce telefonunki. */
+  let ownShow = null;
+  function applyPcShow(anchor, at) {
+    if (at) noteSkew(at);
+    if (!pc.on) return;
+    ev.showClock.emit(lagClock(toPhoneTime(anchor, ['epoch']), syncLagMs(true)) || null);
+  }
+  let pcHeld = '';
+  function paintPcHeld() {
+    if (!pc.on) return;
+    const list = pc.live && Array.isArray(pc.live.held) ? pc.live.held.map(String) : [];
+    const key = list.join(',');
+    if (key === pcHeld) return;
+    pcHeld = key;
+    ev.momentaryFx.emit(list);
+  }
   function onLinkEvent(m) {
     if (!m || !m.ev) return;
     if (m.ev === 'config') {
       evLog.push([m.rev, Object.keys(m.patch || {}).join(','), pc.rev]);
       if (evLog.length > 20) evLog.shift();
       if (!pc.cfg || !PR()) return;
+      if (m.delta && typeof m.delta === 'object') {
+        /* Büyük anahtarın farkı (PC json-delta): tabanı PC'nin bir önceki değeri. Uygulanamazsa
+           (taban yok ya da sıra kaçtı) ayar baştan çekilir. */
+        const J = window.SVJsonDelta;
+        const patch = Object.assign({}, m.patch || {});
+        for (const k of Object.keys(m.delta)) {
+          const v = J && pc.srv && m.rev === pc.rev + 1 ? J.apply(pc.srv[k], m.delta[k]) : null;
+          if (v == null) { pcLoad().then((ok) => { if (ok && pc.on) { ev.config.emit(engineOf(viewCfg())); syncPcMedia(); } }); return; }
+          patch[k] = v;
+        }
+        m = Object.assign({}, m, { patch });
+      }
+      if (pc.srv && m.rev === pc.rev + 1) for (const k of Object.keys(m.patch || {})) pc.srv[k] = m.patch[k];
       const r = PR().applyEvent(pc, m, Date.now(), 600);
-      if (r.refetch) { pcLoad().then((ok) => { if (ok && pc.on) ev.config.emit(engineOf(viewCfg())); }); return; }
+      if (r.refetch) { pcLoad().then((ok) => { if (ok && pc.on) { ev.config.emit(engineOf(viewCfg())); syncPcMedia(); } }); return; }
       if (r.stale) return;
       pc.cfg = r.cfg;
       pc.rev = r.rev;
-      if (pc.on && Object.keys(r.patch).length) ev.configPatch.emit(engineView(PR().enginePatch(r.patch)));
+      if (pc.on && Object.keys(r.patch).length) { ev.configPatch.emit(pcEnginePatch(r.patch)); syncPcMedia(); }
       if (pc.deferred) for (const k of r.superseded || []) delete pc.deferred[k];
       if (Object.keys(r.deferred).length) {
         pc.deferred = Object.assign(pc.deferred || {}, r.deferred);
@@ -815,11 +1302,23 @@
     } else if (m.ev === 'live') {
       pc.live = m.show || null;
       ev.pcLive.emit(pc.live);
+      paintPcHeld();
+    } else if (m.ev === 'song') {
+      if (wantsPcSong()) applyPcSong(m);
+      else rememberPcLyrics(m);
+      if (m.show !== undefined) applyPcShow(m.show, m.at);
+    } else if (m.ev === 'presets') {
+      schedulePcPresets();
+    } else if (m.ev === 'clock') {
+      applyPcShow(m.anchor, m.at);
     } else if (m.ev === 'meter') {
       pc.meter = m.meter || null;
       ev.pcMeter.emit(pc.meter);
     } else if (m.ev === 'export') {
       ev.pcExport.emit(m.p || null);
+    } else if (m.ev === 'updates') {
+      // Bilgisayarın güncelleme durumu (salt okunur; kurulum PC'de)
+      ev.pcUpdates.emit(m.state || null);
     }
   }
   /* ---- SES VE ÖNİZLEME (B4/B5) ----
@@ -837,17 +1336,126 @@
   let watching = false;
   let usePcAudio = false;
   try { usePcAudio = localStorage.getItem('sv-link-pc-audio') === '1'; } catch (e) { /* */ }
+  let playPc = false;
+  try { playPc = localStorage.getItem('sv-link-pc-play') === '1'; } catch (e) { /* */ }
+  let pcIn = { known: false, enabled: false, play: false, fallback: true, delayMs: 0, gain: 1, lossless: false, syncDelay: true, state: '', name: '' };
+  let songArmed = false;
+  wantsPcSong = () => pc.state === 'connected' && !audioSend && (pc.on || usePcAudio || playPc);
+  /* Görüntü PC sesini ne zaman izler. Hedef bu telefonken bağlantı tek başına yetmez. */
+  function followPcAudio() {
+    if (audioSend || pc.state !== 'connected') return false;
+    return !(pc.on && previewMode !== 'smooth') && (pc.on || usePcAudio || playPc);
+  }
+  function releasePcListen() {
+    pcAudioUntil = 0;
+    clearTimeout(pcAudioTimer);
+    pcAudioTimer = 0;
+    if (timelineHold || state.source !== 'pc') return;
+    state.source = 'demo';
+    ev.audioStatus.emit(state.audioStatus || { source: '', state: 'stopped' });
+    const live = window.SVShellTimelineAudio;
+    if (live && live.syncSource) live.syncSource();
+  }
+  let pcGain = 1;
+  try { const g = Number(localStorage.getItem('sv-link-pc-gain')); if (Number.isFinite(g)) pcGain = Math.max(0, Math.min(2, Math.round(g * 100) / 100)); } catch (e) { /* */ }
+  let pcPresetSig = '';
+  let pcPresetIds = [];
+  let presetPullTimer = 0;
+  let presetPullBusy = false;
+  let presetPullAgain = false;
+  function schedulePcPresets() {
+    if (pc.state !== 'connected') return;
+    clearTimeout(presetPullTimer);
+    presetPullTimer = setTimeout(() => { presetPullTimer = 0; pullPcPresets(); }, 200);
+  }
+  function applyPcPresetList(items) {
+    const S = window.SVPresets;
+    if (!S || typeof S.setSession !== 'function') return;
+    const sig = items.map((p) => String(p.id) + ':' + (p.updatedAt || 0) + ':' + String((p && (p.shader || p.source)) || '').length).join('\n');
+    if (sig === pcPresetSig) return;
+    pcPresetSig = sig;
+    const prev = pcPresetIds;
+    S.setSession(items);
+    pcPresetIds = items.map((p) => String(p.id));
+    const drop = prev.filter((id) => pcPresetIds.indexOf(id) < 0);
+    ev.presetsDelta.emit({ upsert: items, remove: drop, gen: Date.now() });
+  }
+  function clearPcPresets() {
+    clearTimeout(presetPullTimer);
+    presetPullTimer = 0;
+    pcPresetSig = '';
+    const drop = pcPresetIds;
+    pcPresetIds = [];
+    const S = window.SVPresets;
+    if (S && typeof S.setSession === 'function') S.setSession([]);
+    if (drop.length) ev.presetsDelta.emit({ upsert: [], remove: drop, gen: Date.now() });
+  }
+  function pullPcPresets() {
+    if (pc.state !== 'connected') return;
+    if (presetPullBusy) { presetPullAgain = true; return; }
+    presetPullBusy = true;
+    pcAsk('presets.user', {}).then((r) => {
+      presetPullBusy = false;
+      if (pc.state !== 'connected') { clearPcPresets(); return; }
+      const items = r && r.ok && r.result && Array.isArray(r.result.items) ? r.result.items : [];
+      applyPcPresetList(items);
+      if (presetPullAgain) { presetPullAgain = false; pullPcPresets(); }
+    }, () => { presetPullBusy = false; });
+  }
+  function takeAudioIn(ai) {
+    if (!ai || typeof ai !== 'object') return;
+    const delay = Number(ai.delayMs);
+    pcIn = {
+      known: true,
+      enabled: !!ai.enabled,
+      play: ai.play === true,
+      fallback: ai.fallback !== false,
+      delayMs: Number.isFinite(delay) ? Math.max(0, Math.min(500, Math.round(delay))) : 0,
+      gain: window.SVLinkPhone ? window.SVLinkPhone.clampGain(ai.gain == null ? 1 : ai.gain) : 1,
+      lossless: ai.lossless === true,
+      syncDelay: ai.syncDelay !== false,
+      state: typeof ai.state === 'string' ? ai.state : '',
+      name: typeof ai.name === 'string' ? ai.name : '',
+    };
+    request('linkAudioMode', { lossless: pcIn.lossless }).catch(() => {});
+    if (Number.isFinite(Number(ai.audioDelayMs))) {
+      const n = Math.max(0, Math.min(2500, Math.round(Number(ai.audioDelayMs))));
+      if (n !== pc.watchDelayMs) {
+        pc.watchDelayMs = n;
+        if (pcSong) pcSong.audioDelayMs = n;
+        if (wantsPcSong() && pcSong) applyPcSong(pcSong);
+      }
+    }
+  }
   let shotTimer = 0;
   let shotBusy = false;
   function syncAudio() {
     const on = pc.state === 'connected';
     request('linkAudioSend', { on: on && audioSend }).catch(() => {});
-    if (on && audioSend) pcAsk('audio.bridge', { on: true }).then(() => pcNowPlaying(nowPlaying, true));
-    const watch = !audioSend && pc.state === 'connected' && ((pc.on && previewMode === 'smooth') || (!pc.on && usePcAudio));
+    request('linkAudioGain', { gain: pcGain }).catch(() => {});
+    if (on && audioSend) {
+      const args = { on: true };
+      if (pcIn.known) { args.play = pcIn.play; args.fallback = pcIn.fallback; args.delayMs = pcIn.delayMs; args.gain = pcIn.gain; args.lossless = pcIn.lossless; args.syncDelay = pcIn.syncDelay; }
+      pcAsk('audio.bridge', args).then((r) => { if (r && r.ok && r.result) { takeAudioIn(r.result); emitTarget(); } pcNowPlaying(nowPlaying, true); });
+    }
+    /* Hedef PC ve akıcı önizleme: görüntü PC sesini izler. Hedef bu telefon:
+       yalnız "PC'nin sesini kullan" ya da hoparlör anahtarı açıksa. Ekran
+       görüntüsü önizlemesi motoru örtüyor; orada ham ses gerekmez. */
+    const watch = followPcAudio();
     if (watch !== watching) {
       watching = watch;
       request('linkAudioWatch', { on: watch }).catch(() => {});
       if (pc.state === 'connected') pcAsk('audio.watch', { on: watch });
+      if (!watch) releasePcListen();
+    }
+    request('linkAudioPlay', { on: !!(playPc && watch) }).catch(() => {});
+    const follow = wantsPcSong();
+    if (follow && !songArmed) {
+      songArmed = true;
+      pcAsk('song.get').then((r) => { if (r && r.ok && wantsPcSong()) applyPcSong(r.result); });
+    } else if (!follow && songArmed) {
+      songArmed = false;
+      if (pcSong) { pcSong = null; restoreOwnSong(); }
     }
     clearInterval(shotTimer);
     shotTimer = 0;
@@ -862,11 +1470,39 @@
       if (r && r.ok && r.result && r.result.jpeg && pc.on && previewMode === 'image') ev.pcShot.emit({ src: 'data:image/jpeg;base64,' + r.result.jpeg, width: r.result.width, height: r.result.height });
     });
   }
+  /* PC'deki "Telefonun Sesini Ses Girişi Yap" anahtarı ile bu anahtar aynı şeyi söyler:
+     bağlıyken PC'nin durumu beş saniyede bir okunur (state.get audioIn); PC'de açılınca telefon
+     göndermeye başlar, kapanınca ya da başka telefon seçilince durur. */
+  function followPcAudioIn(ai) {
+    if (!ai || typeof ai !== 'object' || pc.state !== 'connected') return;
+    takeAudioIn(ai);
+    const want = ai.mine === true;
+    if (want === audioSend || Date.now() - audioLocalAt < 8000) return; // telefondaki değişiklik PC'ye henüz yazılıyor
+    audioSend = want;
+    try { localStorage.setItem(AUDIO_KEY, audioSend ? '1' : '0'); } catch (e) { /* */ }
+    syncAudio();
+    emitTarget();
+  }
+  // Sınama ortamında (vm) zamanlayıcı yok: yalnız gerçek sayfada
+  if (typeof setInterval === 'function') setInterval(() => {
+    if (pc.state !== 'connected' || document.visibilityState === 'hidden' && !audioSend) return;
+    pcAsk('state.get').then((r) => { if (r && r.ok && r.result) followPcAudioIn(r.result.audioIn); }, () => {});
+  }, 5000);
+  let audioLocalAt = 0;
   async function setAudioSend(on) {
+    audioLocalAt = Date.now();
     audioSend = !!on;
     try { localStorage.setItem(AUDIO_KEY, audioSend ? '1' : '0'); } catch (e) { /* */ }
     if (!audioSend && pc.state === 'connected') await pcAsk('audio.bridge', { on: false });
     syncAudio();
+    emitTarget();
+    return targetInfo();
+  }
+  async function setAudioIn(patch) {
+    audioLocalAt = Date.now();
+    const args = Object.assign({ on: true, play: !!pcIn.play, fallback: pcIn.fallback !== false, delayMs: pcIn.delayMs || 0, gain: pcIn.gain == null ? 1 : pcIn.gain, lossless: !!pcIn.lossless, syncDelay: pcIn.syncDelay !== false }, patch || {});
+    const r = await pcAsk('audio.bridge', args);
+    if (r && r.ok && r.result) takeAudioIn(r.result);
     emitTarget();
     return targetInfo();
   }
@@ -877,19 +1513,40 @@
     emitTarget();
     return targetInfo();
   }
-  /* Çalan parça → PC (yalnız "PC'ye gönder" açıkken). Kapak parça değişince bir kez, en çok
-     512 px JPEG'e küçültülür; konum her 5 sn'de ve çalma/durma değişince. */
+  /* Çalan parça → PC (yalnız "PC'ye gönder" açıkken). Kapak küçülene kadar
+     "gitti" sayılmaz; aksi halde bir sonraki parçaya kadar boş kalıyordu.
+     Konum çalarken iki saniyede bir tazelenir: tek çıpa iki saati kaydırıyordu. */
   let npSent = { key: '', at: 0, playing: null, artKey: '' };
   function pcNowPlaying(np, force) {
     if (!audioSend || pc.state !== 'connected' || !np) return;
     const key = np.has ? np.title + '|' + np.artist + '|' + np.album : '';
     const now = Date.now();
-    if (!force && key === npSent.key && np.playing === npSent.playing && now - npSent.at < 5000) return;
-    const args = { has: !!np.has, title: np.title || '', artist: np.artist || '', album: np.album || '', position: Number(np.position) || 0, duration: Number(np.duration) || 0, playing: !!np.playing, app: np.app || '' };
-    const send = (art) => { if (art != null) args.artwork = art; npSent = { key, at: now, playing: np.playing, artKey: art != null ? key : npSent.artKey }; pcAsk('nowplaying.set', args); };
-    if (np.has && np.artwork && (force || npSent.artKey !== key)) shrinkArt(np.artwork).then(send, () => send(''));
-    else send(np.has && !np.artwork && npSent.artKey !== key ? '' : null);
+    const needArt = !!(np.has && np.artwork && npSent.artKey !== key);
+    if (!force && !needArt && key === npSent.key && np.playing === npSent.playing && now - npSent.at < 2000) return;
+    const send = (art) => {
+      const lag = pcIn.lossless && pcIn.syncDelay !== false ? (Number(pc.audioDelayMs) || 0) : 0;
+      const age = np.playing && Number(np.updated) > 0 ? Math.max(0, Date.now() - Number(np.updated)) / 1000 : 0;
+      const livePos = (Number(np.position) || 0) + age;
+      const args = { has: !!np.has, title: np.title || '', artist: np.artist || '', album: np.album || '', position: Math.max(0, livePos - (np.playing ? lag / 1000 : 0)), duration: Number(np.duration) || 0, playing: !!np.playing, app: np.app || '' };
+      if (art) args.artwork = art;
+      npSent = { key, at: Date.now(), playing: np.playing, artKey: art ? key : (key === npSent.key ? npSent.artKey : '') };
+      pcAsk('nowplaying.set', args).then((r) => { if (art && !(r && r.ok)) npSent.artKey = ''; }, () => { if (art) npSent.artKey = ''; });
+    };
+    const ship = () => {
+      if (needArt) shrinkArt(np.artwork).then(send, () => { npSent.at = 0; });
+      else send(null);
+    };
+    if (pcIn.lossless && pcIn.syncDelay !== false) {
+      request('linkStatus').then((v) => {
+        if (v && Number.isFinite(Number(v.audioDelayMs))) pc.audioDelayMs = Math.max(0, Math.min(2500, Math.round(Number(v.audioDelayMs))));
+      }, () => {}).then(ship);
+      return;
+    }
+    ship();
   }
+  if (typeof setInterval === 'function') setInterval(() => {
+    if (audioSend && nowPlaying && nowPlaying.playing) pcNowPlaying(nowPlaying);
+  }, 2000);
   function shrinkArt(src) {
     return new Promise((resolve, reject) => {
       if (typeof Image === 'undefined' || typeof document === 'undefined' || !document.createElement) { reject(new Error('no-canvas')); return; }
@@ -920,7 +1577,7 @@
       const r = PR().settle(pc, Date.now(), 600);
       pc.cfg = r.cfg;
       pc.deferred = r.deferred;
-      if (pc.on && Object.keys(r.patch).length) ev.configPatch.emit(engineView(PR().enginePatch(r.patch)));
+      if (pc.on && Object.keys(r.patch).length) { ev.configPatch.emit(pcEnginePatch(r.patch)); syncPcMedia(); }
       if (Object.keys(r.deferred).length) scheduleSettle();
     }, 650);
   }
@@ -984,7 +1641,8 @@
       const t = Date.now();
       for (const k of keys) pc.writing[k] = t;
       pc.cfg = Object.assign({}, pc.cfg, d.patch);
-      ev.configPatch.emit(engineView(PR().enginePatch(d.patch)));
+      ev.configPatch.emit(pcEnginePatch(d.patch));
+      syncPcMedia();
       pc.drag = Object.assign(pc.drag || {}, d.patch);
       if (final) flushDrag(true);
       else {
@@ -1014,11 +1672,32 @@
     if (!p) return;
     pc.drag = null;
     Object.assign(dragSent, p);
-    pcAsk('config.patch', { patch: p, final: false });
+    sendPatch({ patch: p, final: false });
   }
   function serial(op, args) {
-    pc.queue = pc.queue.then(() => pcAsk(op, args)).catch(() => {});
+    pc.queue = pc.queue.then(() => (op === 'config.patch' ? sendPatch(args) : pcAsk(op, args))).catch(() => {});
     return pc.queue;
+  }
+  /* AYAR YAZIMI: büyük zaman çizelgesi bütün olarak değil, PC'nin son onayladığı değerden farkla
+     gider (timeline.apply, json-delta.js). PC uygulayamazsa ('stale', eski PC'de 'unknown-op')
+     bütün değer gider. Bir klibi kaydırmak 550 KB yerine birkaç yüz bayt; büyük çizelge bağlantı
+     sınırına takılmaz. */
+  const DELTA_MIN = 32 * 1024;
+  function sendPatch(args) {
+    const J = window.SVJsonDelta;
+    const p = args && args.patch;
+    if (!J || !p || p.timeline === undefined || !pc.srv || pc.srv.timeline == null) return pcAsk('config.patch', args);
+    const whole = J.size(p.timeline);
+    if (whole < DELTA_MIN) return pcAsk('config.patch', args);
+    const ops = J.diff(pc.srv.timeline, p.timeline);
+    if (!ops || J.size(ops) * 2 >= whole) return pcAsk('config.patch', args);
+    const rest = Object.assign({}, p);
+    delete rest.timeline;
+    const first = Object.keys(rest).length ? pcAsk('config.patch', Object.assign({}, args, { patch: rest })) : Promise.resolve({ ok: true });
+    return first.then(() => (ops.length ? pcAsk('timeline.apply', { ops, final: args.final !== false }) : { ok: true })).then((r) => {
+      if (r && r.ok) return r;
+      return pcAsk('config.patch', Object.assign({}, args, { patch: { timeline: p.timeline } }));
+    });
   }
 
   window.SVAndroid = Object.freeze({
@@ -1053,16 +1732,39 @@
       preview: (mode) => setPreview(mode),
       /** "Gerçek görüntü" karesi: { src, width, height } ya da null */
       onShot: (cb) => ev.pcShot.add(cb),
+      /** Telefonun kendi çizimi PC'nin T-bar karışımını izlesin (arm / move / end / cancel). */
+      tbarLocal: (m) => { if (m && m.phase) ev.tbar.emit(m); },
       /** Hedef "Bu telefon"ken telefonun sahnesi PC'nin sesiyle sürülsün mü */
       usePcAudio: (on) => { usePcAudio = !!on; try { localStorage.setItem('sv-link-pc-audio', usePcAudio ? '1' : '0'); } catch (e) { /* */ } syncAudio(); emitTarget(); return targetInfo(); },
+      /** PC'de çalan sesi telefonun hoparlöründen de çal. Gönderim açıkken kapalı kalır. */
+      playPcAudio: (on) => { playPc = !!on; try { localStorage.setItem('sv-link-pc-play', playPc ? '1' : '0'); } catch (e) { /* */ } syncAudio(); emitTarget(); return targetInfo(); },
+      playPcGain: (v) => {
+        pcGain = window.SVLinkPhone ? window.SVLinkPhone.clampGain(v) : 1;
+        try { localStorage.setItem('sv-link-pc-gain', String(pcGain)); } catch (e) { /* */ }
+        request('linkAudioGain', { gain: pcGain }).catch(() => {});
+        emitTarget();
+        return targetInfo();
+      },
+      /** PC'deki telefon sesi ayarları: hoparlör, yedek giriş, görüntü gecikmesi. */
+      audioIn: (patch) => setAudioIn(patch),
       /** Telefonun son PC değişikliğini geri al (en çok 20) */
       undo: () => undoLast(),
       /** PC'ye dosya: önce seçici (kind: video | logo | lyrics | milk | audio), sonra gönderim */
       pick: (kind) => request('linkPick', { kind }),
       upload: (file, kind) => request('linkUpload', { uri: file.uri, name: file.name || '', kind }),
+      /** Telefonda seçilen videoyu PC'nin kitaplığına yollar; bitince PC'deki kimlik (katmanın `libraryId`'si). */
+      sendVideo: (file) => sendVideo(file),
+      /** Galerideki resmi PC logo kitaplığına yollar; bitince kitaplık kimliği. */
+      sendLogo: (file) => sendLogo(file),
+      /** Çizelgeye konacak ses: PC'ye gider, dönen adres klibin kaynağıdır. */
+      sendTimelineAudio: (file) => sendTimelineAudio(file),
       cancelUpload: (key) => request('linkUploadCancel', { key }),
       onUpload: (cb) => ev.pcUpload.add(cb),
+      /** PC'nin videosu telefona iniyor: { key, name, size, got, state: begin | sending | done | error } */
+      onDownload: (cb) => ev.pcDownload.add(cb),
       onExport: (cb) => ev.pcExport.add(cb),
+      /** Bilgisayarın güncelleme durumu (değişince `updates` olayıyla da gelir) */
+      onUpdates: (cb) => ev.pcUpdates.add(cb),
       /** Telefonun KENDİ ayarına yazar (hedef PC iken de; ör. PC'deki sahneyi telefona kopyalamak) */
       copyToPhone: (c) => { if (!c || typeof c !== 'object') return; config = c; profile.save(c); if (!pc.on) ev.config.emit(engineView(c)); },
       /** Tanılama (sınama betikleri): aynanın sürümü, bekleyen ve yazılan anahtarlar, son olaylar */
@@ -1087,10 +1789,16 @@
       onEvent: (cb) => ev.linkEvent.add(cb),
     }),
     nowPlaying: Object.freeze({
-      current: () => nowPlaying,
+      current: () => (timelineHold && timelineNp && timelineNp.has ? timelineNp : (pcSongOn() && pcSongNp ? pcSongNp : nowPlaying)),
       /** Yalnız başka uygulamalardan gelen (medya oturumu); kart ve sınama için. */
       system: () => systemNow,
-      status: () => request('nowPlayingStatus'),
+      /* Durumun içindeki parça da uygulanır. Olay sayfa hazır olmadan
+         düşmüşse kart boş kalıyor, PC'ye giden kopya duruyordu. */
+      status: () => request('nowPlayingStatus').then((s) => {
+        const st = s && s.state;
+        if (st && (st.has || st.ended)) onMediaSession(st);
+        return s;
+      }),
       openAccess: () => request('nowPlayingAccess'),
       onChange: (cb) => ev.nowPlaying.add(cb),
     }),
@@ -1098,6 +1806,15 @@
     libraries: Object.freeze({
       list: (key) => request('libraryList', { key }),
       logo: (id) => request('logoLibRead', { id }),
+      importImage: (item) => request('imageLibImport', { name: (item && item.name) || '', dataUrl: (item && item.dataUrl) || '' }),
+      remove: (key, id) => request('libraryRemove', { key, id }),
+      importVideo: (item) => request('libraryTake', { uri: (item && item.uri) || '', name: (item && item.name) || '' }),
+      importFiles: async () => {
+        const r = (await request('libraryImport')) || {};
+        const up = Array.isArray(r.upsert) ? r.upsert : [];
+        if (up.length) ev.presetsDelta.emit({ upsert: up, remove: [], gen: Number(r.gen) || 0 });
+        return r;
+      },
     }),
     /* Şarkı sözü kitaplığı ve otomatik bulma (Kitaplık → Sözler, Ayarlar). */
     lyrics: Object.freeze({
@@ -1115,10 +1832,44 @@
     audio: Object.freeze({
       start: (source) => request('audioStart', { source }),
       stop: () => request('audioStop'),
-      status: () => state.audioStatus,
+      status: () => (timelineHold ? { source: 'timeline', state: 'running' } : (pcAudioLive() ? { source: 'pc', state: 'running' } : state.audioStatus)),
       silent: () => state.silent,
       onStatus: (cb) => ev.audioStatus.add(cb),
       onSilence: (cb) => ev.silence.add(cb),
+      /* Kaynak listesi açıkken çizelge seçeneği belirdiğinde sayfa yenilensin. */
+      poke: () => {
+        ev.audioStatus.emit(timelineHold ? { source: 'timeline', state: 'running' } : (pcAudioLive() ? { source: 'pc', state: 'running' } : (state.audioStatus || { source: '', state: 'stopped' })));
+      },
+      /* Çizelge sesi: görüntüyü ve çalan parçayı bu kaynak sürer. PC paketi o sırada yok sayılır. */
+      timeline: (on) => {
+        timelineHold = !!on;
+        if (!on) timelineNp = null;
+        if (on) {
+          state.source = 'timeline';
+          ev.audioStatus.emit({ source: 'timeline', state: 'running' });
+          if (native) request('audioStop').catch(() => {});
+        } else if (state.source === 'timeline') {
+          state.source = 'demo';
+          ev.audioStatus.emit(state.audioStatus || { source: '', state: 'stopped' });
+          publishNow();
+        }
+      },
+      timelinePcm: (samples, sampleRate) => {
+        if (!timelineHold || !input || !samples || !samples.length) return;
+        input.pushPcm({ seq: timelineSeq++, samples, sampleRate: sampleRate || 48000, channels: 2, source: 'timeline' });
+        lastNativeAt = now();
+        state.source = 'timeline';
+      },
+      timelineMeta: (np) => {
+        if (!timelineHold) return;
+        const prev = timelineNp;
+        timelineNp = np && np.has ? np : null;
+        const cur = timelineNp;
+        const moved = !prev !== !cur || (cur && prev && (prev.title !== cur.title || prev.artist !== cur.artist || prev.artwork !== cur.artwork || prev.playing !== cur.playing || Math.abs((prev.position || 0) - (cur.position || 0)) > 0.4));
+        if (!moved) return;
+        if (cur) emitTimelineNp();
+        else publishNow();
+      },
     }),
     /* Uygulama içi çalar: pick() Android'in dosya seçicisini açar; open(media)
        uygulamanın medya klasöründeki bir dosyayı açar. Durum `onState` ile gelir. */
@@ -1153,6 +1904,22 @@
     onMeter: (cb) => ev.meter.add(cb),
     onLowPower: (cb) => { ev.lowPower.add(cb); if (lowPowerOn != null) cb(lowPowerOn); },
     app: Object.freeze({ toBackground: () => request('appToBack') }),
+    /* Yeni sürüm uyarısı (PLAN K13): denetim uygulamada, sayfa adres vermez. Uygulama kendini
+       kurmaz; open() sürüm sayfasını tarayıcıda açar. Durum: { status: idle|available|latest|
+       none|error, current, latest?, name?, notes?, url?, skipped?, error?, mode, checkedAt, checking } */
+    updates: Object.freeze({
+      state: () => (native ? request('updateState').then((v) => { appUpdate = v || appUpdate; return appUpdate; }) : resolved(null)),
+      last: () => appUpdate,
+      /** Kendiliğinden denetim (zamanı geldiyse; kip kapalıysa ağa çıkmaz) */
+      auto: () => (native ? request('updateCheck', { manual: false }) : resolved(null)),
+      check: () => request('updateCheck', { manual: true }),
+      setMode: (mode) => request('updateMode', { mode: mode === 'off' ? 'off' : 'notify' }),
+      skip: () => request('updateSkip'),
+      /** Bu sürümün bildirimi gösterildi (sürüm başına bir kez; uygulamada kalıcı) */
+      told: (version) => request('updateTold', { version: String(version || '') }),
+      open: () => request('updateOpen'),
+      onChange: (cb) => ev.update.add(cb),
+    }),
     /* Sistemin resim içinde resmi; w:h görüntünün oranı (1:2,39 … 2,39:1 arası). */
     pip: (w, h) => request('pipEnter', { w: w || 16, h: h || 9 }),
     /* Galeriden dosya: 'video' → { url, name, mime } (kopyalanmaz, akıtılır),
@@ -1161,6 +1928,16 @@
     /* Dışa aktarma (Faz 5): iş uygulamaya, motor dışa aktarım sayfasına geçer.
        iş: { cfg, width, height, fps, durationSec (0 = şarkının tamamı), audioUri, outputName } */
     exportOpen: (job) => request('exportOpen', job),
+    /* Çizelge ses şeritleri (#1172): seçilen ses medya klasörüne kopyalanır → { url: '/files/<ad>', name };
+       dışa aktarma karışımı (WAV) aynı klasöre base64 parçalarla yazılır (first: dosya baştan). */
+    timelineAudio: Object.freeze({
+      import: (uri) => request('timelineAudioImport', { uri }),
+      write: (name, data, first) => request('mediaAppend', { name, data, first: !!first }),
+      tags: (url) => request('timelineAudioTags', { url }),
+      /* Video klip sesi (#1175): videonun ses izi medya klasörüne çıkarılır →
+         { url: '/files/tla-vid-….m4a' } ya da { none: true } (videoda ses yok) */
+      extract: (url) => request('timelineAudioExtract', { url }),
+    }),
     /** Seçilen şarkının adı, sanatçısı, albümü, süresi ve kapağı. */
     audioTags: (uri) => request('audioTags', { uri }),
     /* Dışa aktarma kodekleri: { avc: true, hevc } (cihazın kodlayıcıları) */
@@ -1186,12 +1963,16 @@
     }),
     /* Telefondan MilkDrop presetleri (.milk, .milk2; Faz 4): Android'in dosya seçicisi,
        birden çok dosya. { added, duplicates, invalid, skipped }; vazgeçilirse 'cancelled'. */
-    presets: Object.freeze({ importMilk: () => importMilk() }),
+    presets: Object.freeze({
+      importMilk: () => importMilk(),
+      remove: (ids) => request('presetRemove', { ids: [].concat(ids || []) }),
+    }),
     onMemoryPressure: (cb) => ev.memory.add(cb),
     /* Zaman çizelgesinin gösteri saati çıpası (src/shared/showclock.js). Masaüstünde
        panel `sendShowClock` ile pencerelere yollar; burada motor aynı sayfada, olay
        doğrudan `api.onShowClock` dinleyicisine gider (src/mobile/shell-timeline.js). */
-    showClock: (anchor) => ev.showClock.emit(anchor),
+    // Telefonun kendi gösteri saati; PC hedefindeyken motor PC'nin saatini izler (applyPcShow)
+    showClock: (anchor) => { ownShow = anchor || null; if (!pc.on) ev.showClock.emit(anchor); },
   });
 
   window.SV_PLATFORM = Object.freeze({ os: 'android', isWindows: false, isMac: false, isLinux: false, isAndroid: true });
@@ -1204,15 +1985,35 @@
     requestConfig: () => profile.load().then(() => engineOf(viewCfg())),
     onConfig: (cb) => ev.config.add(cb),
     onConfigPatch: (cb) => ev.configPatch.add(cb),
+    /* Sarma kopyası (#1174) masaüstünde: telefonda kopya yok, eşlem hep boş. Medya modu
+       yöntemi arıyor; yokluğu hata değil ama sözleşme her yöntemi tanımlamayı istiyor. */
+    mediaProxyMap: () => Promise.resolve({}),
+    onMediaProxies: () => {},
     onShowClock: (cb) => ev.showClock.add(cb),
-    onMomentaryFx: noop, // Android'de anlık efekt yok (D6)
+    // Telefonun kendi kipinde anlık efekt yok (D6); PC hedefindeyken PC'de basılı olanlar (paintPcHeld)
+    onMomentaryFx: (cb) => ev.momentaryFx.add(cb),
     onMediaScrub: (cb) => ev.mediaScrub.add(cb),
-    onTbar: noop, // T-bar yok (D6)
+    onTbar: (cb) => ev.tbar.add(cb),
     onSharedClock: noop, // yedeklilik oturum saati yalnız masaüstünde
+    onOutputSafety: noop, // önizleme kipi çıkış dondur/sessiz (#1168) yalnız masaüstünde
     getSharedClock: () => resolved(null),
     onLyricsClock: (cb) => ev.lyricsClock.add(cb),
     onNowPlaying: (cb) => ev.nowPlaying.add(cb),
-    nowPlayingCurrent: () => resolved(nowPlaying),
+    /* İlk olay sayfa dinlemeden gidebiliyor. Elde örnek yoksa uygulamanın
+       son medya oturumu okunur (şarkı açıkken uygulama yeni açıldıysa). */
+    nowPlayingCurrent: () => {
+      if (nowPlaying && nowPlaying.has) return resolved(nowPlaying);
+      if (!native) return resolved(nowPlaying);
+      return request('nowPlayingStatus').then((s) => {
+        const st = s && s.state;
+        if (st && st.has) {
+          const have = nowPlaying && nowPlaying.has ? Number(nowPlaying.updated) || 0 : 0;
+          const up = Number(st.updated) || 0;
+          if (!(have && up && up < have)) onMediaSession(st);
+        }
+        return nowPlaying;
+      }, () => nowPlaying);
+    },
     onNativeAudio: (cb) => { ev.audio.add(cb); startDemo(); },
     // Seviye ölçer: arayüzün üst bilgisindeki çubuklar (~30 Hz)
     sendAudioMeter: (m) => { if (ev.meter.size) ev.meter.emit(m); },
@@ -1222,6 +2023,9 @@
     releaseCamRelay: noop,
     sendCamFrame: noop,
     sendCamStatus: noop,
+    // Yakalanmamış sayfa hataları (src/shared/renderer-errors.js): masaüstünde
+    // main-errors.log'a yazılır; burada WebView konsolu üzerinden logcat'e gider.
+    reportRendererError: (rec) => { console.error('[renderer]', JSON.stringify(rec)); },
     screenSources: () => resolved([]),
     /* Kullanıcı presetleri uygulamanın profil klasöründen (masaüstündeki presets
        klasörü). Liste MilkDrop kaynağını taşımaz; kaynak çizilecekken istenir. */
@@ -1238,8 +2042,20 @@
     milkdropTextures: () => (native ? request('texturesList').catch(() => ({ dir: '', names: [] })) : resolved({ dir: '', names: [] })),
     milkdropTexture: (name) => (native ? request('textureRead', { name: String(name || '') }).catch(() => null) : resolved(null)),
     onMilkdropTexturesChanged: (cb) => ev.texturesChanged.add(cb),
-    // Masaüstü yedeğinden gelen logo kitaplığı (store/LibraryRestore.kt)
-    logoLibRead: (id) => (native ? request('logoLibRead', { id }).catch(() => null) : resolved(null)),
+    /* Kitaplık yazı tipleri (#1176): telefonda henüz yazı tipi kitaplığı yok; çalışma
+       zamanı CSS ailesine (yedek yığın) düşer. Kayıt kabul edilir, hiç tetiklenmez. */
+    onFontsChanged: () => () => {},
+    /* Masaüstü yedeğinden gelen logo kitaplığı (store/LibraryRestore.kt).
+       PC hedefindeyken kimlik PC kitaplığındadır; yerelde bayt yoksa
+       bağlantıdan istenir. Ayarın içine data URL yazılmaz. */
+    logoLibRead: (id) => {
+      const local = native ? request('logoLibRead', { id }).catch(() => null) : resolved(null);
+      return Promise.resolve(local).then((rec) => {
+        if (rec && rec.b64) return rec;
+        if (!pc.on) return rec || null;
+        return pcAsk('logo.get', { id }).then((r) => (r && r.ok && r.result && r.result.b64 ? r.result : (rec || null)));
+      });
+    },
     lyricsLibSnapshot: () => lyricsSnapshot(),
     lyricsLibRead: (id) => (native ? request('lyricsLibRead', { id }) : resolved(null)),
     onLyricsLib: (cb) => ev.lyricsLib.add(cb),
@@ -1314,15 +2130,35 @@
       cancelRequested: () => resolved(exportState.cancel),
     };
 
+    /* Sessiz WAV (8 kHz, mono, 16 bit): 4 saat ~230 MB olurdu, süre işin süresiyle sınırlı. */
+    const silentWav = (sec) => {
+      const rate = 8000;
+      const n = Math.max(1, Math.round(Math.max(0, Math.min(4 * 3600, sec)) * rate));
+      const buf = new ArrayBuffer(44 + n * 2);
+      const v = new DataView(buf);
+      const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      str(36, 'data'); v.setUint32(40, n * 2, true);
+      return buf;
+    };
+
     /* ÜRÜN AKIŞI (Faz 5, android/.../export/ExportFlow.kt): sahne sayfası işi uygulamaya
        bıraktı, motor bu sayfaya geçti. İş alınır, şarkı medya klasöründen okunur ve
        dışa aktarım başlar. Ölçüm araçları (geliştirme) işi __svHost.runExport ile verir;
        uygulamada iş yoksa burada bir şey olmaz. */
     const startFromApp = async () => {
       const j = await request('exportJob').catch(() => null);
-      if (!j || !j.audioUrl) return;
+      const silent = !!(j && j.audioFrom === 'none' && !j.audioUrl);
+      if (!j || (!j.audioUrl && !silent)) return;
       let ab;
-      try { ab = await (await fetch(j.audioUrl)).arrayBuffer(); } catch (e) { exportState.error = 'audio'; return; }
+      /* Sessiz çizelge işi (#1172): şarkı yok; analiz sessizliği görür, videoya ses izi girmez.
+         Süre işin süresi (şarkının tamamı yerine çizelgenin uzunluğu, sayfa hesapladı). */
+      if (silent) ab = silentWav(Number(j.durationSec) || 0);
+      else {
+        try { ab = await (await fetch(j.audioUrl)).arrayBuffer(); } catch (e) { exportState.error = 'audio'; return; }
+      }
       /* "30 sn" seçilip şarkı daha kısaysa video şarkıyla biter (yoksa sonu sessiz kalıyordu,
          ölçüldü: 20 sn şarkıdan 30 sn video). */
       let want = Number(j.durationSec) > 0 ? Number(j.durationSec) : 0;
@@ -1344,6 +2180,8 @@
          katmanları videoda bunları çizer, ilerleme kare saatinden gelir (exporter.js). */
       const track = j.track && typeof j.track === 'object' ? j.track : { title: String(j.songName || '').replace(/\.[^.]+$/, '') };
       job.track = { title: track.title || '', artist: track.artist || '', album: track.album || '', artwork: track.artwork || '' };
+      // Çizelge sesi (#1172): karede çalan klibin adı Çalan Parça'ya (masaüstündeki timelineAudioTags)
+      if (j.timelineAudioTags && typeof j.timelineAudioTags === 'object') job.timelineAudioTags = j.timelineAudioTags;
       /* Otomatik söz (masaüstündeki sıra, #937): şarkıya gömülü söz (src/shared/id3-lyrics.js), yoksa
          önbellek ve sağlayıcılar. Bulunamaması dışa aktarmayı durdurmaz. */
       const L = job.cfg.lyricsLookup;

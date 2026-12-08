@@ -36,9 +36,8 @@
       /* Geri sarma (döngü başı, geriye sürükleme) yığınları baştan kurar: parçacık, zarf ve
          modülasyon durumu aynı zamanda aynı kareyi versin (dışa aktarımla aynı). Zamana bağlı
          olmayanlar korunur (keepOnRewind): video oynatıcıları, yüklü resimler, çalan parça kartı
-         ve yazının giriş yaşı.
-         Eskiden onlar da gidiyordu; her döngüde video siyah kareyle baştan yükleniyor, geriye
-         sürüklerken her karede yeniden kurulan resim, kart ve yazı hiç görünmüyordu. */
+         ve yazının giriş yaşı. Eskiden onlar da gidiyordu; her döngüde video siyah kareyle baştan
+         yükleniyor, geriye sürüklerken her karede yeniden kurulan resim, kart ve yazı görünmüyordu. */
       let kept = null;
       /* Duraklatınca çıpa, son çizilen kareden bir miktar geride gelir (ileti
          gecikir, pencere o arada ilerler). Bu küçük geri adım geri sarma
