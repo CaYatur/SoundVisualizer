@@ -268,7 +268,13 @@
       transport.hidden = !(fileLoaded && cur === 'file');
       if (!transport.hidden) { paintPlay(); paintTime(); }
     }
-    window.SVWebDock = { status: paint };
+    /* Karşılama ekranı (src/admin/onboarding.js) kaynağı buradan seçer: kullanıcının tıklaması
+       içinde çağrılmalı (ses bağlamı, izin penceresi ve dosya seçici hareket ister). */
+    function pick(id) {
+      if (id === 'file') { A.unlock(); fileInput.click(); return; }
+      if (id === 'mic' || id === 'share' || id === 'demo') choose(id);
+    }
+    window.SVWebDock = { status: paint, pick };
     paint(A.status());
     return dock;
   }
@@ -324,7 +330,11 @@
       const done = () => { hint.remove(); };
       try { window.localStorage.setItem(SEEN, '1'); } catch (e) { /* işaret yazılamazsa her açılışta çıkmasın diye aşağıda da açılmaz */ seen = true; }
       if (!seen) {
-        setTimeout(() => { place(); open(); chip.classList.add('svw-nudge'); }, 700);
+        // Karşılama ekranı açıksa ses seçimi zaten orada: ikinci bir pencere açılmaz
+        setTimeout(() => {
+          if (window.SVOnboarding && window.SVOnboarding.isOpen && window.SVOnboarding.isOpen()) { done(); return; }
+          place(); open(); chip.classList.add('svw-nudge');
+        }, 700);
         chip.addEventListener('click', () => chip.classList.remove('svw-nudge'), true);
         // Kapandıktan sonra not kaybolur; panel normal hâline döner
         new MutationObserver(() => { if (dock.hidden) { done(); chip.classList.remove('svw-nudge'); } }).observe(dock, { attributes: true, attributeFilter: ['hidden'] });

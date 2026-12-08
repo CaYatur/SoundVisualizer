@@ -212,6 +212,9 @@ object WebShell {
         "web/src/mobile/shell-export.js",
         "web/src/mobile/shell-backup.js",
         "web/src/mobile/shell-pclink.js",
+        // İlk açılış karşılaması ve kısa tur (#1118): kural masaüstüyle ortak
+        "web/src/shared/onboarding.js",
+        "web/src/mobile/shell-onboarding.js",
         // Canlı sekmesi: yalnız hedef PC iken (PC bağlantısı B2)
         "web/src/mobile/shell-live.js",
         // PC Ayarları sayfası (çıkışlar, ses girişi, kayıt, dışa aktarma, dosyalar; PC bağlantısı B6)

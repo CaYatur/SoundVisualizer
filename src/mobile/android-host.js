@@ -1709,6 +1709,11 @@
       ready: () => profile.load(),
       /** Telefonun kendi ayarı (hedef PC iken de): tema, güç ve ses seçimi gibi telefona ait şeyler */
       local: () => config,
+      /** Telefonun kendi ayarına yazar, hedef PC iken de (ilk açılış durumu PC'ye gitmez, #1118) */
+      patchLocal: (p) => patchConfig(p),
+      /** Profil bu açılışta yeni mi kuruldu (settings.json yoktu). Okunamayıp kenara alınan
+         dosya "yeni" sayılmaz: kullanıcının profili vardı. Yüklenmeden önce null. */
+      firstRun: () => (profile.state.loaded && !profile.state.readError ? !!(profile.state.fresh && !profile.state.broken) : null),
     }),
     /* Hedef: 'phone' ya da 'pc' (PC bağlantısı). Canlı sayfası PC'nin canlı özetini okur ve
        kumanda işlemlerini doğrudan yollar (docs/PHONE-LINK.md "Operations"). */

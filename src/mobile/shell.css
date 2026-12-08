@@ -747,3 +747,29 @@ html.sv-export-page #comp { left: 50% !important; top: 42% !important; width: au
 #sv-shell .shape-chip:disabled { opacity: .45; }
 #sv-shell .shape-react-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
 #sv-shell .shape-react-title .iconbtn { width: 44px; height: 44px; color: var(--danger-text); }
+
+/* ---- İlk açılış: karşılama ve kısa tur (#1118, shell-onboarding.js) ----
+   Karşılama sakin bir seçim penceresi. Turda arka plan dokunmaya açık; yalnız balon dokunulur.
+   Renkler temadan; hareket yok (balon yalnız yer değiştirir). */
+#sv-shell .onb-welcome { max-width: 400px; max-height: calc(100% - 16px); overflow-y: auto; gap: 12px; }
+#sv-shell .onb-lead { padding: 0 4px; line-height: 1.45; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+#sv-shell .onb-pc-ic { align-self: center; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: rgb(var(--accent-rgb) / .14); color: var(--text-strong); }
+#sv-shell .onb-pc-ic svg { width: 26px; height: 26px; }
+#sv-shell .onb-list { display: flex; flex-direction: column; gap: 8px; }
+#sv-shell .onb-choice { min-height: 64px; }
+#sv-shell .dialog-scrim.onb-tour { background: transparent; pointer-events: none; display: block; padding: 0; z-index: 30; }
+#sv-shell .onb-ring { position: absolute; border: 2px solid var(--accent); border-radius: 16px; box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / .2); pointer-events: none; }
+#sv-shell .onb-bubble {
+  position: absolute; left: 12px; right: 12px; pointer-events: auto; padding: 16px;
+  background: var(--popover); border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 16px 40px rgb(var(--shadow-rgb) / .5);
+}
+#sv-shell .onb-bubble.is-note { border-style: dashed; }
+#sv-shell .onb-step-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+#sv-shell .onb-step-text { font-size: 14px; color: var(--muted); line-height: 1.45; }
+#sv-shell .onb-step-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+#sv-shell .onb-btns { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+#sv-shell .onb-btns .btn { height: 44px; }
+#sv-shell .onb-dots { display: flex; gap: 6px; }
+#sv-shell .onb-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line2); }
+#sv-shell .onb-dots i.on { background: var(--accent); }

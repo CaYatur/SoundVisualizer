@@ -114,6 +114,8 @@ contextBridge.exposeInMainWorld('api', {
   audioRepairUndo: (current) => ipcRenderer.invoke('audio-repair:undo', current),
   audioRepairLog: (mode) => ipcRenderer.invoke('audio-repair:log', mode),
   getSettings: () => ipcRenderer.invoke('get-settings'),
+  // İlk açılış karşılaması (#1118): { existing, automation }
+  onboardingInfo: () => ipcRenderer.invoke('onboarding-info'),
   visualizerIsOpen: () => ipcRenderer.invoke('visualizer-is-open'),
   getVisualizerStatus: () => ipcRenderer.invoke('get-visualizer-status'),
   scanLighting: () => ipcRenderer.invoke('lighting:scan'),

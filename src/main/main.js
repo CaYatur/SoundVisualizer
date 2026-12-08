@@ -325,6 +325,19 @@ app.on('will-quit', () => {
 
 const SETTINGS_PATH = path.join(app.getPath('userData'), 'settings.json');
 const SETTINGS_V3_BACKUP = path.join(app.getPath('userData'), 'settings.v3-backup.json');
+/* İlk açılış karşılaması (#1118): profil bu sürümden önce de var mıydı? İlk kayıttan ve v4
+   göçünden (settings.v3-backup.json'u o yazıyor) ÖNCE, bir kez bakılır. Var olan profil
+   karşılamayı da turu da görmez (src/shared/onboarding.js). */
+const ONBOARDING_EXISTING = (() => {
+  const dir = app.getPath('userData');
+  let scenesText = null;
+  try { scenesText = fs.readFileSync(path.join(dir, 'scenes.json'), 'utf8'); } catch { scenesText = null; }
+  return require('../shared/onboarding').existingDesktop({
+    settings: fs.existsSync(SETTINGS_PATH),
+    v3Backup: fs.existsSync(SETTINGS_V3_BACKUP),
+    scenesText,
+  });
+})();
 const settingsStore = require('./settings-store').create(app.getPath('userData'));
 const audioBridge = require('./audio-bridge');
 const { createInputSwitch } = require('./bridge-input');
@@ -3604,6 +3617,14 @@ async function repairAudioForAutomation(args) {
     applySources,
   };
 }
+
+/* Karşılama ve tur (#1118) ne zaman hiç gösterilmez: otomasyon (öz test, README görüntüleri,
+   tanılama), köprü kipi, gizli açılış. Ölçüm düzenekleri kendi settings.json'unu yazıyor, o
+   yüzden zaten "var olan profil"; SV_NO_ONBOARDING=1 yine de kapatır. */
+ipcMain.handle('onboarding-info', () => ({
+  existing: ONBOARDING_EXISTING,
+  automation: !!(AUTOMATION_RUN || BRIDGE_ONLY || BRIDGE_HIDDEN_FLAG || process.env.SV_NO_ONBOARDING === '1'),
+}));
 
 ipcMain.handle('get-settings', () => {
   const s = loadSettings();
