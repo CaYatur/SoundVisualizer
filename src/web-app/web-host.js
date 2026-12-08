@@ -814,7 +814,9 @@
 
   function webPickMime(wantMp4) {
     const wanted = wantMp4
-      ? ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      /* Masaüstü H.264 High + AAC yazıyor; tarayıcı destekliyorsa aynısı istenir
+         (avc1.640033 = High, seviye 5.1: 4K / 60'a kadar). */
+      ? ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1.640033', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
       : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
     if (typeof MediaRecorder === 'undefined') return '';
     for (const m of wanted) {
@@ -951,7 +953,7 @@
       }[dur.code] || dur.code;
       return { error: msg };
     }
-    return { source: src.source, silent, useTimelineAudio, included, seconds: dur.seconds, buffer };
+    return { source: src.source, silent, useTimelineAudio, included, seconds: dur.seconds, buffer, jobCfg };
   }
 
   async function webDecodeExportFile() {
@@ -967,18 +969,36 @@
     } finally { c.close().catch(() => {}); }
   }
 
-  function webAwaitSurface() {
+  /* Masaüstü işi ayrı bir pencerede çıkış boyutunda çiziyor (exporter.js: stack.resize(w, h),
+     renderScale 1). Tarayıcıda kayıt önizlemeden alındığı için iş boyunca önizleme o boyutta
+     ve işin kare hızında çizer; önizleme kutusunda en-boy oranı korunur (object-fit). */
+  const WEB_EXPORT_CLASS = 'sv-web-exporting';
+  function webExportStyle(on) {
+    const host = document.getElementById('pvStage');
+    if (on && !document.getElementById('svWebExportCss')) {
+      const st = document.createElement('style');
+      st.id = 'svWebExportCss';
+      st.textContent = '#pvStage.' + WEB_EXPORT_CLASS + ' canvas{object-fit:contain;}';
+      document.head.appendChild(st);
+    }
+    if (host) host.classList.toggle(WEB_EXPORT_CLASS, !!on);
+  }
+
+  function webAwaitSurface(w, h, fps) {
     const prev = window.SVPreview;
     const stack = prev && prev.stack && prev.stack();
     if (!stack) return Promise.resolve(null);
     if (prev.isPaused && prev.isPaused() && prev.setPaused) prev.setPaused(false);
+    webExportStyle(true);
+    if (prev.setRenderSize) prev.setRenderSize(w, h);
+    if (prev.setFrameRate) prev.setFrameRate(fps);
     if (stack.setForceSingle) stack.setForceSingle(true);
     if (stack._ensureComp) stack._ensureComp();
     const deadline = performance.now() + 2000;
     return new Promise((resolve) => {
       const look = () => {
         const cv = stack.surface && stack.surface();
-        if (cv && cv.width > 0 && cv.height > 0) { resolve(cv); return; }
+        if (cv && cv.width === w && cv.height === h) { resolve(cv); return; }
         if (performance.now() > deadline) { resolve(cv || null); return; }
         requestAnimationFrame(look);
       };
@@ -990,6 +1010,27 @@
     const prev = window.SVPreview;
     const stack = prev && prev.stack && prev.stack();
     if (stack && stack.setForceSingle) stack.setForceSingle(false);
+    if (prev && prev.setRenderSize) prev.setRenderSize(0, 0);
+    if (prev && prev.setFrameRate) prev.setFrameRate(0);
+    if (prev && prev.setExportTimeline) prev.setExportTimeline(null);
+    webExportStyle(false);
+  }
+
+  /* Kalite: masaüstü sabit niceleyiciyle kodluyor (export-formats.js QUANT: x264 CRF 14 / 18 / 22,
+     VP9 15 / 24 / 32). MediaRecorder niceleyici almıyor, yalnız bit hızı; kademeler piksel ve kare
+     başına bit olarak eşlenir. "Görsel kayıpsız" masaüstünde de kayıplı (CRF 14); gerçek kayıpsız
+     yalnız masaüstünün PNG / EXR kare dizileri. */
+  const WEB_QUALITY_BPP = { 'visually-lossless': 0.3, high: 0.15, balanced: 0.07 };
+  function webExportBitrate(quality, w, h, fps) {
+    const bpp = WEB_QUALITY_BPP[quality] || WEB_QUALITY_BPP['visually-lossless'];
+    return Math.round(Math.max(4e6, Math.min(400e6, w * h * fps * bpp)));
+  }
+  function webCodecName(mime) {
+    if (/avc1|mp4/.test(mime) && !/vp/.test(mime)) return 'H.264';
+    if (/vp9/.test(mime)) return 'VP9';
+    if (/vp8/.test(mime)) return 'VP8';
+    if (/av01/.test(mime)) return 'AV1';
+    return mime;
   }
 
   /* İşin sesinin çözümlemesi: motorun (web-audio.js) aynı kare biçimi ve aynı tayf
@@ -1055,32 +1096,28 @@
     const wantMp4 = String(o.format || '').indexOf('mp4') >= 0;
     const mime = webPickMime(wantMp4);
     if (!mime) return { ok: false, error: trUi('Bu tarayıcı video kodlayamıyor.', 'This browser cannot encode video.') };
-    const canvas = await webAwaitSurface();
+    /* Çözünürlük ve kare hızı masaüstünün kuralıyla (main.js: RESOLUTIONS, yoksa 1080p;
+       FPS listesinde değilse 60). 1080p hep 1920×1080; dikey ayrı bir seçenek. */
+    const FXM = window.SVExportFormats;
+    const resTable = (FXM && FXM.RESOLUTIONS) || { '1080p': [1920, 1080] };
+    const outRes = resTable[o.resolution] || resTable['1080p'];
+    const cw = outRes[0];
+    const ch = outRes[1];
+    const fpsList = (FXM && FXM.FPS) || [24, 25, 30, 50, 60];
+    const fps = fpsList.includes(Number(o.fps)) ? Number(o.fps) : 60;
+    const canvas = await webAwaitSurface(cw, ch, fps);
     if (!canvas || !canvas.captureStream) {
       webReleaseSurface();
       return { ok: false, error: trUi('Önizleme tuvali yakalanamadı.', 'Could not capture the preview canvas.') };
     }
-    const fps = Math.max(5, Math.min(60, Number(o.fps) || 30));
     const seconds = plan.seconds;
-    /* Önizleme yüzeyi doğrudan yakalanmıyor: panel yeniden boyutlanınca tuvalin
-       boyutu değişiyor ve captureStream akışı kesiliyor. Sabit boyutlu ayrı tuvale
-       kopyalanır. */
-    const res = String(o.resolution || '');
-    const pm = /^(\d+)p$/.exec(res);
-    const rm = pm ? [res, String(Math.round(Number(pm[1]) * 16 / 9)), pm[1]] : /^(\d+)x(\d+)$/.exec(res);
-    let cw = canvas.width;
-    let ch = canvas.height;
-    if (rm && Number(rm[1]) > 0 && Number(rm[2]) > 0) {
-      const rw = Number(rm[1]);
-      const rh = Number(rm[2]);
-      const portrait = pm ? canvas.height > canvas.width : rh > rw;
-      cw = portrait ? Math.min(rw, rh) : Math.max(rw, rh);
-      ch = portrait ? Math.max(rw, rh) : Math.min(rw, rh);
-    }
+    /* Önizleme yüzeyi doğrudan yakalanmıyor: yüzey iş içinde değişebiliyor (geçiş, efekt)
+       ve captureStream akışı kesiliyor. Sabit boyutlu ayrı tuvale kopyalanır. */
     const cap = document.createElement('canvas');
     cap.width = Math.max(2, Math.round(cw));
     cap.height = Math.max(2, Math.round(ch));
     const capCtx = cap.getContext('2d');
+    capCtx.imageSmoothingQuality = 'high';
     /* Belgeye bağlı olmayan tuvali tarayıcı boyamaz; captureStream o zaman tek
        kare verir. Tuval ekranın dışında belgeye eklenir, kayıt bitince kaldırılır. */
     cap.setAttribute('aria-hidden', 'true');
@@ -1166,7 +1203,8 @@
     if (audioTrack) stream.addTrack(audioTrack);
 
     let rec;
-    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 }); }
+    const bitrate = webExportBitrate(o.quality, cw, ch, fps);
+    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate, audioBitsPerSecond: 320000 }); }
     catch (e) {
       webExportJob = null;
       webUnmuteAll();
@@ -1217,6 +1255,25 @@
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const finished = new Promise((resolve) => { rec.onstop = () => resolve(); });
+    /* Çizelgeli işin ilk karesi çizelgenin 0. saniyesi olmalı (masaüstü kare 0'ı
+       composeAt(jobCfg, 0) ile çiziyor). Önceden kafa başa kayıt başladıktan SONRA
+       sarılıyordu: ilk kare kafanın eski yerindeki (çoğu kez önceki işin sonundaki,
+       çizelge dışı) görüntüydü; "Timeline kullan" kapalıyken de önizleme çizelgeyi
+       hiç çizmiyordu. Önce iş yapılandırması ve kafa 0'a alınır, önizleme onunla
+       çizene kadar beklenir, sonra ilk kare kopyalanır. */
+    const tlJob = (plan.included || plan.source === 'timeline') && panel;
+    if (tlJob) {
+      try { if (panel.pause) panel.pause(); panel.seek(0); } catch (e) { /* */ }
+      if (prevApi && prevApi.setExportTimeline) prevApi.setExportTimeline(plan.jobCfg);
+      if (useTap) {
+        for (let i = 0; i < 2; i++) {
+          await new Promise((resolve) => {
+            const t = setTimeout(resolve, 500);
+            prevApi.nextFrame(() => { clearTimeout(t); resolve(); });
+          });
+        }
+      }
+    }
     // İlk kare kopyalanmadan kayıt başlamaz: videonun başına boş (siyah) kare girmesin
     if (useTap) {
       await new Promise((resolve) => {
@@ -1233,7 +1290,7 @@
     if (fileSrc) { try { fileSrc.start(audioT0); } catch (e) { /* */ } }
     if (useTap) prevApi.nextFrame(tap); else rafPump();
 
-    if ((plan.included || plan.source === 'timeline') && panel) {
+    if (tlJob) {
       try {
         panel.seek(0);
         panel.play();
@@ -1243,7 +1300,8 @@
 
     const t0 = performance.now();
     const total = Math.max(1, Math.round(seconds * fps));
-    const label = trUi('Tarayıcı', 'Browser');
+    // Etiket gerçek kodlamayı söyler: tarayıcı, kodek ve bit hızı
+    const label = trUi('Tarayıcı', 'Browser') + ', ' + webCodecName(mime) + ' ' + Math.round(bitrate / 1e6) + ' Mbps';
     emit('exportProgress', { phase: 'start', encoder: 'browser', encoderLabel: label, kind: 'video' });
     let lastFrames = 0;
     let lastAt = t0;
