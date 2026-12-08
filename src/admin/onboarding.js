@@ -42,11 +42,21 @@
   // ---- karşılama ----
   function el(tag, attrs, kids) { return P().el(tag, attrs, kids); }
 
+  /* Ev sahibi bu yeteneği destekliyor mu (shared/capabilities.js). Kural yüklü değilse ya da
+     SV_CAPS yoksa (masaüstü, Android) her şey desteklenir: masaüstü davranışı değişmez.
+     Tarayıcı sürümünde sistem sesi ve telefon bağlantısı yok. */
+  function can(name) {
+    const C = window.SVCaps;
+    return !C || typeof C.has !== 'function' || C.has(name);
+  }
+
   /* Kaynak seçenekleri: sistem sesi, (varsa) uygulamalar, (varsa) mikrofon, örnek ses. */
   function choices() {
     const p = P();
-    const out = [{ id: 'system', icon: 'speaker', title: 'Bilgisayarın sesi', sub: 'Hoparlörden ya da kulaklıktan çalan her şey', sources: ['default'] }];
-    const apps = p.audioApps ? p.audioApps() : [];
+    const out = can('systemAudio')
+      ? [{ id: 'system', icon: 'speaker', title: 'Bilgisayarın sesi', sub: 'Hoparlörden ya da kulaklıktan çalan her şey', sources: ['default'] }]
+      : [];
+    const apps = can('appAudio') && p.audioApps ? p.audioApps() : [];
     if (apps.length) out.push({ id: 'app', icon: 'window', title: 'Bir uygulamanın sesi', sub: 'Yalnız seçtiğiniz uygulama dinlenir', apps });
     const mics = (p.audioDevices() || []).filter((d) => d && d.kind === 'input');
     if (mics.length) {
@@ -147,7 +157,7 @@
       // Aygıt ve izin hataları panelin kendi bandında (diagnosticText) görünür; tur yine sunulur
       console.warn('[onboarding] başlatılamadı: ' + ((e && e.message) || e));
     }
-    if (!phonePaired() && !(await hasPhones())) await phoneFlow();
+    if (can('network') && !phonePaired() && !(await hasPhones())) await phoneFlow();
     if (state().tour === 'pending') setTimeout(startTour, 400);
   }
 
@@ -458,8 +468,10 @@
       el('label', { class: 'switch' }, [box, el('span', { class: 'track' })]),
     ]));
     wrap.appendChild(el('div', { class: 'studio-note dim-hint', text: tr('Ses kaynağını seçip görselleştirmeyi tek tıkla açan ilk ekran. Atlandıktan sonra yalnız buradan geri gelir.') }));
-    const phone = el('button', { class: 'btn small ghost', type: 'button', 'data-icon': 'phone', text: tr('Telefonu Bağla'), onclick: () => phoneFlow() });
-    wrap.appendChild(el('div', { class: 'row onb-replay' }, [replay, phone]));
+    const phone = can('network')
+      ? el('button', { class: 'btn small ghost', type: 'button', 'data-icon': 'phone', text: tr('Telefonu Bağla'), onclick: () => phoneFlow() })
+      : null;
+    wrap.appendChild(el('div', { class: 'row onb-replay' }, phone ? [replay, phone] : [replay]));
     if (window.SVIcons) window.SVIcons.hydrate(wrap);
     return wrap;
   }
@@ -468,7 +480,7 @@
     boot,
     showWelcome,
     startTour,
-    connectPhone: phoneFlow,
+    connectPhone: () => (can('network') ? phoneFlow() : Promise.resolve()),
     settingsControl,
     isOpen: () => !!(welcomeNode || tour || phoneNode),
     _steps: () => steps().map((s) => s.id),

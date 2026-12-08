@@ -306,7 +306,7 @@ test('telefonu bağla: indirme adresi, sayfa ve GitHub sürümleri dilden', () =
 
 test('telefonu bağla: sor, indir, eşleştir; tur ondan sonra', () => {
   const src = read('src/admin/onboarding.js');
-  assert.match(src, /if \(!phonePaired\(\) && !\(await hasPhones\(\)\)\) await phoneFlow\(\);\s*if \(state\(\)\.tour === 'pending'\) setTimeout\(startTour, 400\);/);
+  assert.match(src, /if \(can\('network'\) && !phonePaired\(\) && !\(await hasPhones\(\)\)\) await phoneFlow\(\);\s*if \(state\(\)\.tour === 'pending'\) setTimeout\(startTour, 400\);/);
   assert.match(src, /setActions\(\[btn\('Şimdi değil', 'ghost', \(\) => close\(\)\), btn\('Evet, bağla', 'primary', download\)\]\);/);
   assert.match(src, /window\.SVQr\.svg\(links\.download,/);
   assert.match(src, /c\.phoneLink\.enabled = true; turnedOn = true; p\.push\(true\);/);
@@ -338,4 +338,15 @@ test('telefonu bağla: düğme ve adım metinlerinin İngilizcesi var', () => {
   for (const m of steps[0].matchAll(/^\s+'((?:[^'\\]|\\.){12,})',$/gm)) keys.add(m[1]);
   assert.ok(keys.size >= 10, String(keys.size));
   for (const k of keys) assert.ok(I.includes("'" + k + "':"), 'çeviri yok: ' + k);
+});
+
+test('karşılama yetenek kuralına uyar: tarayıcıda sistem sesi ve telefon bağlantısı sunulmaz', () => {
+  const src = read('src/admin/onboarding.js');
+  // SV_CAPS yoksa (masaüstü, Android) her şey desteklenir
+  assert.match(src, /return !C \|\| typeof C\.has !== 'function' \|\| C\.has\(name\);/);
+  assert.match(src, /const out = can\('systemAudio'\)/);
+  assert.match(src, /can\('appAudio'\) && p\.audioApps/);
+  assert.match(src, /if \(can\('network'\) && !phonePaired\(\)/);
+  assert.match(src, /const phone = can\('network'\)/);
+  assert.match(src, /connectPhone: \(\) => \(can\('network'\) \? phoneFlow\(\) : Promise\.resolve\(\)\)/);
 });
