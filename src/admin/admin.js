@@ -1014,6 +1014,13 @@
         if (def.attrs) {
           for (const k in def.attrs) note.setAttribute(k, def.attrs[k]);
         }
+        /* İsteğe bağlı dış bağlantı (yalnız https): { text, href } ya da href işlev.
+           Yeni sekmede açılır; masaüstünde pencere açma koruyucusu dış tarayıcıya verir. */
+        const href = def.link ? (typeof def.link.href === 'function' ? def.link.href() : def.link.href) : '';
+        if (href && /^https:\/\//.test(href)) {
+          note.appendChild(document.createTextNode(' '));
+          note.appendChild(el('a', { href, target: '_blank', rel: 'noopener', class: 'note-link', text: def.link.text }));
+        }
         return note;
       }
       case 'scenes':
@@ -3757,9 +3764,19 @@
         icon: 'film',
         wide: true,
         title: 'Video Dışa Aktar',
-        desc: 'Çevrimdışı kip: bir ses dosyası seçin, sahne kare kare ve olabildiğince hızlı çizilir. Ekran kaydı değildir; aynı iş her seferinde aynı videoyu verir.',
+        /* Tarayıcıda (SV_CAPS.realtimeExport) iş önizlemeden gerçek zamanlı kaydediliyor:
+           masaüstünün "kare kare, ekran kaydı değil" sözü orada doğru değil. */
+        desc: realtimeExport()
+          ? 'Tarayıcı kaydı: sahne çalarken gerçek zamanlı kaydedilir. Bilgisayar yetişemezse kare atlanabilir; uzun ve yüksek çözünürlüklü işler için masaüstü uygulaması daha uygun.'
+          : 'Çevrimdışı kip: bir ses dosyası seçin, sahne kare kare ve olabildiğince hızlı çizilir. Ekran kaydı değildir; aynı iş her seferinde aynı videoyu verir.',
         controls: [
           { type: 'audiofile' },
+          {
+            type: 'note', top: true,
+            text: 'Masaüstü uygulaması sahneyi kare kare çizer: kare atlamaz, bilgisayarın hızına bağlı değildir, 4K ve 60 FPS işleri güvenle bitirir; donanım kodlayıcıları, PNG / EXR kare dizileri ve ProRes gibi biçimler de oradadır.',
+            link: { text: 'Masaüstü uygulamasını indir', href: () => (window.SVWebHost && window.SVWebHost.productUrl ? window.SVWebHost.productUrl() : '') },
+            show: () => realtimeExport(),
+          },
           {
             /* Hazır profil (#522): ayarların kendisinden türüyor, ayrı bir
                alanı yok. Seçmek alanları dolduruyor; bir alan elle
@@ -3914,8 +3931,10 @@
           {
             type: 'select', path: 'export.quality', label: 'Kalite', rebuild: true,
             group: 'Kodlama', advanced: true,
-            options: [
-              { value: 'visually-lossless', label: 'Görsel Kayıpsız (en yüksek)' },
+            /* Tarayıcı kaydı yalnız bit hızı seçebiliyor ve kare atlayabiliyor: "kayıpsız"
+               demek yanlış olur. Değer aynı kalır, kayıtlı ayar iki ortamda da geçerli. */
+            options: () => [
+              { value: 'visually-lossless', label: realtimeExport() ? 'En Yüksek Bit Hızı' : 'Görsel Kayıpsız (en yüksek)' },
               { value: 'high', label: 'Yüksek' },
               { value: 'balanced', label: 'Dengeli (daha küçük dosya)' },
             ],
@@ -3947,6 +3966,7 @@
     if (sec.id !== 'export') return sec;
     const rank = (d) => {
       if (d.tail) return 99;
+      if (d.top) return -1;
       if (d.type === 'audiofile') return 0;
       if (d.type === 'note') return 1.5;
       const i = EXPORT_GROUPS.findIndex((g) => g[1].includes(d.path));
@@ -3955,12 +3975,18 @@
     const controls = sec.controls.map((d, i) => [d, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => {
       if (d.tail) return d;
       const r = rank(d);
-      const name = d.type === 'audiofile' ? 'Girdi' : d.type === 'note' ? 'Görüntü' : (EXPORT_GROUPS[r] || [])[0];
+      const name = d.type === 'audiofile' || d.top ? 'Girdi' : d.type === 'note' ? 'Görüntü' : (EXPORT_GROUPS[r] || [])[0];
       const out = Object.assign({}, d, { group: name });
       delete out.advanced;
       return out;
     });
     return Object.assign({}, sec, { controls });
+  }
+
+  /* Dışa aktarım gerçek zamanlı mı (tarayıcı sürümü, web-host.js SV_CAPS.realtimeExport).
+     Masaüstünde SV_CAPS yok: kare kare çevrimdışı çizim. */
+  function realtimeExport() {
+    return !!(window.SV_CAPS && window.SV_CAPS.realtimeExport === true);
   }
 
   /* Profiller: yalnız biçimi bu makinede çalışanlar. */

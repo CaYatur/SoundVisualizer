@@ -77,6 +77,9 @@
   const CONTROL_NEEDS = {
     'audio.excludeSelf': ['systemAudio'],
     'action:repairAudio': ['desktopApp'],
+    // Tarayıcı kaydı (MediaRecorder) kodlayıcı ve hız/kalite dengesi seçemiyor
+    'export.encoder': ['nativeEncoder'],
+    'export.speed': ['nativeEncoder'],
   };
 
   function caps() {

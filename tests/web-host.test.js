@@ -386,3 +386,33 @@ test('yayın: sürüm eki, önbellek kuralları ve başlık dosyası', () => {
   assert.ok(h.includes('Content-Security-Policy: ' + B.CSP));
   assert.ok(h.includes('/app/*/bundle.*\n  Cache-Control: ' + B.CACHE.immutable));
 });
+
+test('web dışa aktarımı: atlanan kare ölçülür, %2 üstü bildirilir', () => {
+  const w = loadHost('/app/admin/index.html');
+  const D = w.SVWebHost._exportDrop;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(D(10, 30, 300))), { expected: 300, dropped: 0, pct: 0, warn: false });
+  assert.strictEqual(D(10, 30, 296).warn, false, 'başlangıç/bitiş payı');
+  const d = D(10, 60, 450);
+  assert.strictEqual(d.dropped, 150);
+  assert.strictEqual(d.pct, 25);
+  assert.strictEqual(d.warn, true);
+  assert.strictEqual(w.SV_CAPS.realtimeExport, true);
+  assert.strictEqual(w.SV_CAPS.nativeEncoder, false);
+  assert.match(w.SVWebHost.productUrl(), /^https:\/\/cayadev\.com\/product\/cayadev-soundvisualizer\/(tr|en)$/);
+});
+
+test('web dışa aktarımı: kodlayıcı ve hız gizli, "kayıpsız" denmez, masaüstü önerilir (masaüstünde değişmez)', () => {
+  const C = require('../src/shared/capabilities.js');
+  assert.deepStrictEqual(C.CONTROL_NEEDS['export.encoder'], ['nativeEncoder']);
+  assert.deepStrictEqual(C.CONTROL_NEEDS['export.speed'], ['nativeEncoder']);
+  const src = read('src/admin/admin.js');
+  assert.match(src, /return !!\(window\.SV_CAPS && window\.SV_CAPS\.realtimeExport === true\);/);
+  assert.match(src, /label: realtimeExport\(\) \? 'En Yüksek Bit Hızı' : 'Görsel Kayıpsız \(en yüksek\)'/);
+  assert.match(src, /desc: realtimeExport\(\)\s*\? 'Tarayıcı kaydı:/);
+  assert.match(src, /link: \{ text: 'Masaüstü uygulamasını indir', href: \(\) =>/);
+  assert.match(src, /show: \(\) => realtimeExport\(\),/);
+  // Bağlantı yalnız https
+  assert.ok(src.includes("if (href && /^https:\\/\\//.test(href))"));
+  const I = read('src/shared/i18n.js');
+  for (const k of ['En Yüksek Bit Hızı', 'Masaüstü uygulamasını indir']) assert.ok(I.includes("'" + k + "':"), k);
+});

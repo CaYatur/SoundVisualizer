@@ -54,6 +54,9 @@
     return '../../thumbs/' + encodeURIComponent(k) + '.jpg';
   };
 
+  // Ürün sayfası: masaüstü ve Android uygulamalarının indirme yeri
+  const PRODUCT_URL = 'https://cayadev.com/product/cayadev-soundvisualizer';
+
   const md = navigator.mediaDevices || null;
   /* YETENEKLER. false = bu tarayıcıda yok, arayüzde gizlenir. Masaüstü
      kurmuyor; kurulmadığında her şey var sayılır. */
@@ -68,6 +71,8 @@
     multiDisplay: false,    // ekran seçimi, projeksiyon haritalama
     textureShare: false,    // Spout / Syphon
     videoExport: true,      // tarayıcıda MediaRecorder ile gerçek zamanlı dışa aktarım
+    realtimeExport: true,   // iş kare kare değil, önizlemeden gerçek zamanlı: kare atlanabilir
+    nativeEncoder: false,   // kodlayıcı (GPU/CPU) ve hız/kalite dengesi seçilemez
     recordSave: true,       // tarayıcıda MediaRecorder kaydı, dosya indirilir
     timelineAudio: true,    // zaman çizelgesi: ses klipleri Web Audio ile (web-timeline.js)
     lyricsLookup: true,     // söz: gömülü, kitaplık, önbellek, kullanıcının açtığı sağlayıcı (web-media-info.js)
@@ -1025,6 +1030,13 @@
     const bpp = WEB_QUALITY_BPP[quality] || WEB_QUALITY_BPP['visually-lossless'];
     return Math.round(Math.max(4e6, Math.min(400e6, w * h * fps * bpp)));
   }
+  // Atlanan kare: beklenen (süre × FPS) eksi kopyalanan. %2'ye kadar başlangıç/bitiş payı sayılır.
+  function webExportDrop(seconds, fps, frames) {
+    const expected = Math.max(1, Math.round(Number(seconds) * Number(fps)));
+    const dropped = Math.max(0, expected - Math.max(0, Number(frames) || 0));
+    const pct = Math.round((dropped / expected) * 1000) / 10;
+    return { expected, dropped, pct, warn: pct > 2 };
+  }
   function webCodecName(mime) {
     if (/avc1|mp4/.test(mime) && !/vp/.test(mime)) return 'H.264';
     if (/vp9/.test(mime)) return 'VP9';
@@ -1312,6 +1324,7 @@
       /* Süre işin ses saatinden (dosya ya da sessiz iz): kayıt kodlayıcısının
          başlama gecikmesi sesin sonunu kesmesin. Çizelge sesi duvar saatinden. */
       const elapsed = Math.max(0, actx && plan.source !== 'timeline' ? actx.currentTime - audioT0 : (now - t0) / 1000);
+      job.elapsed = elapsed;
       if (now - lastAt >= 1000) {
         rate = Math.round(((job.frames - lastFrames) * 1000 / (now - lastAt)) * 10) / 10;
         lastFrames = job.frames;
@@ -1357,7 +1370,15 @@
       const ext = type === 'video/mp4' ? 'mp4' : 'webm';
       name = name.replace(/\.[^.]+$/, '') + '.' + ext;
       webDownloadBlob(blob, name.split(/[\\/]/).pop());
-      emit('exportDone', { status: 'done', output: name.split(/[\\/]/).pop(), encoder: 'browser', encoderLabel: label });
+      /* Gerçek zamanlı kayıt: önizleme hedef hızda çizemediyse kare atlanmıştır. Beklenen kare
+         sayısı (geçen süre × FPS) ile kayda kopyalanan kare sayısı karşılaştırılır; %2'yi
+         geçen kayıp söylenir ve kare atlamayan masaüstü dışa aktarımı önerilir. */
+      const drop = webExportDrop(job.elapsed || seconds, fps, job.frames);
+      const message = drop.warn
+        ? trUi('Bilgisayar yetişemedi: ' + drop.dropped + ' kare atlandı (%' + drop.pct + '). Kare atlamayan dışa aktarım masaüstü uygulamasında.',
+          'The computer could not keep up: ' + drop.dropped + ' frames were skipped (' + drop.pct + '%). The desktop app exports without skipping frames.')
+        : '';
+      emit('exportDone', { status: 'done', output: name.split(/[\\/]/).pop(), encoder: 'browser', encoderLabel: label, message, dropped: drop.dropped });
     });
     return { ok: true };
   }
@@ -1914,5 +1935,8 @@
     engineView, ADMIN_KEYS, VISUALIZER_KEYS,
     audioFromPanel: () => performance.now() - panelAudioAt < 1500,
     reset: () => { try { Object.keys(localStorage).filter((k) => k.indexOf(NS) === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } },
+    _exportDrop: webExportDrop,
+    // Ürün sayfası, panelin dilinde (masaüstü / Android indirme önerileri buraya gider)
+    productUrl: () => PRODUCT_URL + '/' + (/^tr/i.test(String((window.SVI18n && window.SVI18n.locale) || 'tr')) ? 'tr' : 'en'),
   };
 })();

@@ -53,7 +53,8 @@ test('izleyici: başlatma sürerken bayrak düşmüyor, açılışta da çalış
 test('iki kip açıkça adlandırılıyor ve çevriliyor', () => {
   const A = read('src/admin/admin.js');
   assert.match(A, /desc: 'Gerçek zamanlı kip: /);
-  assert.match(A, /desc: 'Çevrimdışı kip: /);
+  // Masaüstünde çevrimdışı kip; tarayıcıda (gerçek zamanlı kayıt) ayrı açıklama
+  assert.match(A, /(desc: |: )'Çevrimdışı kip: /);
   const I = read('src/shared/i18n.js');
   assert.ok(I.includes("'Zaman çizelgesini izle (çalınca başla, durunca bitir)': 'Follow the timeline (start on play, stop on stop)'"));
   assert.ok(I.includes("'Çevrimdışı kip: bir ses dosyası seçin"));

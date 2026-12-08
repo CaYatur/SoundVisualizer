@@ -697,6 +697,9 @@ video.logo-lib-thumb { pointer-events: none; }
   border-radius: 11px;
 }
 .settings-io-note { color: var(--muted2); font-size: 11px; line-height: 1.55; }
+/* Nottaki dış bağlantı (ör. web dışa aktarımında masaüstü uygulaması) */
+.settings-io-note .note-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+.settings-io-note .note-link:hover, .settings-io-note .note-link:focus-visible { text-decoration: underline; }
 .settings-io-panel .up-toolbar { margin-top: 12px; }
 
 /* ---------- Ek görsel nesneler ---------- */

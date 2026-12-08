@@ -4944,6 +4944,11 @@
     'Ses dosyası (bu bilgisayardan)': 'Audio file (from this computer)',
     'Bu tarayıcı': 'This browser',
     'Tarayıcıda uygulama başına ses yok.': 'Per-app audio is not available in the browser.',
+    // Web sürümünün dışa aktarımı: gerçek zamanlı kayıt, masaüstü önerisi
+    'Tarayıcı kaydı: sahne çalarken gerçek zamanlı kaydedilir. Bilgisayar yetişemezse kare atlanabilir; uzun ve yüksek çözünürlüklü işler için masaüstü uygulaması daha uygun.': 'Browser recording: the scene is recorded in real time while it plays. If the computer cannot keep up, frames can be skipped; the desktop app suits long and high-resolution jobs better.',
+    'Masaüstü uygulaması sahneyi kare kare çizer: kare atlamaz, bilgisayarın hızına bağlı değildir, 4K ve 60 FPS işleri güvenle bitirir; donanım kodlayıcıları, PNG / EXR kare dizileri ve ProRes gibi biçimler de oradadır.': 'The desktop app renders the scene frame by frame: it never skips a frame, does not depend on how fast the computer is and finishes 4K and 60 FPS jobs reliably; hardware encoders, PNG / EXR image sequences and formats such as ProRes are there too.',
+    'Masaüstü uygulamasını indir': 'Download the desktop app',
+    'En Yüksek Bit Hızı': 'Highest Bitrate',
     'Sistem sesi yakalanamıyor': 'System audio cannot be captured',
     'Bu sistemde sistem sesini veren bir aygıt bulunamadı.': 'No audio output device found on this system.',
     'Ses yakalanamadı': 'Could not capture audio',
