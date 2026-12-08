@@ -541,6 +541,7 @@
     'Ana ekrandaki denetimleri kısaca gösterir': 'A short look at the controls on the main screen',
     'Turu Yeniden Oynat': 'Replay the Tour',
     'Karşılamayı Bir Sonraki Açılışta Göster': 'Show the Welcome on Next Launch',
+    'Bu bilgisayarla eşleşmiş bir telefon zaten var. İsterseniz başka bir telefon da ekleyebilirsiniz.': 'A phone is already paired with this computer. You can add another phone if you like.',
     'Ses kaynağını seçip görselleştirmeyi tek tıkla açan ilk ekran. Atlandıktan sonra yalnız buradan geri gelir.': 'The first screen that picks an audio source and opens the visualizer in one click. After you skip it, it only comes back from here.',
     'Üst Çubuk': 'Top Bar',
     'Her Yerde': 'Everywhere',

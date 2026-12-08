@@ -248,8 +248,9 @@
   // ---- Ayarlar › İlk açılış ----
   function settingsRows(U) {
     return [
+      // Karşılama turla birlikte geri gelir (masaüstündeki gibi); yalnız welcome yazılınca tur hiç gelmiyordu
       U.toggle({ label: 'Karşılamayı bir sonraki açılışta göster', value: state().welcome === 'pending', def: false,
-        onChange: (v) => setState({ welcome: v ? 'pending' : 'done' }) }),
+        onChange: (v) => setState(v ? { welcome: 'pending', tour: 'pending' } : { welcome: 'done', tour: 'done' }) }),
       h('div', { class: 'divider flush' }),
       h('button', { class: 'ctl-row nav-row', 'data-onb': 'replay', onclick: () => { setState({ tour: 'pending' }); S.close(); setTimeout(startTour, 250); } }, [
         icon('play'),
