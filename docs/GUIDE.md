@@ -15,6 +15,11 @@ Download the build for your system from the
 else needs to be installed. The [Quick start](../README.md#quick-start) table says which file is
 for which system.
 
+The very first time, a short welcome asks where the sound should come from. Pick one and the
+visualizer opens; a tour of a few controls follows. Both are optional: **Skip** or **Esc** closes
+them and they do not come back on their own. **Settings → Application → First Run** replays the
+tour.
+
 The panel opens on the **Scene** page with a starter scene: a bar visualizer over a gradient. The
 preview in the middle is the picture your screens will show. A **Demo** badge on the preview means
 a built-in sample signal is driving it, so you can try everything before any audio is set up. Click

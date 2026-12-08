@@ -190,3 +190,104 @@ test('kaynak satırındaki not ("6 süreç") soluk değil: her temada karşıtl�
   assert.ok(rule, 'kural');
   assert.doesNotMatch(rule[1], /opacity/, 'saydamlık --muted rengini eşiğin altına düşürüyordu (2,66–3,82 < 4,5)');
 });
+
+/* İlk açılış karşılaması ve kısa tur (#1118). Kural src/shared/onboarding.js'te; masaüstü ve
+   telefon aynısını kullanıyor. */
+const OB = require('../src/shared/onboarding.js');
+
+test('karşılama: yeni profil görür, var olan profil hiçbir şey görmez ve "done" yazılır', () => {
+  const fresh = OB.decide(null, { key: 'onboarding', existing: false });
+  assert.deepStrictEqual([fresh.welcome, fresh.tour, fresh.show, fresh.write], ['pending', 'pending', true, true], 'pending hemen yazılır: seçimsiz kapatılırsa sonraki açılışta yine gelsin');
+  // Güncelleme alan kullanıcı: kayıtta anahtar yok, profil var
+  const old = OB.decide({ theme: 'dark' }, { key: 'onboarding', existing: true });
+  assert.deepStrictEqual([old.welcome, old.tour, old.show, old.write], ['done', 'done', false, true]);
+});
+
+test('karşılama: atla ya da bitir bir daha kendiliğinden göstermez', () => {
+  for (const st of ['done', 'skipped']) {
+    const d = OB.decide({ onboarding: { welcome: st, tour: st } }, { key: 'onboarding', existing: false });
+    assert.strictEqual(d.show, false, st);
+    assert.strictEqual(d.write, false);
+  }
+  // Karşılama bitti, tur yarıda kaldı: yalnız tur
+  const half = OB.decide({ onboarding: { welcome: 'done', tour: 'pending' } }, { key: 'onboarding', existing: true });
+  assert.deepStrictEqual([half.welcome, half.tour, half.show], ['done', 'pending', true]);
+});
+
+test('karşılama: otomasyon ne gösterir ne yazar; bozuk kayıt profil kuralına düşer', () => {
+  const a = OB.decide(null, { key: 'onboarding', existing: false, automation: true });
+  assert.deepStrictEqual([a.show, a.write], [false, false]);
+  const bad = OB.decide({ onboarding: { welcome: 'evet' } }, { key: 'onboarding', existing: true });
+  assert.deepStrictEqual([bad.show, bad.write], [false, true]);
+  // Masaüstü ve telefon ayrı anahtar: PC'den alınan yedek telefonun karşılamasını kapatmaz
+  const phone = OB.decide({ onboarding: { welcome: 'done', tour: 'done' } }, { key: 'onboardingMobile', existing: false });
+  assert.strictEqual(phone.show, true);
+});
+
+test('karşılama: var olan profil ayar, v3 yedeği ya da dolu sahne dosyasıyla tanınır', () => {
+  assert.strictEqual(OB.existingDesktop({}), false);
+  assert.strictEqual(OB.existingDesktop({ settings: true }), true);
+  assert.strictEqual(OB.existingDesktop({ v3Backup: true }), true);
+  assert.strictEqual(OB.existingDesktop({ scenesText: '[]' }), false, 'boş sahne listesi yeni profil');
+  assert.strictEqual(OB.existingDesktop({ scenesText: '﻿[{"id":"a"}]' }), true);
+  assert.strictEqual(OB.existingDesktop({ scenesText: '{bozuk' }), true, 'okunamayan dolu dosya: kullanıcının verisi olabilir');
+});
+
+test('karşılama: withState yalnız kendi anahtarını değiştirir, ötekileri korur', () => {
+  const ui = OB.withState({ theme: 'neon', onboarding: { welcome: 'pending', tour: 'pending' } }, 'onboarding', { welcome: 'skipped', tour: 'nonsense' });
+  assert.deepStrictEqual(ui, { theme: 'neon', onboarding: { welcome: 'skipped', tour: 'pending' } });
+});
+
+test('karşılama: varsayılanlarda anahtar yok (güncelleme alan herkes karşılamayı görmesin)', () => {
+  const D = read('src/shared/defaults.js');
+  assert.doesNotMatch(D, /onboarding/);
+});
+
+test('karşılama: ana süreç profili ilk kayıttan ve göçten önce yokluyor, otomasyonda kapalı', () => {
+  const main = read('src/main/main.js');
+  const probe = main.indexOf('const ONBOARDING_EXISTING');
+  assert.ok(probe > 0);
+  assert.ok(probe < main.indexOf('function migrateLoaded'), 'v4 göçü settings.v3-backup.json yazıyor; ondan önce bakılmalı');
+  assert.ok(probe < main.indexOf('function saveSettings'));
+  const h = main.slice(main.indexOf("ipcMain.handle('onboarding-info'"), main.indexOf("ipcMain.handle('onboarding-info'") + 400);
+  for (const flag of ['AUTOMATION_RUN', 'BRIDGE_ONLY', 'BRIDGE_HIDDEN_FLAG', 'SV_NO_ONBOARDING']) assert.ok(h.includes(flag), flag);
+  assert.match(read('src/main/preload-admin.js'), /onboardingInfo: \(\) => ipcRenderer\.invoke\('onboarding-info'\)/);
+});
+
+test('karşılama: panelde yükleniyor, kayıtlı (birleştirilmemiş) ayarla karar veriyor', () => {
+  const html = read('src/admin/index.html');
+  assert.ok(html.indexOf('../shared/onboarding.js') > 0 && html.indexOf('../shared/onboarding.js') < html.indexOf('src="admin.js"'));
+  assert.ok(html.indexOf('src="onboarding.js"') > 0 && html.indexOf('src="onboarding.js"') < html.indexOf('src="admin.js"'));
+  const admin = read('src/admin/admin.js');
+  assert.match(admin, /window\.SVOnboarding\.boot\(saved\)/);
+  assert.match(admin, /case 'onboarding':/);
+  // Görselleştirici sayfası karşılamayı hiç yüklemez
+  assert.doesNotMatch(read('src/visualizer/index.html'), /onboarding/);
+});
+
+test('karşılama: atla ve Esc ikisini de kapatır; tur tıklamayı engellemez', () => {
+  const src = read('src/admin/onboarding.js');
+  assert.match(src, /function skipAll\(\) \{\s*closeWelcome\(\);\s*setState\(\{ welcome: 'skipped', tour: 'skipped' \}\);/);
+  assert.match(src, /e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); skipAll\(\);/);
+  const css = read('src/admin/admin.css');
+  assert.match(css, /\.onb-tour \{[^}]*pointer-events: none;/);
+  assert.match(css, /\.onb-bubble \{[^}]*pointer-events: auto;/);
+});
+
+test('karşılama: tur gerçek denetimleri gösteriyor, telefon adımı dahil', () => {
+  const src = read('src/admin/onboarding.js');
+  for (const sel of ["getElementById('svShelf')", '[data-card="templates"]', "getElementById('openBtn')", '[data-card="stream"]', '[data-card="phoneLink"]', "getElementById('phoneChip')", '[data-card="settings-main"]']) {
+    assert.ok(src.includes(sel), sel);
+  }
+});
+
+test('karşılama: yeni metinlerin İngilizcesi var', () => {
+  const I = read('src/shared/i18n.js');
+  const src = read('src/admin/onboarding.js');
+  const keys = new Set();
+  for (const m of src.matchAll(/(?:tr\(|title: |text: |sub: )'((?:[^'\\]|\\.)+)'/g)) keys.add(m[1]);
+  for (const k of keys) {
+    if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(k) || /^[a-z]+$/.test(k)) continue;
+    assert.ok(I.includes("'" + k + "':"), 'çeviri yok: ' + k);
+  }
+});

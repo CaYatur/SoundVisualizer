@@ -680,6 +680,19 @@
     cfg: () => cfg,
     // Ses aygıtı listesi (ses köprüsünün yedek girişi, #813)
     audioDevices: () => audioDevices.slice(),
+    /* İlk açılış karşılaması (#1118). Uygulama listesi yalnız uygulama başına yakalama
+       kullanılabiliyorsa dolu; kaynak seçimi Ses Kaynakları kartındakiyle aynı yoldan gider. */
+    audioApps: () => (window.SVAppAudio && !(appAudioStatus && appAudioStatus.available === false) ? window.SVAppAudio.candidates(audioApps) : []),
+    setAudioSources: (arr) => {
+      const list = Array.isArray(arr) ? arr.slice() : ['default'];
+      setPath(cfg, 'audio.sources', list);
+      if (list.every((s) => s === 'demo')) setPreviewLive(false, false);
+      else wantPreviewLive();
+      push(true);
+      render();
+    },
+    openVisualizerNow: () => openVisualizerNow(),
+    visualizerOpen: () => visOpen,
     // Ses Kaynakları kartının kendisi (ses köprüsü kartı, #813)
     audioSources: () => el('div', { class: 'br-sources' }, [buildControl(audioSourcesDef()), buildControl(AUDIO_REFRESH_DEF)]),
     portValue,
@@ -944,6 +957,8 @@
         return window.SVControl ? window.SVControl.panel(def.surface) : null;
       case 'mcppanel':
         return window.SVMcpPanel ? window.SVMcpPanel.panel() : null;
+      case 'onboarding':
+        return window.SVOnboarding ? window.SVOnboarding.settingsControl() : null;
       case 'phonelinkpanel':
         return window.SVPhoneLinkPanel ? window.SVPhoneLinkPanel.panel() : null;
       case 'scenegen':
@@ -3695,6 +3710,8 @@
           { type: 'extendedrange', group: 'Panel' },
           // Ayraçla değişen raf yüksekliği ve yan panel genişlikleri (panel-splits.js)
           { type: 'panelsizes', group: 'Panel' },
+          // Karşılamayı yeniden göster ve turu oynat (#1118, src/admin/onboarding.js)
+          { type: 'onboarding', group: 'İlk Açılış', keywords: ['karşılama', 'tur', 'rehber', 'ilk açılış', 'welcome', 'tour', 'first run', 'guide'] },
           { type: 'sectionlink', group: 'Ses Köprüsü', category: 'audio', section: 'Ses Köprüsü', text: 'Ses Köprüsü Ayarlarını Aç',
             hint: 'Ses köprüsü Ses kategorisinde, Ses Kaynakları ve Ses Analizi kartlarının altında.' },
         ],
@@ -5768,6 +5785,22 @@
       : (saved && saved.id != null ? [saved.id] : []);
     selectedDisplayIds = ids.map(Number);
     return false;
+  }
+
+  /* Karşılamanın tek tıkla açılışı (#1118): "Görselleştirmeyi Aç" düğmesinin yolu. Seçili ekran
+     yoksa birincil ekran seçilir (düğme bu durumda menüyü açıp bekliyor; karşılamada sorulacak
+     kimse yok). */
+  async function openVisualizerNow() {
+    if (!selectedDisplayIds.length) {
+      const prim = displays.find((d) => d && d.isPrimary) || displays[0];
+      if (!prim) return false;
+      selectedDisplayIds = [prim.id];
+      syncSelectedDisplays();
+      renderDisplays();
+    }
+    await window.api.openVisualizer(selectedDisplayIds);
+    push(true);
+    return true;
   }
 
   function displaySummary() {
@@ -8205,6 +8238,9 @@
 
     visOpen = await window.api.visualizerIsOpen();
     setStatus(visOpen);
+    /* İlk açılış karşılaması ve tur (#1118): panel çizildikten ve ses kaynakları
+       okunduktan sonra. Karar diskteki ayarla (varsayılanlarla birleştirilmemiş). */
+    if (window.SVOnboarding) window.SVOnboarding.boot(saved).catch((e) => console.warn('[onboarding]', e));
 
     let lastLightingAvailabilityKey = `${lightingAvailability.availableCount || 0}/${lightingAvailability.totalCount || 0}`;
     const refreshLightingAvailability = async () => {

@@ -414,6 +414,21 @@
     });
   }
   const dialogs = [];
+  /* Kabuğa açılan özel pencere (ilk açılış karşılaması ve turu, #1118). Düğüm `.dialog-scrim`
+     taşımalı: geri tuşu en üstteki pencereyi kapatır ve onCancel'ı çağırır. Dönen işlev
+     pencereyi sessizce kaldırır. */
+  function overlay(node, onCancel) {
+    if (!root || !node) return () => {};
+    const remove = () => {
+      const i = dialogs.indexOf(cancel);
+      if (i >= 0) dialogs.splice(i, 1);
+      node.remove();
+    };
+    const cancel = () => { remove(); if (onCancel) onCancel(); };
+    dialogs.push(cancel);
+    root.appendChild(node);
+    return remove;
+  }
   function closeDialog() {
     const open = root && root.querySelector('.dialog-scrim');
     if (!open) return false;
@@ -709,7 +724,7 @@
     const sceneOpen = h('button', { class: 'grow scene-open', onclick: () => { if (window.SVShellScene) openSheetWith(window.SVShellScene.page()); } }, [sceneTitle, sceneSub]);
     // Zaman çizelgesi (src/mobile/shell-timeline.js): şarkı üzerine sahne klipleri
     const timelineBtn = h('button', {
-      class: 'iconbtn plain', 'aria-label': 'Zaman Çizelgesi', title: 'Zaman Çizelgesi',
+      class: 'iconbtn plain', 'aria-label': 'Zaman Çizelgesi', title: 'Zaman Çizelgesi', 'data-tour': 'timeline',
       onclick: () => { if (window.SVShellTimeline) openSheetWith(window.SVShellTimeline.page()); },
     }, [icon('timeline')]);
     const sceneCard = h('div', { class: 'scene-card glass live' }, [sceneOpen, vj, timelineBtn, exportBtn]);
@@ -997,6 +1012,10 @@
     /** Kısa bildirim */
     toast: (text) => toast(text),
     fullscreen: (on) => setFullscreen(on),
+    /** Geri tuşuyla kapanan özel pencere (ilk açılış, #1118) */
+    overlay: (node, onCancel) => overlay(node, onCancel),
+    /** Kabuk ayarla birlikte göründü mü (karşılama ondan önce açılmaz) */
+    ready: () => state.ready,
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

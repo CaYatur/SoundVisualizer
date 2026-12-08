@@ -470,6 +470,13 @@ Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi i
 
 ### İlk çalıştırma
 
+Yeni bir kurulumda uygulama kısa ve isteğe bağlı bir karşılamayla açılır: sesin nereden geleceğini
+seçin (bilgisayarın sesi, bir uygulama, mikrofon ya da örnek ses), görselleştirme tek tıkla açılır.
+Ardından ana denetimleri gösteren kısa bir tur gelir. **Atla** ya da **Esc** ikisini de kalıcı olarak
+kapatır; **Ayarlar → Uygulama → İlk Açılış** turu yeniden oynatır ya da karşılamayı geri getirir.
+Güncelleme alan kurulumlar ikisini de görmez. Telefon uygulamasının da kendi karşılaması ve turu
+var, **Ayarlar → PC'ye Bağlan** adımı dahil.
+
 1. Üstteki **Ekranlar** menüsünden bir ya da **birkaç** ekran, sonra **Ses** altında bir ya da daha
    fazla **ses kaynağı** seçin.
 2. **Görselleştirmeyi Aç**'a tıklayın. Görüntü seçili her ekranda tam ekran açılır.

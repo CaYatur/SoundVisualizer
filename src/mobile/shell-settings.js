@@ -57,6 +57,7 @@
     Promise.resolve(A().config.flush()).then(() => location.reload(), () => location.reload());
   }
 
+  function tourMark(node, id) { node.setAttribute('data-tour', id); return node; }
   function navRow(name, title, sub, onclick) {
     return h('button', { class: 'ctl-row nav-row', onclick }, [
       icon(name),
@@ -177,7 +178,8 @@
       ]));
       body.appendChild(h('div', { class: 'section-label', text: 'Veri ve bağlantı' }));
       body.appendChild(h('div', { class: 'card nav-card' }, [
-        window.SVShellPcLink ? navRow('monitor', 'PC\'ye Bağlan', window.SVShellPcLink.rowSub(), () => ctx.push(window.SVShellPcLink.page())) : null,
+        // data-tour: ilk açılış turunun son adımı bu satırı gösterir (#1118)
+        window.SVShellPcLink ? tourMark(navRow('monitor', 'PC\'ye Bağlan', window.SVShellPcLink.rowSub(), () => ctx.push(window.SVShellPcLink.page())), 'pclink') : null,
         window.SVShellPcLink ? h('div', { class: 'divider flush' }) : null,
         navRow('upload', 'Yedek Al', 'Bölümleri seçin; telefonda ve bilgisayarda açılır', () => ctx.push(window.SVShellBackup.exportPage())),
         h('div', { class: 'divider flush' }),
@@ -185,6 +187,11 @@
         h('div', { class: 'divider flush' }),
         navRow('info', 'Hakkında ve lisanslar', (en() ? 'Version ' : 'Sürüm ') + (env.version || '?'), () => ctx.push(aboutPage)),
       ]));
+      // İlk açılış: karşılamayı geri getir, turu yeniden oynat (#1118, shell-onboarding.js)
+      if (window.SVShellOnboarding) {
+        body.appendChild(h('div', { class: 'section-label', text: 'İlk açılış' }));
+        body.appendChild(U.card(window.SVShellOnboarding.settingsRows(U)));
+      }
       if (UP) for (const n of UP.section(ctx)) body.appendChild(n);
       const st = importStatus() || window.SVShellBackup.status();
       if (st) body.appendChild(st);
