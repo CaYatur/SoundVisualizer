@@ -177,23 +177,33 @@ def collect_files(paths: list[Path]) -> list[Path]:
 
 
 def check_file(path: Path, validator: jsonschema.Validator) -> tuple[list[str], list[str]]:
-    errors: list[str] = []
-    warnings: list[str] = []
     raw = path.read_text(encoding="utf-8-sig")
+    return check_text(path.name, raw, validator)
+
+
+def check_text(name: str, raw: str, validator: jsonschema.Validator) -> tuple[list[str], list[str]]:
+    """Check one document given as JSON text. `name` only labels the messages."""
     if not raw.strip():
-        return [f"{path.name}: empty file"], warnings
+        return [f"{name}: empty file"], []
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
-        return [f"{path.name}: invalid JSON ({exc})"], warnings
+        return [f"{name}: invalid JSON ({exc})"], []
+    return check_data(name, data, validator)
+
+
+def check_data(name: str, data, validator: jsonschema.Validator) -> tuple[list[str], list[str]]:
+    """Check an already parsed document. Returns (errors, warnings)."""
+    errors: list[str] = []
+    warnings: list[str] = []
 
     schema_errors = list(validator.iter_errors(data))
     if schema_errors:
         first = schema_errors[0]
-        errors.append(f"{path.name}: schema: {first.message}")
+        errors.append(f"{name}: schema: {first.message}")
 
     if not isinstance(data, dict):
-        return errors or [f"{path.name}: document is not an object"], warnings
+        return errors or [f"{name}: document is not an object"], warnings
 
     layers = data.get("layers") if isinstance(data.get("layers"), list) else []
 
@@ -204,17 +214,17 @@ def check_file(path: Path, validator: jsonschema.Validator) -> tuple[list[str], 
         lo, hi = rng
         if isinstance(value, (int, float)):
             if value < lo or value > hi:
-                errors.append(f"{path.name}: {label} literal {value} outside {lo}..{hi}")
+                errors.append(f"{name}: {label} literal {value} outside {lo}..{hi}")
             return
         if isinstance(value, str) and looks_like_expr(value):
             try:
                 a, b = bounds_of(value)
             except ExprError as exc:
-                errors.append(f"{path.name}: {label} expression {value!r} ({exc})")
+                errors.append(f"{name}: {label} expression {value!r} ({exc})")
                 return
             if a < lo or b > hi:
                 warnings.append(
-                    f"{path.name}: {label} expression {value!r} evaluates to {a:.4g}..{b:.4g}, "
+                    f"{name}: {label} expression {value!r} evaluates to {a:.4g}..{b:.4g}, "
                     f"outside {lo}..{hi}"
                 )
 
@@ -236,27 +246,27 @@ def check_file(path: Path, validator: jsonschema.Validator) -> tuple[list[str], 
         # Research schema form: layers.N.field — flag it, and still resolve it.
         parts = dst.split(".")
         if len(parts) != 3 or parts[0] != "layers" or not parts[1].isdigit():
-            errors.append(f"{path.name}: mod[{i}] destination {dst!r} is not layers.<index>.<field>")
+            errors.append(f"{name}: mod[{i}] destination {dst!r} is not layers.<index>.<field>")
             continue
         idx, field = int(parts[1]), parts[2]
         if idx >= len(layers) or not isinstance(layers[idx], dict):
-            errors.append(f"{path.name}: mod[{i}] destination index {idx} is out of range")
+            errors.append(f"{name}: mod[{i}] destination index {idx} is out of range")
             continue
         typ = layers[idx].get("type")
         allowed = ALLOWED_FIELDS.get(typ, set())
         if field not in allowed:
             errors.append(
-                f"{path.name}: mod[{i}] destination {dst} is not a field of {typ}"
+                f"{name}: mod[{i}] destination {dst} is not a field of {typ}"
             )
             continue
         rng = RANGES.get(typ, {}).get(field)
         if rng and route.get("min") is not None and route["min"] < rng[0]:
             errors.append(
-                f"{path.name}: mod[{i}] min {route['min']} is below {typ}.{field} min {rng[0]}"
+                f"{name}: mod[{i}] min {route['min']} is below {typ}.{field} min {rng[0]}"
             )
         if rng and route.get("max") is not None and route["max"] > rng[1]:
             errors.append(
-                f"{path.name}: mod[{i}] max {route['max']} is above {typ}.{field} max {rng[1]}"
+                f"{name}: mod[{i}] max {route['max']} is above {typ}.{field} max {rng[1]}"
             )
 
     return errors, warnings
