@@ -398,6 +398,15 @@
     return ctrl;
   }
 
+  /* Çalan parça (ad, kapak, söz takibi) bu platformda geliyor mu: Windows'ta medya oturumundan;
+     web sürümünde içe aktarılan dosyanın etiketinden (SV_CAPS.nowPlayingFeed, yalnız web-host.js
+     kuruyor). Masaüstü ve Android'de SV_CAPS yok: isWindowsPlatform ile aynı. Logo katmanının
+     şarkı resmi bunun dışında (motor tarafı web'de kapağı logoya koymuyor). */
+  function nowPlayingPlatform() {
+    if (typeof window !== 'undefined' && window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true) return true;
+    return isWindowsPlatform();
+  }
+
   function isWindowsPlatform() {
     if (typeof window !== 'undefined' && window.SV_PLATFORM && typeof window.SV_PLATFORM.isWindows === 'boolean') {
       return window.SV_PLATFORM.isWindows;
@@ -1001,7 +1010,7 @@
     const root = cfg.nowplaying || {};
     const get = (k, fb) => (np[k] != null ? np[k] : (root[k] != null ? root[k] : fb));
     const set = (k, val) => { np[k] = val; };
-    const win = isWindowsPlatform();
+    const win = nowPlayingPlatform();
     if (!win && get('source', 'manual') === 'system') set('source', 'manual');
     const fromSystem = win && get('source', 'system') === 'system';
     const showOf = () => Object.assign({}, root.show || {}, np.show || {});
@@ -2574,7 +2583,7 @@
           /* Katmanı söze çevirmek, hazır "Şarkı Sözü" katmanıyla aynı sonucu versin:
              Windows'ta çalan parçayı izle açık başlar, denetçi de Söz Kütüphanesi
              sekmesine geçer (eskiden sekme şeridin sonunda kalıyor, fark edilmiyordu). */
-          if (v === 'lyrics' && src !== 'lyrics' && isWindowsPlatform()) {
+          if (v === 'lyrics' && src !== 'lyrics' && nowPlayingPlatform()) {
             if (!txt.lyricsSource && txt.lyricsFollow !== true) txt.lyricsFollow = true;
             if (window.SVLyricsLibUi && window.SVLyricsLibUi.library) pendingTab = 'lyricslib';
           }
@@ -2607,7 +2616,7 @@
           out.push(miniSlider('Kayma Hızı', () => txt.marqueeSpeed || 0.12, (v) => { txt.marqueeSpeed = v; }, { min: 0.02, max: 0.6, step: 0.01, def: 0.12 }));
         }
       } else if (src === 'now') {
-        const isWin = isWindowsPlatform();
+        const isWin = nowPlayingPlatform();
         if (!isWin && (txt.nowSource || 'system') === 'system') txt.nowSource = 'manual';
         const isAuto = isWin && (txt.nowSource || 'system') === 'system';
 
@@ -2744,7 +2753,7 @@
       } else {
         /* Söz kütüphanesi olan yerde (Windows) dosyalar yalnız kütüphaneden eklenir;
            katmana tek dosya yükleme düğmeleri yalnız kütüphanesiz platformlarda kalır. */
-        const hasLib = isWindowsPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block;
+        const hasLib = nowPlayingPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block;
         if (!hasLib) {
           const doc = txt.lyricsSource && window.SVLyrics ? window.SVLyrics.parse(txt.lyricsSource) : null;
           const info = doc
@@ -2782,7 +2791,7 @@
         if (txt.lyricsFollow !== true && window.SVLyricsClock && window.SVLyricsClock.controls) {
           out.push(window.SVLyricsClock.controls({ el }));
         }
-        if (isWindowsPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block) {
+        if (nowPlayingPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block) {
           const extra = window.SVLyricsLibUi.block({ txt, rerender });
           for (let i = 0; i < extra.length; i++) out.push(extra[i]);
         }
@@ -3003,7 +3012,7 @@
           setCover('coverOverlay', !!v);
         }, rerender));
         if (getCover('coverOverlay', false)) {
-          const coverWin = isWindowsPlatform();
+          const coverWin = nowPlayingPlatform();
           if (!coverWin) setCover('coverSource', 'manual');
           out.push(el('div', { class: 'studio-note dim-hint',
             text: 'Çalan parçanın albüm kapağını yazının yanına veya üstüne yerleştirir. Boyut ekranın kısa kenarına göredir. Kapak yoksa bindirme çizilmez. Varsayılan kapalıdır.' }));

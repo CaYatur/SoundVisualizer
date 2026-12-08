@@ -37,7 +37,8 @@ const CSP = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob: data:",
   "font-src 'self' data:",
-  "connect-src 'self' blob: data:",
+  // Söz sağlayıcısı: yalnız LRCLIB (ayarda kullanıcı ekleyip açmadan istek gitmez)
+  "connect-src 'self' blob: data: https://lrclib.net",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -45,7 +46,7 @@ const CSP = [
 
 const DIRS = ['admin', 'visualizer', 'shared', 'web-app', 'thumbs'];
 // Web host'tan ÖNCE yüklenmesi gerekenler (host sesi bunlarla kuruyor)
-const HEAD_SCRIPTS = ['../web-app/web-thumbs.js', '../web-app/web-mode-thumbs.js', '../web-app/web-md-thumbs.js', '../shared/audio-spectrum.js', '../shared/demo-audio.js', '../web-app/web-audio.js', '../web-app/web-host.js'];
+const HEAD_SCRIPTS = ['../web-app/web-thumbs.js', '../web-app/web-mode-thumbs.js', '../web-app/web-md-thumbs.js', '../web-app/web-timeline.js', '../shared/id3-lyrics.js', '../web-app/web-media-info.js', '../shared/audio-spectrum.js', '../shared/demo-audio.js', '../web-app/web-audio.js', '../web-app/web-host.js'];
 
 function copyDir(src, dst) {
   fs.mkdirSync(dst, { recursive: true });

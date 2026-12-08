@@ -4938,6 +4938,12 @@
     'Yakalanıyor: çıkış': 'Capturing: output',
     'Yakalanıyor: örnek ses': 'Capturing: demo sound',
     'örnek ses': 'demo sound',
+    // Web sürümü (src/web-app): ses kaynakları, ekran adı, uygulama sesi notu
+    'Mikrofon (tarayıcı)': 'Microphone (browser)',
+    'Sekme / ekran sesi (paylaşım)': 'Tab / screen audio (sharing)',
+    'Ses dosyası (bu bilgisayardan)': 'Audio file (from this computer)',
+    'Bu tarayıcı': 'This browser',
+    'Tarayıcıda uygulama başına ses yok.': 'Per-app audio is not available in the browser.',
     'Sistem sesi yakalanamıyor': 'System audio cannot be captured',
     'Bu sistemde sistem sesini veren bir aygıt bulunamadı.': 'No audio output device found on this system.',
     'Ses yakalanamadı': 'Could not capture audio',
@@ -6016,6 +6022,10 @@
       .replace(/Portable sürüm yalnızca uygulama odaktayken kontrol eder \((\d+)\/(\d+)\)\./g, 'The portable build controls lighting only while the application is focused ($1/$2).')
       .replace(/LED \/ bölge/g, 'LED / zone')
       .replace(/Yakalanıyor: /g, 'Capturing: ')
+      // Web sürümünün ses kaynağı adları (src/web-app/web-audio.js) birleşik metinlerde de: "X (varsayılan)", "A + B"
+      .replace(/Mikrofon \(tarayıcı\)/g, 'Microphone (browser)')
+      .replace(/Sekme \/ ekran sesi \(paylaşım\)/g, 'Tab / screen audio (sharing)')
+      .replace(/Ses dosyası \(bu bilgisayardan\)/g, 'Audio file (from this computer)')
       .replace(/çıkış/g, 'output')
       .replace(/^Tamamlandı/g, 'Completed')
       .replace(/WebGL başlatılamadı:/g, 'WebGL could not be initialized:')

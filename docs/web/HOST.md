@@ -30,7 +30,9 @@ full screen with F11.
 | --- | --- |
 | `src/web-app/web-host.js` | `window.api` for the panel and visualizer pages. Every key of `preload-admin.js` / `preload-visualizer.js` is defined (test: `tests/web-host.test.js`). Working: settings + presets (localStorage), audio, output window, MilkDrop import, JSON import/export. Everything else answers "unavailable" without throwing. |
 | `src/web-app/web-audio.js` | Browser audio: demo signal, microphone, tab/screen audio (`getDisplayMedia`), local audio file. Produces the same frame shape as the desktop capture (`src/shared/audio-spectrum.js`). |
-| `src/web-app/web-ui.js`, `web.css` | Audio strip (bottom left): Demo / Mic / Tab / File, plus seek bar, ±10 s and play/pause for an imported file (Alt+←/→ = ±5 s). It writes `audio.sources` through the same path as the Audio Sources card (`window.SVAudioSourcesHost`), so card, preview and output follow it, and the card's choice shows on the strip. Styled only with theme variables. |
+| `src/web-app/web-ui.js`, `web.css` | Audio popover, opened from the top-bar audio chip (`#audioChip`): Demo / Mic / Tab / File, plus seek bar, ±10 s and play/pause for an imported file (Alt+←/→ = ±5 s) and an "Audio settings" link to the desktop behaviour of the chip. It writes `audio.sources` through the same path as the Audio Sources card (`window.SVAudioSourcesHost`), so card, preview and output follow it, and the card's choice shows in the popover. Styled only with theme variables; every label in Turkish and English. |
+| `src/web-app/web-timeline.js` | Timeline audio clips: picked files are kept in IndexedDB (`sv-web-media`), peaks come from `OfflineAudioContext` (100 Hz envelope, same shape as the desktop ffmpeg peaks), and clip URLs are re-created on load so a saved timeline survives a reload. |
+| `src/web-app/web-media-info.js` | Tags of an imported file read in the browser (desktop uses ffmpeg): ID3v2 (title, artist, album, APIC cover, USLT/SYLT/TXXX lyrics), FLAC and Ogg Vorbis/Opus comments with PICTURE / METADATA_BLOCK_PICTURE, MP4 `ilst`. Feeds Now Playing (title, artist, album, cover, position) and the lyrics library. Also the lyrics library (localStorage), lyrics cache and provider lookup. |
 | `src/web-app/web-md-thumbs.js`, `web-thumbs-bridge.js` | MilkDrop thumbnails without a shipped preview (legacy built-ins, imported presets) are drawn in the browser by the desktop thumbnail page (`src/thumbs`) in a hidden iframe, same recipe; kept in memory for the session. |
 | `src/shared/capabilities.js` | The capability rule. |
 | `scripts/build-web.js` | Copies the pages, rewrites the CSP, injects the host scripts. Nothing in `src/` changes at build time. |
@@ -49,9 +51,38 @@ No `SV_CAPS` (desktop, Android) → nothing hidden. New desktop-only feature? Ad
 `NEEDS` with the capability it needs; the web build hides it automatically.
 
 Capabilities the web host turns off: `desktopApp, network, localServer, dynamicLighting,
-mediaSession, multiDisplay, textureShare, videoExport, recordSave, timelineAudio,
-lyricsLookup, fileSystem, updates, systemAudio, appAudio`. Detected from the browser:
-`midi, gamepad, microphone, displayAudio, webgl2`.
+mediaSession, multiDisplay, textureShare, videoExport, recordSave, fileSystem, updates,
+systemAudio, appAudio`. Turned on: `timelineAudio`, `lyricsLookup`, `nowPlayingFeed`.
+Detected from the browser: `midi, gamepad, microphone, displayAudio, webgl2`.
+
+`nowPlayingFeed` (set only by `web-host.js`) tells the panel and the text/now-playing
+renderers that Now Playing has a source (the imported file's tags) even though the platform
+is not Windows. Without `SV_CAPS` (desktop, Android) the old Windows/Android rule is used
+unchanged.
+
+## Now Playing, cover and lyrics
+
+* The file picked in the audio popover, or the timeline clip under the playhead (it wins, as
+  on desktop), publishes Now Playing: title (falls back to the file name, as on desktop),
+  artist, album, cover (shrunk to 512 px JPEG), position, duration, playing. Missing tags
+  stay empty.
+* Lyrics, in the desktop order: lyrics embedded in the file → local cache → providers the
+  user enabled. The provider list is empty and lookup is off by default, so the page makes
+  no network request by itself. The page CSP allows only `https://lrclib.net`; a custom
+  provider on another origin is blocked by the browser. Sidecar `.lrc` files next to the
+  song cannot be read by a browser: add them to the Lyrics library instead (stored in
+  localStorage).
+* The OS "now playing" session cannot be read by a browser.
+
+## Fixes worth knowing
+
+* `recoveryStatus` returns `null`: a generic "unavailable" object is truthy and made the
+  panel show "previous session closed unexpectedly" on every load.
+* `allSections` is `false`: on desktop it is a self-test boolean, not a function. A truthy
+  stub made the panel skip section tabs (Studio/Output cards stacked) and keep every setup
+  group expanded.
+* The preview FPS readout: the web audio meter has no `fps` field, so `paintLiveHud` now
+  leaves the readout alone when the field is absent (desktop messages always carry it).
 
 Saved settings are never rewritten for the browser: like the Android "engine view",
 lighting/network outputs are switched off only in the config sent to the engine.
@@ -59,9 +90,14 @@ lighting/network outputs are switched off only in the config sent to the engine.
 ## Known gaps
 
 * Storage is `localStorage` (about 5 MB); large imported preset libraries may not fit.
-* No timeline/export/recording/backup, lighting, OSC/MIDI-over-network, phone link,
+* No video export/recording/backup, lighting, OSC/MIDI-over-network, phone link,
   NDI/Spout/Syphon, system or per-app audio capture (browser limits). Tab audio needs
   Chrome/Edge "share tab audio".
+* Timeline: audio clips work; video clips' film strip, video export, and media on disk
+  (paths, proxies, collect) do not. Timeline media lives in IndexedDB, limited by the
+  browser's storage quota.
+* The logo layer's "song artwork" source stays desktop/Android only (the cover shows in
+  the Now Playing layer).
 * Tested in headless Chromium only. Firefox/Safari untested; WebGL2 is required.
 * CaYaDev pack thumbnails come from `presets/previews`; Visual/Background thumbnails from `assets/mode-thumbs` (keys computed at build time like the desktop app, `web-mode-thumbs.js`).
 * Browser-drawn MilkDrop thumbnails are not persisted; they are redrawn on the next visit. Presets that need textures are drawn without them.

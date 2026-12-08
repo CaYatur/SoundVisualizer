@@ -4066,7 +4066,11 @@
         c.dynamicTheme.enabled = false;
         platformTouched = true;
       }
-      if (c.nowplaying) {
+      /* Web sürümü çalan parçayı içe aktarılan dosyanın etiketinden alıyor (SV_CAPS.nowPlayingFeed,
+         yalnız web-host.js kuruyor): kayıtlı "sistemden" seçimleri ve söz takibi olduğu gibi kalıyor.
+         Logo katmanının şarkı resmi web'de yok: o yine elle seçilen resme çekiliyor. */
+      const feed = !!(window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true);
+      if (c.nowplaying && !feed) {
         if (c.nowplaying.source === 'system') { c.nowplaying.source = 'manual'; platformTouched = true; }
         if (c.nowplaying.coverSource !== 'manual') { c.nowplaying.coverSource = 'manual'; platformTouched = true; }
       }
@@ -4074,11 +4078,11 @@
         c.logo.source = 'manual';
         platformTouched = true;
       }
-      if (c.text && c.text.nowSource === 'system') {
+      if (!feed && c.text && c.text.nowSource === 'system') {
         c.text.nowSource = 'manual';
         platformTouched = true;
       }
-      if (c.text && c.text.lyricsFollow) {
+      if (!feed && c.text && c.text.lyricsFollow) {
         c.text.lyricsFollow = false;
         platformTouched = true;
       }
@@ -4089,13 +4093,13 @@
             l.settings.logo.source = 'manual';
             platformTouched = true;
           }
-          if (l.settings.nowplaying && l.settings.nowplaying.coverSource !== 'manual') {
+          if (!feed && l.settings.nowplaying && l.settings.nowplaying.coverSource !== 'manual') {
             l.settings.nowplaying.coverSource = 'manual';
             platformTouched = true;
           }
           const lt = l.settings.text;
-          if (lt && lt.nowSource === 'system') { lt.nowSource = 'manual'; platformTouched = true; }
-          if (lt && lt.lyricsFollow) { lt.lyricsFollow = false; platformTouched = true; }
+          if (!feed && lt && lt.nowSource === 'system') { lt.nowSource = 'manual'; platformTouched = true; }
+          if (!feed && lt && lt.lyricsFollow) { lt.lyricsFollow = false; platformTouched = true; }
         });
       }
     }
@@ -4293,7 +4297,10 @@
     for (const id of ['chipL', 'hudL']) { const n = $(id); if (n) n.style.setProperty('--v', pct(d.level)); }
     for (const id of ['chipB', 'hudB']) { const n = $(id); if (n) n.style.setProperty('--v', pct(d.bass)); }
     const f = $('hudFps');
-    if (f) { const t = Number.isFinite(d.fps) ? Math.round(d.fps) + ' fps' : ''; if (f.textContent !== t) f.textContent = t; }
+    /* fps alanı olmayan ölçü iletisi (web sürümünde sesten gelen seviye) yazıyı silmesin: önizlemenin
+       kendi sayacı (scene-shell hudTick) yarım saniyede bir yazıyor, ikisi sırayla yazınca fps bir
+       görünüp bir kayboluyordu. */
+    if (f && 'fps' in d) { const t = Number.isFinite(d.fps) ? Math.round(d.fps) + ' fps' : ''; if (f.textContent !== t) f.textContent = t; }
     const tp = window.SVAutoVJ && window.SVAutoVJ.tempoOf ? window.SVAutoVJ.tempoOf() : null;
     const bpm = tp && tp.bpm;
     const b = $('hudBpm');

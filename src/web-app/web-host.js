@@ -60,12 +60,13 @@
     localServer: false,     // OBS yayın sunucusu, MCP
     dynamicLighting: false, // Windows Dynamic Lighting
     mediaSession: false,    // sistemde çalan parça (SMTC)
+    nowPlayingFeed: true,   // çalan parça içe aktarılan dosyanın etiketinden (ad, kapak, söz)
     multiDisplay: false,    // ekran seçimi, projeksiyon haritalama
     textureShare: false,    // Spout / Syphon
     videoExport: false,     // ffmpeg ile çevrimdışı dışa aktarım
     recordSave: false,      // MP4/GIF dönüştürmeli kayıt
-    timelineAudio: false,   // zaman çizelgesi ses çözümlemesi (ana süreç)
-    lyricsLookup: false,    // söz sağlayıcıları (ağ)
+    timelineAudio: true,    // zaman çizelgesi: ses klipleri Web Audio ile (web-timeline.js)
+    lyricsLookup: true,     // söz: gömülü, kitaplık, önbellek, kullanıcının açtığı sağlayıcı (web-media-info.js)
     fileSystem: false,      // tam yedek / gösteri paketi
     updates: false,         // uygulama güncelleme
     systemAudio: false,     // sistem çıkışı (loopback)
@@ -269,7 +270,7 @@
     getSharedClock: () => Promise.resolve(null),
     nowPlayingCurrent: () => Promise.resolve(null),
     screenSources: () => Promise.resolve([]),
-    lyricsLibSnapshot: () => Promise.resolve({ items: [] }),
+    lyricsLibSnapshot: () => Promise.resolve([]),
     logoLibRead: () => Promise.resolve(null),
     onNativeAudio: on('nativeAudio'),
     onPresets: on('presets'),
@@ -284,7 +285,17 @@
        diyor; son 3 sn içinde duyulduysa ses ona da gidiyor. */
     let visSeenAt = 0;
     const visAlive = () => (outWin && !outWin.closed) || performance.now() - visSeenAt < 3000;
+    /* Zaman çizelgesi çalarken ses karesi onun karışımından (timelineAudioFrame); masaüstünde
+       de ana süreç çizelge sesini yakalamanın yerine koyuyor. */
+    let timelineAt = 0;
+    let timelineNowSeq = 0;
+    function deliver(frame) {
+      emit('nativeAudio', frame);
+      if (visAlive()) post({ t: 'audio', sr: frame.sampleRate, f: frame.freq, ti: frame.time, l: frame.left, r: frame.right });
+      meterTick(frame);
+    }
     const audio = window.SVWebAudio ? window.SVWebAudio.create((frame) => {
+      if (performance.now() - timelineAt < 250) return;
       emit('nativeAudio', frame);
       // Ayrı görselleştirici penceresi aynı sesi görsün
       if (visAlive()) post({ t: 'audio', sr: frame.sampleRate, f: frame.freq, ti: frame.time, l: frame.left, r: frame.right });
@@ -297,6 +308,7 @@
       },
     }) : null;
     window.SVWebAudioEngine = audio;
+    window.SVWebNowFile = (file) => adoptFile(file);
     if (audio) audio.start();
 
     let meterAt = 0;
@@ -313,6 +325,8 @@
       if (!audio) return;
       const list = cfg && cfg.audio && Array.isArray(cfg.audio.sources) ? cfg.audio.sources : [];
       audio.setSources(list);
+      // Dosya kaynağı kapandıysa çalan parça da kalkıyor (çizelge klibi hariç)
+      if (npFile && !fileSourceOn(list)) { npFile = null; if (typeof publishNow === 'function') publishNow(); }
     }
 
     function visualizerStatus() {
@@ -323,11 +337,93 @@
       if (outWin && outWin.closed) { outWin = null; emit('visualizerStatus', visualizerStatus()); }
     }, 1000);
 
+    /* ÇALAN PARÇA (masaüstünde ana süreç: timelineAudioTags + publishNowPlaying). İçe aktarılan
+       dosyanın etiketi (ad, sanatçı, albüm, kapak, gömülü söz) web-media-info.js ile dosyadan
+       okunuyor; Çalan Parça, söz ve logo katmanları sistemdeki parça gibi bunu kullanıyor.
+       Çizelge klibi, masaüstündeki gibi, çubuktaki dosyanın önünde. */
+    const MI = window.SVWebMediaInfo;
+    const tagCache = new Map(); // adres ya da dosya -> Promise<etiket>
+    let npFile = null;     // { tags, el }
+    let npTimeline = null; // durum
+    let npShown = null;
+    let lyricsAuto = null;
+    let lyricsSig = '';
+    function tagsOf(key, blobP, name) {
+      if (!MI) return Promise.resolve(null);
+      if (!tagCache.has(key)) {
+        tagCache.set(key, Promise.resolve(blobP).then((b) => (b ? MI.readTags(b, name) : null)).catch(() => null));
+        if (tagCache.size > 32) tagCache.delete(tagCache.keys().next().value);
+      }
+      return tagCache.get(key);
+    }
+    function fileState() {
+      if (!npFile || !npFile.tags) return null;
+      const el = npFile.el;
+      const t = npFile.tags;
+      const now = Date.now();
+      return {
+        has: true, playing: !!(el && !el.paused), title: t.title, artist: t.artist, album: t.album, artwork: t.artwork,
+        app: 'SoundVisualizer', position: el ? el.currentTime || 0 : 0, duration: el && isFinite(el.duration) ? el.duration : 0,
+        updated: now, received: now, src: 'web-file',
+      };
+    }
+    function libraryItems() {
+      const lib = MI ? MI.library.snapshot() : [];
+      return lyricsAuto ? [lyricsAuto].concat(lib) : lib;
+    }
+    function publishLyrics() {
+      const items = libraryItems();
+      emit('lyricsLib', items);
+      post({ t: 'lyrics', items });
+    }
+    function lookupLyrics(st, tags) {
+      if (!MI || !st || !st.title) return;
+      const cfg = (current && current.lyricsLookup) || {};
+      const sig = st.artist + '\u0001' + st.title + '\u0001' + JSON.stringify(cfg);
+      if (sig === lyricsSig) return;
+      lyricsSig = sig;
+      MI.lookup({ title: st.title, artist: st.artist, album: st.album, duration: st.duration }, tags, cfg).then((r) => {
+        if (sig !== lyricsSig) return;
+        const next = r && r.text ? { id: 'auto:' + st.artist + '\u0001' + st.title, name: r.provider || r.source, artist: st.artist, title: st.title, text: r.text, auto: r.source } : null;
+        if (!next && !lyricsAuto) return;
+        lyricsAuto = next;
+        publishLyrics();
+      });
+    }
+    function publishNow() {
+      const st = npTimeline || fileState();
+      npShown = st;
+      emit('nowPlaying', st);
+      post({ t: 'np', st: st && st.tags ? Object.assign({}, st, { tags: undefined }) : st });
+      if (st) lookupLyrics(st, npTimeline ? npTimeline.tags : npFile && npFile.tags);
+    }
+    function wireFileElement(el) {
+      if (!el || el.__svNp) return;
+      el.__svNp = true;
+      ['play', 'pause', 'seeked', 'durationchange', 'ended'].forEach((e) => el.addEventListener(e, () => { if (npFile && npFile.el === el) publishNow(); }));
+    }
+    function adoptFile(file) {
+      if (!file || !audio) return;
+      const el = audio.element && audio.element();
+      wireFileElement(el);
+      const entry = { tags: null, el, file };
+      npFile = entry;
+      tagsOf(file, file, file.name).then((t) => { if (npFile === entry) { entry.tags = t; publishNow(); } });
+    }
+    function fileSourceOn(list) {
+      const S = window.SVWebAudio && window.SVWebAudio.SOURCES;
+      return !!(S && list.indexOf(S.file) >= 0);
+    }
+
     if (bc) {
       bc.onmessage = (ev) => {
         const m = ev.data || {};
         if (m.t === 'hello' || m.t === 'alive') visSeenAt = performance.now();
-        if (m.t === 'hello') post({ t: 'config', cfg: engineView(current), presets });
+        if (m.t === 'hello') {
+          post({ t: 'config', cfg: engineView(current), presets });
+          post({ t: 'np', st: npShown });
+          post({ t: 'lyrics', items: libraryItems() });
+        }
       };
       // Açık kalmış bir çıkış penceresi yeniden selam versin: güncel ayarı alsın
       post({ t: 'panel' });
@@ -340,14 +436,77 @@
       getDisplays: () => Promise.resolve(displays()),
       pathForFile: () => '',
       setUiLanguage: () => {},
-      getSettings: () => {
+      getSettings: async () => {
         applyAudio(current);
-        return Promise.resolve(current ? JSON.parse(JSON.stringify(current)) : null);
+        const copy = current ? JSON.parse(JSON.stringify(current)) : null;
+        // Zaman çizelgesi ses kliplerinin önceki oturumdaki adresleri yenileniyor
+        return copy && window.SVWebTimeline ? window.SVWebTimeline.restore(copy) : copy;
       },
+      // Masaüstünde öz test bayrağı (--sv-all-sections), işlev değil. Doluysa panel bölüm
+      // sekmelerini atlayıp bütün kartları tek sayfaya diziyordu (Stüdyo, Çıktı dağınık).
+      allSections: false,
+      // ---- Zaman çizelgesi sesi (web-timeline.js)
+      pickTimelineAudio: () => (window.SVWebTimeline ? window.SVWebTimeline.pick(pickFiles) : Promise.resolve([])),
+      timelineAudioPeaks: (src) => (window.SVWebTimeline ? window.SVWebTimeline.peaks(src) : Promise.resolve(null)),
+      timelineAudioFrame: (f) => {
+        if (!f || !f.freq || !f.time) return;
+        timelineAt = performance.now();
+        deliver({ freq: f.freq, time: f.time, left: f.left || f.time, right: f.right || f.time, sampleRate: Number(f.sampleRate) > 0 ? Number(f.sampleRate) : 48000 });
+      },
+      timelineAudioPcm: () => {},
+      // Çizelgenin çalan klibi (timeline-audio.js sendNow): masaüstündeki timeline-audio:now
+      timelineAudioNow: (info) => {
+        const seq = (timelineNowSeq = (timelineNowSeq || 0) + 1);
+        if (!info || !info.src || !info.clip) { if (npTimeline) { npTimeline = null; publishNow(); } return; }
+        const c = info.clip;
+        tagsOf(String(info.src), fetch(String(info.src)).then((r) => r.blob()), c.name || '').then((t) => {
+          if (seq !== timelineNowSeq) return;
+          const now = Date.now();
+          const start = Number(c.start) || 0;
+          const inPt = Number(c.in) || 0;
+          npTimeline = {
+            has: true, playing: info.playing !== false,
+            title: (t && t.title) || String(c.name || '').replace(/\.[^.]+$/, ''),
+            artist: (t && t.artist) || '', album: (t && t.album) || '', artwork: (t && t.artwork) || '',
+            app: 'Timeline', position: Math.max(0, inPt + (Number(info.t) || 0) - start),
+            duration: Number(c.srcDur) > 0 ? Number(c.srcDur) : inPt + (Number(c.dur) || 0),
+            updated: now, received: now, src: String(info.src), clipId: c.id, tags: t,
+          };
+          if (!npTimeline.title) npTimeline = null;
+          publishNow();
+        });
+      },
+      // ---- Çalan parça ve söz kitaplığı (web-media-info.js)
+      nowPlayingCurrent: () => Promise.resolve(npShown),
+      nowPlayingStatus: () => Promise.resolve({ available: false, web: true, source: npShown ? 'file' : '' }),
+      onNowPlaying: on('nowPlaying'),
+      lyricsLibSnapshot: () => Promise.resolve(libraryItems()),
+      onLyricsLib: on('lyricsLib'),
+      lyricsLibList: () => Promise.resolve(MI ? MI.library.list() : []),
+      lyricsLibRead: (id) => Promise.resolve(MI ? MI.library.read(String(id)) : null),
+      lyricsLibRemove: (id) => { const r = MI ? MI.library.remove(String(id)) : { ok: false }; publishLyrics(); return Promise.resolve(r); },
+      lyricsLibUpdate: (id, patch) => { const r = MI ? MI.library.update(String(id), patch || {}) : { ok: false }; publishLyrics(); return Promise.resolve(r); },
+      lyricsLibImport: async () => {
+        const files = await pickFiles('.lrc,.srt,.txt', true);
+        if (!files.length) return { ok: false, canceled: true };
+        const r = MI ? await MI.library.importFiles(files) : { ok: false, added: [], duplicates: 0, failed: files.length };
+        publishLyrics();
+        return r;
+      },
+      lyricsCacheClear: () => {
+        const n = MI ? MI.cache.clear() : 0;
+        lyricsSig = '';
+        if (lyricsAuto && lyricsAuto.auto === 'cache') { lyricsAuto = null; publishLyrics(); }
+        if (npShown) lookupLyrics(npShown, npTimeline ? npTimeline.tags : npFile && npFile.tags);
+        return Promise.resolve(n);
+      },
+      timelineAudioHasAudio: () => Promise.resolve(false),
+      timelineVideoStrip: () => Promise.resolve(null),
       updateConfig: (cfg) => {
         current = restoreKept(cfg);
         persistSoon();
         applyAudio(current);
+        if (npShown) lookupLyrics(npShown, npTimeline ? npTimeline.tags : npFile && npFile.tags);
         post({ t: 'config', cfg: engineView(current) });
       },
       patchConfig: (patch) => {
@@ -360,6 +519,7 @@
         current = next;
         persistSoon();
         if (patch.audio) applyAudio(current);
+        if (patch.lyricsLookup && npShown) lookupLyrics(npShown, npTimeline ? npTimeline.tags : npFile && npFile.tags);
         post({ t: 'patch', p: engineView(patch) });
       },
       getOutputDevices: () => Promise.resolve(window.SVWebAudio ? window.SVWebAudio.devices() : []),
@@ -408,6 +568,11 @@
       return Promise.resolve({ ok: true, ready });
     },
     onMilkdropThumb: on('milkdropThumb'),
+    /* Çökme kurtarma (masaüstünde ana süreç ayar dosyasının yedeğini tutuyor). Tarayıcıda
+       böyle bir oturum kaydı yok: "yok" (null) dönmeli. Genel "kullanılamıyor" nesnesi dolu
+       sayıldığı için panel her açılışta "Önceki oturum beklenmedik biçimde kapandı…
+       varsayılan ayarlarla açıldı" diyordu (extras-panel.js checkRecovery). */
+    recoveryStatus: () => Promise.resolve(null),
     /* Görsel / Zemin küçük resimleri: uygulamayla gelen assets/mode-thumbs (anahtarlar
        derlemede, masaüstündeki hesapla: src/main/mode-thumbs.js → web-mode-thumbs.js). */
     modeThumbs: (items) => {
@@ -496,6 +661,8 @@
     const cfgReady = new Promise((r) => { resolveCfg = r; });
     let lastCfg = null;
     let lastAudioAt = 0;
+    let vizNow = null;
+    let vizLyrics = [];
     const SPEC = window.SVAudioSpectrum;
     const f = { freq: new Uint8Array(1024), time: new Uint8Array(2048), left: new Uint8Array(2048), right: new Uint8Array(2048), sampleRate: 48000 };
 
@@ -513,6 +680,12 @@
           emit('presets', presets.slice());
         } else if (m.t === 'panel') {
           post({ t: 'hello' });
+        } else if (m.t === 'np') {
+          vizNow = m.st || null;
+          emit('nowPlaying', vizNow);
+        } else if (m.t === 'lyrics') {
+          vizLyrics = Array.isArray(m.items) ? m.items : [];
+          emit('lyricsLib', vizLyrics);
         } else if (m.t === 'audio') {
           lastAudioAt = performance.now();
           panelAudioAt = lastAudioAt;
@@ -540,6 +713,11 @@
       onConfigPatch: on('configPatch'),
       sendAudioMeter: () => {},
       sendMessage: () => {},
+      nowPlayingCurrent: () => Promise.resolve(vizNow),
+      onNowPlaying: on('nowPlaying'),
+      lyricsLibSnapshot: () => Promise.resolve(vizLyrics),
+      lyricsLibRead: (id) => Promise.resolve(vizLyrics.find((x) => x && x.id === id) || null),
+      onLyricsLib: on('lyricsLib'),
       getGeometryLock: () => Promise.resolve(false),
     };
     return assemble(VISUALIZER_KEYS, api);

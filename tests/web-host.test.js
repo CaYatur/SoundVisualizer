@@ -75,7 +75,9 @@ test('panel yüzeyi: masaüstündeki her yöntem web ev sahibinde tanımlı', ()
   assert.ok(desktop.length > 200);
   const w = loadHost('/app/admin/index.html');
   assert.strictEqual(w.SVWebHost.page, 'admin');
-  const missing = desktop.filter((k) => typeof w.api[k] !== 'function');
+  // allSections masaüstünde de işlev değil, öz test bayrağı: tarayıcıda kapalı olmalı
+  assert.strictEqual(w.api.allSections, false, 'allSections dolu olursa bölüm sekmeleri kaybolur');
+  const missing = desktop.filter((k) => k !== 'allSections' && typeof w.api[k] !== 'function');
   assert.deepStrictEqual(missing, []);
   const extra = Object.keys(w.api).filter((k) => !desktop.includes(k));
   assert.deepStrictEqual(extra, [], 'masaüstünde olmayan yöntem');
@@ -219,4 +221,96 @@ test('derleme: MilkDrop küçük resim sayfası köprüyle ve tarayıcı CSP ile
   const bridge = out.indexOf('../web-app/web-thumbs-bridge.js');
   assert.ok(bridge > 0 && bridge < out.indexOf('../shared/milkdrop.js'), 'köprü çizicinin betiklerinden önce');
   assert.ok(out.includes('thumbs.js'));
+});
+
+test('çökme kurtarma: tarayıcıda önceki oturum kaydı yok (her açılışta uyarı çıkmasın)', async () => {
+  const w = loadHost('/app/admin/index.html');
+  assert.strictEqual(await w.api.recoveryStatus(), null);
+});
+
+test('zaman çizelgesi: tarayıcıda açık, ses klibi araçları tanımlı', async () => {
+  const w = loadHost('/app/admin/index.html');
+  assert.strictEqual(w.SV_CAPS.timelineAudio, true);
+  assert.strictEqual(await w.api.timelineVideoStrip('x'), null);
+  assert.strictEqual(await w.api.timelineAudioHasAudio('x'), false);
+  assert.doesNotThrow(() => w.api.timelineAudioFrame({ freq: new Uint8Array(1024), time: new Uint8Array(2048) }));
+});
+
+/* Etiket okuyucu (src/web-app/web-media-info.js): masaüstü ffmpeg'le okuyor, tarayıcı dosyadan. */
+function loadMediaInfo() {
+  const store = {};
+  const ctx = {
+    TextDecoder, Blob, Uint8Array, atob, console, URL, setTimeout, clearTimeout, AbortController,
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(read('src/shared/id3-lyrics.js'), ctx);
+  vm.runInContext(read('src/web-app/web-media-info.js'), ctx);
+  return ctx;
+}
+function id3Frame(id, body) {
+  const b = Buffer.from(body);
+  const h = Buffer.alloc(10);
+  h.write(id, 0, 'latin1');
+  h.writeUInt32BE(b.length, 4);
+  return Buffer.concat([h, b]);
+}
+function id3Tag(frames) {
+  const body = Buffer.concat(frames);
+  const h = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]);
+  const n = body.length;
+  h[6] = (n >> 21) & 0x7f; h[7] = (n >> 14) & 0x7f; h[8] = (n >> 7) & 0x7f; h[9] = n & 0x7f;
+  return Buffer.concat([h, body]);
+}
+const text = (s) => Buffer.concat([Buffer.from([3]), Buffer.from(s, 'utf8')]);
+
+test('etiket: ID3 ad, sanatçı, albüm ve gömülü söz; eksik alan boş kalır', async () => {
+  const w = loadMediaInfo();
+  const tag = id3Tag([
+    id3Frame('TIT2', text('Gece Mavisi')),
+    id3Frame('TPE1', text('Test Sanatçı')),
+    id3Frame('TALB', text('Albüm')),
+    id3Frame('TXXX', Buffer.concat([Buffer.from([3]), Buffer.from('lyrics-eng\0', 'utf8'), Buffer.from('[00:01.00]Birinci satır', 'utf8')])),
+  ]);
+  const t = await w.SVWebMediaInfo.readTags(new Blob([tag, Buffer.alloc(64)]), 'sarki.mp3');
+  assert.strictEqual(t.title, 'Gece Mavisi');
+  assert.strictEqual(t.artist, 'Test Sanatçı');
+  assert.strictEqual(t.album, 'Albüm');
+  assert.strictEqual(t.lyrics, '[00:01.00]Birinci satır');
+  assert.strictEqual(t.artwork, '');
+  const plain = await w.SVWebMediaInfo.readTags(new Blob([Buffer.alloc(256)]), 'Benim Kaydım.wav');
+  assert.deepStrictEqual({ title: plain.title, artist: plain.artist, album: plain.album, lyrics: plain.lyrics, tagged: plain.tagged },
+    { title: 'Benim Kaydım', artist: '', album: '', lyrics: '', tagged: false });
+});
+
+test('etiket: Vorbis yorumları (FLAC, Ogg) ve söz arama kapalıyken ağa çıkılmaz', async () => {
+  const w = loadMediaInfo();
+  const c = (s) => { const b = Buffer.from(s, 'utf8'); const l = Buffer.alloc(4); l.writeUInt32LE(b.length); return Buffer.concat([l, b]); };
+  const n = Buffer.alloc(4); n.writeUInt32LE(3);
+  const out = {};
+  w.SVWebMediaInfo._parse.parseVorbis(new Uint8Array(Buffer.concat([c('libFLAC'), n, c('TITLE=Başlık'), c('ARTIST=Sanatçı'), c('LYRICS=satır')])), out);
+  assert.strictEqual(out.title, 'Başlık');
+  assert.strictEqual(out.artist, 'Sanatçı');
+  assert.strictEqual(out.lyrics, 'satır');
+  let calls = 0;
+  w.fetch = () => { calls++; return Promise.reject(new Error('ağ')); };
+  const cfg = { enabled: false, providers: [{ name: 'LRCLIB', url: 'https://lrclib.net/api/get?artist_name={artist}&track_name={title}', format: 'json', path: 'syncedLyrics', enabled: true }] };
+  assert.strictEqual(await w.SVWebMediaInfo.lookup({ title: 'A', artist: 'B' }, { lyrics: '' }, cfg), null);
+  const emb = await w.SVWebMediaInfo.lookup({ title: 'A', artist: 'B' }, { lyrics: '[00:01.00]x' }, cfg);
+  assert.strictEqual(emb.source, 'embedded');
+  assert.strictEqual(calls, 0);
+});
+
+test('çalan parça beslemesi yalnız web ev sahibinde: masaüstü ve Android kuralı aynı kalır', () => {
+  const users = ['src/admin/admin.js', 'src/admin/scene-panels.js', 'src/visualizer/modes/text.js', 'src/visualizer/modes/nowplaying.js'];
+  for (const f of users) {
+    const src = read(f);
+    assert.ok(src.includes('SV_CAPS.nowPlayingFeed === true'), f);
+    assert.ok(!/nowPlayingFeed\s*:/.test(src), f + ' bayrağı kurmamalı');
+  }
+  assert.ok(/nowPlayingFeed: true/.test(read('src/web-app/web-host.js')));
+  for (const f of ['src/main/preload-admin.js', 'src/main/preload-visualizer.js', 'src/mobile/android-host.js']) {
+    assert.ok(!/SV_CAPS\s*=/.test(read(f)), f + ' SV_CAPS kurmamalı');
+  }
 });
