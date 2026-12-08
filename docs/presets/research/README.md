@@ -73,4 +73,4 @@ Local model names are written as they were used (for example `qwen3.5:9b`, `gpt-
 - Several smaller models, and llama3.1:latest, passed the schema by reusing few-shot expressions or layers. Those documents scored 2.
 - Modulation must target a layer by **name or id**, not by array index.
 
-Details: [round 1](round-1.md), [round 2](round-2.md), [decisions](decisions.md), [bench](bench/README.md).
+Details: [round 1](round-1.md), [round 2](round-2.md), [round 4 (24-prompt baseline)](round-4.md), [decisions](decisions.md), [bench](bench/README.md).
