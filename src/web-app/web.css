@@ -1,0 +1,88 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
+/* Tarayıcı sürümüne özgü stiller (scripts/build-web.js sayfaya ekler) */
+/* Ses çubuğu: panelin kartlarıyla aynı yüzey, yazı ve vurgu değişkenleri; her temaya uyar.
+   Sol sütunun genişliğinde, altında durur. Renk sabiti yok (src/shared/ui-themes.js). */
+.svw-dock {
+  position: fixed; left: 16px; bottom: 16px; z-index: 950;
+  width: 296px; max-width: calc(100vw - 16px); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px; border-radius: var(--radius, 14px);
+  background: var(--popover); color: var(--text);
+  border: 1px solid var(--line2);
+  box-shadow: 0 18px 50px rgb(var(--shadow-rgb) / .35);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  font: inherit; font-size: 12.5px; line-height: 1.25;
+}
+/* Üst çubuktaki ses düğmesinin açılır penceresi (konumu web-ui.js veriyor) */
+.svw-dock.svw-pop { bottom: auto; }
+.svw-dock[hidden] { display: none; }
+.svw-more {
+  font: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px; border-radius: var(--radius-sm, 10px); border: 1px solid var(--line);
+  background: transparent; color: var(--muted);
+}
+.svw-more:hover { color: var(--text); background: rgb(var(--fg-rgb) / .06); }
+.svw-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.svw-dock .svi { width: 16px; height: 16px; flex: none; }
+.svw-head { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 2px; font-size: 12.5px; color: var(--muted); }
+.svw-title { font-weight: 600; color: var(--text-strong); }
+.svw-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--muted2); }
+.svw-dock.live .svw-dot { background: var(--ok); box-shadow: 0 0 0 3px rgb(var(--ok-rgb) / .18); }
+.svw-dock.err .svw-dot { background: var(--danger); }
+.svw-state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.svw-dock.err .svw-state { color: var(--danger-text); }
+.svw-seg {
+  /* İki sütun: etiketler ("Sekme sesi", "Ses dosyası") kesilmeden sığıyor */
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  padding: 4px; border-radius: var(--radius-sm, 10px);
+  background: var(--card2); border: 1px solid var(--line);
+}
+.svw-btn {
+  font: inherit; color: var(--muted); cursor: pointer;
+  display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px;
+  min-width: 0; min-height: 40px; padding: 8px 10px; border-radius: 8px;
+  background: transparent; border: 0;
+  font-size: 12px; font-weight: 500;
+  transition: background-color .15s, color .15s;
+}
+.svw-btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svw-btn:hover { color: var(--text); background: rgb(var(--fg-rgb) / .06); }
+.svw-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.svw-btn.on { color: var(--on-accent); background: var(--accent); box-shadow: 0 2px 10px rgb(var(--accent-rgb) / .3); }
+.svw-transport { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; border-top: 1px solid var(--line); }
+.svw-seekrow { display: flex; align-items: center; gap: 6px; padding-top: 6px; }
+.svw-btnrow { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.svw-transport[hidden] { display: none; }
+.svw-icon { flex: none; width: 30px; height: 30px; min-height: 0; padding: 0; justify-content: center; color: var(--text); }
+.svw-play { width: 34px; height: 34px; border-radius: 50%; color: var(--on-accent); background: var(--accent); }
+.svw-play:hover { color: var(--on-accent); background: var(--accent2); }
+.svw-time { flex: none; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted); }
+.svw-seek {
+  --svw-f: 0;
+  flex: 1; min-width: 0; height: 4px; margin: 0 2px; cursor: pointer;
+  -webkit-appearance: none; appearance: none; border-radius: 2px;
+  /* Dolu kısım düğmenin ortasında bitiyor: düğme 14 px, merkezi 7 px + (genişlik - 14 px) × oran */
+  --svw-x: calc(7px + (100% - 14px) * var(--svw-f));
+  background: linear-gradient(to right, var(--accent) var(--svw-x), rgb(var(--fg-rgb) / .16) var(--svw-x));
+}
+.svw-seek::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); border: 2px solid var(--accent); }
+.svw-seek::-moz-range-thumb { box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); border: 2px solid var(--accent); }
+[data-cap-hidden] { display: none !important; }
+/* Tarayıcıda küçük resim çizilmiyor; hazır önizlemesi olmayan preset hata değil, nötr kutu */
+.sv-web .md-thumb-box.failed {
+  outline: none;
+  background: linear-gradient(135deg, rgb(var(--fg-rgb) / .10), rgb(var(--fg-rgb) / .03));
+}
+.sv-web .md-thumb-box.failed::after { display: none; }
+.svw-btnrow .svw-icon:not(.svw-play) .svi { width: 20px; height: 20px; }
+
+/* İlk açılış notu ve ses düğmesinin dikkat çekmesi */
+.svw-hint { margin: 0 0 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+#audioChip.svw-nudge { box-shadow: 0 0 0 2px var(--accent); animation: svw-nudge 1.6s ease-in-out 3; }
+@keyframes svw-nudge { 50% { box-shadow: 0 0 0 5px rgb(var(--fg-rgb) / .12); } }
+@media (prefers-reduced-motion: reduce) { #audioChip.svw-nudge { animation: none; } }

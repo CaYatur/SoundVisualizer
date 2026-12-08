@@ -26,6 +26,8 @@
     "dist:win": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && node scripts/prepare-lighting.js && node scripts/prepare-portable-stub.js && node scripts/prepare-smtc.js && node scripts/prepare-app-audio.js && node scripts/prepare-identity.js && npm run icons && electron-builder --win --x64 --publish never",
     "pack:dir": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && electron-builder --dir",
     "test": "node scripts/test.js",
+    "web:build": "node scripts/build-web.js",
+    "web:serve": "node scripts/build-web.js --serve",
     "smoke": "node scripts/start.js --smoke",
     "smoke:bridge": "node scripts/start.js --smoke --bridge",
     "smoke:packaged": "node scripts/packaged-smoke.js",

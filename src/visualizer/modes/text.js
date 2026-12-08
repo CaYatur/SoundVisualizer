@@ -187,7 +187,8 @@
            kuralı kullanır: macOS ve Linux yüklenen söz dosyasında kalır. */
         const use = (sync && sync.playback) ? sync.playback({
           // Sistem medya oturumu: Windows'ta SMTC, Android'de medya oturumları (bildirim erişimi)
-          windows: !!(window.SV_PLATFORM && (window.SV_PLATFORM.isWindows || window.SV_PLATFORM.isAndroid)),
+          // Web sürümü: içe aktarılan dosyanın etiketi (SV_CAPS.nowPlayingFeed, yalnız web-host.js kuruyor)
+          windows: !!(window.SV_PLATFORM && (window.SV_PLATFORM.isWindows || window.SV_PLATFORM.isAndroid)) || !!(window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true),
           follow: T.lyricsFollow === true,
           match: T.lyricsMatch || 'exact',
           library: (window.SVLyricsLib && window.SVLyricsLib.items) || [],

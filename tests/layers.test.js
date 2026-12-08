@@ -98,9 +98,9 @@ test('makeTextLayer şarkı sözü katmanı üretir', () => {
   assert.strictEqual(L.makeTextLayer({ source: 'lyrics', lyricsFollow: true }).settings.text.lyricsFollow, true, 'Windows paneli açık ister');
 });
 
-test('panel yeni söz katmanında izlemeyi yalnız Windows\'ta açar', () => {
+test('panel yeni söz katmanında izlemeyi Windows\'ta ve web çalan parça beslemesinde açar', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../src/admin/scene-panels.js'), 'utf8');
-  assert.match(src, /lyricsFollow: isWindowsPlatform\(\)/);
+  assert.match(src, /lyricsFollow: nowPlayingPlatform\(\)/);
 });
 
 test('makeTextLayer çalan parça katmanında alan varsayılanı both', () => {
