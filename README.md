@@ -26,6 +26,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-macOS-1f1f1f?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS" /></a>
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Linux-f0b400?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux" /></a>
+<a href="https://app.cayadev.com/soundvisualizer/"><img src="https://img.shields.io/badge/Try_it-in_your_browser-7c3aed?style=for-the-badge" alt="Try it in your browser" /></a>
 
 **[Run from source](#run-from-source)** ·
 **[Features](#features-in-detail)** ·
@@ -464,6 +465,13 @@ start the installer. Settings convert once to the v4 format and the old file is 
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | Needs PulseAudio or PipeWire. The AppImage can update itself. |
 
 Nothing else needs to be installed: the audio helper runs on the application's own binary.
+
+### Try it in your browser
+
+**[app.cayadev.com/soundvisualizer](https://app.cayadev.com/soundvisualizer/)** runs the same visual engine in the browser,
+with nothing to install. Play an audio file, share a browser tab or use the microphone, add layers, try MilkDrop presets
+and templates, import your own presets and media, and export a video. A browser cannot capture system
+audio, open output windows on other screens or connect to your phone, so those stay in the desktop app.
 
 ### First run
 

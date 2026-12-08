@@ -27,6 +27,7 @@ kontrolü**.
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-macOS-1f1f1f?style=for-the-badge&logo=apple&logoColor=white" alt="macOS için indir" /></a>
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Linux-f0b400?style=for-the-badge&logo=linux&logoColor=black" alt="Linux için indir" /></a>
+<a href="https://app.cayadev.com/soundvisualizer/"><img src="https://img.shields.io/badge/Taray%C4%B1c%C4%B1da-dene-7c3aed?style=for-the-badge" alt="Tarayıcıda dene" /></a>
 
 **[Kaynaktan çalıştır](#kaynaktan-çalıştırma)** ·
 **[Özellikler](#tüm-özellikler-ayrıntısıyla)** ·
@@ -467,6 +468,14 @@ olarak saklanır.
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
 
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.
+
+### Tarayıcıda deneyin
+
+**[app.cayadev.com/soundvisualizer](https://app.cayadev.com/soundvisualizer/)** aynı görsel motoru tarayıcıda, hiçbir şey
+kurmadan çalıştırır. Bir ses dosyası açın, bir sekmenin sesini paylaşın ya da mikrofonu kullanın; katman ekleyin, MilkDrop
+presetlerini ve şablonları deneyin, kendi preset ve medyanızı içeri aktarın, video dışa aktarın.
+Tarayıcı sistem sesini yakalayamaz, başka ekranlarda çıkış penceresi açamaz ve telefona bağlanamaz;
+bunlar masaüstü uygulamasında.
 
 ### İlk çalıştırma
 
