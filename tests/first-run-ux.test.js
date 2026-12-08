@@ -307,9 +307,14 @@ test('telefonu bağla: indirme adresi, sayfa ve GitHub sürümleri dilden', () =
 test('telefonu bağla: sor, indir, eşleştir; tur ondan sonra', () => {
   const src = read('src/admin/onboarding.js');
   assert.match(src, /if \(!phonePaired\(\) && !\(await hasPhones\(\)\)\) await phoneFlow\(\);\s*if \(state\(\)\.tour === 'pending'\) setTimeout\(startTour, 400\);/);
-  assert.match(src, /setActions\(\[btn\('Şimdi değil', 'ghost', close\), btn\('Evet, bağla', 'primary', download\)\]\);/);
+  assert.match(src, /setActions\(\[btn\('Şimdi değil', 'ghost', \(\) => close\(\)\), btn\('Evet, bağla', 'primary', download\)\]\);/);
   assert.match(src, /window\.SVQr\.svg\(links\.download,/);
-  assert.match(src, /c\.phoneLink\.enabled = true; p\.push\(true\);/);
+  assert.match(src, /c\.phoneLink\.enabled = true; turnedOn = true; p\.push\(true\);/);
+  // Vazgeçilirse (Önceki, Sonra, Esc) ve telefon eşleşmediyse açtığımız bağlantı geri kapanır; Bitti açık bırakır
+  assert.match(src, /if \(keep !== true\) undoLink\(\);/);
+  assert.match(src, /if \(paired\) return;[\s\S]{0,120}c\.phoneLink\.enabled = false;/);
+  assert.match(src, /btn\('Bitti', 'primary', \(\) => close\(true\)\)/);
+  assert.doesNotMatch(src, /btn\('[^']+', '[^']+', close\)/, 'olay nesnesi keep sayılmasın');
   assert.match(src, /window\.SVPhoneLinkPanel\.panel\(\{ compact: true \}\)/);
   // Kart ve pencere birlikte yenilenir; dar görünümde ses ve ağ ayarları yok
   const pl = read('src/admin/phone-link-panel.js');

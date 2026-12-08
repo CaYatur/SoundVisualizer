@@ -176,8 +176,30 @@
       phoneNode = el('div', { class: 'ask-backdrop onb-backdrop' }, [panel]);
       const prevFocus = document.activeElement;
       let poll = null;
-      const close = () => {
+      let turnedOn = false; // bağlantıyı bu pencere mi açtı
+      /* Bağlantıyı bu pencere açtıysa ve telefon eşleşmeden vazgeçildiyse (Önceki, Sonra, Esc) geri
+         kapatılır: "sonra" diyen kullanıcının bilgisayarı ağda açık ve görünür kalmasın. */
+      const undoLink = async () => {
+        if (!turnedOn) return;
+        turnedOn = false;
+        let paired = false;
+        try {
+          const a = window.api || {};
+          const st = a.phoneLinkStatus ? await a.phoneLinkStatus() : null;
+          paired = !!(st && Array.isArray(st.devices) && st.devices.length);
+        } catch (e) { paired = false; }
+        if (paired) return;
+        const p = P();
+        const c = p && p.cfg();
+        if (!c || !c.phoneLink) return;
+        c.phoneLink.enabled = false;
+        p.push(true);
+        if (window.SVPhoneLinkPanel) setTimeout(window.SVPhoneLinkPanel.refresh, 400);
+      };
+      // keep: "Bitti" (bağlantı açık kalır); öteki çıkışlar açtığımız bağlantıyı geri alır
+      const close = (keep) => {
         if (!phoneNode) return;
+        if (keep !== true) undoLink();
         clearInterval(poll);
         phoneNode.remove();
         phoneNode = null;
@@ -201,7 +223,7 @@
             el('div', { class: 'ask-text onb-muted', text: tr('Telefonla bilgisayar aynı Wi-Fi ağında olmalı. Bunu sonra Kontrol › Telefon Bağlantısı kartından da yapabilirsiniz.') }),
           ]),
         ]));
-        setActions([btn('Şimdi değil', 'ghost', close), btn('Evet, bağla', 'primary', download)]);
+        setActions([btn('Şimdi değil', 'ghost', () => close()), btn('Evet, bağla', 'primary', download)]);
       }
 
       function download() {
@@ -221,7 +243,7 @@
             el('div', { class: 'onb-links' }, [link('Ürün sayfası', links.page), link('GitHub sürümleri', links.releases)]),
           ]),
         ]));
-        setActions([btn('Önceki', 'ghost', ask), btn('Sonra', 'ghost', close), btn('Kurdum, bağlan', 'primary', pair)]);
+        setActions([btn('Önceki', 'ghost', ask), btn('Sonra', 'ghost', () => close()), btn('Kurdum, bağlan', 'primary', pair)]);
       }
 
       function pair() {
@@ -229,7 +251,7 @@
         const p = P();
         const c = p.cfg();
         if (!c.phoneLink) c.phoneLink = { enabled: false, discoverable: true };
-        if (c.phoneLink.enabled !== true) { c.phoneLink.enabled = true; p.push(true); }
+        if (c.phoneLink.enabled !== true) { c.phoneLink.enabled = true; turnedOn = true; p.push(true); }
         const host = el('div', { class: 'onb-pair' });
         const fill = () => { if (window.SVPhoneLinkPanel) host.replaceChildren(window.SVPhoneLinkPanel.panel({ compact: true })); };
         body.replaceChildren(
@@ -249,7 +271,7 @@
             if (window.SVPhoneLinkPanel) window.SVPhoneLinkPanel.refresh();
           }).catch(() => {});
         }, 500);
-        setActions([btn('Önceki', 'ghost', download), btn('Sonra', 'ghost', close), btn('Bitti', 'primary', close)]);
+        setActions([btn('Önceki', 'ghost', () => { undoLink(); download(); }), btn('Sonra', 'ghost', () => close()), btn('Bitti', 'primary', () => close(true))]);
       }
 
       // Üstte başka bir pencere (eşleşme sayısı onayı) açıksa tuşlar onundur
