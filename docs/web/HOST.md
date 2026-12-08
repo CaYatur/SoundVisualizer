@@ -24,6 +24,111 @@ hosts that read it (Cloudflare Pages / Netlify).
 config and audio from the panel over `BroadcastChannel`; put it on a projector and go
 full screen with F11.
 
+## Publishing
+
+`npm run web:build` writes a production build to `dist/web`. All paths are relative, so the same
+files work at a domain root (`https://web.cayadev.com/soundvisualizer/`) or under a path
+(`https://cayadev.com/web/`). The server only sends files; audio, rendering and storage run in the
+visitor's browser.
+
+What the build does for hosting:
+
+| Step | Effect |
+| --- | --- |
+| Bundles | Consecutive `<script>` tags with no HTML between them become one `bundle.<hash>.js`. Scripts in `<head>` and at the end of `<body>` stay in separate bundles, so execution order and DOM timing are unchanged. The panel goes from 200+ requests to 2. |
+| Version suffix | Other local scripts and stylesheets get `?v=<build hash>`, so a new release never mixes with an old cache. |
+| Precompression | Every text file over 1 KB gets `.br` and `.gz` copies. |
+| Headers | `_headers` (Cloudflare Pages / Netlify) carries the CSP and the cache table below. Every page also has the CSP as a `<meta>` tag, so a host that ignores `_headers` still enforces it. |
+| `noindex` | The app pages are not indexed; the product page is the search entry point. |
+
+Measured in headless Edge, first visit of the panel served under `/web/`:
+
+| | Requests | Transferred |
+| --- | --- | --- |
+| Before (one file per script, no compression) | 233 | 7.4 MB |
+| After (bundles, Brotli) | 32 | 2.1 MB |
+
+Repeat visits only revalidate the HTML; bundles are cached for a year.
+
+Cache table (`cacheControlFor` in `scripts/build-web.js`):
+
+| Files | Cache-Control |
+| --- | --- |
+| `bundle.<hash>.js` | `public, max-age=31536000, immutable` |
+| `*.html`, directory index | `no-cache` (revalidated, 304 when unchanged) |
+| other `*.js`, `*.css` (have `?v=`) | `public, max-age=86400, stale-while-revalidate=604800` |
+| images, thumbnails | `public, max-age=604800` |
+
+Try the production behaviour locally (precompressed files, cache headers, sub-path):
+
+```bash
+node scripts/build-web.js --serve --prefix=/web/   # http://localhost:8790/web/
+```
+
+Build flags: `--no-bundle` (one file per script, for debugging), `--no-compress` (skip `.br`/`.gz`),
+`--out=DIR`.
+
+### Option A: subdomain on Cloudflare Pages (recommended)
+
+- Build with `node scripts/build-web.js --no-compress` (Cloudflare compresses itself; the copies only
+  add files) and upload `dist/web` as a Pages project, or connect the repository with that build
+  command and output directory.
+- Add the custom domain (for example `web.cayadev.com`). `_headers` is applied as is.
+- No load on the home server, and the app runs on its own origin: it cannot read the main site's
+  cookies, `localStorage` or session, and the main site cannot read the app's.
+
+### Option B: on the cayadev.com server (Express)
+
+Serve `dist/web` as static files behind the same Cloudflare proxy. With the cache headers below,
+Cloudflare keeps the bundles and images at the edge, so the home server sends each file roughly once
+per edge location per release instead of once per visitor. Without them (Express sends
+`max-age=0` by default) every visit reaches the home server.
+
+```js
+// app.js of the site — mount before the site's own routes
+const path = require('path');
+const fs = require('fs');
+const { cacheControlFor, CSP } = require('/path/to/SoundVisualizer/scripts/build-web.js'); // or copy the two values
+const WEB = '/path/to/dist/web';
+const PREFIX = '/web';
+
+// Relative paths need the trailing slash: /web -> /web/
+app.get(PREFIX, (req, res, next) => (req.originalUrl === PREFIX ? res.redirect(301, PREFIX + '/') : next()));
+app.use(PREFIX, (req, res, next) => {
+  const rel = decodeURIComponent(req.path);
+  const file = path.join(WEB, rel.endsWith('/') ? rel + 'index.html' : rel);
+  if (!file.startsWith(WEB + path.sep)) return res.sendStatus(403);
+  const ae = String(req.headers['accept-encoding'] || '');
+  const enc = /\bbr\b/.test(ae) && fs.existsSync(file + '.br') ? 'br'
+    : /\bgzip\b/.test(ae) && fs.existsSync(file + '.gz') ? 'gzip' : '';
+  res.set({
+    'Cache-Control': cacheControlFor(req.originalUrl),
+    'Content-Security-Policy': CSP,
+    'X-Content-Type-Options': 'nosniff',
+    Vary: 'Accept-Encoding',
+  });
+  if (!enc) return res.sendFile(file, (err) => err && next());
+  res.type(path.extname(file)).set('Content-Encoding', enc);
+  res.sendFile(file + (enc === 'br' ? '.br' : '.gz'), (err) => err && next());
+});
+```
+
+Notes for option B:
+
+- If the site already uses the `compression` middleware, mount this route before it, or the
+  precompressed files are compressed a second time.
+- Under a path on the main domain the app shares the site's origin: it can read non-`HttpOnly`
+  cookies and `localStorage`, and same-origin requests carry the visitor's session. Keep session
+  cookies `HttpOnly` and `SameSite`. A subdomain on the same server (an Express virtual host for
+  `web.cayadev.com`) avoids this and needs no other change.
+- `cayadev.com/web` without a trailing slash is redirected to `/web/`: the app uses relative paths.
+
+### Size guide
+
+A new visitor downloads about 2 MB (panel and engine) plus thumbnails as they scroll; opening the
+separate output window adds the visualizer bundle (about 0.8 MB Brotli). 1,000 new visitors are
+roughly 2-3 GB before Cloudflare caching; returning visitors cost a few HTML revalidations.
+
 ## Layers
 
 | File | Role |

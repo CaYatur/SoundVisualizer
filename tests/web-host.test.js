@@ -338,3 +338,51 @@ test('konum çubuğu: süresi bilinmeyen dosyada da dolar, takılı "seeking" ka
   assert.match(ui, /ev\.buttons === 0/);
   assert.match(ui, /setInterval\(\(\) => \{[\s\S]{0,200}paintTime\(\)/);
 });
+
+test('yayın: art arda gelen betikler tek pakette, arada HTML olan gruplar ayrı kalır', () => {
+  const B = require('../scripts/build-web.js');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svweb-bundle-'));
+  try {
+    for (const n of ['a', 'b', 'c', 'd']) fs.writeFileSync(path.join(dir, n + '.js'), "'use strict';\nwindow." + n + ' = 1');
+    const html = [
+      '<head>',
+      '    <script src="a.js"></script>',
+      '    <!-- not -->',
+      '    <script src="b.js"></script>',
+      '</head><body><div id="x"></div>',
+      '    <script src="c.js"></script>',
+      '',
+      '    <script src="d.js"></script>',
+      '</body>',
+    ].join('\n');
+    const r = B.bundlePage(html, dir);
+    assert.strictEqual(r.bundles.length, 2, 'baş ve gövde ayrı');
+    assert.match(r.html, /<head>\n {4}<script src="bundle\.[0-9a-f]{10}\.js"><\/script>/);
+    assert.ok(r.html.indexOf('<div id="x">') < r.html.lastIndexOf('bundle.'), 'gövde betikleri DOM\'dan sonra kalır');
+    const code = fs.readFileSync(path.join(dir, r.bundles[0].name), 'utf8');
+    assert.ok(code.indexOf('window.a') < code.indexOf('window.b'), 'sıra korunur');
+    assert.match(code, /window\.a = 1\n;\n/, 'noktalı virgülsüz dosya sonrakine karışmaz');
+    // Tek betik birleşmez; use strict olmayan reddedilir
+    assert.strictEqual(B.bundlePage('<p>\n  <script src="a.js"></script>\n</p>', dir).bundles.length, 0);
+    fs.writeFileSync(path.join(dir, 'e.js'), 'window.e = 1');
+    assert.throws(() => B.bundlePage('  <script src="a.js"></script>\n  <script src="e.js"></script>', dir), /use strict/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('yayın: sürüm eki, önbellek kuralları ve başlık dosyası', () => {
+  const B = require('../scripts/build-web.js');
+  const v = B.versionAssets('<link rel="stylesheet" href="admin.css" /><script src="../web-app/x.js"></script><script src="bundle.0123456789.js"></script><script src="https://e.com/a.js"></script>', 'abc');
+  assert.ok(v.includes('admin.css?v=abc') && v.includes('x.js?v=abc'));
+  assert.ok(v.includes('"bundle.0123456789.js"') && v.includes('"https://e.com/a.js"'), 'paket ve uzak adres eksiz');
+  assert.strictEqual(B.cacheControlFor('/web/app/admin/bundle.0123456789.js'), B.CACHE.immutable);
+  assert.strictEqual(B.cacheControlFor('/web/'), 'no-cache');
+  assert.strictEqual(B.cacheControlFor('/app/admin/index.html'), 'no-cache');
+  assert.strictEqual(B.cacheControlFor('/app/admin/admin.css?v=1'), B.CACHE.code);
+  assert.strictEqual(B.cacheControlFor('/thumbs/a.jpg'), B.CACHE.asset);
+  const h = B.headersFile();
+  assert.ok(h.includes('Content-Security-Policy: ' + B.CSP));
+  assert.ok(h.includes('/app/*/bundle.*\n  Cache-Control: ' + B.CACHE.immutable));
+});

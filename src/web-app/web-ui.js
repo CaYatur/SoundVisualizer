@@ -337,7 +337,14 @@
     if (window.SVCaps) {
       window.SVCaps.applyDom(document);
       // Sonradan çizilen öğeler (kartlar) için de
-      new MutationObserver(() => window.SVCaps.applyDom(document)).observe(document.body, { childList: true, subtree: true });
+      /* Bir karede tek tarama: ölçü yazıları ve önizleme her karede DOM'a dokunuyor, her
+         değişiklikte bütün belgeyi taramak boşa iş. Yalnız öğe eklenince ve karede bir kez. */
+      let capsQueued = false;
+      new MutationObserver((list) => {
+        if (capsQueued || !list.some((m) => m.addedNodes && m.addedNodes.length)) return;
+        capsQueued = true;
+        requestAnimationFrame(() => { capsQueued = false; window.SVCaps.applyDom(document); });
+      }).observe(document.body, { childList: true, subtree: true });
     }
     if (window.SVWebHost.page === 'admin') {
       const dock = buildDock();
