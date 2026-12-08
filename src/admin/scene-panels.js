@@ -234,7 +234,7 @@
   function logoOrbControls(out, l, getV, setV, rerender) {
     const el = P().el;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
-    const win = isWindowsPlatform();
+    const win = nowPlayingPlatform();
     const logo = () => (l.settings && l.settings.logo) || {};
     const setLogo = (patch) => {
       l.settings = l.settings || {};
@@ -352,6 +352,40 @@
     return layer;
   }
 
+  /* Yeni arkaplan katmanı da fabrika değerleriyle başlasın (layer-factory.js
+     seedFactoryBackground ile aynı): yazmadığı alanları sahneden miras alıyor.
+     Renk paleti tohumlanmaz; tema kipinde sahnenin canlı paleti kullanılır. */
+  function seedFactoryBackground(layer, cfgIn, defIn) {
+    const cfg = cfgIn || (P().cfg ? P().cfg() : {}) || {};
+    const def = defIn || ((window.SV && window.SV.defaultConfig) ? window.SV.defaultConfig() : {});
+    const fb = (def && def.background) || {};
+    const sb = (cfg && cfg.background) || {};
+    const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+    const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const copyVal = (v) => (v !== null && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+    const seedSection = (own, scene, fact, skip) => {
+      for (const k of Object.keys(fact || {})) {
+        if (own[k] !== undefined || (skip && skip.indexOf(k) >= 0)) continue;
+        const sc = scene ? scene[k] : undefined;
+        if (sc === undefined || sameVal(sc, fact[k])) continue;
+        own[k] = copyVal(fact[k]);
+      }
+      return own;
+    };
+    const type = layer.type;
+    layer.settings = layer.settings || {};
+    const own = Object.assign({}, layer.settings.background);
+    seedSection(own, sb, { colorMode: fb.colorMode, solidColor: fb.solidColor });
+    const g = seedSection(Object.assign({}, own.gradient), sb.gradient, fb.gradient, ['colors']);
+    if (Object.keys(g).length) own.gradient = g;
+    if (type !== 'gradient' && isObj(fb[type])) {
+      const m = seedSection(Object.assign({}, own[type]), sb[type], fb[type]);
+      if (Object.keys(m).length) own[type] = m;
+    }
+    if (Object.keys(own).length) layer.settings.background = own;
+    return layer;
+  }
+
   function miniSegment(label, options, get, set, onAfter, def) {
     const el = P().el;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
@@ -396,6 +430,15 @@
     const syncModified = ctrl._svSyncModified;
     ctrl._svSyncModified = () => { if (syncModified) syncModified(); syncActive(); };
     return ctrl;
+  }
+
+  /* Çalan parça (ad, kapak, söz takibi) bu platformda geliyor mu: Windows'ta medya oturumundan;
+     web sürümünde içe aktarılan dosyanın etiketinden (SV_CAPS.nowPlayingFeed, yalnız web-host.js
+     kuruyor). Masaüstü ve Android'de SV_CAPS yok: isWindowsPlatform ile aynı. Logo katmanının
+     şarkı resmi bunun dışında (motor tarafı web'de kapağı logoya koymuyor). */
+  function nowPlayingPlatform() {
+    if (typeof window !== 'undefined' && window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true) return true;
+    return isWindowsPlatform();
   }
 
   function isWindowsPlatform() {
@@ -1001,7 +1044,7 @@
     const root = cfg.nowplaying || {};
     const get = (k, fb) => (np[k] != null ? np[k] : (root[k] != null ? root[k] : fb));
     const set = (k, val) => { np[k] = val; };
-    const win = isWindowsPlatform();
+    const win = nowPlayingPlatform();
     if (!win && get('source', 'manual') === 'system') set('source', 'manual');
     const fromSystem = win && get('source', 'system') === 'system';
     const showOf = () => Object.assign({}, root.show || {}, np.show || {});
@@ -2371,7 +2414,7 @@
         lg[k] = val;
       };
 
-      const logoWin = isWindowsPlatform();
+      const logoWin = nowPlayingPlatform();
       if (!logoWin) lg.source = 'manual';
       if (logoWin) {
         out.push(miniSelect('Resim Kaynağı', [
@@ -2574,7 +2617,7 @@
           /* Katmanı söze çevirmek, hazır "Şarkı Sözü" katmanıyla aynı sonucu versin:
              Windows'ta çalan parçayı izle açık başlar, denetçi de Söz Kütüphanesi
              sekmesine geçer (eskiden sekme şeridin sonunda kalıyor, fark edilmiyordu). */
-          if (v === 'lyrics' && src !== 'lyrics' && isWindowsPlatform()) {
+          if (v === 'lyrics' && src !== 'lyrics' && nowPlayingPlatform()) {
             if (!txt.lyricsSource && txt.lyricsFollow !== true) txt.lyricsFollow = true;
             if (window.SVLyricsLibUi && window.SVLyricsLibUi.library) pendingTab = 'lyricslib';
           }
@@ -2607,7 +2650,7 @@
           out.push(miniSlider('Kayma Hızı', () => txt.marqueeSpeed || 0.12, (v) => { txt.marqueeSpeed = v; }, { min: 0.02, max: 0.6, step: 0.01, def: 0.12 }));
         }
       } else if (src === 'now') {
-        const isWin = isWindowsPlatform();
+        const isWin = nowPlayingPlatform();
         if (!isWin && (txt.nowSource || 'system') === 'system') txt.nowSource = 'manual';
         const isAuto = isWin && (txt.nowSource || 'system') === 'system';
 
@@ -2744,7 +2787,7 @@
       } else {
         /* Söz kütüphanesi olan yerde (Windows) dosyalar yalnız kütüphaneden eklenir;
            katmana tek dosya yükleme düğmeleri yalnız kütüphanesiz platformlarda kalır. */
-        const hasLib = isWindowsPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block;
+        const hasLib = nowPlayingPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block;
         if (!hasLib) {
           const doc = txt.lyricsSource && window.SVLyrics ? window.SVLyrics.parse(txt.lyricsSource) : null;
           const info = doc
@@ -2782,7 +2825,7 @@
         if (txt.lyricsFollow !== true && window.SVLyricsClock && window.SVLyricsClock.controls) {
           out.push(window.SVLyricsClock.controls({ el }));
         }
-        if (isWindowsPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block) {
+        if (nowPlayingPlatform() && window.SVLyricsLibUi && window.SVLyricsLibUi.block) {
           const extra = window.SVLyricsLibUi.block({ txt, rerender });
           for (let i = 0; i < extra.length; i++) out.push(extra[i]);
         }
@@ -2974,7 +3017,7 @@
           const setNp = (k, val) => { np[k] = val; };
           out.push(miniColor('Parça Adı', () => getNp('color', '#ffffff'), (v) => setNp('color', v)));
           out.push(miniColor('İkincil Yazı', () => getNp('colorDim', '#c8c8d0'), (v) => setNp('colorDim', v)));
-          if (isWindowsPlatform() && ((cfg.nowplaying && cfg.nowplaying.source) || 'system') === 'system') {
+          if (nowPlayingPlatform() && ((cfg.nowplaying && cfg.nowplaying.source) || 'system') === 'system') {
             out.push(miniColor('Çubuk', () => getNp('colorBar', '#3aa6ff'), (v) => setNp('colorBar', v)));
           }
         } else if (l.type === 'text') {
@@ -3003,7 +3046,7 @@
           setCover('coverOverlay', !!v);
         }, rerender));
         if (getCover('coverOverlay', false)) {
-          const coverWin = isWindowsPlatform();
+          const coverWin = nowPlayingPlatform();
           if (!coverWin) setCover('coverSource', 'manual');
           out.push(el('div', { class: 'studio-note dim-hint',
             text: 'Çalan parçanın albüm kapağını yazının yanına veya üstüne yerleştirir. Boyut ekranın kısa kenarına göredir. Kapak yoksa bindirme çizilmez. Varsayılan kapalıdır.' }));
@@ -3697,7 +3740,7 @@
           { key: 'type', label: 'Yazı', build: () => textTypeKids(txt) },
           { key: 'motion', label: 'Hareket', build: () => textMotionKids(txt) });
         /* Kütüphane kendi katlanır başlığını taşımasın; Yazı ile aynı şeritte dursun. */
-        if ((txt.source || 'static') === 'lyrics' && isWindowsPlatform()
+        if ((txt.source || 'static') === 'lyrics' && nowPlayingPlatform()
           && window.SVLyricsLibUi && window.SVLyricsLibUi.library) {
           tabs.splice(2, 0, {
             key: 'lyricslib', label: 'Söz Kütüphanesi',
@@ -3777,6 +3820,7 @@
               });
             }
             if (kind === 'visualizer') seedFactoryVisualizer(made);
+            if (kind === 'background') seedFactoryBackground(made);
             list.push(made);
             openNew(made);
             rerender();
@@ -3794,7 +3838,7 @@
           class: 'btn ghost small', type: 'button', icon: TEXT_ADD_ICONS[preset.spec && preset.spec.source] || 'text', text: preset.label,
           onclick: () => {
             const layer = window.SVLayers.makeTextLayer
-              ? window.SVLayers.makeTextLayer(preset.spec.source === 'lyrics' ? Object.assign({}, preset.spec, { lyricsFollow: isWindowsPlatform() }) : preset.spec)
+              ? window.SVLayers.makeTextLayer(preset.spec.source === 'lyrics' ? Object.assign({}, preset.spec, { lyricsFollow: nowPlayingPlatform() }) : preset.spec)
               : window.SVLayers.normalizeLayer({
                 name: preset.spec.name,
                 kind: 'visualizer',
@@ -4250,6 +4294,7 @@
 
   window.SVScenePanels = {
     seedFactoryVisualizer,
+    seedFactoryBackground,
     layersPanel, effectsPanel, geometryPanel, artnetPanel,
     // Ortak satır üreticileri — diğer paneller de aynı görünümü kullansın
     miniSlider, miniSelect, miniSegment, miniToggle, foldable, itemHeader, moveItem,

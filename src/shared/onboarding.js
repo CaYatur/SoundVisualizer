@@ -90,7 +90,7 @@
   const RELEASES_URL = 'https://github.com/CaYatur/SoundVisualizer/releases/latest';
   function androidLinks(locale) {
     const lang = String(locale || '').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
-    return { lang, download: PRODUCT_URL + '/download/android', page: PRODUCT_URL + '/' + lang + '/android', releases: RELEASES_URL };
+    return { lang, download: PRODUCT_URL + '/download/android', page: PRODUCT_URL + '/' + lang + '/android', product: PRODUCT_URL + '/' + lang, releases: RELEASES_URL };
   }
 
   const api = { STATES, KEY_DESKTOP, KEY_MOBILE, read, decide, existingDesktop, withState, androidLinks };

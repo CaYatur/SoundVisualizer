@@ -55,6 +55,17 @@
   let onSourceChange = null;
   let lastW = 0;
   let lastH = 0;
+  /* Tarayıcı dışa aktarımı (yalnız web, SV_CAPS.web): masaüstü işi ayrı bir pencerede
+     çıkış boyutunda çiziyor (exporter.js). Tarayıcıda kayıt önizlemeden alındığı için
+     iş boyunca önizleme çıkış boyutunda ve işin kare hızında çizer. Masaüstünde hiç
+     kurulmaz; değerler boşken her şey eskisi gibi. */
+  let forcedSize = null; // [w, h]
+  let forcedFps = 0;
+  /* Çizelgeli iş: masaüstü işin kendi yapılandırmasındaki çizelgeyi çiziyor (exporter.js,
+     exportJobConfig), canlı "Timeline kullan" modundan bağımsız. Tarayıcıda iş boyunca
+     önizleme bileşimi bu yapılandırmadan alır. */
+  let forcedTl = null;
+  const webOnly = () => !!(window.SV_CAPS && window.SV_CAPS.web);
 
   const synthFreq = new Uint8Array(BINS);
   const synthTime = new Uint8Array(TIME_LEN);
@@ -118,6 +129,11 @@
     }
     lastW = w;
     lastH = h;
+    if (forcedSize) {
+      stack.resize(forcedSize[0], forcedSize[1]);
+      layoutLogo(w, h);
+      return;
+    }
     /* Sahne sayfasında önizleme büyük: çizim yükü kutunun boyuyla değil bu sınırla büyüsün
        (#905). Çıkış açıkken öncelik çıkışın: eski küçük önizlemenin çizim boyu. Tümleşik GPU'da 5
        katmanlı sahnede 360p çıkış penceresini 56-58 fps'e indiriyordu, 180p'de 61 kalıyor.
@@ -188,6 +204,7 @@
 
   // Bu karede sahne çizilsin mi? Hız ekranın tam böleni olmayabilir: birikimli
   function sceneDue(dt) {
+    if (forcedFps) return true;
     const fps = sceneFps();
     if (fps >= PREVIEW_FPS) return true;
     const every = 1 / fps;
@@ -258,11 +275,14 @@
 
     let base = cfg;
     const TC = window.SVTimelineCompose;
-    if (TC && (TC.modeOn(cfg) || tlLive.on) && window.SVShowClock) {
+    if (TC && (TC.modeOn(cfg) || forcedTl || tlLive.on) && window.SVShowClock) {
       // Timeline kullan: önizleme de çıkışla aynı yalıtılmış bileşimi çizer
       let a = window.SVTimelinePanel && window.SVTimelinePanel.anchor ? window.SVTimelinePanel.anchor() : null;
       if (!a) a = window.SVShowClock.idle();
-      const r = TC.live(cfg, TC.modeOn(cfg) ? window.SVShowClock.resolve(a, Date.now()) : 0, tlLive);
+      // forcedTl yalnız web dışa aktarımında dolu (setExportTimeline)
+      const r = forcedTl
+        ? TC.live(forcedTl, window.SVShowClock.resolve(a, Date.now()), tlLive)
+        : TC.live(cfg, TC.modeOn(cfg) ? window.SVShowClock.resolve(a, Date.now()) : 0, tlLive);
       base = r.cfg;
       // Video klipleri çıkıştaki gibi: oynarken oynar, dururken kafanın karesinde bekler
       if (base.timelineComposition) {
@@ -325,7 +345,7 @@
     // Görselleştiricideki ile aynı birikimli sınırlama: "şu kadar ms geçti mi"
     // karşılaştırması, sınır ekranın yenileme hızının tam böleni değilse hedefin
     // çok altına düşer (75 Hz ekranda 45 sınırı => 37.5 FPS).
-    const interval = 1000 / PREVIEW_FPS;
+    const interval = 1000 / (forcedFps || PREVIEW_FPS);
     const rafDt = lastRaf ? now - lastRaf : 16.7;
     lastRaf = now;
     frameAcc += Math.min(rafDt, interval * 2);
@@ -494,6 +514,27 @@
       resize(true);
     },
     getLevels,
+    // Yalnız web dışa aktarımı: [w, h] ya da null (bkz. forcedSize)
+    setRenderSize: (w, h) => {
+      if (!webOnly()) return false;
+      forcedSize = w > 0 && h > 0 ? [Math.round(w), Math.round(h)] : null;
+      resize(true);
+      return true;
+    },
+    // Yalnız web dışa aktarımı: işin yapılandırması (çizelge bileşimi) ya da null
+    setExportTimeline: (jobCfg) => {
+      if (!webOnly()) return false;
+      forcedTl = jobCfg ? window.SV.deepMerge(window.SV.defaultConfig(), jobCfg) : null;
+      if (forcedTl) forcedTl.timeline = Object.assign({}, forcedTl.timeline, { useTimeline: true, itemEnabled: true });
+      if (window.SVTimelineCompose) window.SVTimelineCompose.resetLive(tlLive);
+      return true;
+    },
+    setFrameRate: (fps) => {
+      if (!webOnly()) return false;
+      forcedFps = fps > 0 ? Math.min(120, Number(fps)) : 0;
+      frameAcc = 0;
+      return true;
+    },
     isPaused: () => paused,
     isLive: () => liveSource,
     // Rozet: Demo seçiliyken gerçek kareler yok sayılır (çıkışlar etkilenmez)

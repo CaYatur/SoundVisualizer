@@ -1,0 +1,387 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
+'use strict';
+/* TARAYICI SÜRÜMÜ — durağan site üretir (dist/web).
+
+   Panel (src/admin) ve görselleştirici (src/visualizer) OLDUĞU GİBİ kopyalanır;
+   sayfalara yalnız web ev sahibi (src/web-app/web-host.js) motorun betiklerinden
+   ÖNCE eklenir, Electron'a özgü CSP tarayıcınınkiyle değişir. Kaynak kodda
+   tarayıcıya özel kopya yok: masaüstü değişince web de onunla gelir.
+
+   Kullanım:
+     node scripts/build-web.js            dist/web üretir
+     node scripts/build-web.js --serve    üretir ve http://localhost:8790 adresinde sunar
+     node scripts/build-web.js --out=DİZİN
+
+   Çıktı herhangi bir durağan sunucuda çalışır (HTTPS ya da localhost: mikrofon ve
+   ekran paylaşımı güvenli bağlam ister). file:// ile açılmaz. */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const args = process.argv.slice(2);
+const outArg = args.find((a) => a.startsWith('--out='));
+const OUT = outArg ? path.resolve(outArg.slice(6)) : path.join(ROOT, 'dist', 'web');
+
+/* Tarayıcı sayfalarının CSP'si. Betikler yalnız aynı kökenden (eval yok:
+   MilkDrop denklemleri kapanışa derleniyor, src/shared/milkdrop.js). Panelin
+   satır içi stilleri ve ses dosyası için blob: gerekiyor. */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob: data:",
+  "font-src 'self' data:",
+  // Söz sağlayıcısı: yalnız LRCLIB (ayarda kullanıcı ekleyip açmadan istek gitmez)
+  "connect-src 'self' blob: data: https://lrclib.net",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
+const DIRS = ['admin', 'visualizer', 'shared', 'web-app', 'thumbs'];
+// Web host'tan ÖNCE yüklenmesi gerekenler (host sesi bunlarla kuruyor)
+const HEAD_SCRIPTS = ['../web-app/web-thumbs.js', '../web-app/web-mode-thumbs.js', '../web-app/web-md-thumbs.js', '../web-app/web-timeline.js', '../shared/id3-lyrics.js', '../web-app/web-media-info.js', '../shared/audio-spectrum.js', '../shared/demo-audio.js', '../web-app/web-audio.js', '../web-app/web-host.js'];
+
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    if (e.name.startsWith('.') || /\.gen\./.test(e.name) || e.name === '_spike.html') continue;
+    const s = path.join(src, e.name);
+    const d = path.join(dst, e.name);
+    if (e.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+/* MilkDrop küçük resim çizicisi (src/thumbs): masaüstünde gizli pencere, tarayıcıda
+   panelin gizli çerçevesi. Yalnız CSP ve köprü (web-thumbs-bridge.js) değişiyor. */
+function transformThumbsPage(html) {
+  let out = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+  if (out === html) throw new Error('thumbs: CSP satırı bulunamadı');
+  const firstScript = out.indexOf('<script ');
+  if (firstScript < 0) throw new Error('thumbs: betik yok');
+  return out.slice(0, firstScript) + '<script src="../web-app/web-thumbs-bridge.js"></script>\n    ' + out.slice(firstScript);
+}
+
+/* Görsel / Zemin küçük resimlerinin anahtarları: masaüstündeki hesapla (src/main/mode-thumbs.js),
+   yalnız uygulamayla gelen dosyası olanlar. { 'vis:bars': '<anahtar>' } */
+function modeThumbMap() {
+  const vm = require('vm');
+  const M = require('../src/main/mode-thumbs');
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'shared', 'mode-catalog.js'), 'utf8'), sandbox);
+  const C = sandbox.window.SVModeCatalog;
+  const ctx = M.context(ROOT);
+  const map = {};
+  for (const [kind, list] of [['vis', C.VISUALIZERS], ['bg', C.BACKGROUNDS]]) {
+    for (const e of list || []) {
+      if (!e || e.id === 'none') continue;
+      const key = M.keyOf(ctx, kind, e.id);
+      if (key && fs.existsSync(path.join(ROOT, M.SHIPPED_DIR, key + '.webp'))) map[kind + ':' + e.id] = key;
+    }
+  }
+  return map;
+}
+
+/* Sayfayı web'e çevirir. Saf metin dönüşümü: test bunu dosyaya yazmadan dener. */
+function transformPage(html, page) {
+  let out = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+  if (out === html) throw new Error(page + ': CSP satırı bulunamadı');
+  const firstScript = out.indexOf('<script ');
+  if (firstScript < 0) throw new Error(page + ': betik yok');
+  const lineStart = out.lastIndexOf('\n', firstScript) + 1;
+  const indent = out.slice(lineStart, firstScript);
+  const inject = '<!-- Tarayıcı sürümü: window.api ve SV_CAPS (src/web-app/web-host.js) -->\n'
+    + HEAD_SCRIPTS.map((s) => indent + `<script src="${s}"></script>`).join('\n') + '\n' + indent;
+  out = out.slice(0, firstScript) + inject + out.slice(firstScript);
+  out = out.replace('</head>', '  <link rel="stylesheet" href="../web-app/web.css" />\n  </head>');
+  const tail = (page === 'admin' && !/capabilities\.js/.test(out) ? '    <script src="../shared/capabilities.js"></script>\n' : '')
+    + '    <script src="../web-app/web-ui.js"></script>\n  </body>';
+  out = out.replace(/\s*<\/body>/, '\n' + tail);
+  return out;
+}
+
+/* YAYIN İÇİN İYİLEŞTİRME. Sitede (cayadev.com altında bir yol ya da ayrı bir alt alan adı)
+   sunucunun işi yalnız dosya göndermek; yük bu dosyaların sayısı ve boyutu.
+
+   1. Paket: sayfanın art arda gelen betikleri tek dosyada birleşir (panel 200+ istek yerine
+      2-3). Yalnız ARA DA HTML OLMAYAN betikler birleşir: gövdenin başında ve sonunda duran
+      betikler yerlerinde kalır, çalışma sırası ve DOM'un hazır olup olmadığı değişmez. Dosya adı
+      içeriğin özetini taşır (bundle.<özet>.js): sınırsız önbelleklenir, sürüm değişince adı da
+      değişir. Dönüştürme yok, kaynak aynen (scripts/bundle-pages.js ile aynı kural: hepsi
+      'use strict', uzak betik yok).
+   2. Kalan yerel betik ve stiller ?v=<yapı özeti> alır: yeni sürümde eski önbellek kullanılmaz.
+   3. Metin dosyalarının .br ve .gz kopyaları üretilir: sunucu sıkıştırmayı her istekte yapmaz.
+   4. Önbellek kuralları: _headers (Cloudflare Pages, Netlify) ve docs/web/HOST.md'deki Express
+      örneği aynı tabloyu (CACHE_RULES) kullanır.
+   Yollar göreli: kök (web.cayadev.com/) ya da alt yol (cayadev.com/web/) fark etmez. */
+const SCRIPT_LINE = /^[ \t]*<script src="([^"]+)"><\/script>[ \t]*$/;
+const NEUTRAL_LINE = /^[ \t]*(<!--.*-->)?[ \t]*$/;
+
+function shortHash(buf) {
+  return require('crypto').createHash('sha256').update(buf).digest('hex').slice(0, 10);
+}
+
+function bundlePage(html, pageDir) {
+  const lines = html.split('\n');
+  const out = [];
+  const bundles = [];
+  let run = null; // { indent, srcs, neutral: [] }
+  const flush = () => {
+    if (!run) return;
+    if (run.srcs.length < 2) {
+      // Tek betik: birleştirecek bir şey yok, satır aynen kalır
+      out.push(...run.raw);
+    } else {
+      const parts = run.srcs.map((src) => {
+        if (/^(https?:)?\/\//.test(src)) throw new Error('uzak betik pakete giremez: ' + src);
+        const code = fs.readFileSync(path.join(pageDir, src.split('?')[0]), 'utf8');
+        if (!/^\s*(\/\*[\s\S]*?\*\/\s*)*(['"])use strict\2/.test(code)) throw new Error('use strict yok: ' + src);
+        // Her dosya kendi satırında başlasın; sondaki yorum ya da noktalı virgülsüz ifade sonrakine karışmasın
+        return '/* ' + src + ' */\n' + code.replace(/\s*$/, '') + '\n;\n';
+      });
+      const code = parts.join('');
+      const name = 'bundle.' + shortHash(code) + '.js';
+      fs.writeFileSync(path.join(pageDir, name), code);
+      bundles.push({ name, files: run.srcs.length, bytes: Buffer.byteLength(code) });
+      out.push(run.indent + '<script src="' + name + '"></script>');
+      // Arada kalan açıklama satırları paketin ardından (içerik değil, yalnız okunurluk)
+      out.push(...run.neutral);
+    }
+    run = null;
+  };
+  for (const line of lines) {
+    const m = line.replace(/\r$/, '').match(SCRIPT_LINE);
+    if (m) {
+      if (!run) run = { indent: line.match(/^[ \t]*/)[0], srcs: [], neutral: [], raw: [] };
+      run.srcs.push(m[1]);
+      run.raw.push(line);
+      continue;
+    }
+    if (run && NEUTRAL_LINE.test(line.replace(/\r$/, ''))) {
+      run.neutral.push(line);
+      run.raw.push(line);
+      continue;
+    }
+    flush();
+    out.push(line);
+  }
+  flush();
+  return { html: out.join('\n'), bundles };
+}
+
+/* Paket dışında kalan yerel betik ve stillere sürüm eki. */
+function versionAssets(html, ver) {
+  return html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"?#]+\.(?:js|css))(")/g, (whole, a, url, b) => {
+    if (/^(https?:)?\/\//.test(url) || /(^|\/)bundle\.[0-9a-f]{10}\.js$/.test(url)) return whole;
+    return a + url + '?v=' + ver + b;
+  });
+}
+
+/* Önbellek kuralları. HTML her açılışta yeniden sorulur (304 ile ucuz); adı özet taşıyan
+   paket bir yıl; ?v= ekli betik ve stiller bir gün (+ arka planda yenileme); resimler bir hafta. */
+const CACHE = {
+  immutable: 'public, max-age=31536000, immutable',
+  html: 'no-cache',
+  code: 'public, max-age=86400, stale-while-revalidate=604800',
+  asset: 'public, max-age=604800',
+};
+
+function cacheControlFor(urlPath) {
+  const p = String(urlPath || '/').split('?')[0];
+  const base = p.slice(p.lastIndexOf('/') + 1);
+  if (/^bundle\.[0-9a-f]{10}\.js$/.test(base)) return CACHE.immutable;
+  if (!base || /\.html$/.test(base)) return CACHE.html;
+  if (/\.(js|css)$/.test(base)) return CACHE.code;
+  return CACHE.asset;
+}
+
+function headersFile() {
+  // Cloudflare Pages / Netlify biçimi; ilk eşleşen değil, eşleşenlerin hepsi birleşir: kalıplar ayrık tutuldu
+  return [
+    '/*',
+    '  Content-Security-Policy: ' + CSP,
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '/app/*/bundle.*',
+    '  Cache-Control: ' + CACHE.immutable,
+    '/*.html',
+    '  Cache-Control: ' + CACHE.html,
+    '/',
+    '  Cache-Control: ' + CACHE.html,
+    '/thumbs/*',
+    '  Cache-Control: ' + CACHE.asset,
+    '/assets/*',
+    '  Cache-Control: ' + CACHE.asset,
+    '',
+  ].join('\n');
+}
+
+const COMPRESSIBLE = /\.(js|css|html|json|svg|txt|map)$/;
+
+/* .br ve .gz kopyaları. Sunucu Accept-Encoding'e göre hazır dosyayı gönderir (bkz. serve). */
+function precompress(dir) {
+  const zlib = require('zlib');
+  let raw = 0;
+  let br = 0;
+  let gz = 0;
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) { walk(f); continue; }
+      if (!COMPRESSIBLE.test(e.name)) continue;
+      const data = fs.readFileSync(f);
+      if (data.length < 1024) continue;
+      const b = zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } });
+      const g = zlib.gzipSync(data, { level: 9 });
+      fs.writeFileSync(f + '.br', b);
+      fs.writeFileSync(f + '.gz', g);
+      raw += data.length;
+      br += b.length;
+      gz += g.length;
+    }
+  };
+  walk(dir);
+  return { raw, br, gz };
+}
+
+const ICON_LINK = (up) => `<link rel="icon" href="${up}assets/icon.svg" type="image/svg+xml" />`;
+
+const INDEX = `<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="CaYaDev SoundVisualizer web sürümü: müziğe tepki veren görselleri tarayıcıda deneyin." />
+    <meta http-equiv="refresh" content="0; url=app/admin/index.html" />
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <title>CaYaDev SoundVisualizer — Web</title>
+  </head>
+  <body>
+    <p><a href="app/admin/index.html">CaYaDev SoundVisualizer — Web sürümünü aç</a></p>
+  </body>
+</html>
+`;
+
+function build() {
+  fs.rmSync(OUT, { recursive: true, force: true });
+  const app = path.join(OUT, 'app');
+  for (const d of DIRS) copyDir(path.join(ROOT, 'src', d), path.join(app, d));
+  copyDir(path.join(ROOT, 'assets', 'mode-thumbs'), path.join(OUT, 'assets', 'mode-thumbs'));
+  // Sekme simgesi: sayfalar gösteriyor, tarayıcı sitenin kökündeki /favicon.ico'yu sormuyor
+  fs.copyFileSync(path.join(ROOT, 'assets', 'icon.svg'), path.join(OUT, 'assets', 'icon.svg'));
+  // Karşılama ekranının telefon görselleri (src/admin/onboarding.js, ../../assets/onboarding/)
+  if (fs.existsSync(path.join(ROOT, 'assets', 'onboarding'))) copyDir(path.join(ROOT, 'assets', 'onboarding'), path.join(OUT, 'assets', 'onboarding'));
+  // Yerleşik presetlerin resimleri (CC BY 4.0, presets/LICENSE.md)
+  const prev = path.join(ROOT, 'presets', 'previews');
+  const thumbs = fs.existsSync(prev) ? fs.readdirSync(prev).filter((f) => f.endsWith('.jpg')) : [];
+  fs.mkdirSync(path.join(OUT, 'thumbs'), { recursive: true });
+  thumbs.forEach((f) => fs.copyFileSync(path.join(prev, f), path.join(OUT, 'thumbs', f)));
+  fs.writeFileSync(path.join(app, 'web-app', 'web-thumbs.js'), "'use strict';\n/* ÜRETİLDİ: scripts/build-web.js */\nwindow.SV_WEB_THUMBS = "
+    + JSON.stringify(thumbs.map((f) => f.replace(/\.jpg$/, ''))) + ';\n');
+  fs.writeFileSync(path.join(app, 'web-app', 'web-mode-thumbs.js'), "'use strict';\n/* ÜRETİLDİ: scripts/build-web.js */\nwindow.SV_WEB_MODE_THUMBS = "
+    + JSON.stringify(modeThumbMap()) + ';\n');
+  const thumbsPage = path.join(app, 'thumbs', 'index.html');
+  fs.writeFileSync(thumbsPage, transformThumbsPage(fs.readFileSync(thumbsPage, 'utf8')).replace('</head>', '  ' + ICON_LINK('../../') + '\n  </head>'));
+  const pages = ['admin', 'visualizer'];
+  for (const page of pages) {
+    const file = path.join(app, page, 'index.html');
+    let html = transformPage(fs.readFileSync(file, 'utf8'), page);
+    // Uygulama sayfaları arama sonucunda çıkmasın: tanıtım ürün sayfasının işi
+    html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n    ' + ICON_LINK('../../') + '\n  </head>');
+    if (!args.includes('--no-bundle')) {
+      const r = bundlePage(html, path.join(app, page));
+      html = r.html;
+      report.bundles[page] = r.bundles;
+    }
+    fs.writeFileSync(file, html);
+  }
+  // Sürüm eki: uygulamanın bütün betik ve stillerinin özeti (paketler dahil)
+  const h = require('crypto').createHash('sha256');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).forEach((e) => {
+    const f = path.join(d, e.name);
+    if (e.isDirectory()) walk(f); else if (/\.(js|css)$/.test(e.name)) h.update(fs.readFileSync(f));
+  });
+  walk(app);
+  report.version = h.digest('hex').slice(0, 10);
+  for (const file of [path.join(app, 'thumbs', 'index.html')].concat(pages.map((p) => path.join(app, p, 'index.html')))) {
+    fs.writeFileSync(file, versionAssets(fs.readFileSync(file, 'utf8'), report.version));
+  }
+  fs.writeFileSync(path.join(OUT, 'index.html'), INDEX);
+  fs.writeFileSync(path.join(OUT, '_headers'), headersFile());
+  if (!args.includes('--no-compress')) report.compressed = precompress(OUT);
+  return OUT;
+}
+const report = { bundles: {}, version: '', compressed: null };
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8',
+};
+
+/* Yerel sunucu, yayındaki gibi davranır: önbellek başlıkları, hazır .br/.gz, alt yol.
+   prefix: '/web/' gibi; sitede cayadev.com/web/ altında yayını dener. */
+function serve(dir, port, prefix) {
+  const http = require('http');
+  const pre = prefix ? ('/' + String(prefix).replace(/^\/+|\/+$/g, '') + '/') : '/';
+  const server = http.createServer((req, res) => {
+    let p = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (pre !== '/' && p === pre.slice(0, -1)) { res.writeHead(301, { Location: pre }); res.end(); return; }
+    if (!p.startsWith(pre)) { res.writeHead(404); res.end('not found'); return; }
+    p = '/' + p.slice(pre.length);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = path.normalize(path.join(dir, p));
+    if (file !== dir && !file.startsWith(dir + path.sep)) { res.writeHead(403); res.end(); return; }
+    const ae = String(req.headers['accept-encoding'] || '');
+    const variants = [];
+    if (/\bbr\b/.test(ae)) variants.push(['.br', 'br']);
+    if (/\bgzip\b/.test(ae)) variants.push(['.gz', 'gzip']);
+    const send = (i) => {
+      const v = variants[i];
+      fs.readFile(v ? file + v[0] : file, (err, data) => {
+        if (err && v) { send(i + 1); return; }
+        if (err) { res.writeHead(404); res.end('not found'); return; }
+        const head = {
+          'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
+          'Content-Security-Policy': CSP,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': cacheControlFor(p),
+          Vary: 'Accept-Encoding',
+        };
+        if (v) head['Content-Encoding'] = v[1];
+        res.writeHead(200, head);
+        res.end(data);
+      });
+    };
+    send(0);
+  });
+  server.listen(port, '127.0.0.1', () => console.log(`Web sürümü: http://localhost:${port}${pre}`));
+  return server;
+}
+
+if (require.main === module) {
+  const dir = build();
+  console.log('Üretildi: ' + path.relative(ROOT, dir) + ' (sürüm ' + report.version + ')');
+  for (const [page, list] of Object.entries(report.bundles)) {
+    for (const b of list) console.log('  ' + page + '/' + b.name + ': ' + b.files + ' betik, ' + Math.round(b.bytes / 1024) + ' KB');
+  }
+  if (report.compressed) {
+    const c = report.compressed;
+    console.log('  metin dosyaları ' + Math.round(c.raw / 1024) + ' KB → br ' + Math.round(c.br / 1024) + ' KB, gzip ' + Math.round(c.gz / 1024) + ' KB');
+  }
+  if (args.includes('--serve')) {
+    const portArg = args.find((a) => a.startsWith('--port='));
+    const preArg = args.find((a) => a.startsWith('--prefix='));
+    serve(dir, portArg ? Number(portArg.slice(7)) : 8790, preArg ? preArg.slice(9) : '');
+  }
+}
+
+module.exports = { transformPage, transformThumbsPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };

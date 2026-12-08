@@ -1092,20 +1092,28 @@
     }
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
     idle(() => {
-      if (!box.isConnected) return;
+      /* Kutu bu arada yeniden kurulmuş olabilir: o zaman ekrandaki güncel galeriye uygulanır.
+         Eskiden kopmuş kutuya bakılıp çıkılıyor, yeni galeri de önbellekte "istendi" görünen
+         kimlikleri atladığı için küçük resimler sayfa değiştirip dönene kadar boş kalıyordu. */
+      const boxes = box.isConnected ? [box] : Array.from(document.querySelectorAll('.sv-gal')).filter((g) => g.querySelector('.sv-gi[data-thumb]'));
+      if (!boxes.length) return;
       const items = [];
-      box.querySelectorAll('.sv-gi[data-thumb]').forEach((b) => {
+      const seen = new Set();
+      boxes.forEach((bx) => bx.querySelectorAll('.sv-gi[data-thumb]').forEach((b) => {
         const id = b.dataset.thumb;
-        if (modeThumbUrls.has(id) || /:none$/.test(id)) return;
+        if (/:none$/.test(id)) return;
+        if (modeThumbUrls.has(id)) { setModeThumb(b, modeThumbUrls.get(id)); return; }
+        if (seen.has(id)) return;
+        seen.add(id);
         const i = id.indexOf(':');
         items.push({ id, kind: id.slice(0, i), type: id.slice(i + 1) });
-      });
+      }));
       if (!items.length) return;
       api.modeThumbs(items).then((r) => {
         const ready = (r && r.ready) || {};
         for (const id of Object.keys(ready)) {
           modeThumbUrls.set(id, ready[id]);
-          box.querySelectorAll('.sv-gi[data-thumb]').forEach((b) => { if (b.dataset.thumb === id) setModeThumb(b, ready[id]); });
+          document.querySelectorAll('.sv-gi[data-thumb]').forEach((b) => { if (b.dataset.thumb === id) setModeThumb(b, ready[id]); });
         }
       }, () => {});
     }, { timeout: 1500 });
@@ -1131,6 +1139,10 @@
     let l = r.layer;
     if (!l) {
       l = window.SVLayers.normalizeLayer({ kind: want, type: id, name: label });
+      // Sahne seçiliyken raftan eklenen katman, Ekle ile eklenen gibi fabrika değerleriyle başlasın
+      const panels = SP();
+      if (want === 'visualizer' && panels && panels.seedFactoryVisualizer) panels.seedFactoryVisualizer(l);
+      if (want === 'background' && panels && panels.seedFactoryBackground) panels.seedFactoryBackground(l);
       if (want === 'background') list.unshift(l); else list.push(l);
     }
     window.SVLayers.setLayerMode(P().cfg(), l, { type: id });

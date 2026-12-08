@@ -1029,6 +1029,13 @@
         if (def.attrs) {
           for (const k in def.attrs) note.setAttribute(k, def.attrs[k]);
         }
+        /* İsteğe bağlı dış bağlantı (yalnız https): { text, href } ya da href işlev.
+           Yeni sekmede açılır; masaüstünde pencere açma koruyucusu dış tarayıcıya verir. */
+        const href = def.link ? (typeof def.link.href === 'function' ? def.link.href() : def.link.href) : '';
+        if (href && /^https:\/\//.test(href)) {
+          note.appendChild(document.createTextNode(' '));
+          note.appendChild(el('a', { href, target: '_blank', rel: 'noopener', class: 'note-link', text: def.link.text }));
+        }
         return note;
       }
       case 'scenes':
@@ -1859,6 +1866,20 @@
   const AUDIO_REFRESH_DEF = { type: 'button', icon: 'refresh', label: 'Aygıtları Yenile', action: 'refreshDevices' };
   // Rehberli onarım (#1285): bant yalnız tanılama düşünce çıkıyor; ses gelmiyorsa da buradan
   const AUDIO_REPAIR_DEF = { type: 'button', icon: 'check-circle', label: 'Ses Sorununu Çöz', action: 'repairAudio' };
+
+  /* Ev sahibinin kendi ses seçicisi (tarayıcı sürümündeki alt çubuk) Ses Kaynakları
+     kartıyla aynı yoldan yazar: ayar, kart, önizleme rozeti ve çıkış birlikte değişir.
+     Masaüstünde çağıran yok. */
+  window.SVAudioSourcesHost = {
+    get: () => { const v = cfg && getPath(cfg, 'audio.sources'); return Array.isArray(v) ? v.slice() : []; },
+    set: (arr) => {
+      if (!cfg || !Array.isArray(arr)) return;
+      setPath(cfg, 'audio.sources', arr.slice());
+      wantPreviewLive();
+      push(true);
+      render();
+    },
+  };
 
   /* Ses Kaynakları seçicisi ortak parçada (audio-sources.js): ses
      köprüsünün durum penceresi de aynısını çiziyor (#813). */
@@ -2874,7 +2895,24 @@
   //   group    — kart içindeki alt başlık
   //   advanced — "Gelişmiş" kapalıyken gizlenir (yeni ayarların varsayılanı)
   // --------------------------------------------------------------------------
+  /* Yetenek kuralı (shared/capabilities.js): ev sahibinin desteklemediği
+     kartlar şemadan tamamen çıkar — gezinme, arama ve sıfırlama onları görmez.
+     SV_CAPS yoksa (masaüstü) liste aynen döner. */
   function sectionSchema() {
+    const all = sectionSchemaAll();
+    const C = window.SVCaps;
+    return C && C.active() ? all.filter((s) => C.sectionAllowed(s.id)) : all;
+  }
+  /* Bütün kartları yetenek yüzünden gizlenen sekme kategorisi de gizlenir.
+     Hiç şema kartı olmayan kategoriler (kendi sayfası olanlar) etkilenmez. */
+  function categoryCapHidden(catId) {
+    const C = window.SVCaps;
+    if (!C || !C.active()) return false;
+    const own = sectionSchemaAll().filter((s) => s.category === catId);
+    return own.length > 0 && own.every((s) => !C.sectionAllowed(s.id));
+  }
+
+  function sectionSchemaAll() {
     const v = cfg.visualizer;
     /* Kendi ayar kartı olan motor (MilkDrop, 3B geometri, geri besleme)
        kullanımdayken kartı görünür. Motorlar ayarlarını sahneden okuyor
@@ -2933,6 +2971,7 @@
             type: 'toggle',
             path: 'audio.duckInput.enabled',
             label: 'Video ya da Çizelge Çalarken Canlı Girişi Kıs',
+            rebuild: true,
             hint: 'Zaman çizelgesi, video klibi ya da sesi açık video katmanı çalarken mikrofon, sistem sesi ya da köprü gibi seçili kaynak görselleştiriciye kısılarak gider; görsel videonun sesine tepki verir. Yalnız çözümlemeyi etkiler, duyulan sese dokunmaz. Sistem sesi bu uygulamanın sesini zaten taşıyorsa kısma uygulanmaz.',
           },
           {
@@ -3601,7 +3640,7 @@
             show: () => refreshRates().length > 0,
           },
           { type: 'slider', path: 'power.renderScale', label: 'Arkaplan Çözünürlüğü', step: 0.05, percent: true },
-          { type: 'toggle', path: 'power.adaptiveScale', label: 'Uyarlanır Çözünürlük' },
+          { type: 'toggle', path: 'power.adaptiveScale', label: 'Uyarlanır Çözünürlük', rebuild: true },
           {
             type: 'slider', path: 'power.adaptiveFloor', label: 'En Düşük Çözünürlük', step: 0.05, percent: true,
             show: () => cfg.power.adaptiveScale !== false,
@@ -3742,9 +3781,19 @@
         icon: 'film',
         wide: true,
         title: 'Video Dışa Aktar',
-        desc: 'Çevrimdışı kip: bir ses dosyası seçin, sahne kare kare ve olabildiğince hızlı çizilir. Ekran kaydı değildir; aynı iş her seferinde aynı videoyu verir.',
+        /* Tarayıcıda (SV_CAPS.realtimeExport) iş önizlemeden gerçek zamanlı kaydediliyor:
+           masaüstünün "kare kare, ekran kaydı değil" sözü orada doğru değil. */
+        desc: realtimeExport()
+          ? 'Tarayıcı kaydı: sahne çalarken gerçek zamanlı kaydedilir. Bilgisayar yetişemezse kare atlanabilir; uzun ve yüksek çözünürlüklü işler için masaüstü uygulaması daha uygun.'
+          : 'Çevrimdışı kip: bir ses dosyası seçin, sahne kare kare ve olabildiğince hızlı çizilir. Ekran kaydı değildir; aynı iş her seferinde aynı videoyu verir.',
         controls: [
           { type: 'audiofile' },
+          {
+            type: 'note', top: true,
+            text: 'Masaüstü uygulaması sahneyi kare kare çizer: kare atlamaz, bilgisayarın hızına bağlı değildir, 4K ve 60 FPS işleri güvenle bitirir; donanım kodlayıcıları, PNG / EXR kare dizileri ve ProRes gibi biçimler de oradadır.',
+            link: { text: 'Masaüstü uygulamasını indir', href: () => (window.SVWebHost && window.SVWebHost.productUrl ? window.SVWebHost.productUrl() : '') },
+            show: () => realtimeExport(),
+          },
           {
             /* Hazır profil (#522): ayarların kendisinden türüyor, ayrı bir
                alanı yok. Seçmek alanları dolduruyor; bir alan elle
@@ -3899,8 +3948,10 @@
           {
             type: 'select', path: 'export.quality', label: 'Kalite', rebuild: true,
             group: 'Kodlama', advanced: true,
-            options: [
-              { value: 'visually-lossless', label: 'Görsel Kayıpsız (en yüksek)' },
+            /* Tarayıcı kaydı yalnız bit hızı seçebiliyor ve kare atlayabiliyor: "kayıpsız"
+               demek yanlış olur. Değer aynı kalır, kayıtlı ayar iki ortamda da geçerli. */
+            options: () => [
+              { value: 'visually-lossless', label: realtimeExport() ? 'En Yüksek Bit Hızı' : 'Görsel Kayıpsız (en yüksek)' },
               { value: 'high', label: 'Yüksek' },
               { value: 'balanced', label: 'Dengeli (daha küçük dosya)' },
             ],
@@ -3932,6 +3983,7 @@
     if (sec.id !== 'export') return sec;
     const rank = (d) => {
       if (d.tail) return 99;
+      if (d.top) return -1;
       if (d.type === 'audiofile') return 0;
       if (d.type === 'note') return 1.5;
       const i = EXPORT_GROUPS.findIndex((g) => g[1].includes(d.path));
@@ -3940,12 +3992,18 @@
     const controls = sec.controls.map((d, i) => [d, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => {
       if (d.tail) return d;
       const r = rank(d);
-      const name = d.type === 'audiofile' ? 'Girdi' : d.type === 'note' ? 'Görüntü' : (EXPORT_GROUPS[r] || [])[0];
+      const name = d.type === 'audiofile' || d.top ? 'Girdi' : d.type === 'note' ? 'Görüntü' : (EXPORT_GROUPS[r] || [])[0];
       const out = Object.assign({}, d, { group: name });
       delete out.advanced;
       return out;
     });
     return Object.assign({}, sec, { controls });
+  }
+
+  /* Dışa aktarım gerçek zamanlı mı (tarayıcı sürümü, web-host.js SV_CAPS.realtimeExport).
+     Masaüstünde SV_CAPS yok: kare kare çevrimdışı çizim. */
+  function realtimeExport() {
+    return !!(window.SV_CAPS && window.SV_CAPS.realtimeExport === true);
   }
 
   /* Profiller: yalnız biçimi bu makinede çalışanlar. */
@@ -4052,36 +4110,40 @@
         c.dynamicTheme.enabled = false;
         platformTouched = true;
       }
-      if (c.nowplaying) {
+      /* Web sürümü çalan parçayı içe aktarılan dosyanın etiketinden alıyor (SV_CAPS.nowPlayingFeed,
+         yalnız web-host.js kuruyor): kayıtlı "sistemden" seçimleri ve söz takibi olduğu gibi kalıyor.
+         Logo katmanının şarkı resmi de aynı beslemeden geliyor, o da olduğu gibi kalıyor. */
+      const feed = !!(window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true);
+      if (c.nowplaying && !feed) {
         if (c.nowplaying.source === 'system') { c.nowplaying.source = 'manual'; platformTouched = true; }
         if (c.nowplaying.coverSource !== 'manual') { c.nowplaying.coverSource = 'manual'; platformTouched = true; }
       }
-      if (c.logo && c.logo.source && c.logo.source !== 'manual') {
+      if (!feed && c.logo && c.logo.source && c.logo.source !== 'manual') {
         c.logo.source = 'manual';
         platformTouched = true;
       }
-      if (c.text && c.text.nowSource === 'system') {
+      if (!feed && c.text && c.text.nowSource === 'system') {
         c.text.nowSource = 'manual';
         platformTouched = true;
       }
-      if (c.text && c.text.lyricsFollow) {
+      if (!feed && c.text && c.text.lyricsFollow) {
         c.text.lyricsFollow = false;
         platformTouched = true;
       }
       if (Array.isArray(c.layers)) {
         c.layers.forEach((l) => {
           if (!l || !l.settings) return;
-          if ((l.kind === 'logo' || l.type === 'logoorb') && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
+          if (!feed && (l.kind === 'logo' || l.type === 'logoorb') && l.settings.logo && l.settings.logo.source && l.settings.logo.source !== 'manual') {
             l.settings.logo.source = 'manual';
             platformTouched = true;
           }
-          if (l.settings.nowplaying && l.settings.nowplaying.coverSource !== 'manual') {
+          if (!feed && l.settings.nowplaying && l.settings.nowplaying.coverSource !== 'manual') {
             l.settings.nowplaying.coverSource = 'manual';
             platformTouched = true;
           }
           const lt = l.settings.text;
-          if (lt && lt.nowSource === 'system') { lt.nowSource = 'manual'; platformTouched = true; }
-          if (lt && lt.lyricsFollow) { lt.lyricsFollow = false; platformTouched = true; }
+          if (!feed && lt && lt.nowSource === 'system') { lt.nowSource = 'manual'; platformTouched = true; }
+          if (!feed && lt && lt.lyricsFollow) { lt.lyricsFollow = false; platformTouched = true; }
         });
       }
     }
@@ -4196,7 +4258,7 @@
   let navRailSig = '';
   function renderNav() {
     const tabs = $('pageTabs');
-    const tabCats = CATEGORIES.filter((c) => !c.setup);
+    const tabCats = CATEGORIES.filter((c) => !c.setup && !categoryCapHidden(c.id));
     const tabsSig = activeCategory + '|' + tabCats.map((c) => c.id + ':' + tr(c.title) + ':' + tr(c.desc) + ':' + (c.adv ? 1 : 0)).join('|');
     if (tabs && (tabsSig !== navTabsSig || tabs.childElementCount !== tabCats.length)) {
       navTabsSig = tabsSig;
@@ -4279,7 +4341,10 @@
     for (const id of ['chipL', 'hudL']) { const n = $(id); if (n) n.style.setProperty('--v', pct(d.level)); }
     for (const id of ['chipB', 'hudB']) { const n = $(id); if (n) n.style.setProperty('--v', pct(d.bass)); }
     const f = $('hudFps');
-    if (f) { const t = Number.isFinite(d.fps) ? Math.round(d.fps) + ' fps' : ''; if (f.textContent !== t) f.textContent = t; }
+    /* fps alanı olmayan ölçü iletisi (web sürümünde sesten gelen seviye) yazıyı silmesin: önizlemenin
+       kendi sayacı (scene-shell hudTick) yarım saniyede bir yazıyor, ikisi sırayla yazınca fps bir
+       görünüp bir kayboluyordu. */
+    if (f && 'fps' in d) { const t = Number.isFinite(d.fps) ? Math.round(d.fps) + ' fps' : ''; if (f.textContent !== t) f.textContent = t; }
     const tp = window.SVAutoVJ && window.SVAutoVJ.tempoOf ? window.SVAutoVJ.tempoOf() : null;
     const bpm = tp && tp.bpm;
     const b = $('hudBpm');
@@ -5062,7 +5127,7 @@
   }
 
   function buildCard(sec) {
-    const visible = sec.controls.filter((def) => !def.show || def.show());
+    const visible = sec.controls.filter((def) => (!def.show || def.show()) && (!window.SVCaps || window.SVCaps.controlAllowed(def)));
     // tail: eylem panelleri (ör. dışa aktarma düğmesi) en sona, gelişmiş bloğun
     // da altına yerleşir — ayarların "başlat" düğmesinden sonra gelmemesi için
     const basics = visible.filter((d) => !d.advanced && !d.tail);
@@ -6293,7 +6358,8 @@
       let name = null;
       if (s === 'demo') continue;
       if (AA && AA.isAppSource(s)) name = s.label || s.match || null;
-      else if (s === 'default') name = pickDefaultDeviceName();
+      // Sistem çıkışını yakalayamayan ev sahibinde (tarayıcı) 'default' örnek sese düşer
+      else if (s === 'default') name = window.SVCaps && !window.SVCaps.has('systemAudio') ? null : pickDefaultDeviceName();
       else if (s != null && s !== '') name = String(s);
       if (!name || seen.has(name)) continue;
       seen.add(name);
@@ -6302,9 +6368,14 @@
     return names.length ? names.join(' + ') : null;
   }
 
+  // Sistem çıkışını yakalayamayan ev sahibinde (tarayıcı) seçili canlı kaynak yoksa örnek ses çalar
+  function fallbackCaptureLabel() {
+    return window.SVCaps && !window.SVCaps.has('systemAudio') ? 'örnek ses' : 'çıkış';
+  }
+
   function markAudioCapturing(device) {
     if (device) audioCaptureDevice = device;
-    const label = audioCaptureDevice || resolveSelectedCaptureLabel() || 'çıkış';
+    const label = audioCaptureDevice || resolveSelectedCaptureLabel() || fallbackCaptureLabel();
     audioCaptureDevice = label;
     audioCaptureFromStatus = true;
     audioUiKind = 'capture';
@@ -6325,7 +6396,7 @@
     audioCaptureDevice = label;
     audioUiKind = 'capture';
     if (label) setAudioState('Yakalanıyor: ' + label, 'ok', 'record');
-    else setAudioState('Yakalanıyor: ' + (resolveSelectedCaptureLabel() || 'çıkış'), 'ok', 'record');
+    else setAudioState('Yakalanıyor: ' + (resolveSelectedCaptureLabel() || fallbackCaptureLabel()), 'ok', 'record');
   }
 
   /* Ölçek olarak yazılıyor, genişlik değil (bkz. admin.css .meter .bar i,
@@ -8036,7 +8107,7 @@
     // Arayüz durumunu geri yükle
     const advBox = $('advToggle');
     if (advBox) advBox.checked = advancedOn;
-    if (!CATEGORIES.some((c) => c.id === activeCategory)) activeCategory = CATEGORIES[0].id;
+    if (!CATEGORIES.some((c) => c.id === activeCategory) || categoryCapHidden(activeCategory)) activeCategory = CATEGORIES[0].id;
     if (platformAdjust(cfg)) push(true);
 
 
@@ -8359,7 +8430,7 @@
     document.addEventListener('keydown', (e) => {
       // Alt + 1..5: sayfalar. Kapsüldeki sırayla
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '5') {
-        const tops = CATEGORIES.filter((c) => !c.setup && !(simpleOn && c.adv));
+        const tops = CATEGORIES.filter((c) => !c.setup && !(simpleOn && c.adv) && !categoryCapHidden(c.id));
         const c = tops[Number(e.key) - 1];
         if (c) { e.preventDefault(); setCategory(c.id); }
         return;

@@ -61,7 +61,7 @@
     const mics = (p.audioDevices() || []).filter((d) => d && d.kind === 'input');
     if (mics.length) {
       const mic = mics.find((d) => d.isDefault) || mics[0];
-      out.push({ id: 'mic', icon: 'mic', title: 'Mikrofon', sub: mic.name, sources: [mic.name] });
+      out.push({ id: 'mic', icon: 'mic', title: 'Mikrofon', sub: mic.name, raw: true, sources: [mic.name] });
     }
     out.push({ id: 'demo', icon: 'wave', title: 'Örnek ses', sub: 'İzin ya da aygıt gerekmez', sources: ['demo'] });
     return out;
@@ -75,13 +75,87 @@
       el('span', { class: 'onb-choice-ic', 'data-icon': c.icon, 'aria-hidden': 'true' }),
       el('span', { class: 'onb-choice-text' }, [
         el('span', { class: 'onb-choice-title', text: tr(c.title) }),
-        el('span', { class: 'onb-choice-sub', text: c.id === 'mic' ? c.sub : tr(c.sub) }),
+        el('span', { class: 'onb-choice-sub', text: c.raw ? c.sub : tr(c.sub) }),
       ]),
     ]);
   }
 
+  // Tarayıcı sürümü (src/web-app/web-host.js kuruyor). Masaüstü ve Android'de SV_CAPS yok.
+  const isWeb = () => !!(window.SV_CAPS && window.SV_CAPS.web === true);
+
+  /* ---- web karşılaması ----
+     Tarayıcıda ses kaynakları başka (dosya, sekme sesi, mikrofon) ve sistem sesi, ışıklar, ağ,
+     telefon bağlantısı yok. Karşılama hem ilk sesi seçtirir (web sürümünün kendi ilk açılış ses
+     penceresinin yerine) hem de ürünü tanıtıp bilgisayar ve Android uygulamalarını önerir. */
+  function webChoices() {
+    const caps = window.SV_CAPS || {};
+    const out = [{ id: 'file', icon: 'music', title: 'Ses dosyası', sub: 'Bilgisayarınızdan bir şarkı açın; adı, kapağı ve sözleri de gelir' }];
+    if (caps.displayAudio) out.push({ id: 'share', icon: 'share', title: 'Sekme sesi', sub: 'Müzik çalan bir sekmeyi sesiyle paylaşın' });
+    if (caps.microphone) out.push({ id: 'mic', icon: 'mic', title: 'Mikrofon', sub: 'Ortamdaki sesi dinler; tarayıcı izin ister' });
+    out.push({ id: 'demo', icon: 'wave', title: 'Örnek ses', sub: 'İzin ya da dosya gerekmez' });
+    return out;
+  }
+
+  function appCard(icon, title, text, href, track) {
+    return el('a', { class: 'onb-app', href, target: '_blank', rel: 'noopener', 'data-app': track }, [
+      el('span', { class: 'onb-app-ic', 'data-icon': icon, 'aria-hidden': 'true' }),
+      el('span', { class: 'onb-app-text' }, [
+        el('span', { class: 'onb-app-title', text: tr(title) }),
+        el('span', { class: 'onb-app-sub', text: tr(text) }),
+      ]),
+      el('span', { class: 'onb-app-go', 'data-icon': 'arrow-right', 'aria-hidden': 'true' }),
+    ]);
+  }
+
+  function showWebWelcome() {
+    const dock = window.SVWebDock;
+    // Web sürümünün kendi ilk açılış ses penceresi bunun yerine geçmesin
+    try { window.localStorage.setItem('sv-web:audio-intro', '1'); } catch (e) { /* */ }
+    if (dock && dock.close) dock.close();
+    const links = R().androidLinks(window.SVI18n && window.SVI18n.locale);
+    const list = el('div', { class: 'onb-choices', role: 'group', 'aria-label': tr('Ses kaynağı') });
+    webChoices().forEach((c) => list.appendChild(choiceButton(c, (x) => {
+      // Tıklamanın içinde: ses bağlamı, izin penceresi ve dosya seçici kullanıcı hareketi ister
+      if (dock && dock.pick) dock.pick(x.id);
+      closeWelcome();
+      setState({ welcome: 'done' });
+      if (x.id === 'file' && dock && dock.open) setTimeout(dock.open, 300);
+      if (state().tour === 'pending') setTimeout(startTour, x.id === 'file' ? 1500 : 600);
+    })));
+    const apps = el('div', { class: 'onb-apps' }, [
+      el('div', { class: 'onb-apps-title', text: tr('Uygulamalarda daha fazlası') }),
+      el('div', { class: 'onb-apps-lead', text: tr('Web sürümü tarayıcının izin verdiği kadarını yapar. Uygulamalar ücretsiz ve açık kaynak.') }),
+      el('div', { class: 'onb-apps-row' }, [
+        appCard('monitor', 'Bilgisayar uygulaması',
+          'Windows, macOS, Linux: sistem ve uygulama sesi, ışıklar, OBS, birden çok ekran, kare atlamayan video.',
+          links.product, 'desktop'),
+        appCard('phone', 'Android uygulaması',
+          'Telefonda görselleştirme; bilgisayardaki uygulamayı telefondan yönetme.',
+          links.page, 'android'),
+      ]),
+    ]);
+    const skip = el('button', { class: 'btn ghost', type: 'button', text: tr('Atla'), title: tr('Atla (Esc)'), onclick: skipAll });
+    const titleId = 'onbWelcomeTitle';
+    welcomeNode = el('div', { class: 'ask-backdrop onb-backdrop' }, [
+      el('div', { class: 'ask-panel onb-welcome onb-web', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
+        el('div', { class: 'ask-title', id: titleId, text: tr('SoundVisualizer\'a hoş geldiniz') }),
+        el('div', { class: 'ask-text', text: tr('Müziğe tepki veren sahneler, katmanlar ve MilkDrop presetleri; kurulum gerekmeden tarayıcıda. Başlamak için sesin nereden geleceğini seçin.') }),
+        list,
+        apps,
+        el('div', { class: 'ask-actions' }, [skip]),
+      ]),
+    ]);
+    lastFocus = document.activeElement;
+    document.body.appendChild(welcomeNode);
+    document.addEventListener('keydown', onWelcomeKey, true);
+    if (window.SVIcons) window.SVIcons.hydrate(welcomeNode);
+    const first = list.querySelector('button');
+    if (first) first.focus();
+  }
+
   function showWelcome() {
     if (welcomeNode || !document.body) return;
+    if (isWeb()) { showWebWelcome(); return; }
     const list = el('div', { class: 'onb-choices', role: 'group', 'aria-label': tr('Ses kaynağı') });
     const pick = (c) => {
       if (c.apps) { showApps(c.apps); return; }
@@ -133,7 +207,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skipAll(); return; }
     // Odak pencerede kalsın (Tab döngüsü)
     if (e.key === 'Tab' && welcomeNode) {
-      const f = [...welcomeNode.querySelectorAll('button:not([disabled])')];
+      const f = [...welcomeNode.querySelectorAll('button:not([disabled]), a[href]')];
       if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
@@ -315,13 +389,26 @@
       { id: 'templates', title: 'Hazır şablonlar', text: 'Kitaplık › Hazır Şablonlar, renk ve hareketi tek tıkla değiştirir. Sahneniz bozulmaz; beğenmezseniz geri alın.',
         go: () => p.goToCard('library', 'templates'), target: () => document.querySelector('[data-card="templates"]') },
     ];
-    if (!(p.visualizerOpen && p.visualizerOpen())) {
-      list.push({ id: 'open', title: 'Görselleştirmeyi açın', text: 'Bu düğme görselleştirmeyi seçili ekranlarda açar. Ekranları yanındaki menüden seçersiniz.',
-        go: null, target: () => document.getElementById('openBtn') });
+    // Tarayıcıda ses kaynağı ve dosya oynatma üst çubuktaki ses düğmesinin penceresinde
+    if (isWeb()) {
+      list.unshift({ id: 'audio', title: 'Ses kaynağı', text: 'Kaynağı buradan değiştirirsiniz: ses dosyası, sekme sesi, mikrofon ya da örnek ses. Dosya açıkken ileri-geri sarma da bu pencerede.',
+        go: () => p.setCategory('scene'), target: () => document.getElementById('audioChip') });
     }
-    list.push({ id: 'stream', title: 'Yayın ve OBS', text: 'Çıktı › Yayın Sunucusu açıkken görüntü OBS\'e tarayıcı kaynağı olarak eklenir.',
-      go: () => p.goToCard('output', 'stream'), target: () => document.querySelector('[data-card="stream"]') });
-    if (phonePaired()) {
+    if (!(p.visualizerOpen && p.visualizerOpen())) {
+      list.push(isWeb()
+        ? { id: 'open', title: 'Görselleştirmeyi açın', text: 'Bu düğme görselleştirmeyi ayrı bir pencerede açar. Pencereyi projeksiyona ya da ikinci ekrana taşıyıp F11 ile tam ekran yapabilirsiniz.',
+          go: null, target: () => document.getElementById('openBtn') }
+        : { id: 'open', title: 'Görselleştirmeyi açın', text: 'Bu düğme görselleştirmeyi seçili ekranlarda açar. Ekranları yanındaki menüden seçersiniz.',
+          go: null, target: () => document.getElementById('openBtn') });
+    }
+    // Yayın sunucusu ve telefon bağlantısı yalnız ağ erişimi olan ev sahibinde (tarayıcıda yok)
+    if (can('localServer')) {
+      list.push({ id: 'stream', title: 'Yayın ve OBS', text: 'Çıktı › Yayın Sunucusu açıkken görüntü OBS\'e tarayıcı kaynağı olarak eklenir.',
+        go: () => p.goToCard('output', 'stream'), target: () => document.querySelector('[data-card="stream"]') });
+    }
+    if (!can('network')) {
+      // telefon adımı yok
+    } else if (phonePaired()) {
       list.push({ id: 'phone', title: 'Telefon bağlı', text: 'Telefonunuz bu bilgisayara bağlı. Bu simgeye tıklayınca bağlantının ayrıntıları açılır.',
         go: null, target: () => document.getElementById('phoneChip') });
     } else {

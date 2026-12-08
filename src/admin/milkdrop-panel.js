@@ -358,7 +358,10 @@
   let thumbListening = false;
   // Gözlemci (IntersectionObserver) yoksa istenen ilk hücre sayısı
   const THUMB_FIRST = 24;
-  const thumbUrl = (key) => 'sv-thumb://t/' + key + '.webp';
+  /* Tarayıcı sürümünde ana süreç yok: ev sahibi adresi kendisi kurar (src/web-app/web-host.js). */
+  const thumbUrl = (key) => (typeof window !== 'undefined' && typeof window.SV_THUMB_URL === 'function'
+    ? window.SV_THUMB_URL(key)
+    : 'sv-thumb://t/' + key + '.webp');
 
   // Denetçideki ve katman satırındaki resim: anahtar henüz yoksa bir sonraki çizimde
   /* Ekranda çizilen presetin kimliği. Hiç preset seçilmemişse (presetId ve kaynak boş) motor
@@ -1751,7 +1754,8 @@
         class: 'btn ghost', type: 'button', icon: 'folder', text: 'Klasörden İçe Aktar', disabled: !!libBusy,
         onclick: () => pickLibrary('folder'),
       }),
-      el('button', {
+      // Tarayıcı bilinen kurulum klasörlerini tarayamaz: web'de "Makinede Ara" yok.
+      (window.SV_CAPS && window.SV_CAPS.web) ? null : el('button', {
         class: 'btn ghost', type: 'button', icon: 'search', text: 'Makinede Ara', disabled: !!libBusy,
         title: 'Bilinen kurulum klasörlerinde ve Masaüstü, İndirilenler, Belgeler, Müzik klasörlerinde MilkDrop kütüphanesi arar',
         onclick: () => discoverLibraries(),

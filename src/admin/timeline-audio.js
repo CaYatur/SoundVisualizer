@@ -1621,6 +1621,25 @@
       write(list);
       if (selClip) showSide();
     });
+    /* Tekerlek: görsel çizelge tuvaliyle AYNI kurallar ve aynı zaman görünümü
+       (timeline-panel.js). Ctrl/Cmd+tekerlek imlecin altındaki ana göre
+       yakınlaştırır; yatay tekerlek ya da Shift+tekerlek zamanda kaydırır; düz
+       dikey tekerlek sayfayı/alanı kaydırsın diye bırakılır. Bu dinleyici yoktu:
+       imleç ses bölümündeyken yatay kaydırma ve yakınlaştırma çalışmıyordu.
+       Wheel: same rules and same time view as the visual timeline canvas. */
+    canvas.addEventListener('wheel', (e) => {
+      const p = P();
+      if (!p || !p.scrollBy || !p.zoomAt) return;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        p.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - canvas.getBoundingClientRect().left);
+        return;
+      }
+      const dx = e.shiftKey ? e.deltaY : e.deltaX;
+      if (!dx) return;
+      e.preventDefault();
+      p.scrollBy(dx);
+    }, { passive: false });
     // Dokunma: parmakla sürükle/kırp/taşı, boş şeritte kaydır, iki parmakla yakınlaştır, uzun basış menü
     if (touch()) {
       touch().bind(canvas, {

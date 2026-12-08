@@ -350,3 +350,45 @@ test('karşılama yetenek kuralına uyar: tarayıcıda sistem sesi ve telefon ba
   assert.match(src, /const phone = can\('network'\)/);
   assert.match(src, /connectPhone: \(\) => \(can\('network'\) \? phoneFlow\(\) : Promise\.resolve\(\)\)/);
 });
+
+test('web karşılaması: tarayıcı kaynakları, uygulama önerisi, tek ses penceresi', () => {
+  const src = read('src/admin/onboarding.js');
+  // Yalnız web ev sahibinde (SV_CAPS.web); masaüstü ve Android eski karşılamayı görür
+  assert.match(src, /const isWeb = \(\) => !!\(window\.SV_CAPS && window\.SV_CAPS\.web === true\);/);
+  assert.match(src, /if \(isWeb\(\)\) \{ showWebWelcome\(\); return; \}/);
+  // Kaynak tıklamanın içinde seçilir (ses bağlamı, izin, dosya seçici kullanıcı hareketi ister)
+  assert.match(src, /if \(dock && dock\.pick\) dock\.pick\(x\.id\);\s*closeWelcome\(\);/);
+  assert.match(src, /caps\.displayAudio\) out\.push\(\{ id: 'share'/);
+  assert.match(src, /caps\.microphone\) out\.push\(\{ id: 'mic'/);
+  // Bilgisayar ve Android uygulaması önerilir, yeni sekmede
+  assert.match(src, /appCard\('monitor', 'Bilgisayar uygulaması'[\s\S]{0,260}links\.product, 'desktop'\)/);
+  assert.match(src, /appCard\('phone', 'Android uygulaması'[\s\S]{0,200}links\.page, 'android'\)/);
+  assert.match(src, /el\('a', \{ class: 'onb-app', href, target: '_blank', rel: 'noopener'/);
+  // Web sürümünün kendi ilk açılış ses penceresi ikinci kez açılmaz
+  assert.match(src, /window\.localStorage\.setItem\('sv-web:audio-intro', '1'\)/);
+  const ui = read('src/web-app/web-ui.js');
+  assert.match(ui, /window\.SVOnboarding && window\.SVOnboarding\.isOpen && window\.SVOnboarding\.isOpen\(\)\) \{ done\(\); return; \}/);
+  assert.match(ui, /window\.SVWebDock = \{ status: paint, pick \};/);
+  // Tur: web'de ses adımı var, yayın ve telefon adımları yok
+  assert.match(src, /if \(isWeb\(\)\) \{\s*list\.unshift\(\{ id: 'audio'/);
+  assert.match(src, /if \(can\('localServer'\)\) \{\s*list\.push\(\{ id: 'stream'/);
+  assert.match(src, /if \(!can\('network'\)\) \{/);
+  const OB = require(path.join(ROOT, 'src/shared/onboarding.js'));
+  assert.strictEqual(OB.androidLinks('en').product, 'https://cayadev.com/product/cayadev-soundvisualizer/en');
+});
+
+test('web karşılaması: ilk açılış bilgisi tarayıcıda da var, metinlerin İngilizcesi var', () => {
+  const host = read('src/web-app/web-host.js');
+  assert.match(host, /onboardingInfo: \(\) => Promise\.resolve\(\{ existing: ONB_EXISTING, automation: false \}\)/);
+  // Kayıtlı ayar ya da eski ses penceresi görüldüyse kullanıcı yeni değil
+  assert.match(host, /const ONB_EXISTING = current != null \|\|/);
+  const I = read('src/shared/i18n.js');
+  const src = read('src/admin/onboarding.js');
+  const block = src.slice(src.indexOf('function webChoices'), src.indexOf('function showWelcome'));
+  const keys = new Set();
+  for (const m of block.matchAll(/(?:title|sub): '((?:[^'\\]|\\.){4,})'/g)) keys.add(m[1]);
+  for (const m of block.matchAll(/tr\('((?:[^'\\]|\\.){4,})'\)/g)) keys.add(m[1]);
+  for (const m of block.matchAll(/^\s+'((?:[^'\\]|\\.){20,})',$/gm)) keys.add(m[1]);
+  assert.ok(keys.size >= 12, String(keys.size));
+  for (const k of keys) assert.ok(I.includes("'" + k + "':"), 'çeviri yok: ' + k);
+});

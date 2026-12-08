@@ -185,7 +185,8 @@
          macOS/Linux bunu okuyamaz. Elle yazılan toplam süre gösterilir;
          geçen süre uydurulmaz. */
       // Android'de de sistem oturumu var (medya oturumları, src/mobile/android-host.js)
-      const platWin = !(typeof window !== 'undefined' && window.SV_PLATFORM && window.SV_PLATFORM.isWindows === false && !window.SV_PLATFORM.isAndroid);
+      // Web sürümü: içe aktarılan dosyanın etiketi (SV_CAPS.nowPlayingFeed, yalnız web-host.js kuruyor)
+      const platWin = (typeof window !== 'undefined' && window.SV_CAPS && window.SV_CAPS.nowPlayingFeed === true) || !(typeof window !== 'undefined' && window.SV_PLATFORM && window.SV_PLATFORM.isWindows === false && !window.SV_PLATFORM.isAndroid);
       const fromSystem = platWin && (c.source || 'system') === 'system';
       const manualDur = Math.max(0, Number((c.manual && c.manual.duration) || 0));
       const show = fromSystem ? c.show : Object.assign({}, c.show, {

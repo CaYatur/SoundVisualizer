@@ -83,7 +83,7 @@
           <div class="sv-vu" aria-hidden="true"><i id="chipL"></i><i id="chipB"></i></div>
         </button>
         <!-- Telefon bağlıyken görünür (PC bağlantısı, phone-link-panel.js); dokununca kart -->
-        <button id="phoneChip" class="sv-audio-chip sv-phone-chip" type="button" hidden>
+        <button id="phoneChip" class="sv-audio-chip sv-phone-chip" type="button" data-needs="network" hidden>
           <span data-icon="phone"></span>
           <span id="phoneChipName"></span>
         </button>
@@ -108,7 +108,7 @@
         <button id="settingsBtn" class="sv-ib" type="button" aria-label="Kurulum" title="Kurulum" data-icon="gear"></button>
         <span class="sv-vr"></span>
         <div class="display-controls">
-          <div class="field display-field">
+          <div class="field display-field" data-needs="multiDisplay">
             <span>Ekranlar</span>
             <button id="displayBtn" class="display-btn" type="button" aria-haspopup="true" aria-expanded="false">Ekran 1</button>
             <div id="displayMenu" class="display-menu hidden" role="menu"></div>
@@ -288,6 +288,7 @@
     
 
     <script src="../shared/defaults.js"></script>
+    <script src="../shared/capabilities.js"></script>
     <script src="../shared/icons.js"></script>
     <script src="topbar-fit.js"></script>
     <script src="../shared/i18n.js"></script>

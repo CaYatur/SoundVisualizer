@@ -697,6 +697,9 @@ video.logo-lib-thumb { pointer-events: none; }
   border-radius: 11px;
 }
 .settings-io-note { color: var(--muted2); font-size: 11px; line-height: 1.55; }
+/* Nottaki dış bağlantı (ör. web dışa aktarımında masaüstü uygulaması) */
+.settings-io-note .note-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+.settings-io-note .note-link:hover, .settings-io-note .note-link:focus-visible { text-decoration: underline; }
 .settings-io-panel .up-toolbar { margin-top: 12px; }
 
 /* ---------- Ek görsel nesneler ---------- */
@@ -989,6 +992,29 @@ kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 5p
 .onb-choice-title { font-size: 13px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .onb-choice-sub { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
 .onb-back { align-self: flex-start; }
+/* Web karşılaması: kaynaklar iki sütun, altında bilgisayar ve Android uygulama önerisi */
+.onb-web { width: min(640px, calc(100vw - 32px)); }
+.onb-web .onb-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.onb-apps { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.onb-apps-title { font-size: 13px; font-weight: 700; color: var(--text-strong); }
+.onb-apps-lead { margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.onb-apps-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.onb-app {
+  display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--line2); border-radius: 10px; background: var(--card2);
+  color: var(--text); text-decoration: none; transition: border-color .12s ease, background .12s ease;
+}
+.onb-app:hover, .onb-app:focus-visible { border-color: var(--accent); background: var(--card3); }
+.onb-app-ic { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.onb-app-ic .svi { width: 18px; height: 18px; }
+.onb-app-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.onb-app-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.onb-app-sub { font-size: 11.5px; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.onb-app-go { flex: none; align-self: center; color: var(--muted); }
+.onb-app-go .svi { width: 14px; height: 14px; }
+@media (max-width: 560px) {
+  .onb-web .onb-choices, .onb-apps-row { grid-template-columns: 1fr; }
+}
 .onb-tour { position: fixed; inset: 0; z-index: 390; pointer-events: none; }
 .onb-ring {
   position: fixed; border: 2px solid var(--accent); border-radius: 12px;

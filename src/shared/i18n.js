@@ -471,6 +471,22 @@
     'Telefonu bağlayın': 'Connect the phone',
     'Telefonda Ayarlar › PC\'ye Bağlan\'ı açın ve buradaki QR kodu okutun. Telefonda çıkan sayıyı burada onaylayın.': 'On the phone, open Settings › Connect to PC and scan the QR code here. Confirm the number the phone shows here.',
     'Telefonu Bağla': 'Connect a Phone',
+    // Web karşılaması (src/admin/onboarding.js showWebWelcome)
+    'Bilgisayarınızdan bir şarkı açın; adı, kapağı ve sözleri de gelir': 'Open a song from your computer; its title, cover and lyrics come with it',
+    'Sekme sesi': 'Tab audio',
+    'Müzik çalan bir sekmeyi sesiyle paylaşın': 'Share a tab that plays music, with its audio',
+    'Ortamdaki sesi dinler; tarayıcı izin ister': 'Listens to the room; the browser asks for permission',
+    'İzin ya da dosya gerekmez': 'No permission or file needed',
+    'Uygulamalarda daha fazlası': 'More in the apps',
+    'Web sürümü tarayıcının izin verdiği kadarını yapar. Uygulamalar ücretsiz ve açık kaynak.': 'The web version does what the browser allows. The apps are free and open source.',
+    'Bilgisayar uygulaması': 'Desktop app',
+    'Windows, macOS, Linux: sistem ve uygulama sesi, ışıklar, OBS, birden çok ekran, kare atlamayan video.': 'Windows, macOS, Linux: system and app audio, lights, OBS, multiple displays, video export without skipped frames.',
+    'Android uygulaması': 'Android app',
+    'Telefonda görselleştirme; bilgisayardaki uygulamayı telefondan yönetme.': 'Visuals on your phone, and control of the desktop app from it.',
+    'SoundVisualizer\'a hoş geldiniz': 'Welcome to SoundVisualizer',
+    'Müziğe tepki veren sahneler, katmanlar ve MilkDrop presetleri; kurulum gerekmeden tarayıcıda. Başlamak için sesin nereden geleceğini seçin.': 'Scenes, layers and MilkDrop presets that react to music, in the browser with nothing to install. Choose where the sound comes from to start.',
+    'Kaynağı buradan değiştirirsiniz: ses dosyası, sekme sesi, mikrofon ya da örnek ses. Dosya açıkken ileri-geri sarma da bu pencerede.': 'Change the source here: an audio file, tab audio, the microphone or the demo sound. With a file open, seeking is in this panel too.',
+    'Bu düğme görselleştirmeyi ayrı bir pencerede açar. Pencereyi projeksiyona ya da ikinci ekrana taşıyıp F11 ile tam ekran yapabilirsiniz.': 'This button opens the visuals in a separate window. Move it to a projector or a second display and press F11 for full screen.',
     'Bilgisayarla bağlamak ister misiniz?': 'Would you like to connect to a computer?',
     'Bilgisayarda SoundVisualizer açıksa telefon onun kumandası olur: sahneleri, katmanları ve sesi buradan yönetirsiniz. İki cihaz aynı Wi-Fi ağında olmalı.': 'With SoundVisualizer open on a computer, the phone becomes its remote: you run scenes, layers and audio from here. Both devices must be on the same Wi-Fi network.',
     'Bilgisayarda Kontrol › Telefon Bağlantısı kartını açıp Başlat\'a basın; çıkan QR kodu bir sonraki ekranda okutun.': 'On the computer, open the Control › Phone Link card and press Launch; scan the QR code it shows on the next screen.',
@@ -5009,6 +5025,19 @@
     'Ekranları Uygula': 'Apply Displays',
     'Görselleştirmeyi Aç': 'Open Visualizer',
     'Yakalanıyor: çıkış': 'Capturing: output',
+    'Yakalanıyor: örnek ses': 'Capturing: demo sound',
+    'örnek ses': 'demo sound',
+    // Web sürümü (src/web-app): ses kaynakları, ekran adı, uygulama sesi notu
+    'Mikrofon (tarayıcı)': 'Microphone (browser)',
+    'Sekme / ekran sesi (paylaşım)': 'Tab / screen audio (sharing)',
+    'Ses dosyası (bu bilgisayardan)': 'Audio file (from this computer)',
+    'Bu tarayıcı': 'This browser',
+    'Tarayıcıda uygulama başına ses yok.': 'Per-app audio is not available in the browser.',
+    // Web sürümünün dışa aktarımı: gerçek zamanlı kayıt, masaüstü önerisi
+    'Tarayıcı kaydı: sahne çalarken gerçek zamanlı kaydedilir. Bilgisayar yetişemezse kare atlanabilir; uzun ve yüksek çözünürlüklü işler için masaüstü uygulaması daha uygun.': 'Browser recording: the scene is recorded in real time while it plays. If the computer cannot keep up, frames can be skipped; the desktop app suits long and high-resolution jobs better.',
+    'Masaüstü uygulaması sahneyi kare kare çizer: kare atlamaz, bilgisayarın hızına bağlı değildir, 4K ve 60 FPS işleri güvenle bitirir; donanım kodlayıcıları, PNG / EXR kare dizileri ve ProRes gibi biçimler de oradadır.': 'The desktop app renders the scene frame by frame: it never skips a frame, does not depend on how fast the computer is and finishes 4K and 60 FPS jobs reliably; hardware encoders, PNG / EXR image sequences and formats such as ProRes are there too.',
+    'Masaüstü uygulamasını indir': 'Download the desktop app',
+    'En Yüksek Bit Hızı': 'Highest Bitrate',
     'Sistem sesi yakalanamıyor': 'System audio cannot be captured',
     'Bu sistemde sistem sesini veren bir aygıt bulunamadı.': 'No audio output device found on this system.',
     'Ses yakalanamadı': 'Could not capture audio',
@@ -6087,6 +6116,10 @@
       .replace(/Portable sürüm yalnızca uygulama odaktayken kontrol eder \((\d+)\/(\d+)\)\./g, 'The portable build controls lighting only while the application is focused ($1/$2).')
       .replace(/LED \/ bölge/g, 'LED / zone')
       .replace(/Yakalanıyor: /g, 'Capturing: ')
+      // Web sürümünün ses kaynağı adları (src/web-app/web-audio.js) birleşik metinlerde de: "X (varsayılan)", "A + B"
+      .replace(/Mikrofon \(tarayıcı\)/g, 'Microphone (browser)')
+      .replace(/Sekme \/ ekran sesi \(paylaşım\)/g, 'Tab / screen audio (sharing)')
+      .replace(/Ses dosyası \(bu bilgisayardan\)/g, 'Audio file (from this computer)')
       .replace(/çıkış/g, 'output')
       .replace(/^Tamamlandı/g, 'Completed')
       .replace(/WebGL başlatılamadı:/g, 'WebGL could not be initialized:')
