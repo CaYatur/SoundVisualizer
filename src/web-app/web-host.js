@@ -445,8 +445,9 @@
       if (!fontCache) fontCache = await all('fonts');
       return fontCache;
     }
-    const nativeFetch = window.fetch.bind(window);
-    window.fetch = function (input, init) {
+    /* fetch olmayan ortamda (birim testlerinin vm'i) kanca kurulmaz; tarayıcıda hep var. */
+    const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+    if (nativeFetch) window.fetch = function (input, init) {
       const raw = typeof input === 'string' ? input : (input && input.url) || '';
       let path = raw;
       try { path = new URL(raw, location.href).pathname + new URL(raw, location.href).search; } catch (e) { /* */ }
@@ -772,6 +773,8 @@
             webAudioDests.push(dest);
           }
           orig.call(this, dest);
+          // Dışa aktarma sürerken açılan çizelge bağlamı da hoparlöre çalmasın
+          if (webExportJob) webMuteCtx(ctx);
         }
       } catch (e) { /* ses yakalanamazsa video yine kaydedilir */ }
       return ret;
@@ -780,21 +783,24 @@
 
   /* Dışa aktarma ses dosyası (tarayıcıda yol yok): seçilen dosya burada tutulur,
      arayüze yalnız adı döner. */
-  let webExportFile = null; // { name, blob, url, duration }
+  let webExportFile = null; // { name, blob, url, duration, buffer }
   async function webPickExportAudio() {
+    // Belgesiz ortamda (birim testlerinin vm'i) dosya seçilemez: öteki seçicilerin boş yanıtı
+    if (typeof document === 'undefined') return { ok: false, canceled: true };
     const files = await pickFiles('audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus', false);
     if (!files.length) return null;
     const f = files[0];
     let duration = 0;
+    let buffer = null;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       const c = new AC();
-      const buf = await c.decodeAudioData(await f.arrayBuffer());
-      duration = buf.duration || 0;
+      buffer = await c.decodeAudioData(await f.arrayBuffer());
+      duration = buffer.duration || 0;
       c.close().catch(() => {});
     } catch (e) { /* süre okunamazsa zaman çizelgesi / 30 sn */ }
     if (webExportFile && webExportFile.url) { try { URL.revokeObjectURL(webExportFile.url); } catch (e) { /* */ } }
-    webExportFile = { name: f.name, blob: f, url: URL.createObjectURL(f), duration };
+    webExportFile = { name: f.name, blob: f, url: URL.createObjectURL(f), duration, buffer };
     return f.name;
   }
 
@@ -829,28 +835,136 @@
   }
 
   let webExportJob = null;
+  /* Dışa aktarma sürerken önizleme yalnız işin sesinden beslenir (masaüstünde
+     çevrimdışı render işin ses dosyasını çözümler; canlı kaynak ya da örnek ses
+     görüntüye karışmaz). Motorun ve çizelgenin kareleri o sırada önizlemeye gitmez. */
+  let webExportFeeding = false;
+  /* İş sürerken hoparlöre giden bağlamlar (çizelge sesi) susturulur: masaüstü
+     dışa aktarırken ses çalmaz. Kayıt düğümü bağlamın içinde olduğu için kayda
+     girer. Bağlam -> önceki çıkış aygıtı. */
+  const webMutedCtx = new Map();
 
-  function webTimelineLength() {
-    const P = window.SVTimelinePanel;
-    try {
-      const tr = P && P.transport && P.transport();
-      if (tr && tr.tl && window.SVTimeline && window.SVTimeline.timelineLength) return window.SVTimeline.timelineLength(tr.tl) || 0;
-    } catch (e) { /* */ }
-    return 0;
+  function trUi(tr, en) {
+    const loc = window.SVI18n && window.SVI18n.locale;
+    return loc && !/^tr/i.test(String(loc)) ? en : tr;
   }
 
-  function webExportSeconds(opts) {
-    const d = (opts && opts.duration) || {};
-    if (d.mode === 'seconds' && Number(d.seconds) > 0) return Number(d.seconds);
-    if (d.mode === 'bars' && Number(d.bars) > 0) {
-      const bpm = Number(d.bpm) > 0 ? Number(d.bpm) : 120;
-      return Number(d.bars) * 4 * 60 / bpm;
+  function webEngineCtx() {
+    const eng = window.SVWebAudioEngine;
+    try { return eng && eng.context ? eng.context() : null; } catch (e) { return null; }
+  }
+
+  /* Hoparlöre bağlanan, motor dışı bir bağlamı iş boyunca sustur (setSinkId
+     'none': bağlam işlemeyi sürdürür, kayıt düğümü sesi almaya devam eder). */
+  function webMuteCtx(ctx) {
+    const job = webExportJob;
+    if (!job || !job.muteSpeakers || !ctx || ctx.state === 'closed') return;
+    if (ctx === webEngineCtx() || ctx === job.actx) return;
+    if (typeof ctx.setSinkId !== 'function') return;
+    /* Susturulmuş bağlamın aygıtı dize olarak geri döndüyse (çizelge sesi bağlamı
+       kurulurken kayıtlı çıkış aygıtını uyguluyor) o aygıt saklanıp yeniden susturulur. */
+    if (webMutedCtx.has(ctx) && typeof ctx.sinkId !== 'string') return;
+    webMutedCtx.set(ctx, typeof ctx.sinkId === 'string' ? ctx.sinkId : '');
+    try { ctx.setSinkId({ type: 'none' }).catch(() => {}); } catch (e) { /* */ }
+  }
+  function webUnmuteAll() {
+    for (const [ctx, prev] of webMutedCtx) {
+      try { ctx.setSinkId(typeof prev === 'string' ? prev : '').catch(() => {}); } catch (e) { /* */ }
     }
-    if ((!d.mode || d.mode === 'audio') && opts.audioFrom === 'file' && webExportFile && webExportFile.duration > 0) return webExportFile.duration;
-    const len = webTimelineLength();
-    if (len > 0.2 && (opts.includeTimeline || opts.audioFrom === 'timeline' || opts.audioFrom === 'none')) return len;
-    if (Number(d.seconds) > 0) return Number(d.seconds);
-    return 30;
+    webMutedCtx.clear();
+  }
+
+  function webTimelinePanel() {
+    const P = window.SVTimelinePanel;
+    return P && typeof P.seek === 'function' && typeof P.play === 'function' ? P : null;
+  }
+
+  /* Masaüstündeki işin seçimi (main.js startExportJobInner): aynı paylaşılan
+     kurallar (timeline-compose exportJobConfig, timeline-audio exportAudioSource,
+     export-formats resolveDuration) ve aynı iletiler. Yalnız kodlayıcı farklı. */
+  async function webPlanExport(o) {
+    const TC = window.SVTimelineCompose;
+    const A = window.SVTimelineAudioCore;
+    const TL = window.SVTimeline;
+    const FX = window.SVExportFormats;
+    if (!TC || !A || !TL || !FX) return { error: trUi('Dışa aktarma modülleri yüklenmedi.', 'The export modules are not loaded.') };
+    const base = current || (window.SVPanel && window.SVPanel.cfg && window.SVPanel.cfg()) || {};
+    let jobCfg;
+    try { jobCfg = TC.exportJobConfig(base, o); }
+    catch (e) {
+      const messages = {
+        EXPORT_TIMELINE_MISSING: trUi('Dışa aktarılacak çizelge bulunamadı; yeniden seçin.', 'The export timeline was not found; select it again.'),
+        EXPORT_TIMELINE_PASSIVE: trUi('Seçilen çizelge pasif; dışa aktarmadan önce etkinleştirin.', 'The selected timeline is passive; enable it before exporting.'),
+        EXPORT_TIMELINE_EMPTY: trUi('Seçilen çizelgede kullanılabilir görsel klip yok; çizelgeyi ve kaynakları denetleyin.', 'The selected timeline has no usable visual clips; check the timeline and its sources.'),
+      };
+      return { error: messages[e.code] || String(e.message || e) };
+    }
+    const included = !!(jobCfg && jobCfg.export && jobCfg.export.includeTimeline === true);
+    const ats = included && jobCfg.timeline ? A.allTracks(jobCfg.timeline) : null;
+    const tlAudio = A.hasAudio(ats) ? ats : null;
+    const src = A.exportAudioSource({ audioFrom: o.audioFrom, audioPath: o.audioPath, timeline: !!tlAudio, included });
+    if (src.error === 'BAD_AUDIO_FROM') return { error: trUi('Geçersiz ses kaynağı: ', 'Invalid audio source: ') + String(o.audioFrom) + ' (timeline, file)' };
+    if (src.error === 'NO_TIMELINE') return { error: trUi('Sessiz dışa aktarma için zaman çizelgesi dahil edilmeli.', 'A silent export needs the timeline to be included.') };
+    if (src.error === 'NO_TIMELINE_AUDIO') {
+      return { error: trUi('Dışa aktarılacak çizelgede ses klibi yok; bir ses dosyası seçin ya da çizelgeyi dahil edin.',
+        'The export timeline has no audio clips; choose an audio file or include the timeline.') };
+    }
+    const silent = src.source === 'none';
+    const useTimelineAudio = src.source === 'timeline' || silent;
+    // Tarayıcıda yol yok: seçilen dosya adıyla tutuluyor (webPickExportAudio)
+    if (!useTimelineAudio && (typeof o.audioPath !== 'string' || !webExportFile || webExportFile.name !== o.audioPath)) {
+      return { error: trUi('Ses dosyası bulunamadı.', 'Audio file not found.') };
+    }
+    let tlLen = 0;
+    try { tlLen = TL.timelineLength(TL.makeTimeline((jobCfg && jobCfg.timeline) || {})); } catch (e) { tlLen = 0; }
+    let audioSec = 0;
+    let buffer = null;
+    if (silent) {
+      if (!(tlLen > 0)) return { error: trUi('Zaman çizelgesi boş; süre ondan alınamaz.', 'The timeline is empty, so it cannot set the duration.') };
+      audioSec = tlLen;
+    } else if (useTimelineAudio) {
+      audioSec = Number(A.exportAudioSummary(tlAudio).duration) || 0;
+      if (!(audioSec > 0)) return { error: trUi('Çizelgede duyulur ses klibi yok.', 'The timeline has no audible audio clips.') };
+    } else {
+      try { buffer = await webDecodeExportFile(); }
+      catch (e) { return { error: trUi('Ses dosyası okunamadı: ', 'Could not read the audio file: ') + String((e && e.message) || e) }; }
+      audioSec = buffer.duration || 0;
+    }
+    const durSpec = o.duration && typeof o.duration === 'object' ? o.duration : { mode: 'audio' };
+    const tlCfg = (jobCfg && jobCfg.timeline) || {};
+    let tempoMap = null;
+    try {
+      tempoMap = Number(durSpec.bpm) > 0
+        ? TL.makeTempoMap([{ t: 0, bpm: Number(durSpec.bpm), beatsPerBar: Number(durSpec.beatsPerBar) > 0 ? Number(durSpec.beatsPerBar) : 4 }])
+        : TL.makeTimeline(tlCfg).tempo;
+    } catch (e) { tempoMap = null; }
+    const dur = FX.resolveDuration(durSpec, {
+      audioSec,
+      timelineSec: tlLen,
+      barsToSeconds: tempoMap ? (n) => TL.barsToSeconds(tempoMap, n + 1, 1) : null,
+    });
+    if (!dur.ok) {
+      const msg = {
+        TIMELINE_EMPTY: trUi('Zaman çizelgesi boş; süre ondan alınamaz.', 'The timeline is empty, so it cannot set the duration.'),
+        BAD_BARS: trUi('Ölçü sayısı geçersiz.', 'The number of bars is not valid.'),
+        NO_DURATION: trUi('Süre belirlenemedi.', 'The duration could not be determined.'),
+      }[dur.code] || dur.code;
+      return { error: msg };
+    }
+    return { source: src.source, silent, useTimelineAudio, included, seconds: dur.seconds, buffer };
+  }
+
+  async function webDecodeExportFile() {
+    const f = webExportFile;
+    if (!f) throw new Error('no file');
+    if (f.buffer) return f.buffer;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const c = new AC();
+    try {
+      f.buffer = await c.decodeAudioData(await f.blob.arrayBuffer());
+      f.duration = f.buffer.duration || 0;
+      return f.buffer;
+    } finally { c.close().catch(() => {}); }
   }
 
   function webAwaitSurface() {
@@ -878,6 +992,52 @@
     if (stack && stack.setForceSingle) stack.setForceSingle(false);
   }
 
+  /* İşin sesinin çözümlemesi: motorun (web-audio.js) aynı kare biçimi ve aynı tayf
+     hesabı. Kare önizlemeye gider; görüntü işin sesine tepki verir. */
+  function webExportFeeder(actx, input) {
+    const SPEC = window.SVAudioSpectrum;
+    const N = 2048;
+    const frame = { freq: new Uint8Array(N / 2), time: new Uint8Array(N), left: new Uint8Array(N), right: new Uint8Array(N), sampleRate: actx.sampleRate };
+    const mono = new Float32Array(N);
+    const fl = new Float32Array(N);
+    const fr = new Float32Array(N);
+    let anL = null;
+    let anR = null;
+    if (input) {
+      const mix = actx.createGain();
+      mix.channelCount = 2;
+      mix.channelCountMode = 'explicit';
+      mix.channelInterpretation = 'speakers';
+      const split = actx.createChannelSplitter(2);
+      anL = actx.createAnalyser();
+      anR = actx.createAnalyser();
+      anL.fftSize = N; anR.fftSize = N;
+      anL.smoothingTimeConstant = 0; anR.smoothingTimeConstant = 0;
+      input.connect(mix);
+      mix.connect(split);
+      split.connect(anL, 0);
+      split.connect(anR, 1);
+    }
+    const spectrum = SPEC ? SPEC.create() : null;
+    const tick = () => {
+      if (anL) {
+        anL.getFloatTimeDomainData(fl);
+        anR.getFloatTimeDomainData(fr);
+        for (let k = 0; k < N; k++) mono[k] = (fl[k] + fr[k]) * 0.5;
+      } else { mono.fill(0); fl.fill(0); fr.fill(0); }
+      if (spectrum) {
+        spectrum.spectrum(mono, frame.freq, 0);
+        SPEC.timeBytes(mono, frame.time, 0);
+        SPEC.timeBytes(fl, frame.left, 0);
+        SPEC.timeBytes(fr, frame.right, 0);
+      }
+      emit('nativeAudio', frame);
+    };
+    const timer = setInterval(tick, 1000 / 60);
+    tick();
+    return { stop: () => clearInterval(timer) };
+  }
+
   function webCancelExport() {
     const job = webExportJob;
     if (!job) return Promise.resolve({ ok: true });
@@ -888,23 +1048,23 @@
 
   async function webStartExport(opts) {
     const o = opts || {};
-    if (webExportJob) return { ok: false, error: 'Zaten dışa aktarılıyor.' };
-    if (typeof MediaRecorder === 'undefined') return { ok: false, error: 'Bu tarayıcı video kaydını desteklemiyor.' };
+    if (webExportJob) return { ok: false, error: trUi('Zaten bir dışa aktarma sürüyor.', 'An export is already running.') };
+    if (typeof MediaRecorder === 'undefined') return { ok: false, error: trUi('Bu tarayıcı video kaydını desteklemiyor.', 'This browser cannot record video.') };
+    const plan = await webPlanExport(o);
+    if (plan.error) return { ok: false, error: plan.error };
+    const wantMp4 = String(o.format || '').indexOf('mp4') >= 0;
+    const mime = webPickMime(wantMp4);
+    if (!mime) return { ok: false, error: trUi('Bu tarayıcı video kodlayamıyor.', 'This browser cannot encode video.') };
     const canvas = await webAwaitSurface();
     if (!canvas || !canvas.captureStream) {
       webReleaseSurface();
-      return { ok: false, error: 'Önizleme tuvali yakalanamadı.' };
-    }
-    const wantMp4 = String(o.format || '').indexOf('mp4') >= 0;
-    const mime = webPickMime(wantMp4);
-    if (!mime) {
-      webReleaseSurface();
-      return { ok: false, error: 'Bu tarayıcı video kodlayamıyor.' };
+      return { ok: false, error: trUi('Önizleme tuvali yakalanamadı.', 'Could not capture the preview canvas.') };
     }
     const fps = Math.max(5, Math.min(60, Number(o.fps) || 30));
+    const seconds = plan.seconds;
     /* Önizleme yüzeyi doğrudan yakalanmıyor: panel yeniden boyutlanınca tuvalin
-       boyutu değişiyor ve captureStream akışı kesiliyor (kayıt 1-2 karede kalıyordu).
-       Kayıt panelindeki gibi sabit boyutlu ayrı tuvale her karede kopyalanır. */
+       boyutu değişiyor ve captureStream akışı kesiliyor. Sabit boyutlu ayrı tuvale
+       kopyalanır. */
     const res = String(o.resolution || '');
     const pm = /^(\d+)p$/.exec(res);
     const rm = pm ? [res, String(Math.round(Number(pm[1]) * 16 / 9)), pm[1]] : /^(\d+)x(\d+)$/.exec(res);
@@ -913,7 +1073,6 @@
     if (rm && Number(rm[1]) > 0 && Number(rm[2]) > 0) {
       const rw = Number(rm[1]);
       const rh = Number(rm[2]);
-      /* 1080p gibi adlar önizlemenin yönüne uyar; 1080×1920 ve 1080×1080 olduğu gibi. */
       const portrait = pm ? canvas.height > canvas.width : rh > rw;
       cw = portrait ? Math.min(rw, rh) : Math.max(rw, rh);
       ch = portrait ? Math.max(rw, rh) : Math.min(rw, rh);
@@ -927,9 +1086,102 @@
     cap.setAttribute('aria-hidden', 'true');
     cap.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + cap.width + 'px;height:' + cap.height + 'px;pointer-events:none;';
     document.body.appendChild(cap);
-    let pumpRaf = 0;
+
+    let stream;
     let capTrack = null;
+    try {
+      stream = cap.captureStream(0);
+      capTrack = stream.getVideoTracks()[0] || null;
+      if (!capTrack || typeof capTrack.requestFrame !== 'function') { stream = cap.captureStream(fps); capTrack = null; }
+    } catch (e) {
+      cap.remove();
+      webReleaseSurface();
+      return { ok: false, error: String(e.message || e) };
+    }
+
+    /* İşin ses bağlamı: dosya burada çalınır ama hoparlöre değil, yalnız kayda ve
+       çözümlemeye gider. Sessiz işte aynı düğüm sessiz bir iz verir. */
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let actx = null;
+    let dest = null;
+    try {
+      actx = new AC();
+      dest = actx.createMediaStreamDestination();
+      if (actx.state === 'suspended') await actx.resume().catch(() => {});
+    } catch (e) { actx = null; dest = null; }
+    let fileSrc = null;
+    if (plan.source === 'file' && actx && plan.buffer) {
+      fileSrc = actx.createBufferSource();
+      fileSrc.buffer = plan.buffer;
+      fileSrc.connect(dest);
+    }
+    if (plan.source !== 'timeline' && actx) {
+      /* Sürekli sessiz taban: girişi olmayan (ya da dosyası biten) kayıt düğümü örnek
+         vermiyor; sessiz işte ses izi hiç olmuyor, dosya kısaysa iz erken bitiyordu.
+         Masaüstü de süreyi sessizlikle dolduruyor. */
+      try {
+        const z = actx.createConstantSource();
+        z.offset.value = 0;
+        z.connect(dest);
+        z.start();
+      } catch (e) { /* */ }
+    }
+
+    const job = {
+      rec: null, cancelled: false, timer: 0, startedTimeline: false, actx, fileSrc, feeder: null,
+      muteSpeakers: true, frames: 0, stopped: false,
+    };
+    webExportJob = job;
+
+    /* Çizelge sesi: çizelgenin kendi bağlamından (hoparlörü susturulmuş) alınır.
+       Bağlam ilk çalmada kurulabildiği için çalma kayıttan önce başlatılıp bağlam
+       beklenir, sonra başa sarılır. */
+    const panel = webTimelinePanel();
+    const engCtx = webEngineCtx();
+    for (const d of webAudioDests) webMuteCtx(d.context);
+    let audioTrack = null;
+    if (plan.source === 'timeline') {
+      const pick = () => webAudioDests.find((d) => d.context !== engCtx && d.context !== actx && d.context.state !== 'closed');
+      let tld = pick();
+      if (!tld && panel) {
+        try { panel.seek(0); panel.play(); job.startedTimeline = true; } catch (e) { /* */ }
+        const until = performance.now() + 2000;
+        while (!tld && performance.now() < until) {
+          await new Promise((r) => setTimeout(r, 50));
+          tld = pick();
+        }
+        try { if (panel.pause) panel.pause(); panel.seek(0); } catch (e) { /* */ }
+        // Ön çalmanın sesleri dursun; yoksa kayıt başlayınca kaldıkları yerden sürüyorlar
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      if (tld) {
+        webMuteCtx(tld.context);
+        if (tld.context.state === 'suspended') tld.context.resume().catch(() => {});
+        audioTrack = tld.stream.getAudioTracks()[0] || null;
+      }
+    } else if (dest) {
+      audioTrack = dest.stream.getAudioTracks()[0] || null;
+    }
+    // MediaRecorder yalnız ilk ses izini yazar: tek iz eklenir
+    if (audioTrack) stream.addTrack(audioTrack);
+
+    let rec;
+    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 }); }
+    catch (e) {
+      webExportJob = null;
+      webUnmuteAll();
+      try { cap.remove(); } catch (e2) { /* */ }
+      try { if (actx) actx.close().catch(() => {}); } catch (e2) { /* */ }
+      webReleaseSurface();
+      return { ok: false, error: String(e.message || e) };
+    }
+    job.rec = rec;
+
+    /* Kopya önizlemenin çizimiyle aynı görevde (SVPreview.nextFrame): WebGL tamponu
+       çizimden sonraki görevde boşalıyor (preserveDrawingBuffer kapalı). Ayrı bir
+       animasyon karesinde kopyalanınca kayda boş (siyah) kareler giriyordu. */
     const blit = () => {
+      if (job.stopped) return;
       const prev = window.SVPreview;
       const stack = prev && prev.stack && prev.stack();
       const src = (stack && stack.surface && stack.surface()) || canvas;
@@ -942,110 +1194,95 @@
         capCtx.fillStyle = '#000';
         capCtx.fillRect(0, 0, W, H);
         try { capCtx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h); } catch (e) { /* */ }
-        /* Ekran dışındaki tuval düzenli boyanmadığı için captureStream kareleri
-           kendiliğinden almıyor; her kopyadan sonra kare elle isteniyor. */
         if (capTrack && capTrack.requestFrame) { try { capTrack.requestFrame(); } catch (e) { /* */ } }
+        job.frames++;
       }
-      pumpRaf = requestAnimationFrame(blit);
     };
-    blit();
-    /* Dosya bağlamı, ses izleri akışa eklenmeden önce kurulmalı; yoksa dosyanın
-       sesi kayda girmiyor. Çalma kayıt başlayınca başlar. */
-    let filePlay = null;
-    if (o.audioFrom === 'file' && webExportFile) {
-      try {
-        const el = new Audio(webExportFile.url);
-        el.preload = 'auto';
-        const AC = window.AudioContext || window.webkitAudioContext;
-        const fctx = new AC();
-        const node = fctx.createMediaElementSource(el);
-        node.connect(fctx.destination);
-        if (fctx.state === 'suspended') await fctx.resume().catch(() => {});
-        const eng = window.SVWebAudioEngine;
-        if (eng && eng.loadFile) { try { eng.loadFile(webExportFile.blob); } catch (e) { /* */ } }
-        filePlay = { el, fctx };
-      } catch (e) { filePlay = null; }
+    let pumpRaf = 0;
+    const prevApi = window.SVPreview;
+    const tap = () => { blit(); if (!job.stopped) prevApi.nextFrame(tap); };
+    const useTap = !!(prevApi && typeof prevApi.nextFrame === 'function');
+    const rafPump = () => { blit(); if (!job.stopped) pumpRaf = requestAnimationFrame(rafPump); };
+    job.stopPump = () => { job.stopped = true; if (pumpRaf) cancelAnimationFrame(pumpRaf); };
+
+    /* Görüntü yalnız işin sesinden: dosya, çizelge (kendi kareleri) ya da sessizlik.
+       Rozet "Demo"dayken önizleme gelen kareleri yok sayıyor; iş boyunca kaldırılır. */
+    job.demoWas = !!(prevApi && prevApi.isDemo && prevApi.isDemo());
+    if (job.demoWas && prevApi.setDemo) prevApi.setDemo(false);
+    if (plan.source !== 'timeline' && actx) {
+      webExportFeeding = true;
+      job.feeder = webExportFeeder(actx, fileSrc);
     }
-    let stream;
-    try {
-      stream = cap.captureStream(0);
-      capTrack = stream.getVideoTracks()[0] || null;
-      if (!capTrack || typeof capTrack.requestFrame !== 'function') { stream = cap.captureStream(fps); capTrack = null; }
-    } catch (e) {
-      cancelAnimationFrame(pumpRaf);
-      cap.remove();
-      webReleaseSurface();
-      return { ok: false, error: String(e.message || e) };
-    }
-    for (const dest of webAudioDests) {
-      try {
-        if (dest.context && dest.context.state === 'suspended') dest.context.resume().catch(() => {});
-        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-      } catch (e) { /* */ }
-    }
-    let rec;
-    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 }); }
-    catch (e) {
-      cancelAnimationFrame(pumpRaf);
-      cap.remove();
-      webReleaseSurface();
-      return { ok: false, error: String(e.message || e) };
-    }
-    const seconds = Math.max(1, Math.min(60 * 30, webExportSeconds(o)));
+
     const chunks = [];
-    const job = { rec, cancelled: false, timer: 0, startedTimeline: false, filePlay, stopPump: () => cancelAnimationFrame(pumpRaf) };
-    webExportJob = job;
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const finished = new Promise((resolve) => { rec.onstop = () => resolve(); });
+    // İlk kare kopyalanmadan kayıt başlamaz: videonun başına boş (siyah) kare girmesin
+    if (useTap) {
+      await new Promise((resolve) => {
+        const t = setTimeout(resolve, 500);
+        prevApi.nextFrame(() => { clearTimeout(t); blit(); resolve(); });
+      });
+    } else blit();
     rec.start(250);
-    if (filePlay) { try { filePlay.el.currentTime = 0; filePlay.el.play().catch(() => {}); } catch (e) { /* */ } }
+    // Kayıt tuvalinde son kopya duruyor: kaydın ilk karesi o olsun
+    if (capTrack && capTrack.requestFrame) { try { capTrack.requestFrame(); } catch (e) { /* */ } }
+    /* Kaydedicinin ses izi ~0,1 sn geç açılıyor; dosya hemen çalınca başı kayda
+       girmiyordu (ölçüm: 0,07 sn kayıp). Çalma o kadar ileri kurulur. */
+    const audioT0 = actx ? actx.currentTime + 0.1 : 0;
+    if (fileSrc) { try { fileSrc.start(audioT0); } catch (e) { /* */ } }
+    if (useTap) prevApi.nextFrame(tap); else rafPump();
 
-    const panel = window.SVTimelinePanel;
-    const useTimeline = !!o.includeTimeline || o.audioFrom === 'timeline' || o.audioFrom === 'none';
-    if (useTimeline && panel && typeof panel.seek === 'function' && typeof panel.play === 'function') {
+    if ((plan.included || plan.source === 'timeline') && panel) {
       try {
-        const tr = panel.transport && panel.transport();
-        if (!tr || !tr.playing) {
-          panel.seek(0);
-          panel.play();
-          job.startedTimeline = true;
-        }
+        panel.seek(0);
+        panel.play();
+        job.startedTimeline = true;
       } catch (e) { /* */ }
     }
 
     const t0 = performance.now();
-    emit('exportProgress', { phase: 'start', encoder: 'browser', encoderLabel: 'Tarayıcı', kind: 'video' });
+    const total = Math.max(1, Math.round(seconds * fps));
+    const label = trUi('Tarayıcı', 'Browser');
+    emit('exportProgress', { phase: 'start', encoder: 'browser', encoderLabel: label, kind: 'video' });
+    let lastFrames = 0;
+    let lastAt = t0;
+    let rate = 0;
     job.timer = setInterval(() => {
-      const elapsed = (performance.now() - t0) / 1000;
-      const pct = Math.max(0, Math.min(99, Math.round(elapsed / seconds * 100)));
-      emit('exportProgress', { phase: 'render', done: pct, total: 100 });
-      let end = elapsed >= seconds;
-      if (useTimeline && panel && panel.transport) {
-        try {
-          const tr = panel.transport();
-          const len = webTimelineLength();
-          if (job.startedTimeline && tr && !tr.playing && elapsed > 0.6) end = true;
-          if (len > 0.2 && tr && tr.time >= len - 0.05 && elapsed > 0.6) end = true;
-        } catch (e) { /* */ }
+      for (const d of webAudioDests) webMuteCtx(d.context);
+      const now = performance.now();
+      /* Süre işin ses saatinden (dosya ya da sessiz iz): kayıt kodlayıcısının
+         başlama gecikmesi sesin sonunu kesmesin. Çizelge sesi duvar saatinden. */
+      const elapsed = Math.max(0, actx && plan.source !== 'timeline' ? actx.currentTime - audioT0 : (now - t0) / 1000);
+      if (now - lastAt >= 1000) {
+        rate = Math.round(((job.frames - lastFrames) * 1000 / (now - lastAt)) * 10) / 10;
+        lastFrames = job.frames;
+        lastAt = now;
       }
-      if (job.filePlay && job.filePlay.el.ended && elapsed > 0.6) end = true;
-      if (end || job.cancelled) {
+      const done = Math.max(0, Math.min(total, Math.round(elapsed * fps)));
+      emit('exportProgress', { phase: 'render', done, total, fps: rate, eta: Math.max(0, Math.ceil(seconds - elapsed)) });
+      /* Çizelge duvar saatinden ve çalma kaydedici açıldıktan sonra başlıyor: sonu
+         kesilmesin diye kısa bir pay. */
+      const endAt = plan.source === 'timeline' ? seconds + 0.15 : seconds;
+      if (elapsed >= endAt || job.cancelled) {
         clearInterval(job.timer);
         try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { /* */ }
       }
-    }, 200);
+    }, 100);
 
     finished.then(() => {
       clearInterval(job.timer);
       if (job.stopPump) job.stopPump();
+      if (job.feeder) job.feeder.stop();
+      webExportFeeding = false;
+      if (job.demoWas && prevApi && prevApi.setDemo) prevApi.setDemo(true);
       try { cap.remove(); } catch (e) { /* */ }
-      if (job.filePlay) {
-        try { job.filePlay.el.pause(); } catch (e) { /* */ }
-        try { job.filePlay.fctx.close().catch(() => {}); } catch (e) { /* */ }
-      }
+      if (job.fileSrc) { try { job.fileSrc.stop(); } catch (e) { /* */ } }
+      if (job.actx) { try { job.actx.close().catch(() => {}); } catch (e) { /* */ } }
       if (job.startedTimeline && panel && typeof panel.pause === 'function') {
         try { panel.pause(); } catch (e) { /* */ }
       }
+      webUnmuteAll();
       webReleaseSurface();
       webExportJob = null;
       if (job.cancelled) {
@@ -1055,14 +1292,14 @@
       const type = mime.indexOf('mp4') >= 0 ? 'video/mp4' : 'video/webm';
       const blob = new Blob(chunks, { type });
       if (!blob.size) {
-        emit('exportDone', { status: 'error', message: 'Kayıt boş kaldı.' });
+        emit('exportDone', { status: 'error', message: trUi('Kayıt boş kaldı.', 'The recording is empty.') });
         return;
       }
       let name = String(o.outputPath || 'cayadev-export');
       const ext = type === 'video/mp4' ? 'mp4' : 'webm';
       name = name.replace(/\.[^.]+$/, '') + '.' + ext;
       webDownloadBlob(blob, name.split(/[\\/]/).pop());
-      emit('exportDone', { status: 'done', output: name.split(/[\\/]/).pop(), encoder: 'browser', encoderLabel: 'Tarayıcı' });
+      emit('exportDone', { status: 'done', output: name.split(/[\\/]/).pop(), encoder: 'browser', encoderLabel: label });
     });
     return { ok: true };
   }
@@ -1130,13 +1367,14 @@
     let timelineAt = 0;
     let timelineNowSeq = 0;
     function deliver(frame) {
-      emit('nativeAudio', frame);
+      // Dışa aktarma sürerken önizleme işin sesinden besleniyor (webExportFeeder)
+      if (!webExportFeeding) emit('nativeAudio', frame);
       if (visAlive()) post({ t: 'audio', sr: frame.sampleRate, f: frame.freq, ti: frame.time, l: frame.left, r: frame.right });
       meterTick(frame);
     }
     const audio = window.SVWebAudio ? window.SVWebAudio.create((frame) => {
       if (performance.now() - timelineAt < 250) return;
-      emit('nativeAudio', frame);
+      if (!webExportFeeding) emit('nativeAudio', frame);
       // Ayrı görselleştirici penceresi aynı sesi görsün
       if (visAlive()) post({ t: 'audio', sr: frame.sampleRate, f: frame.freq, ti: frame.time, l: frame.left, r: frame.right });
       meterTick(frame);

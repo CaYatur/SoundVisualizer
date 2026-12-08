@@ -272,6 +272,8 @@
     return {
       start, stop, setSources, force, forced: () => Array.from(forced), loadFile, unlock, status: () => Object.assign({}, status, { active: Array.from(live.keys()) }),
       element: () => ensureAudioEl(),
+      // Dışa aktarma bu bağlamı kayda katmaz ve susturmaz (web-host.js)
+      context: () => ctx,
     };
   }
 

@@ -7907,9 +7907,7 @@
     // Ses kaynağı (#1172): çizelgede ses varsa ve geçersiz kılınmadıysa çizelge sesi
     const tla = exportTimelineAudio();
     const audioFrom = exportAudioFrom();
-    // Tarayıcıda ses dosyası seçilmediyse video sessiz (ya da çalan sesle) çıkar; dosya zorunlu değil.
-    const webNoFile = !!(window.SV_CAPS && window.SV_CAPS.web);
-    if (audioFrom === 'file' && !exportAudioPath && !webNoFile) {
+    if (audioFrom === 'file' && !exportAudioPath) {
       setExportStatus('Önce bir ses dosyası seçin.', 'err');
       return;
     }
