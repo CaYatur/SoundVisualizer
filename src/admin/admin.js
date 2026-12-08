@@ -3622,9 +3622,10 @@
           },
           {
             type: 'select', path: 'power.previewRate', label: 'Panel Önizlemesi',
-            hint: 'Önizleme bütün sahneyi yeniden çizer. Çıkış penceresini etkilemez; yalnız paneldeki küçük görüntünün akıcılığı değişir.',
+            hint: 'Önizleme bütün sahneyi yeniden çizer. Çıkış penceresini etkilemez; yalnız paneldeki küçük görüntünün akıcılığı değişir. Otomatik önizlemeyi akıcı tutar, yalnız çıkış kare kaçırmaya başlarsa seyreğe geçer ve çıkış rahatlayınca geri döner.',
             options: [
-              { value: 'auto', label: 'Çıkış açıkken seyrek (önerilen)' },
+              { value: 'smart', label: 'Otomatik (önerilen)' },
+              { value: 'auto', label: 'Çıkış açıkken seyrek' },
               { value: 'full', label: 'Her zaman akıcı' },
               { value: 'low', label: 'Her zaman seyrek (düşük güç)' },
             ],
@@ -8659,6 +8660,8 @@
       setInterval(syncAppMeters, 1000);
     }
     window.api.onAudioMeter((d) => {
+      // Panel önizlemesi Otomatik: çıkış zorlanıyorsa seyreğe geçer (shared/frame-strain.js)
+      if (window.SVPreview && window.SVPreview.noteOutputStrain) window.SVPreview.noteOutputStrain(d.outStrain, d.outScale);
       /* MilkDrop `monitor` değeri doğrudan DOM'a yazılıyor, paneli yeniden
          çizerek değil: panel her karede yeniden çizilseydi ayar
          alanlarındaki odak ve imleç konumu kaybolurdu. */

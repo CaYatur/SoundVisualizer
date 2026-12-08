@@ -196,6 +196,9 @@
   const adaptive = adaptiveHere && window.SVAdaptiveScale ? window.SVAdaptiveScale.create() : null;
   const adaptiveOpts = { minPeriod: 0, floor: 0 };
   let autoScale = 1;
+  /* Kaçan kare oranı (shared/frame-strain.js): panel önizlemesinin "Otomatik" kipi çıkış
+     gerçekten zorlanıyor mu buradan öğreniyor. Uyarlanır Çözünürlük kapalıyken de ölçülür. */
+  const strainMeter = window.SVFrameStrain ? window.SVFrameStrain.createMeter() : null;
   let dpr = window.devicePixelRatio || 1;
   let meterT = 0;
   /* Çizilen kare sayısı (#545, gösteri öncesi denetim): çıkış hedef kare
@@ -541,6 +544,7 @@
     const cap = cfg.power.fpsCap;
     const rafDt = lastRaf ? now - lastRaf : 16.7;
     lastRaf = now;
+    if (strainMeter) strainMeter.tick(rafDt, cap > 0 ? 1000 / cap : 0);
     if (adaptive) {
       if (cfg.power.adaptiveScale === false) {
         if (autoScale !== 1) { adaptive.reset(); autoScale = 1; resize(); }
@@ -735,6 +739,9 @@
         fps: fpsMeasured ? drawFps : null,
         paused: lastSilent,
         fpsCap: cfg.power.fpsCap || 0,
+        // Panel önizlemesi (Otomatik): kaçan kare oranı ve Uyarlanır Çözünürlük ölçeği
+        strain: strainMeter ? strainMeter.ratio() : null,
+        autoScale,
         /* MilkDrop presetinin `monitor` değişkeni. Yeni bir IPC kanalı
            açmak yerine bu ~30 Hz mesaja biniyor: değer yazar aracı, kare
            başına doğruluk gerekmiyor ve ek kanal ek bakım demek. */
