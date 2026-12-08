@@ -86,7 +86,46 @@
       // İzin ya da seçim olmadıysa kısa söyle; tur yine gelir
       if (!st || (st.state !== 'running' && !(id === 'player' && st.source === 'player'))) S.toast('Ses başlatılamadı. Ses sekmesinden yeniden deneyin.');
     }
+    const linkPage = !pcLinked() && window.SVShellPcLink ? await askPc() : false;
+    if (linkPage) {
+      // PC'ye Bağlan sayfası açık; tur sayfa kapanınca gelir
+      S.openPage(window.SVShellPcLink.page());
+      afterSheet(() => { if (state().tour === 'pending') startTour(); });
+      return;
+    }
     if (state().tour === 'pending') setTimeout(startTour, 500);
+  }
+
+  /* "Bilgisayarla bağlamak ister misiniz?" (#1118). Evet: PC'ye Bağlan sayfası (PC'deki QR'ı
+     okutma). Geri tuşu ve "Şimdi değil" aynı: sonra Ayarlar › PC'ye Bağlan'dan yapılır. */
+  function askPc() {
+    return new Promise((resolve) => {
+      let close = null;
+      const done = (v) => { if (close) { const f = close; close = null; f(); } resolve(v); };
+      const node = h('div', { class: 'dialog-scrim live onb-scrim', role: 'presentation' }, [
+        h('div', { class: 'dialog onb-welcome onb-pc', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'onbPcTitle' }, [
+          h('div', { class: 'onb-pc-ic', 'aria-hidden': 'true' }, [icon('monitor')]),
+          h('div', { class: 'dialog-text', id: 'onbPcTitle', text: 'Bilgisayarla bağlamak ister misiniz?' }),
+          h('div', { class: 'row-sub onb-lead', text: 'Bilgisayarda SoundVisualizer açıksa telefon onun kumandası olur: sahneleri, katmanları ve sesi buradan yönetirsiniz. İki cihaz aynı Wi-Fi ağında olmalı.' }),
+          h('div', { class: 'row-sub onb-lead', text: 'Bilgisayarda Kontrol › Telefon Bağlantısı kartını açıp Başlat\'a basın; çıkan QR kodu bir sonraki ekranda okutun.' }),
+          h('div', { class: 'btn-row' }, [
+            h('button', { class: 'btn ghost', 'data-onb': 'pc-later', text: 'Şimdi değil', onclick: () => done(false) }),
+            h('button', { class: 'btn primary', 'data-onb': 'pc-yes', text: 'Evet, bağla', onclick: () => done(true) }),
+          ]),
+        ]),
+      ]);
+      close = S.overlay(node, () => { close = null; resolve(false); });
+      const yes = node.querySelector('[data-onb="pc-yes"]');
+      if (yes) yes.focus();
+    });
+  }
+  // Alttan açılan sayfa kapanınca bir kez (en çok 10 dakika beklenir)
+  function afterSheet(fn) {
+    let n = 0;
+    const t = setInterval(() => {
+      const st = S.state();
+      if (!st.sheet || ++n > 1200) { clearInterval(t); if (!st.sheet) setTimeout(fn, 300); }
+    }, 500);
   }
 
   // ---- tur ----

@@ -469,10 +469,12 @@ Nothing else needs to be installed: the audio helper runs on the application's o
 
 On a brand-new install the app opens with a short, optional welcome: pick where the sound comes
 from (computer audio, one application, a microphone or a sample) and the visualizer opens in one
-click. A short tour of the main controls follows. **Skip** or **Esc** closes both for good;
+click. It then asks whether you want to connect an Android phone: yes shows a QR code that
+downloads the app, the install steps and links, and after the install pairs the phone in the same
+window. A short tour of the main controls follows. **Skip** or **Esc** closes both for good;
 **Settings → Application → First Run** replays the tour or brings the welcome back. Existing
-installs that update see neither. The phone app has its own welcome and tour, including
-**Settings → Connect to PC**.
+installs that update see neither. The phone app has its own welcome and tour; it asks whether to
+connect to a computer and opens **Settings → Connect to PC**.
 
 1. Pick one or **several** displays from the **Displays** menu at the top, then one or more
    **audio sources** under **Audio**.

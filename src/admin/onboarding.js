@@ -147,7 +147,127 @@
       // Aygıt ve izin hataları panelin kendi bandında (diagnosticText) görünür; tur yine sunulur
       console.warn('[onboarding] başlatılamadı: ' + ((e && e.message) || e));
     }
+    if (!phonePaired() && !(await hasPhones())) await phoneFlow();
     if (state().tour === 'pending') setTimeout(startTour, 400);
+  }
+
+  // ---- telefonu bağla: sor → indir (QR) → eşleştir; hepsi aynı pencerede ----
+  // Eşleşmiş telefon var mı (bağlı olmasa da): kayıt ana süreçte, ayarlarda değil
+  async function hasPhones() {
+    try {
+      const a = window.api || {};
+      if (!a.phoneLinkStatus) return false;
+      const s = await a.phoneLinkStatus();
+      return !!(s && Array.isArray(s.devices) && s.devices.length);
+    } catch (e) { return false; }
+  }
+  let phoneNode = null;
+  /* Karşılamadan sonra bir kez sorulur; Ayarlar › İlk Açılış'tan yeniden açılabilir. Söz verir:
+     pencere kapanınca (Evet ya da Hayır) tur sürer. */
+  function phoneFlow() {
+    if (phoneNode || !document.body || !P()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const links = R().androidLinks(window.SVI18n && window.SVI18n.locale);
+      const body = el('div', { class: 'onb-phone-body' });
+      const actions = el('div', { class: 'ask-actions' });
+      const titleId = 'onbPhoneTitle';
+      const title = el('div', { class: 'ask-title', id: titleId });
+      const panel = el('div', { class: 'ask-panel onb-welcome onb-phone', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [title, body, actions]);
+      phoneNode = el('div', { class: 'ask-backdrop onb-backdrop' }, [panel]);
+      const prevFocus = document.activeElement;
+      let poll = null;
+      const close = () => {
+        if (!phoneNode) return;
+        clearInterval(poll);
+        phoneNode.remove();
+        phoneNode = null;
+        document.removeEventListener('keydown', onKey, true);
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+        resolve();
+      };
+      const btn = (text, cls, run) => el('button', { class: 'btn ' + cls, type: 'button', text: tr(text), onclick: run });
+      const setActions = (list) => { actions.replaceChildren(...list); const last = list[list.length - 1]; if (last) last.focus(); };
+      const frame = () => el('div', { class: 'onb-phone-frame', 'aria-hidden': 'true' }, [
+        el('img', { src: '../../assets/onboarding/phone-' + links.lang + '.webp', alt: '', width: '540', height: '1200', draggable: 'false' }),
+      ]);
+      const link = (text, href) => el('a', { class: 'onb-link', href, target: '_blank', rel: 'noopener', text: tr(text) });
+
+      function ask() {
+        title.textContent = tr('Android telefonunuzu da bağlamak ister misiniz?');
+        body.replaceChildren(el('div', { class: 'onb-phone-row' }, [
+          frame(),
+          el('div', { class: 'onb-phone-side' }, [
+            el('div', { class: 'ask-text', text: tr('Telefon bu bilgisayarın kumandası olur: sahne değiştirir, katmanları düzenler, telefonun sesini görselleştirmeye verir, dosya gönderir.') }),
+            el('div', { class: 'ask-text onb-muted', text: tr('Telefonla bilgisayar aynı Wi-Fi ağında olmalı. Bunu sonra Kontrol › Telefon Bağlantısı kartından da yapabilirsiniz.') }),
+          ]),
+        ]));
+        setActions([btn('Şimdi değil', 'ghost', close), btn('Evet, bağla', 'primary', download)]);
+      }
+
+      function download() {
+        title.textContent = tr('Uygulamayı telefona kurun');
+        const qr = el('div', { class: 'pl-qr onb-qr', role: 'img', 'aria-label': tr('Android uygulamasını indirme QR kodu') });
+        // QR siyah-beyaz kalır (okuyucular renkli koddan hoşlanmıyor)
+        qr.innerHTML = window.SVQr ? window.SVQr.svg(links.download, { ecc: 'M', label: tr('Android uygulamasını indirme QR kodu') }) : '';
+        const steps = el('ol', { class: 'onb-steps' }, [
+          'Telefonun kamerasıyla bu QR kodu okutun; indirme başlar.',
+          'İnen dosyaya dokunun. Android bilinmeyen kaynaktan kuruluma izin isterse bu kez izin verin.',
+          'Kurulum bitince SoundVisualizer\'ı telefonda açın ve aşağıdaki düğmeye basın.',
+        ].map((s) => el('li', { text: tr(s) })));
+        body.replaceChildren(el('div', { class: 'onb-phone-row' }, [
+          el('div', { class: 'onb-qr-box' }, [qr, el('div', { class: 'onb-qr-url', text: links.download.replace(/^https:\/\//, '') })]),
+          el('div', { class: 'onb-phone-side' }, [
+            steps,
+            el('div', { class: 'onb-links' }, [link('Ürün sayfası', links.page), link('GitHub sürümleri', links.releases)]),
+          ]),
+        ]));
+        setActions([btn('Önceki', 'ghost', ask), btn('Sonra', 'ghost', close), btn('Kurdum, bağlan', 'primary', pair)]);
+      }
+
+      function pair() {
+        title.textContent = tr('Telefonu bağlayın');
+        const p = P();
+        const c = p.cfg();
+        if (!c.phoneLink) c.phoneLink = { enabled: false, discoverable: true };
+        if (c.phoneLink.enabled !== true) { c.phoneLink.enabled = true; p.push(true); }
+        const host = el('div', { class: 'onb-pair' });
+        const fill = () => { if (window.SVPhoneLinkPanel) host.replaceChildren(window.SVPhoneLinkPanel.panel({ compact: true })); };
+        body.replaceChildren(
+          el('div', { class: 'ask-text', text: tr('Telefonda Ayarlar › PC\'ye Bağlan\'ı açın ve buradaki QR kodu okutun. Telefonda çıkan sayıyı burada onaylayın.') }),
+          host,
+        );
+        fill();
+        // Bağlantı hizmeti açılınca eşleşme kodu kendiliğinden istenir; "Telefon Ekle"ye basmak gerekmesin
+        let tries = 0;
+        clearInterval(poll);
+        poll = setInterval(() => {
+          const a = window.api || {};
+          if (++tries > 20 || !phoneNode || !a.phoneLinkNewCode) { clearInterval(poll); return; }
+          a.phoneLinkNewCode().then((code) => {
+            if (!code) return;
+            clearInterval(poll);
+            if (window.SVPhoneLinkPanel) window.SVPhoneLinkPanel.refresh();
+          }).catch(() => {});
+        }, 500);
+        setActions([btn('Önceki', 'ghost', download), btn('Sonra', 'ghost', close), btn('Bitti', 'primary', close)]);
+      }
+
+      // Üstte başka bir pencere (eşleşme sayısı onayı) açıksa tuşlar onundur
+      const onTop = () => { const all = document.querySelectorAll('.ask-backdrop'); return all[all.length - 1] === phoneNode; };
+      function onKey(e) {
+        if (!phoneNode || !onTop()) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+        if (e.key === 'Tab') {
+          const f = [...phoneNode.querySelectorAll('button:not([disabled]), a[href], input, select')].filter((x) => x.offsetParent !== null);
+          if (!f.length) return;
+          const i = f.indexOf(document.activeElement);
+          if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+        }
+      }
+      document.body.appendChild(phoneNode);
+      document.addEventListener('keydown', onKey, true);
+      ask();
+    });
   }
 
   // ---- tur ----
@@ -316,7 +436,8 @@
       el('label', { class: 'switch' }, [box, el('span', { class: 'track' })]),
     ]));
     wrap.appendChild(el('div', { class: 'studio-note dim-hint', text: tr('Ses kaynağını seçip görselleştirmeyi tek tıkla açan ilk ekran. Atlandıktan sonra yalnız buradan geri gelir.') }));
-    wrap.appendChild(el('div', { class: 'row onb-replay' }, [replay]));
+    const phone = el('button', { class: 'btn small ghost', type: 'button', 'data-icon': 'phone', text: tr('Telefonu Bağla'), onclick: () => phoneFlow() });
+    wrap.appendChild(el('div', { class: 'row onb-replay' }, [replay, phone]));
     if (window.SVIcons) window.SVIcons.hydrate(wrap);
     return wrap;
   }
@@ -325,8 +446,9 @@
     boot,
     showWelcome,
     startTour,
+    connectPhone: phoneFlow,
     settingsControl,
-    isOpen: () => !!(welcomeNode || tour),
+    isOpen: () => !!(welcomeNode || tour || phoneNode),
     _steps: () => steps().map((s) => s.id),
   };
 })();

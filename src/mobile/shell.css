@@ -752,7 +752,9 @@ html.sv-export-page #comp { left: 50% !important; top: 42% !important; width: au
    Karşılama sakin bir seçim penceresi. Turda arka plan dokunmaya açık; yalnız balon dokunulur.
    Renkler temadan; hareket yok (balon yalnız yer değiştirir). */
 #sv-shell .onb-welcome { max-width: 400px; max-height: calc(100% - 16px); overflow-y: auto; gap: 12px; }
-#sv-shell .onb-lead { padding: 0 4px; line-height: 1.45; }
+#sv-shell .onb-lead { padding: 0 4px; line-height: 1.45; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+#sv-shell .onb-pc-ic { align-self: center; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: rgb(var(--accent-rgb) / .14); color: var(--text-strong); }
+#sv-shell .onb-pc-ic svg { width: 26px; height: 26px; }
 #sv-shell .onb-list { display: flex; flex-direction: column; gap: 8px; }
 #sv-shell .onb-choice { min-height: 64px; }
 #sv-shell .dialog-scrim.onb-tour { background: transparent; pointer-events: none; display: block; padding: 0; z-index: 30; }

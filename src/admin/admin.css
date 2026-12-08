@@ -1008,7 +1008,29 @@ kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 5p
 .onb-dots { display: flex; gap: 5px; }
 .onb-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line2); }
 .onb-dots i.on { background: var(--accent); }
-.onb-settings .onb-replay { margin-top: 8px; }
+.onb-settings .onb-replay { margin-top: 8px; gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
+/* Telefonu bağla (#1118): sitedeki telefon görseli, aynı çerçeveyle */
+.onb-phone { width: min(620px, calc(100vw - 32px)); }
+.onb-phone-body { margin-top: 14px; }
+.onb-phone-row { display: flex; gap: 22px; align-items: center; }
+.onb-phone-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1; }
+.onb-phone-side .ask-text { margin: 0; }
+.onb-muted { color: var(--muted); font-size: 12px; }
+.onb-phone-frame { flex: none; width: 150px; padding: 6px; border-radius: 26px; background: var(--card3); border: 1px solid var(--line2); box-shadow: 0 10px 28px rgb(var(--shadow-rgb) / .35); }
+.onb-phone-frame img { display: block; width: 100%; height: auto; aspect-ratio: 1080 / 2400; border-radius: 20px; user-select: none; }
+.onb-qr-box { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.onb-qr-url { font-size: 11px; color: var(--muted); max-width: 176px; text-align: center; overflow-wrap: anywhere; }
+.onb-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.5; color: var(--text); }
+.onb-links { display: flex; gap: 16px; flex-wrap: wrap; }
+.onb-link { font-size: 12.5px; color: var(--accent); text-decoration: none; }
+.onb-link:hover, .onb-link:focus-visible { text-decoration: underline; }
+.onb-pair { margin-top: 12px; }
+.onb-pair .control-panel { margin: 0; }
+@media (max-width: 560px) {
+  .onb-phone-row { flex-direction: column; align-items: stretch; }
+  .onb-phone-frame { width: 120px; align-self: center; }
+  .onb-qr-box { align-self: center; }
+}
 .repair-log-note { margin-top: 12px; }
 .repair-help { font-size: 12px; line-height: 1.6; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--code-bg); color: var(--code-fg); overflow-wrap: anywhere; }
 .repair-result { color: var(--muted); white-space: nowrap; }

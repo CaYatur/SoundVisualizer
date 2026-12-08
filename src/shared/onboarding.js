@@ -84,7 +84,16 @@
     return Object.assign({}, base, { [key]: next });
   }
 
-  const api = { STATES, KEY_DESKTOP, KEY_MOBILE, read, decide, existingDesktop, withState };
+  /* Android uygulamasının adresleri (karşılamadaki "telefonu bağla" adımı). QR doğrudan sitedeki
+     sayılan indirme adresine gider (APK'ya yönlendirir); sayfa ve GitHub sürümleri PC'de bağlantı. */
+  const PRODUCT_URL = 'https://cayadev.com/product/cayadev-soundvisualizer';
+  const RELEASES_URL = 'https://github.com/CaYatur/SoundVisualizer/releases/latest';
+  function androidLinks(locale) {
+    const lang = String(locale || '').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
+    return { lang, download: PRODUCT_URL + '/download/android', page: PRODUCT_URL + '/' + lang + '/android', releases: RELEASES_URL };
+  }
+
+  const api = { STATES, KEY_DESKTOP, KEY_MOBILE, read, decide, existingDesktop, withState, androidLinks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVOnboardingRules = api;
 })();

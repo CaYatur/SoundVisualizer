@@ -115,7 +115,10 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Optional first-run welcome and a short tour, on the desktop and the phone** (#1118). A new
   install asks where the sound comes from and starts the picture in one click; a short tour points
   at real controls, including the phone link. Skip or Esc (Back on the phone) closes both for good;
-  Settings replays them. Existing installs that update see nothing.
+  Settings replays them. Existing installs that update see nothing. After the sound choice the
+  desktop asks whether to connect an Android phone: yes shows a QR code that downloads the app,
+  install steps and links, then pairs the phone in the same window. The phone asks whether to
+  connect to a computer and opens Connect to PC.
 - **A shelf you can close, with Themes and Studio presets on it** (#1195, #1198, #1200, #1206, #1208).
   Built-in palettes and saved colour themes have previews, and Studio presets get thumbnails,
   categories and favourites.

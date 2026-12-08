@@ -14,8 +14,9 @@ Sisteminize uygun dosyayı [son sürümden](https://github.com/CaYatur/SoundVisu
 indirip çalıştırın. Başka bir şey kurmanız gerekmez. Hangi dosyanın hangi sistem için olduğu
 README'deki [Hızlı başlangıç](../README.tr.md#hızlı-başlangıç) tablosunda yazar.
 
-İlk açılışta kısa bir karşılama sesin nereden geleceğini sorar. Birini seçin, görselleştirme açılır;
-ardından birkaç denetimi gösteren bir tur gelir. İkisi de isteğe bağlı: **Atla** ya da **Esc**
+İlk açılışta kısa bir karşılama sesin nereden geleceğini sorar. Birini seçin, görselleştirme açılır.
+Sonra Android telefonu bağlamayı önerir: QR kod uygulamayı indirir, adımlar ve bağlantılar yanında
+durur, kurulumdan sonra telefon aynı pencerede eşleşir. Ardından birkaç denetimi gösteren bir tur gelir. İkisi de isteğe bağlı: **Atla** ya da **Esc**
 kapatır ve kendiliğinden geri gelmezler. **Ayarlar → Uygulama → İlk Açılış** turu yeniden oynatır.
 
 Panel **Sahne** sayfasında, hazır bir sahneyle açılır: gradyan üstünde bir bar görselleştirici.

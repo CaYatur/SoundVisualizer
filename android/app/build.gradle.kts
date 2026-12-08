@@ -100,6 +100,8 @@ val copyWebAssets = tasks.register<CopyWebAssets>("copyWebAssets") {
             )
             // Paketleme ya da ölçümden kalan üretilmiş tek paketler (bundle-pages.js)
             exclude("**/*.gen.js", "**/*.gen.html", "**/.DS_Store")
+            // Masaüstü karşılamasındaki telefon görseli (#1118); telefonda gösterilmiyor
+            exclude("assets/onboarding/**")
         },
         // Şablon ve MilkDrop önizlemeleri (android/tools/previews.js): APK'da web/previews/
         fileTree(File(repoRoot, "android")) { include("previews/**") },

@@ -472,10 +472,12 @@ Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi i
 
 Yeni bir kurulumda uygulama kısa ve isteğe bağlı bir karşılamayla açılır: sesin nereden geleceğini
 seçin (bilgisayarın sesi, bir uygulama, mikrofon ya da örnek ses), görselleştirme tek tıkla açılır.
+Sonra Android telefonunuzu bağlamak isteyip istemediğinizi sorar: evet derseniz uygulamayı indiren bir
+QR kod, kurulum adımları ve bağlantılar çıkar; kurulumdan sonra telefon aynı pencerede eşleşir.
 Ardından ana denetimleri gösteren kısa bir tur gelir. **Atla** ya da **Esc** ikisini de kalıcı olarak
 kapatır; **Ayarlar → Uygulama → İlk Açılış** turu yeniden oynatır ya da karşılamayı geri getirir.
 Güncelleme alan kurulumlar ikisini de görmez. Telefon uygulamasının da kendi karşılaması ve turu
-var, **Ayarlar → PC'ye Bağlan** adımı dahil.
+var; bilgisayarla bağlanmak isteyip istemediğinizi sorar ve **Ayarlar → PC'ye Bağlan**'ı açar.
 
 1. Üstteki **Ekranlar** menüsünden bir ya da **birkaç** ekran, sonra **Ses** altında bir ya da daha
    fazla **ses kaynağı** seçin.

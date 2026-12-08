@@ -16,7 +16,9 @@ else needs to be installed. The [Quick start](../README.md#quick-start) table sa
 for which system.
 
 The very first time, a short welcome asks where the sound should come from. Pick one and the
-visualizer opens; a tour of a few controls follows. Both are optional: **Skip** or **Esc** closes
+visualizer opens. Next it offers to connect an Android phone: a QR code downloads the app, the
+steps and links sit beside it, and after the install the phone pairs in the same window. A tour of
+a few controls follows. Both are optional: **Skip** or **Esc** closes
 them and they do not come back on their own. **Settings → Application → First Run** replays the
 tour.
 

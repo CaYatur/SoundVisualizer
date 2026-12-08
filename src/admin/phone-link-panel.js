@@ -24,8 +24,8 @@
     api().phoneLinkStatus().then((s) => { st = s; redraw(); }).catch(() => {});
   }
   function redraw() {
-    const box = document.querySelector('[data-phone-link]');
-    if (box && box.isConnected) box.replaceWith(build());
+    // Kart ve ilk açılıştaki eşleşme penceresi (#1118) aynı anda açık olabilir: ikisi de yenilenir
+    document.querySelectorAll('[data-phone-link]').forEach((box) => { if (box.isConnected) box.replaceWith(build(box.dataset.phoneLink === 'compact')); });
     // Bekleyen onay artık yoksa (telefon vazgeçti, süre doldu) pencere kapanır
     if (asking && st && !(st.pending || []).some((x) => x.no === asking.no)) asking.close();
   }
@@ -213,7 +213,8 @@
     ].filter(Boolean));
   }
 
-  function build() {
+  /* compact: yalnız aç/kapa, eşleşme ve eşleşmiş cihazlar (ilk açılış penceresi, #1118). */
+  function build(compact) {
     const p = P();
     const el = p.el;
     const cfg = p.cfg();
@@ -245,22 +246,24 @@
     if (st && st.devices && st.devices.length > 1) {
       nodes.push(el('button', { class: 'btn ghost', type: 'button', text: T('Hepsini Unut'), onclick: () => askForget(T('Bütün telefonlar'), () => api().phoneLinkForgetAll().then(refresh)) }));
     }
-    nodes.push(p.toggle(T('Ağda Görünür Ol'), 'phoneLink.discoverable'));
-    nodes.push(p.toggle(T('Telefondan Yapılan Değişiklikleri Bildir'), 'phoneLink.notify'));
-    if (on) nodes.push(audioBox());
+    if (!compact) {
+      nodes.push(p.toggle(T('Ağda Görünür Ol'), 'phoneLink.discoverable'));
+      nodes.push(p.toggle(T('Telefondan Yapılan Değişiklikleri Bildir'), 'phoneLink.notify'));
+      if (on) nodes.push(audioBox());
+    }
     nodes.push(el('div', { class: 'note', text: T('Bağlantı açıkken telefon aynı ağdan bu bilgisayarı yönetebilir. Trafik şifrelidir; yayın sayfaları ve dosyalar bu yüzden ağa açılmaz. Windows ilk açılışta güvenlik duvarı izni sorar: "Özel ağlar"ı seçin. Misafir ağlarında cihazlar birbirini görmeyebilir.') }));
     if (st && st.keysError) {
       nodes.push(el('div', { class: 'note warn', text: T('Bağlantı anahtarları okunamadı (sistemin anahtar koruması şu an kullanılamıyor olabilir). Dosyaya dokunulmadı; eşleşmiş telefonlar korunuyor. Uygulamayı yeniden başlatmayı deneyin. Sorun sürerse anahtarları yeniden kurun: bütün telefonlar baştan eşleşir.') }));
       nodes.push(el('button', { class: 'btn ghost', type: 'button', text: T('Anahtarları Yeniden Kur'), onclick: () => askForget(T('Bütün telefonlar'), () => api().phoneLinkForgetAll().then(refresh)) }));
     }
     if (st && st.safe === false) nodes.push(el('div', { class: 'note warn', text: T('Bu sistemde anahtar koruması yok: telefon anahtarları uygulama klasöründe korumasız durur.') }));
-    return el('div', { class: 'control-panel pl-panel', 'data-phone-link': '1' }, nodes);
+    return el('div', { class: 'control-panel pl-panel', 'data-phone-link': compact ? 'compact' : '1' }, nodes);
   }
 
-  function panel() {
+  function panel(opts) {
     wire();
     if (!st) refresh();
-    return build();
+    return build(!!(opts && opts.compact));
   }
 
   // Panel açılır açılmaz olaylar dinlensin: onay penceresi kart açılmadan da gelsin

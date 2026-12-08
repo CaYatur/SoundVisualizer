@@ -291,3 +291,46 @@ test('karşılama: yeni metinlerin İngilizcesi var', () => {
     assert.ok(I.includes("'" + k + "':"), 'çeviri yok: ' + k);
   }
 });
+
+test('telefonu bağla: indirme adresi, sayfa ve GitHub sürümleri dilden', () => {
+  const OB = require('../src/shared/onboarding.js');
+  const tr = OB.androidLinks('tr-TR');
+  assert.strictEqual(tr.download, 'https://cayadev.com/product/cayadev-soundvisualizer/download/android');
+  assert.strictEqual(tr.page, 'https://cayadev.com/product/cayadev-soundvisualizer/tr/android');
+  assert.strictEqual(tr.releases, 'https://github.com/CaYatur/SoundVisualizer/releases/latest');
+  assert.strictEqual(OB.androidLinks('en').page, 'https://cayadev.com/product/cayadev-soundvisualizer/en/android');
+  assert.strictEqual(OB.androidLinks(undefined).lang, 'en');
+  // Bağlantılar dışarıda açılır: yalnız https (nav-guard)
+  for (const u of [tr.download, tr.page, tr.releases]) assert.match(u, /^https:\/\//);
+});
+
+test('telefonu bağla: sor, indir, eşleştir; tur ondan sonra', () => {
+  const src = read('src/admin/onboarding.js');
+  assert.match(src, /if \(!phonePaired\(\) && !\(await hasPhones\(\)\)\) await phoneFlow\(\);\s*if \(state\(\)\.tour === 'pending'\) setTimeout\(startTour, 400\);/);
+  assert.match(src, /setActions\(\[btn\('Şimdi değil', 'ghost', close\), btn\('Evet, bağla', 'primary', download\)\]\);/);
+  assert.match(src, /window\.SVQr\.svg\(links\.download,/);
+  assert.match(src, /c\.phoneLink\.enabled = true; p\.push\(true\);/);
+  assert.match(src, /window\.SVPhoneLinkPanel\.panel\(\{ compact: true \}\)/);
+  // Kart ve pencere birlikte yenilenir; dar görünümde ses ve ağ ayarları yok
+  const pl = read('src/admin/phone-link-panel.js');
+  assert.match(pl, /document\.querySelectorAll\('\[data-phone-link\]'\)\.forEach/);
+  assert.match(pl, /if \(!compact\) \{\s*nodes\.push\(p\.toggle\(T\('Ağda Görünür Ol'\)/);
+  assert.match(src, /assets\/onboarding\/phone-' \+ links\.lang \+ '\.webp'/);
+  // Görseller pakette, APK'da değil
+  for (const f of ['assets/onboarding/phone-tr.webp', 'assets/onboarding/phone-en.webp']) assert.ok(fs.statSync(path.join(ROOT, f)).size > 10000, f);
+  assert.match(read('android/app/build.gradle.kts'), /exclude\("assets\/onboarding\/\*\*"\)/);
+  // Eşleşme onayı üstte açıkken Esc onun
+  assert.match(src, /if \(!phoneNode \|\| !onTop\(\)\) return;/);
+});
+
+test('telefonu bağla: düğme ve adım metinlerinin İngilizcesi var', () => {
+  const I = read('src/shared/i18n.js');
+  const src = read('src/admin/onboarding.js');
+  const keys = new Set();
+  for (const m of src.matchAll(/(?:btn\(|link\()'((?:[^'\\]|\\.)+)'/g)) keys.add(m[1]);
+  const steps = src.match(/const steps = el\('ol'[\s\S]*?\]\.map/);
+  assert.ok(steps);
+  for (const m of steps[0].matchAll(/^\s+'((?:[^'\\]|\\.){12,})',$/gm)) keys.add(m[1]);
+  assert.ok(keys.size >= 10, String(keys.size));
+  for (const k of keys) assert.ok(I.includes("'" + k + "':"), 'çeviri yok: ' + k);
+});
