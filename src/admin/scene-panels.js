@@ -352,6 +352,40 @@
     return layer;
   }
 
+  /* Yeni arkaplan katmanı da fabrika değerleriyle başlasın (layer-factory.js
+     seedFactoryBackground ile aynı): yazmadığı alanları sahneden miras alıyor.
+     Renk paleti tohumlanmaz; tema kipinde sahnenin canlı paleti kullanılır. */
+  function seedFactoryBackground(layer, cfgIn, defIn) {
+    const cfg = cfgIn || (P().cfg ? P().cfg() : {}) || {};
+    const def = defIn || ((window.SV && window.SV.defaultConfig) ? window.SV.defaultConfig() : {});
+    const fb = (def && def.background) || {};
+    const sb = (cfg && cfg.background) || {};
+    const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+    const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const copyVal = (v) => (v !== null && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+    const seedSection = (own, scene, fact, skip) => {
+      for (const k of Object.keys(fact || {})) {
+        if (own[k] !== undefined || (skip && skip.indexOf(k) >= 0)) continue;
+        const sc = scene ? scene[k] : undefined;
+        if (sc === undefined || sameVal(sc, fact[k])) continue;
+        own[k] = copyVal(fact[k]);
+      }
+      return own;
+    };
+    const type = layer.type;
+    layer.settings = layer.settings || {};
+    const own = Object.assign({}, layer.settings.background);
+    seedSection(own, sb, { colorMode: fb.colorMode, solidColor: fb.solidColor });
+    const g = seedSection(Object.assign({}, own.gradient), sb.gradient, fb.gradient, ['colors']);
+    if (Object.keys(g).length) own.gradient = g;
+    if (type !== 'gradient' && isObj(fb[type])) {
+      const m = seedSection(Object.assign({}, own[type]), sb[type], fb[type]);
+      if (Object.keys(m).length) own[type] = m;
+    }
+    if (Object.keys(own).length) layer.settings.background = own;
+    return layer;
+  }
+
   function miniSegment(label, options, get, set, onAfter, def) {
     const el = P().el;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
@@ -3786,6 +3820,7 @@
               });
             }
             if (kind === 'visualizer') seedFactoryVisualizer(made);
+            if (kind === 'background') seedFactoryBackground(made);
             list.push(made);
             openNew(made);
             rerender();
@@ -4259,6 +4294,7 @@
 
   window.SVScenePanels = {
     seedFactoryVisualizer,
+    seedFactoryBackground,
     layersPanel, effectsPanel, geometryPanel, artnetPanel,
     // Ortak satır üreticileri — diğer paneller de aynı görünümü kullansın
     miniSlider, miniSelect, miniSegment, miniToggle, foldable, itemHeader, moveItem,

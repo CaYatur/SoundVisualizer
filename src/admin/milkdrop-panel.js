@@ -1754,7 +1754,8 @@
         class: 'btn ghost', type: 'button', icon: 'folder', text: 'Klasörden İçe Aktar', disabled: !!libBusy,
         onclick: () => pickLibrary('folder'),
       }),
-      el('button', {
+      // Tarayıcı bilinen kurulum klasörlerini tarayamaz: web'de "Makinede Ara" yok.
+      (window.SV_CAPS && window.SV_CAPS.web) ? null : el('button', {
         class: 'btn ghost', type: 'button', icon: 'search', text: 'Makinede Ara', disabled: !!libBusy,
         title: 'Bilinen kurulum klasörlerinde ve Masaüstü, İndirilenler, Belgeler, Müzik klasörlerinde MilkDrop kütüphanesi arar',
         onclick: () => discoverLibraries(),

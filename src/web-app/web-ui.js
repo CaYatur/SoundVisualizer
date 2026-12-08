@@ -166,7 +166,15 @@
     window.addEventListener('pointermove', (ev) => { if (seeking && ev.buttons === 0) endSeek(); }, true);
     ['lostpointercapture', 'contextmenu', 'dragend'].forEach((n) => seek.addEventListener(n, endSeek));
     window.addEventListener('blur', endSeek);
-    function paintFill() { seek.style.setProperty('--svw-f', String(Number(seek.value) / 1000)); }
+    function paintFill() {
+      const f = Number(seek.value) / 1000;
+      seek.style.setProperty('--svw-f', String(f));
+      /* Görünen dolgu çubuğun kendi zemini değil, uygulamanın kaydırıcı izi
+         (pages.css ::-webkit-slider-runnable-track). O iz --p yüzdesini kullanıyor
+         ve --p yalnız kullanıcının "input" olayında yazılıyor. Çalarken değer
+         koddan değişince mavi kısım yerinde kalıyordu. */
+      seek.style.setProperty('--p', (Math.round(f * 10000) / 100) + '%');
+    }
     function paintTime() {
       const el = elem();
       if (!el) return;

@@ -2949,6 +2949,7 @@
             type: 'toggle',
             path: 'audio.duckInput.enabled',
             label: 'Video ya da Çizelge Çalarken Canlı Girişi Kıs',
+            rebuild: true,
             hint: 'Zaman çizelgesi, video klibi ya da sesi açık video katmanı çalarken mikrofon, sistem sesi ya da köprü gibi seçili kaynak görselleştiriciye kısılarak gider; görsel videonun sesine tepki verir. Yalnız çözümlemeyi etkiler, duyulan sese dokunmaz. Sistem sesi bu uygulamanın sesini zaten taşıyorsa kısma uygulanmaz.',
           },
           {
@@ -3617,7 +3618,7 @@
             show: () => refreshRates().length > 0,
           },
           { type: 'slider', path: 'power.renderScale', label: 'Arkaplan Çözünürlüğü', step: 0.05, percent: true },
-          { type: 'toggle', path: 'power.adaptiveScale', label: 'Uyarlanır Çözünürlük' },
+          { type: 'toggle', path: 'power.adaptiveScale', label: 'Uyarlanır Çözünürlük', rebuild: true },
           {
             type: 'slider', path: 'power.adaptiveFloor', label: 'En Düşük Çözünürlük', step: 0.05, percent: true,
             show: () => cfg.power.adaptiveScale !== false,
@@ -7906,7 +7907,9 @@
     // Ses kaynağı (#1172): çizelgede ses varsa ve geçersiz kılınmadıysa çizelge sesi
     const tla = exportTimelineAudio();
     const audioFrom = exportAudioFrom();
-    if (audioFrom === 'file' && !exportAudioPath) {
+    // Tarayıcıda ses dosyası seçilmediyse video sessiz (ya da çalan sesle) çıkar; dosya zorunlu değil.
+    const webNoFile = !!(window.SV_CAPS && window.SV_CAPS.web);
+    if (audioFrom === 'file' && !exportAudioPath && !webNoFile) {
       setExportStatus('Önce bir ses dosyası seçin.', 'err');
       return;
     }

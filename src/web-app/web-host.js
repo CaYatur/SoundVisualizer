@@ -67,8 +67,8 @@
     nowPlayingFeed: true,   // çalan parça içe aktarılan dosyanın etiketinden (ad, kapak, söz)
     multiDisplay: false,    // ekran seçimi, projeksiyon haritalama
     textureShare: false,    // Spout / Syphon
-    videoExport: false,     // ffmpeg ile çevrimdışı dışa aktarım
-    recordSave: false,      // MP4/GIF dönüştürmeli kayıt
+    videoExport: true,      // tarayıcıda MediaRecorder ile gerçek zamanlı dışa aktarım
+    recordSave: true,       // tarayıcıda MediaRecorder kaydı, dosya indirilir
     timelineAudio: true,    // zaman çizelgesi: ses klipleri Web Audio ile (web-timeline.js)
     lyricsLookup: true,     // söz: gömülü, kitaplık, önbellek, kullanıcının açtığı sağlayıcı (web-media-info.js)
     fileSystem: false,      // tam yedek / gösteri paketi
@@ -145,6 +145,42 @@
     let touched = fix(current.text);
     if (Array.isArray(current.layers)) current.layers.forEach((l) => { if (l && l.settings && fix(l.settings.text)) touched = true; });
     if (touched) save('settings', current);
+  })();
+  /* Bir kerelik: web, Windows sayılmadığı için Linux/macOS kuralı kapak kaynağını
+     ve logo resim kaynağını "elle" yapıyordu. Kayıtlı ayarda bu kalmışsa yeni
+     Çalan Parça ve Logo katmanları da elle geliyor. Elle yüklenmiş resim yoksa
+     Windows varsayılanı olan otomatik kaynağa dönülür. Resim yüklenmişse
+     dokunulmaz. Bir kez çalışır. */
+  (function migrateCoverSource() {
+    if (load('mig-cover-src-v1', false)) return;
+    save('mig-cover-src-v1', true);
+    if (!current || typeof current !== 'object') return;
+    const hasArt = (np) => !!(np && np.manual && np.manual.artwork);
+    const fixNp = (np) => {
+      if (!np || typeof np !== 'object' || np.coverSource !== 'manual' || hasArt(np)) return false;
+      np.coverSource = 'auto';
+      return true;
+    };
+    const fixLogo = (lg) => {
+      if (!lg || typeof lg !== 'object' || lg.source !== 'manual' || lg.src || lg.libraryId) return false;
+      lg.source = 'auto';
+      return true;
+    };
+    const fixCfg = (c) => {
+      if (!c || typeof c !== 'object') return false;
+      let touched = fixNp(c.nowplaying);
+      if (fixLogo(c.logo)) touched = true;
+      if (Array.isArray(c.layers)) {
+        c.layers.forEach((l) => {
+          if (!l || !l.settings) return;
+          if (fixNp(l.settings.nowplaying)) touched = true;
+          if (fixLogo(l.settings.logo)) touched = true;
+        });
+      }
+      if (Array.isArray(c.scenes)) c.scenes.forEach((sc) => { if (fixCfg(sc && (sc.cfg || sc.settings || sc))) touched = true; });
+      return touched;
+    };
+    if (fixCfg(current)) save('settings', current);
   })();
   let saveTimer = null;
   function persistSoon() {
@@ -247,6 +283,790 @@
     devices: [], items: [], list: [], clients: [], peers: [], senders: [],
   });
   /* Tanımsız kalan yöntemlerin ortak davranışı. Ada göre en zararsız boş değer. */
+  /* Tarayıcı depoları: logo, yazı tipi ve video kitaplıkları IndexedDB'de.
+     Çerez kullanılmaz. Video blob adresleri zaman çizelgesi haritasına yazılır,
+     böylece yeniden açılışta eski adres yenisiyle değişir. */
+  const SVWebLibs = (function () {
+    const DB = 'sv-web-libs';
+    const MEDIA_DB = 'sv-web-media';
+    const MAP_KEY = 'sv-web:tl-media';
+    const LIST_KEY = 'sv-web:media-lib';
+    let dbP = null;
+    function open(name, stores) {
+      return new Promise((resolve) => {
+        try {
+          const r = indexedDB.open(name, 1);
+          r.onupgradeneeded = () => {
+            for (const st of stores) if (!r.result.objectStoreNames.contains(st)) r.result.createObjectStore(st);
+          };
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+    function db() {
+      if (!dbP) dbP = open(DB, ['logos', 'fonts']);
+      return dbP;
+    }
+    let mediaDbP = null;
+    function mediaDb() {
+      if (!mediaDbP) mediaDbP = open(MEDIA_DB, ['files']);
+      return mediaDbP;
+    }
+    function tx(dbp, store, mode, fn) {
+      return Promise.resolve(typeof dbp === 'function' ? dbp() : dbp).then((d) => new Promise((resolve) => {
+        if (!d) return resolve(null);
+        try {
+          const t = d.transaction(store, mode);
+          const req = fn(t.objectStore(store));
+          t.oncomplete = () => resolve(req ? req.result : true);
+          t.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      }));
+    }
+    const nid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    function all(store) {
+      return tx(db, store, 'readonly', (s) => s.getAll()).then((rows) => (Array.isArray(rows) ? rows : []));
+    }
+    function put(store, rec) { return tx(db, store, 'readwrite', (s) => s.put(rec, rec.id)); }
+    function del(store, id) { return tx(db, store, 'readwrite', (s) => s.delete(String(id || ''))); }
+    function get(store, id) { return tx(db, store, 'readonly', (s) => s.get(String(id || ''))); }
+
+    function blobToB64(blob) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => {
+          const t = String(r.result || '');
+          resolve(t.slice(t.indexOf(',') + 1));
+        };
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+      });
+    }
+    const pub = (it) => ({ id: it.id, name: it.name, kind: it.kind, mime: it.mime, size: it.size, createdAt: it.createdAt });
+
+    async function importInto(store, files, maxBytes, kindOf, extra) {
+      const existing = await all(store);
+      const added = [];
+      let duplicates = 0;
+      let failed = 0;
+      for (const f of files) {
+        if (!f || !f.size || f.size > maxBytes) { failed++; continue; }
+        if (existing.some((x) => x && x.name === f.name && x.size === f.size)) { duplicates++; continue; }
+        const rec = {
+          id: nid(store[0]),
+          name: f.name,
+          kind: kindOf(f.name),
+          mime: f.type || 'application/octet-stream',
+          size: f.size,
+          createdAt: Date.now(),
+          blob: f,
+        };
+        if (extra) await extra(rec, f);
+        await put(store, rec);
+        existing.push(rec);
+        added.push(pub(rec));
+      }
+      return { ok: added.length > 0, added, duplicates, failed };
+    }
+
+    async function logoImport() {
+      const files = await pickFiles('image/png,image/jpeg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp', true);
+      if (!files.length) return { ok: false, canceled: true };
+      return importInto('logos', files, 24 * 1024 * 1024, (n) => (/\.gif$/i.test(n) ? 'gif' : 'image'));
+    }
+    async function logoList() { return (await all('logos')).map(pub); }
+    async function logoRemove(id) { await del('logos', id); return { ok: true }; }
+    async function logoRead(id) {
+      const rec = await get('logos', id);
+      if (!rec || !rec.blob) return null;
+      try {
+        return { id: rec.id, name: rec.name, kind: rec.kind, mime: rec.mime, b64: await blobToB64(rec.blob) };
+      } catch (e) { return null; }
+    }
+
+    async function fontExtra(rec, f) {
+      rec.kind = 'font';
+      rec.family = f.name.replace(/\.[^.]+$/, '');
+      rec.style = '';
+      rec.full = rec.family;
+      rec.weight = 400;
+      rec.weightMin = 400;
+      rec.weightMax = 400;
+      rec.italic = false;
+      rec.variable = false;
+      rec.axes = [];
+      rec.source = 'library';
+      try {
+        const buf = new Uint8Array(await f.arrayBuffer());
+        const faces = window.SVFontMeta && window.SVFontMeta.faces ? window.SVFontMeta.faces(buf) : [];
+        const face = faces && faces[0];
+        if (face) {
+          rec.family = face.family || rec.family;
+          rec.style = face.style || '';
+          rec.full = face.full || rec.family;
+          rec.weight = face.weight || 400;
+          rec.weightMin = face.weightMin || rec.weight;
+          rec.weightMax = face.weightMax || rec.weight;
+          rec.italic = !!face.italic;
+          rec.variable = !!face.variable;
+          rec.axes = face.axes || [];
+        }
+      } catch (e) { /* dosya adı aile olur */ }
+    }
+    const fontPub = (it) => Object.assign(pub(it), {
+      family: it.family || it.name,
+      style: it.style || '',
+      full: it.full || it.family || it.name,
+      weight: it.weight || 400,
+      weightMin: it.weightMin || 400,
+      weightMax: it.weightMax || 400,
+      italic: !!it.italic,
+      variable: !!it.variable,
+      axes: it.axes || [],
+      source: 'library',
+    });
+    async function fontImport() {
+      const files = await pickFiles('.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2', true);
+      if (!files.length) return { ok: false, canceled: true };
+      const r = await importInto('fonts', files, 32 * 1024 * 1024, () => 'font', fontExtra);
+      const listed = await all('fonts');
+      r.added = (r.added || []).map((a) => fontPub(listed.find((x) => x.id === a.id) || a));
+      r.errors = [];
+      fontCache = null;
+      return r;
+    }
+    async function fontList() { return (await all('fonts')).map(fontPub); }
+    async function fontRemove(id) { await del('fonts', id); fontCache = null; return { ok: true }; }
+
+    let fontCache = null;
+    const fontUrls = new Map();
+    async function fontRecords() {
+      if (!fontCache) fontCache = await all('fonts');
+      return fontCache;
+    }
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const raw = typeof input === 'string' ? input : (input && input.url) || '';
+      let path = raw;
+      try { path = new URL(raw, location.href).pathname + new URL(raw, location.href).search; } catch (e) { /* */ }
+      if (/\/font-list(?:\?|$)/.test(path)) {
+        return fontList().then((list) => new Response(JSON.stringify(list), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      const m = /\/font-file\?id=([^&]+)/.exec(path);
+      if (m) {
+        const id = decodeURIComponent(m[1]);
+        return get('fonts', id).then((rec) => {
+          if (!rec || !rec.blob) return new Response('', { status: 404 });
+          return new Response(rec.blob, { status: 200, headers: { 'Content-Type': rec.mime || 'font/ttf' } });
+        });
+      }
+      return nativeFetch(input, init);
+    };
+
+    function readMediaList() {
+      try { return JSON.parse(localStorage.getItem(LIST_KEY) || '[]') || []; } catch (e) { return []; }
+    }
+    function writeMediaList(list) {
+      try { localStorage.setItem(LIST_KEY, JSON.stringify(list)); } catch (e) { /* kota */ }
+    }
+    function readMap() {
+      try { return JSON.parse(localStorage.getItem(MAP_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function writeMap(m) {
+      try { localStorage.setItem(MAP_KEY, JSON.stringify(m)); } catch (e) { /* kota */ }
+    }
+    const mediaUrls = new Map();
+    async function rememberVideo(file) {
+      const id = nid('v');
+      await tx(mediaDb, 'files', 'readwrite', (s) => s.put({ name: file.name, type: file.type, blob: file }, id));
+      const url = URL.createObjectURL(file);
+      const m = readMap();
+      m[url] = id;
+      writeMap(m);
+      return { id, url, name: file.name, size: file.size };
+    }
+    async function mediaImport() {
+      const files = await pickFiles('video/mp4,video/webm,video/quicktime,.mp4,.webm,.mkv,.mov,.avi,.m4v', true);
+      if (!files.length) return { ok: false, canceled: true };
+      const list = readMediaList();
+      const added = [];
+      let duplicates = 0;
+      let failed = 0;
+      for (const f of files) {
+        if (!f || !f.size || f.size > 512 * 1024 * 1024) { failed++; continue; }
+        if (list.some((x) => x && x.name === f.name && x.size === f.size)) { duplicates++; continue; }
+        const saved = await rememberVideo(f);
+        const item = { id: saved.id, name: f.name, kind: 'video', mime: f.type || 'video/mp4', size: f.size, createdAt: Date.now() };
+        list.push(item);
+        mediaUrls.set(item.id, saved.url);
+        added.push(Object.assign({}, item, { url: saved.url }));
+      }
+      writeMediaList(list);
+      return { ok: added.length > 0, added, duplicates, failed };
+    }
+    async function mediaList() {
+      const list = readMediaList();
+      const out = [];
+      for (const it of list) {
+        let url = mediaUrls.get(it.id);
+        if (!url) {
+          const rec = await tx(mediaDb, 'files', 'readonly', (s) => s.get(it.id));
+          if (rec && rec.blob) {
+            url = URL.createObjectURL(rec.blob);
+            mediaUrls.set(it.id, url);
+            const m = readMap();
+            m[url] = it.id;
+            writeMap(m);
+          }
+        }
+        out.push(Object.assign({}, it, { url: url || '' }));
+      }
+      return out;
+    }
+    async function mediaRemove(id) {
+      writeMediaList(readMediaList().filter((x) => x && x.id !== id));
+      mediaUrls.delete(id);
+      return { ok: true };
+    }
+    async function pickVideo() {
+      const files = await pickFiles('video/*,.mp4,.webm,.mkv,.mov,.avi,.m4v', false);
+      if (!files.length) return null;
+      const saved = await rememberVideo(files[0]);
+      return { url: saved.url, name: saved.name };
+    }
+
+    return { logoImport, logoList, logoRemove, logoRead, fontImport, fontList, fontRemove, mediaImport, mediaList, mediaRemove, pickVideo };
+  })();
+  window.SVWebLibs = SVWebLibs;
+
+  /* MilkDrop kütüphanesi: ZIP ya da klasör. Tarayıcı klasör seçebilir
+     (webkitdirectory) ve ZIP'i kendisi açar. Presetler tarayıcı deposundaki
+     preset listesine yazılır. Dokular web'de çizilmediği için sayılır, saklanmaz. */
+  const mdPlans = new Map();
+  const MD_PRESET_MAX = 450 * 1024;
+  const MD_GENERIC = /^(presets?|milkdrop\d?|milkdrop ?presets?|resources|plugins)$/i;
+  const isTexName = (n) => /\.(png|jpe?g|gif|bmp|webp|tga|dds)$/i.test(n);
+  function mdSkip(parts) {
+    const name = parts[parts.length - 1] || '';
+    if (name.indexOf('._') === 0) return true;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const d = parts[i];
+      if (d === '__MACOSX' || d === 'node_modules' || d[0] === '.') return true;
+    }
+    return false;
+  }
+  function mdTags(presets) {
+    if (!presets.length) return;
+    let common = presets[0].dirs.slice();
+    for (const p of presets) {
+      let i = 0;
+      while (i < common.length && i < p.dirs.length && common[i] === p.dirs[i]) i++;
+      common = common.slice(0, i);
+      if (!common.length) break;
+    }
+    for (const p of presets) {
+      const rest = p.dirs.slice(common.length);
+      const t = rest.find((d) => !MD_GENERIC.test(d.trim()));
+      p.tag = t ? t.trim().slice(0, 32) : '';
+    }
+  }
+  function mdDecode(bytes) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch (e) { return new TextDecoder('latin1').decode(bytes); }
+  }
+  async function unzipEntries(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let eocd = -1;
+    const min = Math.max(0, buf.length - 22 - 65535);
+    for (let i = buf.length - 22; i >= min; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('READ_FAILED');
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    const entries = [];
+    for (let n = 0; n < count; n++) {
+      if (off + 46 > buf.length || dv.getUint32(off, true) !== 0x02014b50) break;
+      const flags = dv.getUint16(off + 8, true);
+      const method = dv.getUint16(off + 10, true);
+      const comp = dv.getUint32(off + 20, true);
+      const size = dv.getUint32(off + 24, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const commentLen = dv.getUint16(off + 32, true);
+      const local = dv.getUint32(off + 42, true);
+      const name = new TextDecoder(flags & 0x800 ? 'utf-8' : 'utf-8').decode(buf.subarray(off + 46, off + 46 + nameLen));
+      entries.push({ name, flags, method, comp, size, local });
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    async function read(e) {
+      const nameLen = dv.getUint16(e.local + 26, true);
+      const extraLen = dv.getUint16(e.local + 28, true);
+      const start = e.local + 30 + nameLen + extraLen;
+      const data = buf.subarray(start, start + e.comp);
+      if (e.method === 0) return data;
+      if (e.method === 8) {
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+      }
+      throw new Error('unsupported');
+    }
+    return { entries, read };
+  }
+  function mdClassify(pathName, size) {
+    const parts = String(pathName || '').replace(/\\/g, '/').split('/').filter(Boolean);
+    if (!parts.length || mdSkip(parts)) return null;
+    const name = parts[parts.length - 1];
+    const dirs = parts.slice(0, -1);
+    const ext = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+    if (ext === '.milk' || ext === '.milk2') return { type: 'preset', name: name.slice(0, -ext.length), dirs, size };
+    if (isTexName(name)) {
+      const inTex = dirs.some((d) => d.toLowerCase() === 'textures' || d.toLowerCase() === 'sprites');
+      return { type: inTex ? 'texture' : 'loose', name, dirs, size };
+    }
+    return null;
+  }
+  function mdSummary(plan) {
+    return {
+      kind: plan.kind,
+      label: plan.label,
+      presets: plan.presets.length,
+      textures: plan.textures,
+      loose: plan.loose,
+      bytes: plan.bytes,
+      complete: true,
+      searchCut: false,
+      tooBig: false,
+      skipped: plan.skipped,
+      tags: new Set(plan.presets.map((p) => p.tag).filter(Boolean)).size,
+    };
+  }
+  function mdKeep(plan) {
+    const token = 'lib_' + Math.random().toString(36).slice(2, 10);
+    mdPlans.set(token, plan);
+    while (mdPlans.size > 8) mdPlans.delete(mdPlans.keys().next().value);
+    return Object.assign({ ok: true, token, where: plan.label }, mdSummary(plan));
+  }
+  async function mdPlanFromItems(kind, label, items) {
+    const plan = { kind, label, presets: [], textures: 0, loose: 0, bytes: 0, skipped: {} };
+    for (const it of items) {
+      const c = mdClassify(it.path, it.size);
+      if (!c) continue;
+      if (c.type === 'texture') { plan.textures++; plan.bytes += c.size || 0; continue; }
+      if (c.type === 'loose') { plan.loose++; continue; }
+      if (!it.size) { plan.skipped.empty = (plan.skipped.empty || 0) + 1; continue; }
+      if (it.size > MD_PRESET_MAX) { plan.skipped.tooLarge = (plan.skipped.tooLarge || 0) + 1; continue; }
+      let text = '';
+      try { text = mdDecode(await it.read()); } catch (e) { plan.skipped.unsupported = (plan.skipped.unsupported || 0) + 1; continue; }
+      if (!/^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=/m.test(text)) { plan.skipped.invalid = (plan.skipped.invalid || 0) + 1; continue; }
+      plan.presets.push({ name: c.name, dirs: c.dirs, text, tag: '' });
+      plan.bytes += it.size;
+    }
+    mdTags(plan.presets);
+    return plan;
+  }
+  function pickDirectory() {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.webkitdirectory = true;
+      input.multiple = true;
+      input.style.display = 'none';
+      let done = false;
+      const finish = (files) => {
+        if (done) return;
+        done = true;
+        try { input.remove(); } catch (e) { /* */ }
+        resolve(files);
+      };
+      input.addEventListener('change', () => finish(Array.from(input.files || [])));
+      input.addEventListener('cancel', () => finish([]));
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+  async function pickMilkdropLibrary(kind) {
+    try {
+      if (kind === 'zip') {
+        const files = await pickFiles('.zip,application/zip', false);
+        if (!files.length) return { ok: false, canceled: true };
+        const z = await unzipEntries(files[0]);
+        const items = [];
+        for (const e of z.entries) {
+          if (/\/$/.test(e.name)) continue;
+          if (e.flags & 1) continue;
+          items.push({ path: e.name, size: e.size, read: () => z.read(e) });
+        }
+        return mdKeep(await mdPlanFromItems('zip', files[0].name, items));
+      }
+      const files = await pickDirectory();
+      if (!files.length) return { ok: false, canceled: true };
+      const label = (files[0].webkitRelativePath || files[0].name).split('/')[0] || 'klasör';
+      const items = files.map((f) => ({
+        path: f.webkitRelativePath || f.name,
+        size: f.size,
+        read: async () => new Uint8Array(await f.arrayBuffer()),
+      }));
+      return mdKeep(await mdPlanFromItems('folder', label, items));
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'READ_FAILED' };
+    }
+  }
+  async function importMilkdropLibrary(token) {
+    const plan = mdPlans.get(String(token || ''));
+    if (!plan) return { ok: false, error: 'NO_PLAN' };
+    const seen = new Set();
+    for (const p of presets) {
+      if (p && p.kind === 'milkdrop' && typeof p.source === 'string') seen.add(p.name + '\0' + p.source);
+    }
+    const saved = [];
+    let duplicates = 0;
+    const addedPresets = [];
+    for (const it of plan.presets) {
+      const k = it.name + '\0' + it.text;
+      if (seen.has(k)) { duplicates++; continue; }
+      seen.add(k);
+      const rec = upsertPreset({
+        id: 'md_' + Math.random().toString(36).slice(2, 10),
+        kind: 'milkdrop',
+        name: it.name,
+        source: it.text,
+        updatedAt: Date.now(),
+      });
+      if (!rec) continue;
+      addedPresets.push(rec);
+      saved.push({ id: rec.id, tag: it.tag || '' });
+    }
+    if (addedPresets.length) presetsChanged(addedPresets, []);
+    mdPlans.delete(String(token || ''));
+    return {
+      ok: true,
+      added: addedPresets.length,
+      duplicates,
+      failed: 0,
+      textures: { copied: 0, same: 0, conflicts: 0, failed: 0 },
+      skipped: plan.skipped,
+      saved,
+    };
+  }
+
+
+
+  /* Tarayıcı dışa aktarımı: ffmpeg yok. Önizleme tuvali captureStream +
+     MediaRecorder ile, çalan ses hoparlöre giden düğümlerden alınır.
+     Çevrimdışı kare kare çizim değil; süre boyunca gerçek zamanlı kaydeder. */
+  const webAudioDests = [];
+  (function hookSpeakerAudio() {
+    if (PAGE !== 'admin' || typeof AudioNode === 'undefined') return;
+    const orig = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target) {
+      const ret = orig.apply(this, arguments);
+      try {
+        if (target && typeof AudioDestinationNode !== 'undefined' && target instanceof AudioDestinationNode) {
+          const ctx = target.context;
+          let dest = webAudioDests.find((d) => d.context === ctx);
+          if (!dest) {
+            dest = ctx.createMediaStreamDestination();
+            webAudioDests.push(dest);
+          }
+          orig.call(this, dest);
+        }
+      } catch (e) { /* ses yakalanamazsa video yine kaydedilir */ }
+      return ret;
+    };
+  })();
+
+  /* Dışa aktarma ses dosyası (tarayıcıda yol yok): seçilen dosya burada tutulur,
+     arayüze yalnız adı döner. */
+  let webExportFile = null; // { name, blob, url, duration }
+  async function webPickExportAudio() {
+    const files = await pickFiles('audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus', false);
+    if (!files.length) return null;
+    const f = files[0];
+    let duration = 0;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const c = new AC();
+      const buf = await c.decodeAudioData(await f.arrayBuffer());
+      duration = buf.duration || 0;
+      c.close().catch(() => {});
+    } catch (e) { /* süre okunamazsa zaman çizelgesi / 30 sn */ }
+    if (webExportFile && webExportFile.url) { try { URL.revokeObjectURL(webExportFile.url); } catch (e) { /* */ } }
+    webExportFile = { name: f.name, blob: f, url: URL.createObjectURL(f), duration };
+    return f.name;
+  }
+
+  function webExportFormats() {
+    const list = [];
+    const can = (m) => { try { return typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m); } catch (e) { return false; } };
+    if (can('video/mp4;codecs=avc1') || can('video/mp4')) list.push({ id: 'mp4-h264', ext: 'mp4', kind: 'video', available: true, encoders: [], label: ['MP4 — H.264', 'MP4 — H.264'] });
+    list.push({ id: 'webm-vp9', ext: 'webm', kind: 'video', available: true, encoders: [], label: ['WebM — VP9', 'WebM — VP9'] });
+    return list;
+  }
+
+  function webPickMime(wantMp4) {
+    const wanted = wantMp4
+      ? ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    if (typeof MediaRecorder === 'undefined') return '';
+    for (const m of wanted) {
+      try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) { /* */ }
+    }
+    return '';
+  }
+
+  function webDownloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  let webExportJob = null;
+
+  function webTimelineLength() {
+    const P = window.SVTimelinePanel;
+    try {
+      const tr = P && P.transport && P.transport();
+      if (tr && tr.tl && window.SVTimeline && window.SVTimeline.timelineLength) return window.SVTimeline.timelineLength(tr.tl) || 0;
+    } catch (e) { /* */ }
+    return 0;
+  }
+
+  function webExportSeconds(opts) {
+    const d = (opts && opts.duration) || {};
+    if (d.mode === 'seconds' && Number(d.seconds) > 0) return Number(d.seconds);
+    if (d.mode === 'bars' && Number(d.bars) > 0) {
+      const bpm = Number(d.bpm) > 0 ? Number(d.bpm) : 120;
+      return Number(d.bars) * 4 * 60 / bpm;
+    }
+    if ((!d.mode || d.mode === 'audio') && opts.audioFrom === 'file' && webExportFile && webExportFile.duration > 0) return webExportFile.duration;
+    const len = webTimelineLength();
+    if (len > 0.2 && (opts.includeTimeline || opts.audioFrom === 'timeline' || opts.audioFrom === 'none')) return len;
+    if (Number(d.seconds) > 0) return Number(d.seconds);
+    return 30;
+  }
+
+  function webAwaitSurface() {
+    const prev = window.SVPreview;
+    const stack = prev && prev.stack && prev.stack();
+    if (!stack) return Promise.resolve(null);
+    if (prev.isPaused && prev.isPaused() && prev.setPaused) prev.setPaused(false);
+    if (stack.setForceSingle) stack.setForceSingle(true);
+    if (stack._ensureComp) stack._ensureComp();
+    const deadline = performance.now() + 2000;
+    return new Promise((resolve) => {
+      const look = () => {
+        const cv = stack.surface && stack.surface();
+        if (cv && cv.width > 0 && cv.height > 0) { resolve(cv); return; }
+        if (performance.now() > deadline) { resolve(cv || null); return; }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+  }
+
+  function webReleaseSurface() {
+    const prev = window.SVPreview;
+    const stack = prev && prev.stack && prev.stack();
+    if (stack && stack.setForceSingle) stack.setForceSingle(false);
+  }
+
+  function webCancelExport() {
+    const job = webExportJob;
+    if (!job) return Promise.resolve({ ok: true });
+    job.cancelled = true;
+    try { if (job.rec && job.rec.state !== 'inactive') job.rec.stop(); } catch (e) { /* */ }
+    return Promise.resolve({ ok: true });
+  }
+
+  async function webStartExport(opts) {
+    const o = opts || {};
+    if (webExportJob) return { ok: false, error: 'Zaten dışa aktarılıyor.' };
+    if (typeof MediaRecorder === 'undefined') return { ok: false, error: 'Bu tarayıcı video kaydını desteklemiyor.' };
+    const canvas = await webAwaitSurface();
+    if (!canvas || !canvas.captureStream) {
+      webReleaseSurface();
+      return { ok: false, error: 'Önizleme tuvali yakalanamadı.' };
+    }
+    const wantMp4 = String(o.format || '').indexOf('mp4') >= 0;
+    const mime = webPickMime(wantMp4);
+    if (!mime) {
+      webReleaseSurface();
+      return { ok: false, error: 'Bu tarayıcı video kodlayamıyor.' };
+    }
+    const fps = Math.max(5, Math.min(60, Number(o.fps) || 30));
+    /* Önizleme yüzeyi doğrudan yakalanmıyor: panel yeniden boyutlanınca tuvalin
+       boyutu değişiyor ve captureStream akışı kesiliyor (kayıt 1-2 karede kalıyordu).
+       Kayıt panelindeki gibi sabit boyutlu ayrı tuvale her karede kopyalanır. */
+    const res = String(o.resolution || '');
+    const pm = /^(\d+)p$/.exec(res);
+    const rm = pm ? [res, String(Math.round(Number(pm[1]) * 16 / 9)), pm[1]] : /^(\d+)x(\d+)$/.exec(res);
+    let cw = canvas.width;
+    let ch = canvas.height;
+    if (rm && Number(rm[1]) > 0 && Number(rm[2]) > 0) {
+      const rw = Number(rm[1]);
+      const rh = Number(rm[2]);
+      /* 1080p gibi adlar önizlemenin yönüne uyar; 1080×1920 ve 1080×1080 olduğu gibi. */
+      const portrait = pm ? canvas.height > canvas.width : rh > rw;
+      cw = portrait ? Math.min(rw, rh) : Math.max(rw, rh);
+      ch = portrait ? Math.max(rw, rh) : Math.min(rw, rh);
+    }
+    const cap = document.createElement('canvas');
+    cap.width = Math.max(2, Math.round(cw));
+    cap.height = Math.max(2, Math.round(ch));
+    const capCtx = cap.getContext('2d');
+    /* Belgeye bağlı olmayan tuvali tarayıcı boyamaz; captureStream o zaman tek
+       kare verir. Tuval ekranın dışında belgeye eklenir, kayıt bitince kaldırılır. */
+    cap.setAttribute('aria-hidden', 'true');
+    cap.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + cap.width + 'px;height:' + cap.height + 'px;pointer-events:none;';
+    document.body.appendChild(cap);
+    let pumpRaf = 0;
+    let capTrack = null;
+    const blit = () => {
+      const prev = window.SVPreview;
+      const stack = prev && prev.stack && prev.stack();
+      const src = (stack && stack.surface && stack.surface()) || canvas;
+      if (src && src.width && src.height) {
+        const W = cap.width;
+        const H = cap.height;
+        const k = Math.min(W / src.width, H / src.height);
+        const w = src.width * k;
+        const h = src.height * k;
+        capCtx.fillStyle = '#000';
+        capCtx.fillRect(0, 0, W, H);
+        try { capCtx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h); } catch (e) { /* */ }
+        /* Ekran dışındaki tuval düzenli boyanmadığı için captureStream kareleri
+           kendiliğinden almıyor; her kopyadan sonra kare elle isteniyor. */
+        if (capTrack && capTrack.requestFrame) { try { capTrack.requestFrame(); } catch (e) { /* */ } }
+      }
+      pumpRaf = requestAnimationFrame(blit);
+    };
+    blit();
+    /* Dosya bağlamı, ses izleri akışa eklenmeden önce kurulmalı; yoksa dosyanın
+       sesi kayda girmiyor. Çalma kayıt başlayınca başlar. */
+    let filePlay = null;
+    if (o.audioFrom === 'file' && webExportFile) {
+      try {
+        const el = new Audio(webExportFile.url);
+        el.preload = 'auto';
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const fctx = new AC();
+        const node = fctx.createMediaElementSource(el);
+        node.connect(fctx.destination);
+        if (fctx.state === 'suspended') await fctx.resume().catch(() => {});
+        const eng = window.SVWebAudioEngine;
+        if (eng && eng.loadFile) { try { eng.loadFile(webExportFile.blob); } catch (e) { /* */ } }
+        filePlay = { el, fctx };
+      } catch (e) { filePlay = null; }
+    }
+    let stream;
+    try {
+      stream = cap.captureStream(0);
+      capTrack = stream.getVideoTracks()[0] || null;
+      if (!capTrack || typeof capTrack.requestFrame !== 'function') { stream = cap.captureStream(fps); capTrack = null; }
+    } catch (e) {
+      cancelAnimationFrame(pumpRaf);
+      cap.remove();
+      webReleaseSurface();
+      return { ok: false, error: String(e.message || e) };
+    }
+    for (const dest of webAudioDests) {
+      try {
+        if (dest.context && dest.context.state === 'suspended') dest.context.resume().catch(() => {});
+        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      } catch (e) { /* */ }
+    }
+    let rec;
+    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 }); }
+    catch (e) {
+      cancelAnimationFrame(pumpRaf);
+      cap.remove();
+      webReleaseSurface();
+      return { ok: false, error: String(e.message || e) };
+    }
+    const seconds = Math.max(1, Math.min(60 * 30, webExportSeconds(o)));
+    const chunks = [];
+    const job = { rec, cancelled: false, timer: 0, startedTimeline: false, filePlay, stopPump: () => cancelAnimationFrame(pumpRaf) };
+    webExportJob = job;
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const finished = new Promise((resolve) => { rec.onstop = () => resolve(); });
+    rec.start(250);
+    if (filePlay) { try { filePlay.el.currentTime = 0; filePlay.el.play().catch(() => {}); } catch (e) { /* */ } }
+
+    const panel = window.SVTimelinePanel;
+    const useTimeline = !!o.includeTimeline || o.audioFrom === 'timeline' || o.audioFrom === 'none';
+    if (useTimeline && panel && typeof panel.seek === 'function' && typeof panel.play === 'function') {
+      try {
+        const tr = panel.transport && panel.transport();
+        if (!tr || !tr.playing) {
+          panel.seek(0);
+          panel.play();
+          job.startedTimeline = true;
+        }
+      } catch (e) { /* */ }
+    }
+
+    const t0 = performance.now();
+    emit('exportProgress', { phase: 'start', encoder: 'browser', encoderLabel: 'Tarayıcı', kind: 'video' });
+    job.timer = setInterval(() => {
+      const elapsed = (performance.now() - t0) / 1000;
+      const pct = Math.max(0, Math.min(99, Math.round(elapsed / seconds * 100)));
+      emit('exportProgress', { phase: 'render', done: pct, total: 100 });
+      let end = elapsed >= seconds;
+      if (useTimeline && panel && panel.transport) {
+        try {
+          const tr = panel.transport();
+          const len = webTimelineLength();
+          if (job.startedTimeline && tr && !tr.playing && elapsed > 0.6) end = true;
+          if (len > 0.2 && tr && tr.time >= len - 0.05 && elapsed > 0.6) end = true;
+        } catch (e) { /* */ }
+      }
+      if (job.filePlay && job.filePlay.el.ended && elapsed > 0.6) end = true;
+      if (end || job.cancelled) {
+        clearInterval(job.timer);
+        try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { /* */ }
+      }
+    }, 200);
+
+    finished.then(() => {
+      clearInterval(job.timer);
+      if (job.stopPump) job.stopPump();
+      try { cap.remove(); } catch (e) { /* */ }
+      if (job.filePlay) {
+        try { job.filePlay.el.pause(); } catch (e) { /* */ }
+        try { job.filePlay.fctx.close().catch(() => {}); } catch (e) { /* */ }
+      }
+      if (job.startedTimeline && panel && typeof panel.pause === 'function') {
+        try { panel.pause(); } catch (e) { /* */ }
+      }
+      webReleaseSurface();
+      webExportJob = null;
+      if (job.cancelled) {
+        emit('exportDone', { status: 'cancelled' });
+        return;
+      }
+      const type = mime.indexOf('mp4') >= 0 ? 'video/mp4' : 'video/webm';
+      const blob = new Blob(chunks, { type });
+      if (!blob.size) {
+        emit('exportDone', { status: 'error', message: 'Kayıt boş kaldı.' });
+        return;
+      }
+      let name = String(o.outputPath || 'cayadev-export');
+      const ext = type === 'video/mp4' ? 'mp4' : 'webm';
+      name = name.replace(/\.[^.]+$/, '') + '.' + ext;
+      webDownloadBlob(blob, name.split(/[\\/]/).pop());
+      emit('exportDone', { status: 'done', output: name.split(/[\\/]/).pop(), encoder: 'browser', encoderLabel: 'Tarayıcı' });
+    });
+    return { ok: true };
+  }
+
   function stubFor(name) {
     if (/^on[A-Z]/.test(name)) return on(name);
     if (/^(send|report|claim|release|subscribe|confirm|set)[A-Z]/.test(name)) return () => Promise.resolve(false);
@@ -291,7 +1111,7 @@
     nowPlayingCurrent: () => Promise.resolve(null),
     screenSources: () => Promise.resolve([]),
     lyricsLibSnapshot: () => Promise.resolve([]),
-    logoLibRead: () => Promise.resolve(null),
+    logoLibRead: (id) => (window.SVWebLibs ? window.SVWebLibs.logoRead(id) : Promise.resolve(null)),
     onNativeAudio: on('nativeAudio'),
     onPresets: on('presets'),
     onPresetsDelta: on('presetsDelta'),
@@ -659,6 +1479,42 @@
         presetsChanged([], [String(id)]);
         return Promise.resolve({ ok: true });
       },
+      pickMilkdropLibrary: (kind) => pickMilkdropLibrary(kind),
+      importMilkdropLibrary: (token) => importMilkdropLibrary(token),
+      logoLibList: () => SVWebLibs.logoList(),
+      logoLibImport: () => SVWebLibs.logoImport(),
+      logoLibRemove: (id) => SVWebLibs.logoRemove(id),
+      fontLibList: () => SVWebLibs.fontList(),
+      fontLibImport: () => SVWebLibs.fontImport(),
+      fontLibRemove: (id) => SVWebLibs.fontRemove(id),
+      mediaLibList: () => SVWebLibs.mediaList(),
+      mediaLibImport: () => SVWebLibs.mediaImport(),
+      mediaLibRemove: (id) => SVWebLibs.mediaRemove(id),
+      pickVideo: () => SVWebLibs.pickVideo(),
+      saveRecording: (data, opts) => {
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data || []);
+        const mp4 = bytes.length > 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+        const ext = mp4 ? 'mp4' : 'webm';
+        const blob = new Blob([bytes], { type: mp4 ? 'video/mp4' : 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        a.href = url;
+        a.download = 'cayadev-' + stamp + '.' + ext;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        return Promise.resolve({ ok: true, path: a.download });
+      },
+      pickExportAudio: () => webPickExportAudio(),
+      pickExportOutput: (suggested) => Promise.resolve(String(suggested || 'cayadev-export.webm')),
+      exportCapabilities: () => Promise.resolve({ web: true, formats: webExportFormats() }),
+      /* Dinleyici adı 'on' öneki olmadan yayılıyor; bağlanmazsa ilerleme ve bitiş arayüze ulaşmıyor. */
+      onExportProgress: on('exportProgress'),
+      onExportDone: on('exportDone'),
+      startExport: (opts) => webStartExport(opts),
+      cancelExport: () => webCancelExport(),
       saveSnapshot: (dataUrl) => {
         const a = document.createElement('a');
         a.href = String(dataUrl || '');
