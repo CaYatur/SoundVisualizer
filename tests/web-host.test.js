@@ -485,7 +485,9 @@ test('sunucu modülü: önek altında yönlendirme, sıkıştırılmış dosya, 
     // Windows: okunmamış yanıt gövdeleri sunucuda dosya akışını açık tutar; bağlantıları kapatıp bekle, silmeyi yinele
     srv.closeAllConnections();
     await new Promise((r) => srv.close(r));
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+    // Geçici klasör: Windows + Node 20 sunucu kapandıktan sonra da silmeyi bir süre reddedebiliyor (Node 22+ siliyor);
+    // temizlik testin konusu değil, kalırsa işletim sisteminin geçici klasöründe kalır
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
     fs.rmSync(path.join(path.dirname(dir), path.basename(dir) + '-secret.txt'), { force: true });
   }
 });
@@ -529,7 +531,9 @@ test('bağımsız sunucu: önekli ve öneksiz (vekil kesmiş) iletim, vekil baş
     // Windows: okunmamış yanıt gövdeleri sunucuda dosya akışını açık tutar; bağlantıları kapatıp bekle, silmeyi yinele
     srv.closeAllConnections();
     await new Promise((r) => srv.close(r));
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+    // Geçici klasör: Windows + Node 20 sunucu kapandıktan sonra da silmeyi bir süre reddedebiliyor (Node 22+ siliyor);
+    // temizlik testin konusu değil, kalırsa işletim sisteminin geçici klasöründe kalır
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
   }
 });
 
@@ -567,6 +571,8 @@ test('sürümlü yayın: sunucu current işaretçisini izler, yeni sürüm yenid
     // Windows: okunmamış yanıt gövdeleri sunucuda dosya akışını açık tutar; bağlantıları kapatıp bekle, silmeyi yinele
     srv.closeAllConnections();
     await new Promise((r) => srv.close(r));
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+    // Geçici klasör: Windows + Node 20 sunucu kapandıktan sonra da silmeyi bir süre reddedebiliyor (Node 22+ siliyor);
+    // temizlik testin konusu değil, kalırsa işletim sisteminin geçici klasöründe kalır
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
   }
 });
