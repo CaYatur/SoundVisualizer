@@ -482,8 +482,97 @@ test('sunucu modülü: önek altında yönlendirme, sıkıştırılmış dosya, 
     assert.ok(trav.status === 403 || trav.status === 404, String(trav.status));
     assert.strictEqual((await get('/soundvisualizerX/')).status, 404);
   } finally {
-    srv.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    // Windows: okunmamış yanıt gövdeleri sunucuda dosya akışını açık tutar; bağlantıları kapatıp bekle, silmeyi yinele
+    srv.closeAllConnections();
+    await new Promise((r) => srv.close(r));
+    // Geçici klasör: Windows + Node 20 sunucu kapandıktan sonra da silmeyi bir süre reddedebiliyor (Node 22+ siliyor);
+    // temizlik testin konusu değil, kalırsa işletim sisteminin geçici klasöründe kalır
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
     fs.rmSync(path.join(path.dirname(dir), path.basename(dir) + '-secret.txt'), { force: true });
+  }
+});
+
+test('bağımsız sunucu: önekli ve öneksiz (vekil kesmiş) iletim, vekil başlığı, X-Forwarded-Prefix', async () => {
+  const http = require('node:http');
+  const os = require('node:os');
+  const { createServer } = require('../scripts/web-server.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svsrv-'));
+  fs.mkdirSync(path.join(dir, 'app'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>root');
+  fs.writeFileSync(path.join(dir, 'app', 'a.js'), 'a');
+  const srv = createServer({ dir, prefix: '/soundvisualizer' });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const get = (u, headers) => fetch(base + u, { headers: headers || {}, redirect: 'manual' });
+  try {
+    let r = await get('/soundvisualizer/');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('x-cayadev-proxy-aware'), '1');
+    assert.strictEqual(await r.text(), '<!doctype html>root');
+    r = await get('/soundvisualizer');
+    assert.strictEqual(r.status, 301);
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/');
+    // vekil öneki kesmiş
+    r = await get('/');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('cache-control'), 'no-cache');
+    r = await get('/app/a.js');
+    assert.strictEqual(await r.text(), 'a');
+    r = await get('/app');
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/app/');
+    r = await get('/app', { 'x-forwarded-prefix': '/sv' });
+    assert.strictEqual(r.headers.get('location'), '/sv/app/');
+    r = await get('/app', { 'x-forwarded-prefix': '/x y<' });
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/app/', 'geçersiz önek yok sayılır');
+    r = await get('/yok.js');
+    assert.strictEqual(r.status, 404);
+    assert.strictEqual(r.headers.get('x-cayadev-proxy-aware'), '1');
+  } finally {
+    // Windows: okunmamış yanıt gövdeleri sunucuda dosya akışını açık tutar; bağlantıları kapatıp bekle, silmeyi yinele
+    srv.closeAllConnections();
+    await new Promise((r) => srv.close(r));
+    // Geçici klasör: Windows + Node 20 sunucu kapandıktan sonra da silmeyi bir süre reddedebiliyor (Node 22+ siliyor);
+    // temizlik testin konusu değil, kalırsa işletim sisteminin geçici klasöründe kalır
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
+  }
+});
+
+test('sürümlü yayın: sunucu current işaretçisini izler, yeni sürüm yeniden başlatmasız gelir', async () => {
+  const os = require('node:os');
+  const { createServer } = require('../scripts/web-server.js');
+  const B = require('../scripts/build-web.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svrel-'));
+  const mk = (v, body) => { fs.mkdirSync(path.join(dir, v)); fs.writeFileSync(path.join(dir, v, 'index.html'), body); };
+  mk('aaaaaaaaaa', 'v1');
+  fs.writeFileSync(path.join(dir, 'current'), 'aaaaaaaaaa\n');
+  const srv = createServer({ dir, prefix: '/soundvisualizer', pollMs: 0 });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const get = async (u) => (await fetch('http://127.0.0.1:' + srv.address().port + u)).text();
+  try {
+    assert.strictEqual(await get('/soundvisualizer/'), 'v1');
+    mk('bbbbbbbbbb', 'v2');
+    fs.writeFileSync(path.join(dir, 'current'), 'bbbbbbbbbb\n');
+    assert.strictEqual(await get('/soundvisualizer/'), 'v2');
+    fs.writeFileSync(path.join(dir, 'current'), '../etc\n');
+    assert.strictEqual(await get('/soundvisualizer/'), 'v2', 'geçersiz işaretçi: son geçerli sürüm kalır');
+    fs.writeFileSync(path.join(dir, 'current'), 'bbbbbbbbbb\n');
+    // eski sürümler: yayındaki + en fazla `keep` eski kalır, yalnız sürüm adlı klasörler silinir
+    mk('cccccccccc', 'v0'); mk('dddddddddd', 'v0');
+    fs.mkdirSync(path.join(dir, 'keep-me'));
+    const t = Date.now() / 1000;
+    fs.utimesSync(path.join(dir, 'cccccccccc'), t - 300, t - 300);
+    fs.utimesSync(path.join(dir, 'dddddddddd'), t - 200, t - 200);
+    fs.utimesSync(path.join(dir, 'aaaaaaaaaa'), t - 100, t - 100);
+    const removed = B.pruneReleases(dir, 2);
+    assert.deepStrictEqual(removed, ['cccccccccc']);
+    assert.ok(fs.existsSync(path.join(dir, 'bbbbbbbbbb')) && fs.existsSync(path.join(dir, 'keep-me')));
+    assert.strictEqual(B.readCurrent(dir), 'bbbbbbbbbb');
+  } finally {
+    // Windows: okunmamış yanıt gövdeleri sunucuda dosya akışını açık tutar; bağlantıları kapatıp bekle, silmeyi yinele
+    srv.closeAllConnections();
+    await new Promise((r) => srv.close(r));
+    // Geçici klasör: Windows + Node 20 sunucu kapandıktan sonra da silmeyi bir süre reddedebiliyor (Node 22+ siliyor);
+    // temizlik testin konusu değil, kalırsa işletim sisteminin geçici klasöründe kalır
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
   }
 });

@@ -70,9 +70,52 @@ Build flags: `--no-bundle` (one file per script, for debugging), `--no-compress`
 
 ### Published address: app.cayadev.com/soundvisualizer/
 
-The app is served from the existing `app.cayadev.com` Express service under `/soundvisualizer/`,
-using the option B module below with `prefix: '/soundvisualizer'`. The product page links to
-this address (`webApp.url` in the product page strings) and the app links back to the product page.
+`app.cayadev.com` is a reverse proxy managed from the site's admin panel: each service is a process on
+its own port, opened at `app.cayadev.com/<slug>`. `scripts/web-server.js` is that process for the web
+build (no dependencies; it uses `web-express-mount.js` next to it).
+
+Recommended: let the panel clone, build and update it (CaYaDevWeb `docs/service-auto-update.md`).
+The build goes into versioned folders (`build-web.js --release-dir`) and the server follows the
+`current` pointer, so a new version goes live without a restart and visitors never see a half-copied
+build.
+
+| Field | Value |
+| --- | --- |
+| Name / slug | SoundVisualizer / `soundvisualizer` (HTTP, slug access) |
+| Target | Host + Port, HTTP, `127.0.0.1`, `3091` (any free port) |
+| Startup command | `node scripts/web-server.js --dir=../sv-web-releases --port=3091` |
+| Working directory | an empty folder, e.g. `...\Hizmetler\SoundVisualizer` |
+| Auto update: repository | `https://github.com/CaYatur/SoundVisualizer.git`, branch `main` |
+| Auto update: build command | `node scripts/build-web.js --release-dir=../sv-web-releases` |
+| Auto update: restart | off |
+
+First setup: save with the startup command disabled, press the update button once (clone + build),
+then enable and start the service.
+
+Without the panel updater, copy `web-server.js`, `web-express-mount.js` and `dist/web` (as `sv-web/`)
+into one folder and run `node web-server.js --port=3091` there; to update, replace `sv-web/`.
+
+What the server does behind the proxy:
+
+- Sends `X-CaYaDev-Proxy-Aware: 1`, so the proxy streams responses untouched: no HTML/JS rewriting, no
+  injected script, Brotli and `ETag` kept. Without it the proxy would buffer and rewrite the 6 MB
+  bundles.
+- Works whether the proxy forwards `/soundvisualizer/...` or strips the slug (it does); redirects use
+  the proxy's `X-Forwarded-Prefix`.
+- Verified with the real proxy module (`proxy/app-proxy.js` of the site) in front of it: the bundle
+  arrives Brotli-encoded and byte-identical, `/soundvisualizer` and `/soundvisualizer/app` redirect to
+  their trailing-slash addresses, the app's CSP reaches the browser unchanged, and the page loads with
+  32 requests / 2.1 MB and no console errors.
+
+Release folders: `build-web.js --release-dir=DIR` builds into `DIR/.building-*`, renames it to
+`DIR/<version>` and then rewrites `DIR/current`; the version that was live before and one older stay for
+rollback (`--keep=N`). `web-server.js --dir=DIR` re-reads `current` at most every 2 s and keeps serving
+the last good version if the pointer is missing or invalid. HTML is `no-cache` and bundle names carry a
+hash, so visitors get the new version on their next load.
+
+For an existing Express site instead of the panel, use the option B module below with
+`prefix: '/soundvisualizer'`. The product page links to this address (`webApp.url` in the product page
+strings) and the app links back to the product page.
 
 Things to know about sharing `app.cayadev.com` with other apps:
 
