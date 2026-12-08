@@ -189,3 +189,34 @@ test('ses: tarayıcı kaynakları listelenir, kaynak adları sabit', () => {
   const a = w.SVWebAudio.create(() => {});
   assert.strictEqual(typeof a.force, 'function');
 });
+
+test('küçük resimler: Görsel/Zemin uygulamayla gelen dosyadan, MilkDrop paketi hazır resimden', async () => {
+  const w = loadHost('/app/admin/index.html');
+  w.SV_WEB_MODE_THUMBS = { 'vis:bars': 'a'.repeat(40) };
+  w.SV_WEB_THUMBS = ['neon-monsoon'];
+  const m = await w.api.modeThumbs([{ id: 'vis:bars', kind: 'vis', type: 'bars' }, { id: 'bg:solid', kind: 'bg', type: 'solid' }]);
+  assert.strictEqual(m.ready['vis:bars'], '../../assets/mode-thumbs/' + 'a'.repeat(40) + '.webp');
+  assert.strictEqual(m.ready['bg:solid'], '');
+  const t = await w.api.milkdropThumbs(['md_caya_neon_monsoon', 'md_yok']);
+  assert.strictEqual(t.ready.md_caya_neon_monsoon, 'neon-monsoon');
+  assert.strictEqual(t.ready.md_yok, '', 'kaynağı olmayan preset çizilemez');
+  assert.strictEqual(w.SV_THUMB_URL('neon-monsoon'), '../../thumbs/neon-monsoon.jpg');
+});
+
+test('derleme: Görsel/Zemin anahtarları masaüstündeki hesapla ve dosyası olanlar', () => {
+  const B = require('../scripts/build-web.js');
+  const map = B.modeThumbMap();
+  const keys = Object.keys(map);
+  assert.ok(keys.length > 50, 'beklenenden az: ' + keys.length);
+  assert.ok(keys.includes('vis:bars'));
+  for (const k of keys) assert.ok(fs.existsSync(path.join(root, 'assets', 'mode-thumbs', map[k] + '.webp')), k);
+});
+
+test('derleme: MilkDrop küçük resim sayfası köprüyle ve tarayıcı CSP ile', () => {
+  const B = require('../scripts/build-web.js');
+  const out = B.transformThumbsPage(read('src/thumbs/index.html'));
+  assert.ok(out.includes(B.CSP));
+  const bridge = out.indexOf('../web-app/web-thumbs-bridge.js');
+  assert.ok(bridge > 0 && bridge < out.indexOf('../shared/milkdrop.js'), 'köprü çizicinin betiklerinden önce');
+  assert.ok(out.includes('thumbs.js'));
+});

@@ -1845,6 +1845,20 @@
   // Rehberli onarım (#1285): bant yalnız tanılama düşünce çıkıyor; ses gelmiyorsa da buradan
   const AUDIO_REPAIR_DEF = { type: 'button', icon: 'check-circle', label: 'Ses Sorununu Çöz', action: 'repairAudio' };
 
+  /* Ev sahibinin kendi ses seçicisi (tarayıcı sürümündeki alt çubuk) Ses Kaynakları
+     kartıyla aynı yoldan yazar: ayar, kart, önizleme rozeti ve çıkış birlikte değişir.
+     Masaüstünde çağıran yok. */
+  window.SVAudioSourcesHost = {
+    get: () => { const v = cfg && getPath(cfg, 'audio.sources'); return Array.isArray(v) ? v.slice() : []; },
+    set: (arr) => {
+      if (!cfg || !Array.isArray(arr)) return;
+      setPath(cfg, 'audio.sources', arr.slice());
+      wantPreviewLive();
+      push(true);
+      render();
+    },
+  };
+
   /* Ses Kaynakları seçicisi ortak parçada (audio-sources.js): ses
      köprüsünün durum penceresi de aynısını çiziyor (#813). */
   function multisourceCtrl(def) {

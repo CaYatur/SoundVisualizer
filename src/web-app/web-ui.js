@@ -37,53 +37,152 @@
     return loc && !/^tr/i.test(String(loc)) ? en : tr;
   }
 
+  function icon(name) {
+    const I = window.SVIcons;
+    return I && I.has && I.has(name) ? I.el(name) : null;
+  }
+
+  /* Çubuk Ses Kaynakları kartının kısayolu: seçim ayara (audio.sources) yazılıyor, kart,
+     önizleme ve çıkış penceresi aynı kaynağa geçiyor. Kartta yapılan seçim de çubuğa yansıyor. */
   function buildDock() {
     const A = window.SVWebAudioEngine;
     const S = window.SVWebAudio && window.SVWebAudio.SOURCES;
     if (!A || !S) return null;
     const caps = window.SV_CAPS || {};
+    const REAL = { mic: S.mic, share: S.share, file: S.file };
     const label = h('span', { class: 'svw-state', text: L('Örnek ses', 'Demo sound') });
+    const dot = h('span', { class: 'svw-dot', 'aria-hidden': 'true' });
     const fileInput = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus', hidden: '' });
     const btns = {};
-    function btn(id, text, title, onClick) {
-      const b = h('button', { type: 'button', class: 'svw-btn', 'data-src': id, title, text, on: { click: onClick } });
+
+    // Seçim: tek kaynak. Kullanıcı hareketi içinde motor hemen açılıyor (izin penceresi), ayar da yazılıyor.
+    function choose(id) {
+      const list = id === 'demo' ? ['demo'] : [REAL[id]];
+      A.unlock();
+      A.setSources(list);
+      const H = window.SVAudioSourcesHost;
+      if (H && H.set) H.set(list);
+      paint(A.status());
+    }
+    function btn(id, iconName, text, title, onClick) {
+      const b = h('button', { type: 'button', class: 'svw-btn', 'data-src': id, title, 'aria-pressed': 'false', on: { click: onClick } },
+        [icon(iconName), h('span', { text })]);
       btns[id] = b;
       return b;
     }
-    function setOnly(name) {
-      [S.mic, S.share, S.file].forEach((n) => A.force(n, n === name));
-    }
-    const play = h('button', { type: 'button', class: 'svw-btn svw-play', title: L('Oynat / duraklat', 'Play / pause'), text: '⏯', hidden: '' , on: { click: () => {
+    let fileLoaded = false;
+    const play = h('button', { type: 'button', class: 'svw-btn svw-icon svw-play', title: L('Oynat / duraklat', 'Play / pause'), 'aria-label': L('Oynat / duraklat', 'Play / pause'), on: { click: () => {
       const el = A.element();
       if (el.paused) el.play().catch(() => {}); else el.pause();
+      setTimeout(paintPlay, 50);
     } } });
+    function paintPlay() {
+      const el = A.element && A.element();
+      const I = window.SVIcons;
+      const name = el && !el.paused ? 'pause' : 'play';
+      if (I && I.set) I.set(play, name, ''); else play.textContent = name === 'pause' ? '❚❚' : '▶';
+    }
+    /* Dosya oynatımı: geri / ileri sarma, konum çubuğu, süre. Ses öğesi analiz düğümüne
+       bağlı olduğu için sarılan yer hem duyuluyor hem görselleştiriciye gidiyor. */
+    const fmtT = (sec) => {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const ss = Math.floor(sec % 60);
+      return m + ':' + (ss < 10 ? '0' : '') + ss;
+    };
+    const tNow = h('span', { class: 'svw-time', text: '0:00' });
+    const tDur = h('span', { class: 'svw-time', text: '0:00' });
+    const seek = h('input', { type: 'range', class: 'svw-seek', min: '0', max: '1000', step: '1', value: '0', 'aria-label': L('Konum', 'Position') });
+    let seeking = false;
+    function elem() { return A.element && A.element(); }
+    function jump(delta) {
+      const el = elem();
+      if (!el || !isFinite(el.duration)) return;
+      el.currentTime = Math.max(0, Math.min(el.duration - 0.05, el.currentTime + delta));
+      paintTime();
+    }
+    const back = h('button', { type: 'button', class: 'svw-btn svw-icon', title: L('10 sn geri', 'Back 10 s'), 'aria-label': L('10 sn geri', 'Back 10 s'), on: { click: () => jump(-10) } }, [icon('prev')]);
+    const fwd = h('button', { type: 'button', class: 'svw-btn svw-icon', title: L('10 sn ileri', 'Forward 10 s'), 'aria-label': L('10 sn ileri', 'Forward 10 s'), on: { click: () => jump(10) } }, [icon('next')]);
+    seek.addEventListener('input', () => {
+      seeking = true;
+      const el = elem();
+      if (el && isFinite(el.duration)) tNow.textContent = fmtT((Number(seek.value) / 1000) * el.duration);
+      paintFill();
+    });
+    seek.addEventListener('change', () => {
+      const el = elem();
+      if (el && isFinite(el.duration)) el.currentTime = (Number(seek.value) / 1000) * el.duration;
+      seeking = false;
+      paintTime();
+    });
+    function paintFill() { seek.style.setProperty('--svw-p', (Number(seek.value) / 10) + '%'); }
+    function paintTime() {
+      const el = elem();
+      if (!el) return;
+      const d = isFinite(el.duration) ? el.duration : 0;
+      tDur.textContent = fmtT(d);
+      if (!seeking) {
+        tNow.textContent = fmtT(el.currentTime);
+        seek.value = String(d ? Math.round((el.currentTime / d) * 1000) : 0);
+        paintFill();
+      }
+    }
+    const transport = h('div', { class: 'svw-transport', hidden: '' }, [
+      h('div', { class: 'svw-seekrow' }, [tNow, seek, tDur]),
+      h('div', { class: 'svw-btnrow' }, [back, play, fwd]),
+    ]);
+    let wired = null;
+    function wireElement() {
+      const el = elem();
+      if (!el || wired === el) return;
+      wired = el;
+      ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked'].forEach((e) => el.addEventListener(e, paintTime));
+      ['play', 'pause', 'ended'].forEach((e) => el.addEventListener(e, paintPlay));
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (transport.hidden || ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) && ev.target !== seek) return;
+      if (ev.target && ev.target.isContentEditable) return;
+      if (ev.altKey && ev.key === 'ArrowLeft') { jump(-5); ev.preventDefault(); }
+      else if (ev.altKey && ev.key === 'ArrowRight') { jump(5); ev.preventDefault(); }
+    });
+
     fileInput.addEventListener('change', () => {
       const f = fileInput.files && fileInput.files[0];
       if (!f) return;
       A.loadFile(f);
-      setOnly(S.file);
-      play.hidden = false;
+      wireElement();
+      choose('file');
+      fileLoaded = true;
+      transport.hidden = false;
+      setTimeout(() => { paintPlay(); paintTime(); }, 100);
     });
-    const kids = [
-      h('span', { class: 'svw-title', text: 'Web' }),
-      btn('demo', L('Örnek ses', 'Demo'), L('Örnek ses (120 BPM, sessiz)', 'Demo signal (120 BPM, silent)'), () => { setOnly(null); }),
-    ];
-    if (caps.microphone) kids.push(btn('mic', L('Mikrofon', 'Microphone'), L('Mikrofonu dinle', 'Listen to the microphone'), () => { A.unlock(); setOnly(S.mic); }));
-    if (caps.displayAudio) kids.push(btn('share', L('Sekme sesi', 'Tab audio'), L('Bir sekmenin ya da ekranın sesini paylaş (Chrome/Edge: “Sekme sesini paylaş”)', 'Share a tab or screen with its audio (Chrome/Edge: “Share tab audio”)'), () => { A.unlock(); setOnly(S.share); }));
-    kids.push(btn('file', L('Ses dosyası', 'Audio file'), L('Bilgisayarından bir müzik dosyası seç', 'Pick a music file from this computer'), () => { A.unlock(); fileInput.click(); }));
-    kids.push(play, label, fileInput);
-    const dock = h('div', { class: 'svw-dock', role: 'group', 'aria-label': L('Tarayıcı ses kaynağı', 'Browser audio source') }, kids);
+
+    const seg = h('div', { class: 'svw-seg', role: 'group', 'aria-label': L('Ses kaynağı', 'Audio source') }, [
+      btn('demo', 'wave', L('Örnek', 'Demo'), L('Örnek ses (120 BPM, sessiz)', 'Demo signal (120 BPM, silent)'), () => choose('demo')),
+      caps.microphone ? btn('mic', 'mic', L('Mikrofon', 'Mic'), L('Mikrofonu dinle', 'Listen to the microphone'), () => choose('mic')) : null,
+      caps.displayAudio ? btn('share', 'share', L('Sekme', 'Tab'), L('Bir sekmenin ya da ekranın sesini paylaş (Chrome/Edge: “Sekme sesini paylaş”)', 'Share a tab or screen with its audio (Chrome/Edge: “Share tab audio”)'), () => choose('share')) : null,
+      btn('file', 'music', L('Dosya', 'File'), L('Bilgisayarından bir müzik dosyası seç', 'Pick a music file from this computer'), () => { A.unlock(); fileInput.click(); }),
+    ]);
+    const head = h('div', { class: 'svw-head' }, [icon('speaker'), h('span', { class: 'svw-title', text: L('Ses', 'Audio') }), dot, label]);
+    const dock = h('div', { class: 'svw-dock', role: 'region', 'aria-label': L('Tarayıcı ses kaynağı', 'Browser audio source') }, [head, seg, transport, fileInput]);
+
     function paint(st) {
       const active = (st && st.active) || [];
       const errs = (st && st.errors) || {};
       const cur = active.includes(S.file) ? 'file' : active.includes(S.share) ? 'share' : active.includes(S.mic) ? 'mic' : 'demo';
-      Object.entries(btns).forEach(([id, b]) => b.classList.toggle('on', id === cur));
+      Object.entries(btns).forEach(([id, b]) => { b.classList.toggle('on', id === cur); b.setAttribute('aria-pressed', id === cur ? 'true' : 'false'); });
+      dock.classList.toggle('live', cur !== 'demo');
       const err = Object.keys(errs)[0];
+      dock.classList.toggle('err', !!err);
       if (err) label.textContent = L('Açılamadı: ', 'Could not open: ') + errs[err];
       else if (cur === 'file') label.textContent = (st.file && st.file.name) || L('Dosya', 'File');
       else if (cur === 'mic') label.textContent = L('Mikrofon dinleniyor', 'Listening to the microphone');
       else if (cur === 'share') label.textContent = L('Paylaşılan ses', 'Shared audio');
       else label.textContent = L('Örnek ses', 'Demo sound');
+      label.title = label.textContent;
+      // Dosya yalnız seçiliyken oynatılıyor: başka kaynağa geçince çubuk gizlenir, dosya bekler
+      transport.hidden = !(fileLoaded && cur === 'file');
+      if (!transport.hidden) { paintPlay(); paintTime(); }
     }
     window.SVWebDock = { status: paint };
     paint(A.status());

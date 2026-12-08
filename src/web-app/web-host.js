@@ -43,7 +43,12 @@
   window.SV_DISPLAY_ID = null;
   window.SV_SHARED_EPOCH = null;
   window.SV_FLOATING = false;
-  window.SV_THUMB_URL = (key) => '../../thumbs/' + encodeURIComponent(String(key || '')) + '.jpg';
+  window.SV_THUMB_URL = (key) => {
+    const k = String(key || '');
+    // Tarayıcıda çizilenler (web-md-thumbs.js) bellekte; paket presetleri hazır resim
+    if (k.indexOf('web-') === 0 && window.SVWebMdThumbs) return window.SVWebMdThumbs.urlOf(k);
+    return '../../thumbs/' + encodeURIComponent(k) + '.jpg';
+  };
 
   const md = navigator.mediaDevices || null;
   /* YETENEKLER. false = bu tarayıcıda yok, arayüzde gizlenir. Masaüstü
@@ -274,10 +279,15 @@
   // ================================================================ PANEL
   function buildAdmin() {
     let outWin = null;
+    /* Çıkış penceresi panel yeniden yüklenince de sesi alsın: pencere başvurusu (outWin)
+       yenilemede kayboluyor, pencere ise yaşıyor. Görselleştirici her saniye "buradayım"
+       diyor; son 3 sn içinde duyulduysa ses ona da gidiyor. */
+    let visSeenAt = 0;
+    const visAlive = () => (outWin && !outWin.closed) || performance.now() - visSeenAt < 3000;
     const audio = window.SVWebAudio ? window.SVWebAudio.create((frame) => {
       emit('nativeAudio', frame);
       // Ayrı görselleştirici penceresi aynı sesi görsün
-      if (outWin && !outWin.closed) post({ t: 'audio', sr: frame.sampleRate, f: frame.freq, ti: frame.time, l: frame.left, r: frame.right });
+      if (visAlive()) post({ t: 'audio', sr: frame.sampleRate, f: frame.freq, ti: frame.time, l: frame.left, r: frame.right });
       meterTick(frame);
     }, {
       onStatus: (st) => {
@@ -306,7 +316,7 @@
     }
 
     function visualizerStatus() {
-      const open = !!(outWin && !outWin.closed);
+      const open = !!visAlive();
       return { open, displays: open ? [1] : [], count: open ? 1 : 0 };
     }
     setInterval(() => {
@@ -316,8 +326,11 @@
     if (bc) {
       bc.onmessage = (ev) => {
         const m = ev.data || {};
+        if (m.t === 'hello' || m.t === 'alive') visSeenAt = performance.now();
         if (m.t === 'hello') post({ t: 'config', cfg: engineView(current), presets });
       };
+      // Açık kalmış bir çıkış penceresi yeniden selam versin: güncel ayarı alsın
+      post({ t: 'panel' });
     }
 
     const api = {
@@ -351,7 +364,7 @@
       },
       getOutputDevices: () => Promise.resolve(window.SVWebAudio ? window.SVWebAudio.devices() : []),
       diagnoseAudio: () => Promise.resolve({ ok: true, web: true, devices: window.SVWebAudio ? window.SVWebAudio.devices() : [] }),
-      visualizerIsOpen: () => Promise.resolve(!!(outWin && !outWin.closed)),
+      visualizerIsOpen: () => Promise.resolve(!!visAlive()),
       getVisualizerStatus: () => Promise.resolve(visualizerStatus()),
       openVisualizer: () => {
         if (outWin && !outWin.closed) { try { outWin.focus(); } catch (e) { /* */ } return Promise.resolve(true); }
@@ -374,13 +387,36 @@
       exportCapabilities: () => Promise.resolve(null),
       /* Yerleşik CaYaDev presetlerinin hazır resimleri (presets/previews, derlemede
        dist/web/thumbs altına kopyalanır; liste web-thumbs.js'te). */
+    /* Hazır resmi olmayanlar (yerleşik eski presetler, içe aktarılanlar) masaüstündeki
+       gibi çiziliyor (web-md-thumbs.js); bitince onMilkdropThumb ile geliyor. */
     milkdropThumbs: (ids) => {
       const have = new Set(Array.isArray(window.SV_WEB_THUMBS) ? window.SV_WEB_THUMBS : []);
+      const builtins = Array.isArray(window.SVMilkdropBuiltins) ? window.SVMilkdropBuiltins : [];
+      const T = window.SVWebMdThumbs;
       const ready = {};
-      for (const id of Array.isArray(ids) ? ids : []) {
-        const m = /^md_caya_(.+)$/.exec(String(id));
+      for (const raw of Array.isArray(ids) ? ids : []) {
+        const id = String(raw);
+        const m = /^md_caya_(.+)$/.exec(id);
         const slug = m ? m[1].replace(/_/g, '-') : '';
-        ready[id] = slug && have.has(slug) ? slug : '';
+        if (slug && have.has(slug)) { ready[id] = slug; continue; }
+        const p = presets.find((x) => x && x.id === id) || builtins.find((x) => x && x.id === id);
+        const src = p && typeof p.source === 'string' ? p.source : '';
+        if (!src || !T) { ready[id] = ''; continue; }
+        const k = T.request(id, src, (t) => emit('milkdropThumb', t));
+        if (k !== undefined) ready[id] = k;
+      }
+      return Promise.resolve({ ok: true, ready });
+    },
+    onMilkdropThumb: on('milkdropThumb'),
+    /* Görsel / Zemin küçük resimleri: uygulamayla gelen assets/mode-thumbs (anahtarlar
+       derlemede, masaüstündeki hesapla: src/main/mode-thumbs.js → web-mode-thumbs.js). */
+    modeThumbs: (items) => {
+      const map = window.SV_WEB_MODE_THUMBS || {};
+      const ready = {};
+      for (const it of Array.isArray(items) ? items : []) {
+        if (!it || typeof it.id !== 'string') continue;
+        const key = map[String(it.kind) + ':' + String(it.type)];
+        ready[it.id] = key ? '../../assets/mode-thumbs/' + key + '.webp' : '';
       }
       return Promise.resolve({ ok: true, ready });
     },
@@ -475,13 +511,17 @@
         } else if (m.t === 'presets') {
           presets = Array.isArray(m.list) ? m.list : [];
           emit('presets', presets.slice());
+        } else if (m.t === 'panel') {
+          post({ t: 'hello' });
         } else if (m.t === 'audio') {
           lastAudioAt = performance.now();
+          panelAudioAt = lastAudioAt;
           f.freq.set(m.f); f.time.set(m.ti); f.left.set(m.l); f.right.set(m.r); f.sampleRate = m.sr;
           emit('nativeAudio', f);
         }
       };
       post({ t: 'hello' });
+      setInterval(() => post({ t: 'alive' }), 1000);
     }
     // Panel yoksa: kayıtlı ayar ve örnek ses (pencere tek başına da çalışır)
     setTimeout(() => {
@@ -515,11 +555,14 @@
     return api;
   }
 
+  // Çıkış penceresi: son ses karesi panelden mi geldi (yerel örnek ses değil)
+  let panelAudioAt = 0;
   window.api = PAGE === 'visualizer' ? buildVisualizer() : buildAdmin();
   window.SVWebHost = {
     page: PAGE, version: VERSION, emit, caps: window.SV_CAPS,
     stubbed: () => Array.from(missing).sort(),
     engineView, ADMIN_KEYS, VISUALIZER_KEYS,
+    audioFromPanel: () => performance.now() - panelAudioAt < 1500,
     reset: () => { try { Object.keys(localStorage).filter((k) => k.indexOf(NS) === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } },
   };
 })();

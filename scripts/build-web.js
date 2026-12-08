@@ -43,9 +43,9 @@ const CSP = [
   "base-uri 'self'",
 ].join('; ');
 
-const DIRS = ['admin', 'visualizer', 'shared', 'web-app'];
+const DIRS = ['admin', 'visualizer', 'shared', 'web-app', 'thumbs'];
 // Web host'tan ÖNCE yüklenmesi gerekenler (host sesi bunlarla kuruyor)
-const HEAD_SCRIPTS = ['../web-app/web-thumbs.js', '../shared/audio-spectrum.js', '../shared/demo-audio.js', '../web-app/web-audio.js', '../web-app/web-host.js'];
+const HEAD_SCRIPTS = ['../web-app/web-thumbs.js', '../web-app/web-mode-thumbs.js', '../web-app/web-md-thumbs.js', '../shared/audio-spectrum.js', '../shared/demo-audio.js', '../web-app/web-audio.js', '../web-app/web-host.js'];
 
 function copyDir(src, dst) {
   fs.mkdirSync(dst, { recursive: true });
@@ -56,6 +56,37 @@ function copyDir(src, dst) {
     if (e.isDirectory()) copyDir(s, d);
     else fs.copyFileSync(s, d);
   }
+}
+
+/* MilkDrop küçük resim çizicisi (src/thumbs): masaüstünde gizli pencere, tarayıcıda
+   panelin gizli çerçevesi. Yalnız CSP ve köprü (web-thumbs-bridge.js) değişiyor. */
+function transformThumbsPage(html) {
+  let out = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+  if (out === html) throw new Error('thumbs: CSP satırı bulunamadı');
+  const firstScript = out.indexOf('<script ');
+  if (firstScript < 0) throw new Error('thumbs: betik yok');
+  return out.slice(0, firstScript) + '<script src="../web-app/web-thumbs-bridge.js"></script>\n    ' + out.slice(firstScript);
+}
+
+/* Görsel / Zemin küçük resimlerinin anahtarları: masaüstündeki hesapla (src/main/mode-thumbs.js),
+   yalnız uygulamayla gelen dosyası olanlar. { 'vis:bars': '<anahtar>' } */
+function modeThumbMap() {
+  const vm = require('vm');
+  const M = require('../src/main/mode-thumbs');
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'shared', 'mode-catalog.js'), 'utf8'), sandbox);
+  const C = sandbox.window.SVModeCatalog;
+  const ctx = M.context(ROOT);
+  const map = {};
+  for (const [kind, list] of [['vis', C.VISUALIZERS], ['bg', C.BACKGROUNDS]]) {
+    for (const e of list || []) {
+      if (!e || e.id === 'none') continue;
+      const key = M.keyOf(ctx, kind, e.id);
+      if (key && fs.existsSync(path.join(ROOT, M.SHIPPED_DIR, key + '.webp'))) map[kind + ':' + e.id] = key;
+    }
+  }
+  return map;
 }
 
 /* Sayfayı web'e çevirir. Saf metin dönüşümü: test bunu dosyaya yazmadan dener. */
@@ -102,6 +133,10 @@ function build() {
   thumbs.forEach((f) => fs.copyFileSync(path.join(prev, f), path.join(OUT, 'thumbs', f)));
   fs.writeFileSync(path.join(app, 'web-app', 'web-thumbs.js'), "'use strict';\n/* ÜRETİLDİ: scripts/build-web.js */\nwindow.SV_WEB_THUMBS = "
     + JSON.stringify(thumbs.map((f) => f.replace(/\.jpg$/, ''))) + ';\n');
+  fs.writeFileSync(path.join(app, 'web-app', 'web-mode-thumbs.js'), "'use strict';\n/* ÜRETİLDİ: scripts/build-web.js */\nwindow.SV_WEB_MODE_THUMBS = "
+    + JSON.stringify(modeThumbMap()) + ';\n');
+  const thumbsPage = path.join(app, 'thumbs', 'index.html');
+  fs.writeFileSync(thumbsPage, transformThumbsPage(fs.readFileSync(thumbsPage, 'utf8')));
   for (const page of ['admin', 'visualizer']) {
     const file = path.join(app, page, 'index.html');
     fs.writeFileSync(file, transformPage(fs.readFileSync(file, 'utf8'), page));
@@ -143,4 +178,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { transformPage, CSP, HEAD_SCRIPTS, build, serve };
+module.exports = { transformPage, transformThumbsPage, modeThumbMap, CSP, HEAD_SCRIPTS, build, serve };

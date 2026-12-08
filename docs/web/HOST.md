@@ -30,7 +30,8 @@ full screen with F11.
 | --- | --- |
 | `src/web-app/web-host.js` | `window.api` for the panel and visualizer pages. Every key of `preload-admin.js` / `preload-visualizer.js` is defined (test: `tests/web-host.test.js`). Working: settings + presets (localStorage), audio, output window, MilkDrop import, JSON import/export. Everything else answers "unavailable" without throwing. |
 | `src/web-app/web-audio.js` | Browser audio: demo signal, microphone, tab/screen audio (`getDisplayMedia`), local audio file. Produces the same frame shape as the desktop capture (`src/shared/audio-spectrum.js`). |
-| `src/web-app/web-ui.js`, `web.css` | Small audio dock (Örnek / Mikrofon / Sekme sesi / Ses dosyası) and DOM capability hiding. |
+| `src/web-app/web-ui.js`, `web.css` | Audio strip (bottom left): Demo / Mic / Tab / File, plus seek bar, ±10 s and play/pause for an imported file (Alt+←/→ = ±5 s). It writes `audio.sources` through the same path as the Audio Sources card (`window.SVAudioSourcesHost`), so card, preview and output follow it, and the card's choice shows on the strip. Styled only with theme variables. |
+| `src/web-app/web-md-thumbs.js`, `web-thumbs-bridge.js` | MilkDrop thumbnails without a shipped preview (legacy built-ins, imported presets) are drawn in the browser by the desktop thumbnail page (`src/thumbs`) in a hidden iframe, same recipe; kept in memory for the session. |
 | `src/shared/capabilities.js` | The capability rule. |
 | `scripts/build-web.js` | Copies the pages, rewrites the CSP, injects the host scripts. Nothing in `src/` changes at build time. |
 
@@ -62,4 +63,5 @@ lighting/network outputs are switched off only in the config sent to the engine.
   NDI/Spout/Syphon, system or per-app audio capture (browser limits). Tab audio needs
   Chrome/Edge "share tab audio".
 * Tested in headless Chromium only. Firefox/Safari untested; WebGL2 is required.
-* Built-in preset thumbnails come from `presets/previews`; a few legacy presets have none.
+* CaYaDev pack thumbnails come from `presets/previews`; Visual/Background thumbnails from `assets/mode-thumbs` (keys computed at build time like the desktop app, `web-mode-thumbs.js`).
+* Browser-drawn MilkDrop thumbnails are not persisted; they are redrawn on the next visit. Presets that need textures are drawn without them.
