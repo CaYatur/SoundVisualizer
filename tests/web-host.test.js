@@ -416,3 +416,74 @@ test('web dışa aktarımı: kodlayıcı ve hız gizli, "kayıpsız" denmez, mas
   const I = read('src/shared/i18n.js');
   for (const k of ['En Yüksek Bit Hızı', 'Masaüstü uygulamasını indir']) assert.ok(I.includes("'" + k + "':"), k);
 });
+
+test('sunucu modülü: CSP ve önbellek kuralları derlemeyle aynı', () => {
+  const M = require('../scripts/web-express-mount.js');
+  const B = require('../scripts/build-web.js');
+  assert.strictEqual(M.CSP, B.CSP);
+  assert.deepStrictEqual(M.CACHE, B.CACHE);
+  for (const u of ['/soundvisualizer/', '/soundvisualizer/app/admin/index.html', '/x/bundle.0123456789.js', '/a/b.css?v=1', '/a/c.png'])
+    assert.strictEqual(M.cacheControlFor(u), B.cacheControlFor(u), u);
+});
+
+test('sunucu modülü: önek altında yönlendirme, sıkıştırılmış dosya, 304, dizin dışı yok', async () => {
+  const http = require('node:http');
+  const os = require('node:os');
+  const M = require('../scripts/web-express-mount.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svmount-'));
+  fs.mkdirSync(path.join(dir, 'app'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>ok');
+  fs.writeFileSync(path.join(dir, 'app', 'bundle.0123456789.js'), 'x'.repeat(2000));
+  fs.writeFileSync(path.join(dir, 'app', 'bundle.0123456789.js.br'), 'br-bytes');
+  fs.writeFileSync(path.join(dir, '_headers'), '/*');
+  fs.writeFileSync(path.join(path.dirname(dir), path.basename(dir) + '-secret.txt'), 'no');
+  const prefix = '/soundvisualizer';
+  const h = M.createHandler({ dir, prefix });
+  // Express'in app.use(prefix) davranışı: önek req.url'den çıkarılır, originalUrl kalır
+  const srv = http.createServer((req, res) => {
+    const next = () => { res.statusCode = 404; res.end('site404'); };
+    const p = req.url.split('?')[0];
+    if (p !== prefix && !p.startsWith(prefix + '/')) return next();
+    req.originalUrl = req.url;
+    req.url = req.url.slice(prefix.length) || '/';
+    h(req, res, next);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const get = (u, headers) => fetch(base + u, { headers: headers || {}, redirect: 'manual' });
+  try {
+    let r = await get('/soundvisualizer?x=1');
+    assert.strictEqual(r.status, 301);
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/?x=1');
+    r = await get('/soundvisualizer/');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('cache-control'), 'no-cache');
+    assert.match(r.headers.get('content-type'), /^text\/html/);
+    assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+    r = await get('/soundvisualizer/app', {});
+    assert.strictEqual(r.status, 301);
+    assert.strictEqual(r.headers.get('location'), '/soundvisualizer/app/');
+    // fetch kendisi açacağı için ham baytları http ile al
+    const raw = await new Promise((res) => http.get(base + '/soundvisualizer/app/bundle.0123456789.js', { headers: { 'accept-encoding': 'br, gzip' } }, (m) => {
+      let b = ''; m.on('data', (c) => { b += c; }); m.on('end', () => res({ m, b }));
+    }));
+    assert.strictEqual(raw.m.headers['content-encoding'], 'br');
+    assert.strictEqual(raw.b, 'br-bytes');
+    assert.strictEqual(raw.m.headers['cache-control'], 'public, max-age=31536000, immutable');
+    assert.match(raw.m.headers['content-type'], /^text\/javascript/);
+    const etag = raw.m.headers.etag;
+    r = await get('/soundvisualizer/app/bundle.0123456789.js', { 'accept-encoding': 'br', 'if-none-match': etag });
+    assert.strictEqual(r.status, 304);
+    r = await get('/soundvisualizer/app/bundle.0123456789.js', { 'accept-encoding': 'identity' });
+    assert.strictEqual((await r.text()).length, 2000);
+    assert.strictEqual((await get('/soundvisualizer/_headers')).status, 404);
+    assert.strictEqual((await get('/soundvisualizer/yok.js')).status, 404);
+    const trav = await get('/soundvisualizer/..%2f' + path.basename(dir) + '-secret.txt');
+    assert.ok(trav.status === 403 || trav.status === 404, String(trav.status));
+    assert.strictEqual((await get('/soundvisualizerX/')).status, 404);
+  } finally {
+    srv.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(path.join(path.dirname(dir), path.basename(dir) + '-secret.txt'), { force: true });
+  }
+});
