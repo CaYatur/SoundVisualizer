@@ -4844,7 +4844,9 @@ ipcMain.on('audio-meter', (e, data) => {
   // Gösteri öncesi denetim (#545): her çıkışın kare hızı, ilk pencere süzgecinden önce
   // fps null: pencere ilk ölçümünü henüz bitirmedi (ilk saniye), 0 değil
   if (data && (Number.isFinite(data.fps) || data.fps === null)) {
-    outputFps.set(e.sender.id, { fps: Number(data.fps) || 0, measuring: data.fps === null, paused: !!data.paused, cap: Number(data.fpsCap) || 0, at: Date.now() });
+    // strain/scale: panel önizlemesinin Otomatik kipi (shared/frame-strain.js)
+    outputFps.set(e.sender.id, { fps: Number(data.fps) || 0, measuring: data.fps === null, paused: !!data.paused, cap: Number(data.fpsCap) || 0, at: Date.now(),
+      strain: Number.isFinite(data.strain) ? data.strain : null, scale: Number.isFinite(data.autoScale) ? data.autoScale : 1 });
   }
   if (data && Number.isFinite(data.level)) lastMeterLevel = data.level;
   if (data && typeof data === 'object') {
@@ -4867,6 +4869,20 @@ ipcMain.on('audio-meter', (e, data) => {
     delete data.matrixPixels;
     delete data.matrixSampleCols;
     delete data.matrixSampleRows;
+  }
+  /* Panel önizlemesi (Otomatik): ölçer yalnız birincil pencereden gelir, karar bütün
+     çıkışların en kötüsüyle verilir */
+  if (data && typeof data === 'object') {
+    let strain = null;
+    let scale = 1;
+    const at = Date.now();
+    for (const v of outputFps.values()) {
+      if (at - v.at > 3000) continue;
+      if (v.strain != null && (strain == null || v.strain > strain)) strain = v.strain;
+      if (v.scale < scale) scale = v.scale;
+    }
+    data.outStrain = strain;
+    data.outScale = scale;
   }
   notifyAdmin('audio-meter', data);
   /* Çıkış yetkisi (#814): ışık ve OSC yalnız kapısı açıksa. Kapı yetki

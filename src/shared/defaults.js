@@ -415,9 +415,10 @@
       // ekranın yenileme hızının tam böleni olmayan bir sınır (75 Hz'de 60 gibi)
       // kare aralıklarını eşitsizleştirir.
       fpsCap: 0, // 0(ekranla eşitle — varsayılan) | 30 | 60 | 120
-      /* Paneldeki önizlemenin çizim hızı (#908). auto: çıkış açıkken seyrek,
-         full: her zaman akıcı, low: her zaman seyrek. Çıkışı etkilemez. */
-      previewRate: 'auto',
+      /* Paneldeki önizlemenin çizim hızı (#908). smart: çıkış gerçekten zorlanırsa seyrek
+         (shared/frame-strain.js), auto: çıkış açıkken seyrek, full: her zaman akıcı,
+         low: her zaman seyrek. Çıkışı etkilemez. */
+      previewRate: 'smart',
       /* Düşük güç kipi (#458). off | battery (yalnız pildeyken) | on. Kare hızı,
          çözünürlük ve efektler çizilen kopyada kısılıyor (low-power.js). */
       lowPower: 'off',

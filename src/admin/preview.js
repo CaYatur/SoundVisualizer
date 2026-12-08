@@ -36,6 +36,18 @@
   let media = null;
   let stack = null;
   let outputOpen = false;
+  /* Otomatik (smart): çıkış gerçekten zorlanırsa seyrek (shared/frame-strain.js). Karar
+     ana sürecin ölçer iletisindeki çıkış oranıyla (noteOutputStrain) veriliyor. */
+  const strainGov = window.SVFrameStrain ? window.SVFrameStrain.createGovernor() : null;
+  let strainThrottled = false;
+  // Önizleme bu karede seyrek mi: ayar ve (Otomatik'te) çıkışın durumu
+  function previewThrottled() {
+    const rate = cfg && cfg.power && cfg.power.previewRate;
+    if (rate === 'full') return false;
+    if (rate === 'low') return true;
+    if (!outputOpen) return false;
+    return rate === 'smart' ? strainThrottled : true;
+  }
   let onBattery = false;
   let rawNext = null;
   let sceneAcc = 0;
@@ -139,8 +151,8 @@
        katmanlı sahnede 360p çıkış penceresini 56-58 fps'e indiriyordu, 180p'de 61 kalıyor.
        Önizleme Hızı "Tam" ise hep büyük. */
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const full = cfg && cfg.power && cfg.power.previewRate === 'full';
-    const scale = Math.min(dpr, (outputOpen && !full ? PREVIEW_MAX_H_OUTPUT : PREVIEW_MAX_H) / h);
+    const small = outputOpen && previewThrottled();
+    const scale = Math.min(dpr, (small ? PREVIEW_MAX_H_OUTPUT : PREVIEW_MAX_H) / h);
     stack.resize(Math.round(w * scale), Math.round(h * scale));
     layoutLogo(w, h);
   }
@@ -197,9 +209,7 @@
 
   // --------------------------------------------------------------------------
   function sceneFps() {
-    const rate = cfg.power && cfg.power.previewRate;
-    if (rate === 'full') return PREVIEW_FPS;
-    return rate === 'low' || outputOpen ? PREVIEW_FPS_LOW : PREVIEW_FPS;
+    return previewThrottled() ? PREVIEW_FPS_LOW : PREVIEW_FPS;
   }
 
   // Bu karede sahne çizilsin mi? Hız ekranın tam böleni olmayabilir: birikimli
@@ -431,14 +441,14 @@
 
   const tlLive = {};
   function setConfig(next) {
-    const wasFull = !!(cfg.power && cfg.power.previewRate === 'full');
+    const wasSmall = outputOpen && previewThrottled();
     rawNext = next;
     cfg = window.SV.deepMerge(window.SV.defaultConfig(), next);
     // Düşük güç kipi (#458): panelin ayarı değil, çizilen kopya
     if (window.SVLowPower) cfg = window.SVLowPower.apply(cfg, onBattery);
     if (!stack) return;
     // Önizleme Hızı değişince çizim boyu da değişiyor
-    if (wasFull !== !!(cfg.power && cfg.power.previewRate === 'full')) resize(true, true);
+    if (wasSmall !== (outputOpen && previewThrottled())) resize(true, true);
     applyMedia();
     if (window.SVTimelineCompose) window.SVTimelineCompose.resetLive(tlLive);
     stack.setConfig(cfg);
@@ -511,8 +521,20 @@
     setOutputOpen: (open) => {
       if (outputOpen === !!open) return;
       outputOpen = !!open;
+      if (strainGov) strainGov.reset();
+      strainThrottled = false;
       resize(true);
     },
+    /* Ana sürecin ölçer iletisi (~30 Hz): çıkışların en kötü kaçan kare oranı ve en küçük
+       Uyarlanır Çözünürlük ölçeği. Yalnız Otomatik kipte ve çıkış açıkken karar verir. */
+    noteOutputStrain: (ratio, scale, now) => {
+      if (!strainGov || !outputOpen) return;
+      const t = now != null ? now : performance.now();
+      const was = strainThrottled;
+      strainThrottled = strainGov.update(t, ratio == null ? null : Number(ratio), scale == null ? 1 : Number(scale));
+      if (was !== strainThrottled && cfg.power && cfg.power.previewRate === 'smart') resize(true);
+    },
+    previewThrottled: () => previewThrottled(),
     getLevels,
     // Yalnız web dışa aktarımı: [w, h] ya da null (bkz. forcedSize)
     setRenderSize: (w, h) => {
