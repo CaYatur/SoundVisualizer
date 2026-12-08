@@ -263,9 +263,23 @@ const INDEX = `<!DOCTYPE html>
     <meta http-equiv="refresh" content="0; url=app/admin/index.html" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
     <title>CaYaDev SoundVisualizer — Web</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body { display: flex; align-items: center; justify-content: center; background: #0b0910; color: #9aa3b5;
+        font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      main { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+      img { width: 72px; height: 72px; animation: sv-pulse 1.6s ease-in-out infinite; }
+      a { color: inherit; text-decoration: none; letter-spacing: .02em; }
+      @keyframes sv-pulse { 0%, 100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { img { animation: none; } }
+    </style>
   </head>
   <body>
-    <p><a href="app/admin/index.html">CaYaDev SoundVisualizer — Web sürümünü aç</a></p>
+    <!-- Uygulamaya geçerken bir an görünen sayfa: sade, uygulamanın koyu zemininde -->
+    <main>
+      <img src="assets/icon.svg" alt="" />
+      <a href="app/admin/index.html">CaYaDev SoundVisualizer</a>
+    </main>
   </body>
 </html>
 `;
