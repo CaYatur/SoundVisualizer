@@ -85,7 +85,7 @@ test('önizleme çizim boyu sınırlı: büyük sahne sayfası yükü büyütmü
   const P = read('src/admin/preview.js');
   assert.match(P, /const PREVIEW_MAX_H = 540;/);
   assert.match(P, /const PREVIEW_MAX_H_OUTPUT = 180;/);
-  assert.match(P, /const scale = Math\.min\(dpr, \(outputOpen && !full \? PREVIEW_MAX_H_OUTPUT : PREVIEW_MAX_H\) \/ h\);/);
+  assert.match(P, /const small = outputOpen && previewThrottled\(\);\n    const scale = Math\.min\(dpr, \(small \? PREVIEW_MAX_H_OUTPUT : PREVIEW_MAX_H\) \/ h\);/);
 });
 
 test('çıkış açıkken küçük resim seyrek çiziliyor ama kuyruk durmuyor (#957)', () => {

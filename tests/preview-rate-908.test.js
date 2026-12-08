@@ -51,6 +51,7 @@ function panel(power) {
   };
   win.SVDemoAudio = { SR: 48000, fill() {}, spectrum(t, out) { return out; } };
   const ctx = vm.createContext(win);
+  vm.runInContext(read('src/shared/frame-strain.js'), ctx, { filename: 'frame-strain.js' });
   vm.runInContext(read('src/admin/preview.js'), ctx, { filename: 'preview.js' });
   assert.strictEqual(win.SVPreview.init(), true);
   let now = 700;
@@ -212,10 +213,89 @@ test('pencere: her karede ses güncellemeden önce, geçişte açık kalıyor', 
 });
 
 test('ayarın çevirisi ve varsayılanı', () => {
-  assert.strictEqual(window.SV.defaultConfig().power.previewRate, 'auto');
+  assert.strictEqual(window.SV.defaultConfig().power.previewRate, 'smart');
   const i18n = read('src/shared/i18n.js');
-  for (const s of ['Panel Önizlemesi', 'Çıkış açıkken seyrek (önerilen)', 'Her zaman akıcı', 'Her zaman seyrek (düşük güç)']) {
+  for (const s of ['Panel Önizlemesi', 'Otomatik (önerilen)', 'Çıkış açıkken seyrek', 'Her zaman akıcı', 'Her zaman seyrek (düşük güç)']) {
     assert.ok(i18n.includes("'" + s + "':"), s);
   }
   assert.match(read('src/admin/admin.js'), /path: 'power\.previewRate'/);
+});
+
+/* OTOMATİK (smart): önizleme çıkış gerçekten zorlanınca seyrekleşiyor (shared/frame-strain.js) */
+const FS = require('../src/shared/frame-strain.js');
+
+test('ölçer: hedefi tutan çıkış 0, kare kaçıran çıkış oranını veriyor', () => {
+  const m = FS.createMeter();
+  assert.strictEqual(m.ratio(), null);
+  for (let i = 0; i < 200; i++) m.tick(1000 / 60, 0);
+  assert.strictEqual(m.ratio(), 0);
+  // her üçüncü kare iki yenileme sürüyor
+  for (let i = 0; i < 200; i++) m.tick(i % 3 === 0 ? 2000 / 60 : 1000 / 60, 0);
+  assert.ok(m.ratio() > 0.2 && m.ratio() < 0.3, 'oran ' + m.ratio());
+  // 30 FPS sınırını tutan çıkış (60 Hz ekranda iki yenilemede bir) kare kaçırmış sayılmaz
+  const c = FS.createMeter();
+  for (let i = 0; i < 200; i++) c.tick(i % 2 ? 1000 / 60 : 2000 / 60, 1000 / 30);
+  assert.strictEqual(c.ratio(), 0);
+});
+
+test('karar: kısa takılma kısmaz, süren zorlanma kısar, rahatlayınca 30 sn sonra döner', () => {
+  const g = FS.createGovernor();
+  let t = 0;
+  const feed = (ms, ratio, scale) => { const end = t + ms; let r; for (; t < end; t += 33) r = g.update(t, ratio, scale); return r; };
+  assert.strictEqual(feed(10000, 0, 1), false);
+  assert.strictEqual(feed(2000, 0.3, 1), false, 'tek pencerelik takılma');
+  assert.strictEqual(feed(5000, 0, 1), false);
+  assert.strictEqual(feed(4000, 0.3, 1), true, 'süren zorlanma');
+  assert.strictEqual(feed(20000, 0, 1), true, '30 sn dolmadan dönmez');
+  assert.strictEqual(feed(11000, 0, 1), false, 'rahatlayınca döner');
+  // Uyarlanır Çözünürlük çıkışı düşürdüyse de zorlanma sayılır
+  assert.strictEqual(feed(4000, 0, 0.8), true);
+});
+
+test('karar: dönüşün hemen ardından yine zorlanırsa bekleme iki katına çıkıyor', () => {
+  const g = FS.createGovernor();
+  let t = 0;
+  const feed = (ms, ratio) => { const end = t + ms; let r; for (; t < end; t += 33) r = g.update(t, ratio, 1); return r; };
+  feed(4000, 0.3);
+  assert.strictEqual(g.hold(), FS.HOLD_MS);
+  feed(FS.HOLD_MS + 100, 0);
+  assert.strictEqual(g.throttled(), false);
+  feed(4000, 0.3);
+  assert.strictEqual(g.throttled(), true);
+  assert.strictEqual(g.hold(), FS.HOLD_MS * 2);
+  // uzun süre sorunsuz kaldıktan sonraki zorlanmada bekleme sıfırlanır
+  feed(FS.HOLD_MS * 2 + 100, 0);
+  feed(120000, 0);
+  feed(4000, 0.3);
+  assert.strictEqual(g.hold(), FS.HOLD_MS);
+});
+
+test('önizleme Otomatik: çıkış rahatken akıcı, zorlanınca seyrek, kapanınca sıfırlanıyor', () => {
+  const { win, run } = panel({ previewRate: 'smart' });
+  win.SVPreview.setOutputOpen(true);
+  run(1, 75);
+  assert.ok(Math.abs(run(4, 75).scene / 4 - 45) < 1, 'rahat çıkışta akıcı');
+  let t = 0;
+  for (; t < 5000; t += 33) win.SVPreview.noteOutputStrain(0.3, 1, t);
+  assert.strictEqual(win.SVPreview.previewThrottled(), true);
+  run(1, 75);
+  const r = run(4, 75);
+  assert.ok(Math.abs(r.scene / 4 - 20) < 1, 'zorlanınca seyrek: ' + r.scene / 4);
+  assert.ok(Math.abs(r.audio / 4 - 45) < 1, 'ses 45 Hz');
+  win.SVPreview.setOutputOpen(false);
+  assert.strictEqual(win.SVPreview.previewThrottled(), false);
+  win.SVPreview.setOutputOpen(true);
+  assert.strictEqual(win.SVPreview.previewThrottled(), false, 'yeniden açılınca akıcı başlar');
+});
+
+test('Otomatik zinciri: çıkış ölçer, ana süreç en kötüsünü panele iletiyor, panel önizlemeye veriyor', () => {
+  const V = read('src/visualizer/visualizer.js');
+  assert.match(V, /strainMeter\.tick\(rafDt, cap > 0 \? 1000 \/ cap : 0\)/);
+  assert.match(V, /strain: strainMeter \? strainMeter\.ratio\(\) : null,/);
+  const M = read('src/main/main.js');
+  assert.ok(M.indexOf('data.outStrain = strain;') < M.indexOf("notifyAdmin('audio-meter', data);"));
+  assert.match(read('src/admin/admin.js'), /noteOutputStrain\(d\.outStrain, d\.outScale\)/);
+  for (const page of ['src/visualizer/index.html', 'src/admin/index.html']) {
+    assert.ok(read(page).includes('<script src="../shared/frame-strain.js"></script>'), page);
+  }
 });

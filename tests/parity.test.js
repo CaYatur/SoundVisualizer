@@ -46,6 +46,7 @@ const LIVE_ONLY = {
   'src/shared/milkdrop-sprites.js': 'MilkDrop sprite\'ları elle (K + numara) canlı başlatılıyor',
   'src/shared/low-power.js': 'düşük güç kipi yalnız canlı çizim; video aynı kalıyor',
   'src/shared/adaptive-scale.js': 'uyarlanır çözünürlük yalnız canlı çıkış penceresi; video hep tam çözünürlükte',
+  'src/shared/frame-strain.js': 'kaçan kare ölçümü panel önizlemesinin Otomatik kipi için; dışa aktarım kare saatiyle çizer',
   'src/shared/matrix-picture.js': 'DDP matris örneklemesi yalnız canlı ışık ölçerinde; video karesi ışık paketi üretmez',
 };
 
