@@ -306,7 +306,7 @@ test('telefonu bağla: indirme adresi, sayfa ve GitHub sürümleri dilden', () =
 
 test('telefonu bağla: sor, indir, eşleştir; tur ondan sonra', () => {
   const src = read('src/admin/onboarding.js');
-  assert.match(src, /if \(can\('network'\) && !phonePaired\(\) && !\(await hasPhones\(\)\)\) await phoneFlow\(\);\s*if \(state\(\)\.tour === 'pending'\) setTimeout\(startTour, 400\);/);
+  assert.match(src, /const paired = phonePaired\(\) \|\| \(await hasPhones\(\)\);\s*if \(replay \|\| !paired\) await phoneFlow\(\{ paired \}\);\s*\}\s*if \(state\(\)\.tour === 'pending'\) setTimeout\(startTour, 400\);/);
   assert.match(src, /setActions\(\[btn\('Şimdi değil', 'ghost', \(\) => close\(\)\), btn\('Evet, bağla', 'primary', download\)\]\);/);
   assert.match(src, /window\.SVQr\.svg\(links\.download,/);
   assert.match(src, /c\.phoneLink\.enabled = true; turnedOn = true; p\.push\(true\);/);
@@ -346,7 +346,7 @@ test('karşılama yetenek kuralına uyar: tarayıcıda sistem sesi ve telefon ba
   assert.match(src, /return !C \|\| typeof C\.has !== 'function' \|\| C\.has\(name\);/);
   assert.match(src, /const out = can\('systemAudio'\)/);
   assert.match(src, /can\('appAudio'\) && p\.audioApps/);
-  assert.match(src, /if \(can\('network'\) && !phonePaired\(\)/);
+  assert.match(src, /if \(can\('network'\)\) \{\s*const paired = phonePaired\(\)/);
   assert.match(src, /const phone = can\('network'\)/);
   assert.match(src, /connectPhone: \(\) => \(can\('network'\) \? phoneFlow\(\) : Promise\.resolve\(\)\)/);
 });
@@ -391,4 +391,21 @@ test('web karşılaması: ilk açılış bilgisi tarayıcıda da var, metinlerin
   for (const m of block.matchAll(/^\s+'((?:[^'\\]|\\.){20,})',$/gm)) keys.add(m[1]);
   assert.ok(keys.size >= 12, String(keys.size));
   for (const k of keys) assert.ok(I.includes("'" + k + "':"), 'çeviri yok: ' + k);
+});
+
+test('karşılamayı yeniden göster: bütün akış geri gelir (karşılama, telefon, tur)', () => {
+  const src = read('src/admin/onboarding.js');
+  // Ayar anahtarı turu da bekleyen yapar; kapatılınca tur önceki durumuna döner
+  assert.match(src, /tourBefore = state\(\)\.tour;\s*setState\(\{ welcome: 'pending', tour: 'pending' \}\);/);
+  assert.match(src, /setState\(\{ welcome: 'done', tour: tourBefore \|\| 'done' \}\);/);
+  // Kayıtta zaten bekleyen karşılama: istenmiş demek, telefon adımı eşleşmiş telefon olsa da sorulur
+  assert.match(src, /replay = !d\.write && !!info\.existing;\s*if \(d\.welcome === 'pending'\) showWelcome\(\);/);
+  assert.match(src, /paired \? el\('div', \{ class: 'ask-text onb-muted', text: tr\('Bu bilgisayarla eşleşmiş bir telefon zaten var\./);
+  assert.ok(read('src/shared/i18n.js').includes("'Bu bilgisayarla eşleşmiş bir telefon zaten var. İsterseniz başka bir telefon da ekleyebilirsiniz.':"));
+  // Android kabuğu da turu birlikte geri getirir
+  assert.match(read('src/mobile/shell-onboarding.js'), /setState\(v \? \{ welcome: 'pending', tour: 'pending' \} : \{ welcome: 'done', tour: 'done' \}\)/);
+  // Kural: kayıtlı bekleyen durum gösterilir ve yeniden yazılmaz (replay buna dayanıyor)
+  const R = require('../src/shared/onboarding.js');
+  const d = R.decide({ onboarding: { welcome: 'pending', tour: 'pending' } }, { key: 'onboarding', existing: true });
+  assert.deepStrictEqual([d.welcome, d.tour, d.show, d.write], ['pending', 'pending', true, false]);
 });

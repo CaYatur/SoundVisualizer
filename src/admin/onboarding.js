@@ -231,9 +231,16 @@
       // Aygıt ve izin hataları panelin kendi bandında (diagnosticText) görünür; tur yine sunulur
       console.warn('[onboarding] başlatılamadı: ' + ((e && e.message) || e));
     }
-    if (can('network') && !phonePaired() && !(await hasPhones())) await phoneFlow();
+    /* Telefon adımı: yeni profilde eşleşmiş telefon yoksa. Karşılama Ayarlar'dan yeniden
+       istendiyse bütün akış (karşılama → telefon → tur) yeniden gösterilir; telefon zaten
+       eşleşmişse pencere bunu söyler, başka bir telefon eklenebilir. */
+    if (can('network')) {
+      const paired = phonePaired() || (await hasPhones());
+      if (replay || !paired) await phoneFlow({ paired });
+    }
     if (state().tour === 'pending') setTimeout(startTour, 400);
   }
+  let replay = false; // karşılama kullanıcının isteğiyle geri geldi (yeni profil değil)
 
   // ---- telefonu bağla: sor → indir (QR) → eşleştir; hepsi aynı pencerede ----
   // Eşleşmiş telefon var mı (bağlı olmasa da): kayıt ana süreçte, ayarlarda değil
@@ -248,8 +255,9 @@
   let phoneNode = null;
   /* Karşılamadan sonra bir kez sorulur; Ayarlar › İlk Açılış'tan yeniden açılabilir. Söz verir:
      pencere kapanınca (Evet ya da Hayır) tur sürer. */
-  function phoneFlow() {
+  function phoneFlow(opts) {
     if (phoneNode || !document.body || !P()) return Promise.resolve();
+    const paired = !!(opts && opts.paired);
     return new Promise((resolve) => {
       const links = R().androidLinks(window.SVI18n && window.SVI18n.locale);
       const body = el('div', { class: 'onb-phone-body' });
@@ -305,7 +313,8 @@
           el('div', { class: 'onb-phone-side' }, [
             el('div', { class: 'ask-text', text: tr('Telefon bu bilgisayarın kumandası olur: sahne değiştirir, katmanları düzenler, telefonun sesini görselleştirmeye verir, dosya gönderir.') }),
             el('div', { class: 'ask-text onb-muted', text: tr('Telefonla bilgisayar aynı Wi-Fi ağında olmalı. Bunu sonra Kontrol › Telefon Bağlantısı kartından da yapabilirsiniz.') }),
-          ]),
+            paired ? el('div', { class: 'ask-text onb-muted', text: tr('Bu bilgisayarla eşleşmiş bir telefon zaten var. İsterseniz başka bir telefon da ekleyebilirsiniz.') }) : null,
+          ].filter(Boolean)),
         ]));
         setActions([btn('Şimdi değil', 'ghost', () => close()), btn('Evet, bağla', 'primary', download)]);
       }
@@ -538,6 +547,8 @@
     const c = P().cfg();
     if (d.write) { c.ui = R().withState(c.ui, KEY, { welcome: d.welcome, tour: d.tour }); P().push(true); }
     if (!d.show) return;
+    // Kayıtta zaten 'pending' duruyorsa karşılama Ayarlar'dan istenmiş (ya da yeni profil ilk seçimden önce kapandı)
+    replay = !d.write && !!info.existing;
     if (d.welcome === 'pending') showWelcome();
     else if (d.tour === 'pending') setTimeout(startTour, 600);
   }
@@ -549,7 +560,19 @@
       onclick: () => { setState({ tour: 'pending' }); startTour(); } });
     const box = el('input', { type: 'checkbox', 'aria-label': tr('Karşılamayı Bir Sonraki Açılışta Göster') });
     box.checked = state().welcome === 'pending';
-    box.addEventListener('change', () => setState({ welcome: box.checked ? 'pending' : 'done' }));
+    /* Karşılama tek başına değil, bütün ilk açılış akışıyla geri gelir: karşılama, telefon, tur.
+       Eskiden yalnız karşılama 'pending' oluyordu; tur 'done' kaldığı için ses seçiminden sonra
+       hiçbir şey gelmiyordu. Kapatılınca tur da açılmadan önceki durumuna döner. */
+    let tourBefore = null;
+    box.addEventListener('change', () => {
+      if (box.checked) {
+        tourBefore = state().tour;
+        setState({ welcome: 'pending', tour: 'pending' });
+      } else {
+        setState({ welcome: 'done', tour: tourBefore || 'done' });
+        tourBefore = null;
+      }
+    });
     wrap.appendChild(el('div', { class: 'row' }, [
       el('label', { class: 'lbl', text: tr('Karşılamayı Bir Sonraki Açılışta Göster') }),
       el('label', { class: 'switch' }, [box, el('span', { class: 'track' })]),
