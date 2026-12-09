@@ -2133,9 +2133,11 @@ Bir Ekran Koruyucu şablon grubu var ve görseller çalışırken ekran uyanık 
 kendini işletim sistemi ekran koruyucusu olarak kaydetmiyor.
 
 **macOS ve Linux ne kadar destekleniyor?**
-İkisi de CI makinelerinde derleniyor ve ses motoru orada yükleniyor, ama ikisi de henüz proje
-tarafından gerçek donanımda çalıştırılmadı. Her şey Windows'ta ölçülüyor. Mac ve Linux
-kullanıcılarından gelecek raporlar çok değerli.
+İkisi de CI makinelerinde derleniyor ve ses motoru orada yükleniyor. v4.0.1 için macOS sürümü gerçek
+bir Mac'te (M2 Pro, macOS 27.2.1, kaynaktan) çalıştırıldı, sistem ve uygulama sesi orada ölçüldü;
+kurulu `.dmg` denenmedi. Linux `.deb` paketi Ubuntu 24.04'te sanal makinede çalıştı, fiziksel bir
+bilgisayarda henüz değil. Her şey Windows'ta ölçülüyor. Mac ve Linux kullanıcılarından gelecek
+raporlar çok değerli.
 
 **Videom tam ekranda ya da Spout'ta donuyor, ya da iPhone videosu oynamıyor.**
 Videolar varsayılan olarak işlemciyle çözülüyor; bu, tam ekranda ve Spout/Syphon akışında akıcı

@@ -2120,9 +2120,11 @@ There is a Screensaver template group, and the display is kept awake while the v
 application does not register itself as an operating-system screen saver.
 
 **How well are macOS and Linux supported?**
-Both are built on CI runners and the audio engine loads there, but neither build has yet been run on
-real hardware by the project. Windows is where everything is measured. Reports from Mac and Linux
-users are very welcome.
+Both are built on CI runners and the audio engine loads there. For v4.0.1 the macOS version ran on a
+real Mac (M2 Pro, macOS 27.2.1, from source) and its system and per-app audio were measured there; the
+installed `.dmg` was not. The Linux `.deb` ran on Ubuntu 24.04 in a virtual machine, not yet on a
+physical PC. Windows is where everything is measured. Reports from Mac and Linux users are very
+welcome.
 
 **My video freezes in full screen or in Spout, or an iPhone video will not play.**
 Videos are decoded on the CPU by default, which keeps them smooth in full screen and in the
