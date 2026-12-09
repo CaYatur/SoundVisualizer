@@ -369,6 +369,31 @@ async function main() {
       await h.stop();
     }
 
+    /* 7b. uygulamanın kendi kullanımı: --system <pid> o uygulamayı hariç tutar
+       (uygulama kendi ana sürecini verir). A (440) hariç, B (1000) duyulmalı;
+       akış kopmamalı. */
+    section('Tüm sistem sesi, bir uygulama hariç (--system <pid>)');
+    try {
+      const a = await startTone('a', 440, 9);
+      const b = await startTone('b', 1000, 9);
+      void b;
+      await sleep(600);
+      const h = startHelper(['--system', String(a.pid)]);
+      const ok = await h.waitStart();
+      if (!ok) rec('FAIL', '--system <pid> başladı', `çıkış=${h.exit} ${errLine(h)}`);
+      else {
+        await sleep(3000);
+        const m = toMono(h.since(h.started + 300).map((c) => c.data));
+        const v = toneVerdict(m.mono, 440, 1000);
+        const stopped = /STREAM-STOPPED/.test(h.err) || h.exit != null;
+        rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]);
+        rec(v.diffDb < -15 ? 'PASS' : 'FAIL', '--system <pid>: hariç tutulan uygulama duyulmuyor, öteki duyuluyor', `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
+      }
+      await h.stop();
+    } catch (e) { rec('FAIL', '--system <pid>', e.message); }
+    stopTones();
+    await sleep(500);
+
     // 8. uygulama başına: içer / hariç tut
     section('Uygulama başına yakalama (--capture)');
     try {
