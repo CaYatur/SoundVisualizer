@@ -67,7 +67,13 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   helper (macOS 13 or later) records the whole system mix without this app's own output, after you
   allow Screen Recording. A virtual device such as BlackHole is only a fallback: it is used when the
   permission is off and the device is installed. A denied permission is shown on the source row and
-  Fix Sound Problems can ask for it again. Not yet tested on a real Mac.
+  Fix Sound Problems can ask for it again. Checked on a real Mac (M2 Pro, macOS 27.2.1) with
+  `scripts/mac-check.sh`: the system mix, excluding and including one app, and the helper exiting
+  with its target and its parent all passed, and the app heard a test tone.
+- **macOS system audio no longer drops every few seconds** (#1283). The real-Mac run showed the
+  capture stream stopping each time the app list was read: any request to ScreenCaptureKit for
+  the list of apps interrupts every open stream. The helper now restarts the stream in place
+  instead of exiting, so the sound keeps coming.
 
 ### Live use
 

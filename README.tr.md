@@ -582,7 +582,8 @@ Yukarısı kısa sürümdü. Aşağısı, kategori kategori tam liste.
   başlayan bir uygulama kendiliğinden yeniden bağlanır, henüz açılmamış bir uygulama açılınca
   yakalanır. Windows 20348 ya da üstü gerekir. Linux'ta PulseAudio'nun akış başına
   izleyicileri kullanılıyor (pulseaudio-utils'ten `pactl` ve `parec`). macOS 13+'da ScreenCaptureKit
-  kullanılıyor ve Ekran Kaydı izni gerekiyor; macOS yolu henüz gerçek bir Mac'te çalıştırılmadı.
+  kullanılıyor ve Ekran Kaydı izni gerekiyor; gerçek bir Mac'te (M2 Pro, macOS 27.2) bir uygulama
+  hariç tutulunca onun tonu karışımdan çıktı, öteki uygulamanınki duyuldu.
   Seçicideki her uygulamanın yanında canlı bir seviye göstergesi var; seçmeden önce
   hangisinin ses çıkardığını görürsünüz.
 - **Aynı anda birkaç kaynak**, çözümlemeden önce karıştırılır — "Spotify + mikrofon" tek bir seçimdir.
@@ -617,7 +618,8 @@ PipeWire — FFT'yi hesaplıyor ve kareleri her çiziciye gönderiyor.
   dışarıda kalır. Ekran Kaydı izni gerekir (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem
   Sesi Kaydı); uygulama yalnız sistem ya da uygulama sesini seçtiğinizde sorar, **Ses Sorununu Çöz**
   izni isteyebilir ya da ayar sayfasını açabilir. **BlackHole** gibi sanal bir aygıt yalnız yerleşik yol
-  kullanılamadığında yedektir. Mikrofonlar doğrudan çalışır. Henüz gerçek bir Mac'te doğrulanmadı.
+  kullanılamadığında yedektir. Mikrofonlar doğrudan çalışır. Gerçek bir Mac'te (M2 Pro, macOS 27.2)
+  denendi: deneme tonu sistem karışımında ve uygulamada duyuldu.
 - **Linux**'ta sistem sesi, çıkış aygıtınızın PulseAudio ya da PipeWire **monitor** kaynağıdır. Bu bir
   *giriş* aygıtıdır; uygulama onu loopback olarak işaretler ve varsayılan olarak tercih eder.
 

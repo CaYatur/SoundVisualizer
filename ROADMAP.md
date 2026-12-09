@@ -57,7 +57,7 @@ changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 | Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays |
 | System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
 | Multi-source mixing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Mixed before the FFT |
-| Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit, never run on a Mac), and a live level meter per application |
+| Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit; v4.0.1: run on a real Mac, include and exclude isolate audio), and a live level meter per application |
 | Layer compositing | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unlimited layers, 17 blend modes, groups, solo/mute/lock. v4: every scene, template and saved look is a layer list |
 | Layer masks | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Alpha from another layer, plus shape and gradient masks |
 | Post-FX | ❌ | ❌ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | 40 GPU effects, orderable, audio-bindable, per-layer chains. v4.0.0: 44 effects, with Flash, Strobe, Tonemap (ACES / AgX) and 3D LUT (.cube). v4.0.1: 46, adding Audio Accent (hits on raw-band jumps, does not hold black) and Instant Black (follows the hit, opens when it ends); layer effects can be bound to audio. |
@@ -160,7 +160,7 @@ shipped" — but calling them proven would be a lie.
 
 | What | Verified | Not verified |
 |---|---|---|
-| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present | Never launched on a Mac. Gatekeeper behaviour, native system audio capture, the BlackHole fallback and CoreAudio enumeration are all unobserved |
+| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present. v4.0.1: run from source on a real Mac (M2 Pro, macOS 27.2.1): the app opens and hears the system mix through ScreenCaptureKit | The `.dmg` itself was not installed on a Mac, so Gatekeeper behaviour is unobserved, and so are the BlackHole fallback and CoreAudio device enumeration |
 | Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never run on a physical Linux machine. The virtual machine used null sinks, so a real sound card under PipeWire (and how its microphone appears next to the outputs) is untested |
 | OpenRGB | Protocol encoded and decoded against a server implementing the wire format, 38 tests | Never driven a physical LED. Vendor quirks and per-device direct-mode support are unknown |
 | Syphon | Shares the whole code path with Spout, which was measured end to end on Windows. The macOS handle conversion is unit-tested | Never run on a Mac. The IOSurface path has never touched a real GPU |
@@ -169,7 +169,7 @@ shipped" — but calling them proven would be a lie.
 | Redundancy across two computers | `npm run failover` runs five scenarios with two instances on one Windows machine. The owner ran the v3.1.6 release build on two computers, and it worked | No measured takeover time, clock offset or phase error with live audio between two physical machines, and no run between Windows and macOS |
 | Quick Sync and VA-API on Linux | Argument paths run in WSL with the real app and FFmpeg 6.1, through a wrapper that records them. The system ffmpeg route ran for real with NVENC. FFmpeg's own help confirms the options | Never encoded on an Intel or VA-API GPU: WSL has no `/dev/dri`. A reporter on Tiger Lake offered to test (#904) |
 | Web page layers on Linux | Frames go as bitmaps at the layer's frame rate there, not as GPU textures. Checked on Windows by forcing that path, and in a virtual Linux display | Not run on a Linux desktop |
-| Per-app audio capture on macOS | A ScreenCaptureKit helper (`native/app-audio-helper-mac`) compiles with `--strict` on CI's macOS runner, is signed ad hoc, starts, and rejects bad arguments with exit 2 | Never run on a Mac. Unobserved: whether the permission attaches to the app or the helper, whether include and exclude isolate audio, whether a browser's audio process counts as the browser, the real buffer format, buffers during silence, menu-bar-only players, a grant without restart, and re-granting after an update |
+| Per-app audio capture on macOS | A ScreenCaptureKit helper (`native/app-audio-helper-mac`) compiles with `--strict` on CI's macOS runner, is signed ad hoc, starts, and rejects bad arguments with exit 2. v4.0.1, on a real Mac (M2 Pro, macOS 27.2.1): include and exclude isolate audio (the excluded tone 71–82 dB down), buffers are float32 stereo and keep coming in silence, and the helper exits with its target and its parent | Unobserved: whether the permission attaches to the app or the helper, whether a browser's audio process counts as the browser, menu-bar-only players, a grant without restart, and re-granting after an update |
 
 This table shrinks as the hardware becomes available; nothing is moved out of
 it on the strength of an argument.
@@ -4197,16 +4197,22 @@ change with its pull request; this section keeps what was measured and what is s
 - **macOS, CI's macOS runner (macOS 26, arm64).** `scripts/mac-check.js` builds the helper, plays
   tones from two small apps and checks the capture: the system mix, excluding one app, including
   one app, and the helper exiting with its target and its parent. In the app the Default source
-  heard the tone (0 → 0.05–0.07). On the runner the helper's stream also stops and restarts a few
-  times ("application connection interrupted") and some runs are refused Screen Recording; whether
-  this happens on a real Mac is not known yet.
+  heard the tone (0 → 0.05–0.07).
+- **macOS, a real Mac (M2 Pro, macOS 27.2.1, from source).** The same script passed the helper
+  build, the permission, the app list, the system mix with a 440 Hz tone, excluding and including
+  one app, and the helper exiting with its target and its parent; the app heard the tone
+  (0 → 0.05). It also showed the stream stopping ("application connection interrupted", -3805)
+  every time something read the app list, so the app's sound came in short bursts. Measured on
+  the CI runner: any ScreenCaptureKit request for shareable content stops every open stream. The
+  helper now restarts the stream in place (#1319), and mac-check has a row for it.
 - **Tests:** 5120 unit tests (one skipped) and the self-test pass; the Windows packages pass the
   packaged self-test.
 
 ### Not run against real devices yet
 
-- **macOS:** still not launched on a real Mac. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
-  runs the same checks there and writes a report to the Desktop.
+- **macOS:** the installed `.dmg` (Gatekeeper, the packaged helper's permission) and the BlackHole
+  fallback. The real-Mac run was from source. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
+  runs the checks and writes a report to the Desktop.
 - **Linux with a physical sound card under PipeWire:** how a real microphone appears in the audio
   module's list next to the outputs was not measured.
 - **The Android app on a physical phone** for every phone-link feature. The signed release APK was

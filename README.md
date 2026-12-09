@@ -578,7 +578,8 @@ The sections above are the short version. Everything below is the full list, by 
   itself, and an app that is not running yet is picked up when it starts. Needs Windows build
   20348 or newer. On Linux it uses PulseAudio's per-stream monitors (`pactl`
   and `parec` from pulseaudio-utils). On macOS 13+ it uses ScreenCaptureKit and needs the Screen
-  Recording permission; the macOS path has not yet been run on a real Mac.
+  Recording permission; on a real Mac (M2 Pro, macOS 27.2) excluding one app
+  left its tone out of the mix while the other app's tone was heard.
   Each application in the picker shows a live level meter, so you can see which
   one is making sound before you choose it.
 - **Several sources at once**, mixed before analysis — "Spotify + microphone" is one selection.
@@ -614,8 +615,8 @@ reads the device — WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio 
   out. It needs the Screen Recording permission (System Settings › Privacy & Security › Screen &
   System Audio Recording); the app asks only when you choose system or per-app audio, and
   **Fix Sound Problems** can request it or open the pane. A virtual device such as **BlackHole** is
-  only a fallback, used when the native path is unavailable. Microphones work directly. Not yet
-  verified on real Mac hardware.
+  only a fallback, used when the native path is unavailable. Microphones work directly. Checked
+  on a real Mac (M2 Pro, macOS 27.2): a test tone was heard in the system mix and in the app.
 - On **Linux**, system audio is the PulseAudio or PipeWire **monitor** of your output device. It is
   an *input* device; the application marks it as loopback and prefers it by default.
 
