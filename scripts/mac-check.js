@@ -489,13 +489,15 @@ async function main() {
     fs.mkdirSync(ud, { recursive: true });
     fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ audio: { sources: ['default'] }, stream: { enabled: false } }));
     const port = 9339;
-    const env = { ...process.env, SV_NO_ONBOARDING: '1' };
+    const env = { ...process.env, SV_NO_ONBOARDING: '1', SV_DEBUG: '1' };
     delete env.ELECTRON_RUN_AS_NODE;
     let appOut = '';
     const inspectPort = 9340;
     const app = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud, '--remote-debugging-port=' + port, '--inspect=' + inspectPort], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    app.stdout.on('data', (d) => { appOut += d; });
-    app.stderr.on('data', (d) => { appOut += d; });
+    const appT0 = Date.now();
+    const stamp = (d) => String(d).split('\n').filter(Boolean).map((l) => '+' + (Date.now() - appT0) + ' ' + l).join('\n') + '\n';
+    app.stdout.on('data', (d) => { appOut += stamp(d); });
+    app.stderr.on('data', (d) => { appOut += stamp(d); });
     const kill = () => {
       run('pkill', ['-f', 'user-data-dir=' + ud]);
       try { process.kill(-app.pid, 'SIGTERM'); } catch { /* yok */ }
@@ -521,7 +523,7 @@ async function main() {
         pend.set(i, (d) => res(d.result && d.result.result ? d.result.result.value : null));
         ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
       });
-      await ev(`(()=>{window.__svlv=[];window.api.onNativeAudio(f=>{const a=f&&f.left;if(!a)return;let s=0;for(let i=0;i<a.length;i++)s+=a[i]*a[i];window.__svlv.push([Date.now(),Math.sqrt(s/a.length)])});return true})()`);
+      await ev(`(()=>{window.api.subscribePreview&&window.api.subscribePreview(true);window.__svlv=[];window.api.onNativeAudio(f=>{const a=f&&f.left;if(!a)return;let s=0;for(let i=0;i<a.length;i++)s+=a[i]*a[i];window.__svlv.push([Date.now(),Math.sqrt(s/a.length)])});return true})()`);
       await sleep(6000); // yakalama başlasın, sonra sessizlik ölçülsün
       const quiet = await ev(`(()=>{const t=Date.now()-2500;const v=window.__svlv.filter(x=>x[0]>t).map(x=>x[1]);return [v.length, v.length? v.reduce((a,b)=>a+b,0)/v.length : 0]})()`);
       const tone = await startTone('a', 440, 4);
