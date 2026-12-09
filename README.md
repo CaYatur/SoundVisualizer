@@ -311,14 +311,15 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
 | **Display over other apps** | Only for the floating window. |
 | **Notification access** | Only to read the playing track (name, cover, position). Your notifications are not read. |
 | **Camera** | Only for a camera layer, if you add one. |
-| **Quality** | 4,948 automated tests on every change; tested on real phones and the Android emulator. |
+| **Quality** | 5,120 automated tests on every change; tested on real phones and the Android emulator. |
 | **Downloads** | APKs on GitHub Releases with their SHA-256 checksum. The app never installs anything by itself. |
 
 ### Status
 
-The Android app is in final testing on real phones. The first release (`android-v1.0.0`) will be an
-APK on the [Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest) page; the app tells you
-when a new version is out.
+The Android app is released with the desktop app and carries the same version number: from v4.0.1 the
+APK is on the [Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest) page next to the
+desktop files, with its SHA-256 checksum. It needs Android 10 or later and an up-to-date Android System
+WebView; the app tells you when a new version is out.
 
 ---
 
@@ -1971,7 +1972,7 @@ and checks takeover, output authority, hand-back, a network cut, a hung primary 
 
 ### Phone link (Android)
 
-The SoundVisualizer Android app (in development, not released yet) can run this computer over the
+The SoundVisualizer Android app (from v4.0.1, on the Releases page) can run this computer over the
 local network. Turn it on in
 **Settings → Control → Phone Link** and pair with the QR code, or with the address and code; both
 screens show the same six digits, and every new phone is approved on the computer. Then pick the

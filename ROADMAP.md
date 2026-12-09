@@ -27,11 +27,11 @@ decision, moves after that.
 
 | Release | Theme | Released | State |
 |---|---|:--:|:--:|
-| v1.3.1 | Modes, backgrounds, recording | 2026-08-06 | Shipped |
+| v1.3.1 | Modes, backgrounds, recording | 2026-08-07 | Shipped |
 | v2.0.0 | Shader editor, MIDI, OSC, OBS source, offline render | 2026-08-30 | Shipped |
-| v2.1.0 | Layers, post-FX, 3D geometry, Art-Net, Auto VJ | 2026-09-01 | Shipped |
+| v2.1.0 | Layers, post-FX, 3D geometry, Art-Net, Auto VJ | 2026-09-02 | Shipped |
 | v3.0.0 | Modulation, deep analysis, MilkDrop language, mapping, transitions | 2026-09-02 | Shipped |
-| v3.1.0 | Timeline, Clip Deck, accidental-close protection, Electron 43 | 2026-09-02 | Shipped |
+| v3.1.0 | Timeline, Clip Deck, accidental-close protection, Electron 43 | 2026-09-03 | Shipped |
 | v3.1.1 | Cross-platform builds, OpenRGB, Spout and Syphon | 2026-09-04 | Shipped |
 | v3.1.2 | MilkDrop shader engine, Now Playing overlay, transparent visualizer | 2026-09-05 | Shipped |
 | v3.1.3 | Per-application audio capture, aspect correction, Auto VJ rebuild | 2026-09-08 | Shipped |
@@ -131,7 +131,7 @@ changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 | Guided sound repair | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1294): Fix Sound Problems checks the device, the system-audio source, silence, restarts, permissions and tools on Windows, macOS and Linux, offers fixes in order and can undo a source change; `sv_repair_audio` for automation |
 | Shape layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1246, #1253, #1265): rectangles, circles, lines, arrows, polygons and stars with fills, strokes, shadows and audio reaction; multi-select, align, groups and a rotate handle in the Layout Editor |
 | Preview mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1188 onward): edits go to a draft while the outputs keep the program; Take with a cut, crossfade or the scene's transition, freeze, mute and blackout on the program. Off by default |
-| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.1 (#1122 to #1159; #1054): QR or six-digit pairing approved on the computer, an encrypted session, per-phone access; the phone runs scenes, the T-bar, the timeline and outputs and can send its audio. Checked with an emulator and the two-phone probe; the release APK waits for the release signing key |
+| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.1 (#1122 to #1159; #1054): QR or six-digit pairing approved on the computer, an encrypted session, per-phone access; the phone runs scenes, the T-bar, the timeline and outputs and can send its audio. Checked with emulators and the two-phone probe; the signed release APK ships in the same release |
 | Web version | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1306, #1308): the same panel and engine in the browser at app.cayadev.com/soundvisualizer; features a browser cannot do are hidden |
 | First-run welcome | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1307, #1311): asks where the sound comes from, a short tour of real controls and an optional phone step; existing installs see nothing |
 Legend: ✅ present · ✅✅ best-in-class · ◐ partial · ❌ absent
@@ -161,7 +161,7 @@ shipped" — but calling them proven would be a lie.
 | What | Verified | Not verified |
 |---|---|---|
 | macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present | Never launched on a Mac. Gatekeeper behaviour, native system audio capture, the BlackHole fallback and CoreAudio enumeration are all unobserved |
-| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never launched on a desktop. Monitor-source enumeration is untested against a real PulseAudio or PipeWire server |
+| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never run on a physical Linux machine. The virtual machine used null sinks, so a real sound card under PipeWire (and how its microphone appears next to the outputs) is untested |
 | OpenRGB | Protocol encoded and decoded against a server implementing the wire format, 38 tests | Never driven a physical LED. Vendor quirks and per-device direct-mode support are unknown |
 | Syphon | Shares the whole code path with Spout, which was measured end to end on Windows. The macOS handle conversion is unit-tested | Never run on a Mac. The IOSurface path has never touched a real GPU |
 | Per-app audio capture on Linux | Implemented with `pactl`/`parec` and measured in WSLg (PulseAudio 17): include, exclude, exclude while the target is silent, and reattach by name after a restart. `pactl` parsing runs against real output as fixtures | Not run on a Linux desktop or under PipeWire's pipewire-pulse. The full Electron app was not run in WSL; the capture module was |
@@ -4209,8 +4209,9 @@ change with its pull request; this section keeps what was measured and what is s
   runs the same checks there and writes a report to the Desktop.
 - **Linux with a physical sound card under PipeWire:** how a real microphone appears in the audio
   module's list next to the outputs was not measured.
-- **The Android app on a physical phone** for every phone-link feature, and the release APK, which
-  needs the release signing key.
+- **The Android app on a physical phone** for every phone-link feature. The signed release APK was
+  installed and opened on Android 16 and Android 14 emulators; on Android 14 the emulator's WebView 113
+  is too old and the app asks for a WebView update, as designed.
 
 ## After v4.0.0 — Music video studio · planned
 

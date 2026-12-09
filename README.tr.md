@@ -309,13 +309,14 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
 | **Diğer uygulamaların üzerinde göster** | Yalnız yüzen pencere için. |
 | **Bildirim erişimi** | Yalnız çalan parçayı (ad, kapak, konum) okumak için. Bildirimleriniz okunmaz. |
 | **Kamera** | Yalnız kamera katmanı eklerseniz. |
-| **Kalite** | Her değişiklikte 4.948 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
+| **Kalite** | Her değişiklikte 5.120 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
 | **İndirme** | APK'lar GitHub Sürümler sayfasında SHA-256 sağlamasıyla. Uygulama kendi kendine hiçbir şey kurmaz. |
 
 ### Durum
 
-Android uygulaması gerçek telefonlarda son denemelerde. İlk sürüm (`android-v1.0.0`)
-[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest) sayfasında APK olarak yayınlanacak;
+Android uygulaması masaüstüyle birlikte ve aynı sürüm numarasıyla yayınlanır: v4.0.1'den itibaren APK,
+[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest) sayfasında masaüstü dosyalarının
+yanında, SHA-256 sağlamasıyla durur. Android 10 ya da üstü ve güncel bir Android System WebView gerekir;
 uygulama yeni sürüm çıkınca haber verir.
 
 ---
@@ -1985,7 +1986,7 @@ birincili ve iki makinenin yeniden açılışını denetler.
 
 ### Telefon bağlantısı (Android)
 
-SoundVisualizer Android uygulaması (geliştiriliyor, henüz yayınlanmadı) bu bilgisayarı yerel ağdan
+SoundVisualizer Android uygulaması (v4.0.1'den itibaren Sürümler sayfasında) bu bilgisayarı yerel ağdan
 yönetebilir. **Ayarlar → Kontrol →
 Telefon Bağlantısı**'ndan açın, QR kodla ya da adres ve kodla eşleşin; iki ekranda aynı altı rakam
 görünür ve her yeni telefon bilgisayarda onaylanır. Sonra telefonda hedef olarak bilgisayarı seçin:
