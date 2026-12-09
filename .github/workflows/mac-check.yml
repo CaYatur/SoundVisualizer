@@ -89,6 +89,10 @@ jobs:
           done
           "$HELPER" --check || true
 
+      - name: SCK probe (#1283)
+        run: node scripts/mac-sck-probe.js
+        timeout-minutes: 25
+
       - name: mac-check
         run: node scripts/mac-check.js --ci
         env:
@@ -106,5 +110,6 @@ jobs:
           path: |
             mac-check-report.txt
             mac-check-logs/
+            sck-probe-report.txt
           if-no-files-found: ignore
           retention-days: 14

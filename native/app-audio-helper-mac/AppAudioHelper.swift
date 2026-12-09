@@ -222,7 +222,10 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + error.localizedDescription)
+        // Alan ve kod da yazılıyor: aynı metin farklı nedenlerden gelebiliyor (#1283)
+        let ns = error as NSError
+        onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + error.localizedDescription
+            + " [\(ns.domain) \(ns.code)]")
     }
 
     /* Ses tamponu genelde "planar" float32 geliyor (her kanal ayrı tampon).
@@ -375,10 +378,27 @@ func captureSystem(selfPid: pid_t) async -> Int32 {
             excluded.append(app)
         }
     }
-    let filter = SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: [])
+    /* DENEY (#1283, yalnız test/mac-sck-probe): SV_SCK_VARIANT süzgeci seçer. */
+    let variant = ProcessInfo.processInfo.environment["SV_SCK_VARIANT"] ?? "apps"
+    let exWins = content.windows.filter { w in excluded.contains { $0.processID == w.owningApplication?.processID } }
+    let filter: SCContentFilter
+    switch variant {
+    case "apps-except-windows":
+        filter = SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: exWins)
+    case "windows":
+        filter = SCContentFilter(display: display, excludingWindows: exWins)
+    case "none":
+        filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
+    default:
+        filter = SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: [])
+    }
+    for w in exWins {
+        err("EXCLUDED-WINDOW id=\(w.windowID) layer=\(w.windowLayer) onScreen=\(w.isOnScreen) frame=\(Int(w.frame.width))x\(Int(w.frame.height))@\(Int(w.frame.minX)),\(Int(w.frame.minY)) title=\(w.title ?? "-")")
+    }
+    for a in excluded { err("EXCLUDED-APP pid=\(a.processID) bundle=\(a.bundleIdentifier) name=\(a.applicationName)") }
     return await runStream(
         filter: filter,
-        startLine: "SYSTEM-CAPTURE-START excluded=\(excluded.count) sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit",
+        startLine: "SYSTEM-CAPTURE-START variant=\(variant) excluded=\(excluded.count) sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit",
         watchPid: parent,
         exitLine: "PARENT-EXITED pid=\(parent)"
     )
@@ -403,7 +423,9 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
     let stream = SCStream(filter: filter, configuration: cfg, delegate: cap)
     do {
         // Görüntü çıkışı da ekleniyor: eklenmezse çerçeve her kareyi "çıkış yok" diye günlüğe yazıyor
-        try stream.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
+        if ProcessInfo.processInfo.environment["SV_SCK_NOVIDEO"] != "1" {
+            try stream.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
+        }
         try stream.addStreamOutput(cap, type: .audio, sampleHandlerQueue: cap.audioQueue)
         try await stream.startCapture()
     } catch {
