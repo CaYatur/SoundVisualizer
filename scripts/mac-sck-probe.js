@@ -35,6 +35,11 @@ app.whenReady().then(() => {
   if (kind === 'transparent') {
     const t = new BrowserWindow({ width: 400, height: 300, transparent: true, frame: false }); t.loadURL('data:text/html,<body style="background:transparent">t</body>');
   }
+  if (kind === 'audio' || kind === 'audio-silent') {
+    const w = new BrowserWindow({ width: 400, height: 300 });
+    const g = kind === 'audio' ? 0.2 : 0;
+    w.loadURL('data:text/html,<body>audio<script>const c=new AudioContext();const o=c.createOscillator();o.frequency.value=660;const g=c.createGain();g.gain.value=' + g + ';o.connect(g).connect(c.destination);o.start();</script></body>');
+  }
   if (kind === 'offscreen') {
     const o = new BrowserWindow({ show: false, webPreferences: { offscreen: true } }); o.loadURL(page);
     const w = new BrowserWindow({ width: 400, height: 300 }); w.loadURL(page);
@@ -50,18 +55,18 @@ function startProbeApp(kind) {
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'probe-' + kind, main: 'main.js' }));
   const env = { ...process.env, PROBE_KIND: kind };
   delete env.ELECTRON_RUN_AS_NODE;
-  const child = cp.spawn(ELECTRON, [dir, '--user-data-dir=' + path.join(dir, 'ud')], { env, stdio: 'ignore', detached: true });
+  const child = cp.spawn(ELECTRON, [dir, '--user-data-dir=' + path.join(dir, 'ud'), '--autoplay-policy=no-user-gesture-required'], { env, stdio: 'ignore', detached: true });
   return { pid: child.pid, kill: () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* yok */ } } };
 }
 
-function startSv(sources) {
-  const ud = path.join(WORK, 'sv-' + sources.length);
+function startSv(sources, flags) {
+  const ud = path.join(WORK, 'sv-' + sources.length + '-' + (flags || []).length);
   fs.mkdirSync(ud, { recursive: true });
   fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ audio: { sources }, stream: { enabled: false } }));
   const env = { ...process.env, SV_NO_ONBOARDING: '1', SV_DEBUG: '1' };
   delete env.ELECTRON_RUN_AS_NODE;
   let text = '';
-  const child = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const child = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud].concat(flags || []), { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   child.stdout.on('data', (d) => { text += d; });
   child.stderr.on('data', (d) => { text += d; });
   const mainPid = () => {
@@ -105,19 +110,21 @@ async function suite(label, pid) {
 
 (async () => {
   log('helper --check: ' + cp.spawnSync(HELPER, ['--check'], { encoding: 'utf8' }).stdout.trim());
-  for (const kind of ['nowindow', 'visible', 'hidden', 'two', 'transparent', 'offscreen']) {
+  for (const kind of ['audio', 'audio-silent', 'visible']) {
     const a = startProbeApp(kind);
     await sleep(5000);
     await suite('electron ' + kind, a.pid);
     a.kill();
     await sleep(1500);
   }
-  for (const sources of [[], ['default']]) {
-    const sv = startSv(sources);
+  for (const [sources, flags] of [[['default'], []], [['default'], ['--remote-debugging-port=9339', '--inspect=9340']]]) {
+    const sv = startSv(sources, flags);
     let pid = 0;
     for (let i = 0; i < 40 && !pid; i++) { await sleep(1000); pid = sv.mainPid(); }
     await sleep(8000);
-    await suite('SoundVisualizer sources=' + JSON.stringify(sources), pid);
+    log('\n-- SV flags=' + flags.join(' ') + ' own helper lines (first 20 s):');
+    sv.log().split('\n').filter((l) => /loopback|AUDIO-STATUS|native-audio|CAPTURE|demo|Demo/.test(l)).slice(0, 15).forEach((l) => log('   ' + l.slice(0, 200)));
+    await suite('SoundVisualizer sources=' + JSON.stringify(sources) + ' ' + flags.join(' '), pid);
     const stops = (sv.log().match(/STREAM-STOPPED[^\n]*/g) || []);
     log(`  app's own helper: ${stops.length} stops${stops[0] ? ' · ' + stops[0] : ''}`);
     sv.kill();
