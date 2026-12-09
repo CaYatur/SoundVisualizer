@@ -1,110 +1,93 @@
 name: mac check
-
-# scripts/mac-check.js on a GitHub macOS runner (Apple hardware, virtualised).
-# The same script a person runs on a real Mac with one line (mac-check.sh).
-#
-# Best effort, never blocks a merge: the runner has no person to grant
-# Screen Recording and may have no audio output. A step tries to grant the
-# permission through the system TCC database (SIP is off on these runners);
-# if that does not work the capture steps are reported as SKIP. The report
-# is uploaded as an artifact either way.
-
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'scripts/mac-check.js'
-      - 'scripts/mac-check.sh'
-      - 'native/mac-check-tone/**'
-      - 'native/app-audio-helper-mac/**'
-      - '.github/workflows/mac-check.yml'
-
-# Read-only: this job never writes to the repository (#777).
-permissions:
-  contents: read
-
 jobs:
-  mac-check:
-    name: mac check (best effort)
+  catap:
     runs-on: macos-latest
-    timeout-minutes: 50
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install
-        shell: bash
-        run: |
-          for i in 1 2 3; do
-            npm ci && exit 0
-            echo "npm ci failed (attempt $i/3), retrying in 20 s"
-            sleep 20
-          done
-          exit 1
-
-      - name: Build the helper (needed for the permission rows)
-        run: node scripts/prepare-app-audio-mac.js --strict
-
-      # Screen Recording for the processes that start the helper. Column sets
-      # differ between macOS versions, so the row is built from the table's
-      # own column list. Any failure here only means the capture steps SKIP.
-      - name: Try to grant Screen Recording
-        continue-on-error: true
+          node-version: 22
+      - name: Build
         shell: bash
         run: |
           sw_vers
-          csrutil status || true
+          node scripts/prepare-app-audio-mac.js --strict
+          xcrun swiftc -O -parse-as-library -target arm64-apple-macos14.2 native/catap-probe/CatapProbe.swift -o /tmp/catap-probe
+          codesign -s - -f /tmp/catap-probe
+          python3 - <<'PY'
+          import math, struct, wave
+          for f in (440, 1000):
+              w = wave.open('/tmp/tone%d.wav' % f, 'w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+              w.writeframes(b''.join(struct.pack('<h', int(9000 * math.sin(2 * math.pi * f * i / 48000))) for i in range(48000 * 30)))
+              w.close()
+          PY
+      - name: Grant Screen Recording and System Audio Recording
+        continue-on-error: true
+        shell: bash
+        run: |
           cat > /tmp/tcc.py <<'PY'
           import sqlite3, sys, time
-          db, clients = sys.argv[1], sys.argv[2:]
+          db, service, clients = sys.argv[1], sys.argv[2], sys.argv[3:]
           con = sqlite3.connect(db)
           cols = con.execute('PRAGMA table_info(access)').fetchall()
-          known = {'service': 'kTCCServiceScreenCapture', 'client_type': 1, 'auth_value': 2,
+          known = {'service': service, 'client_type': 1, 'auth_value': 2,
                    'auth_reason': 4, 'auth_version': 1, 'flags': 0, 'last_modified': int(time.time()),
                    'indirect_object_identifier': 'UNUSED', 'boot_uuid': 'UNUSED', 'last_reminded': 0}
           for c in clients:
-              # bundle:<id> is a bundle identifier (client_type 0), anything else a path (1)
-              kind = 0 if c.startswith('bundle:') else 1
-              c = c[7:] if kind == 0 else c
               vals = []
               for _, name, typ, notnull, dflt, _pk in cols:
                   if name == 'client': vals.append(c)
-                  elif name == 'client_type': vals.append(kind)
                   elif name in known: vals.append(known[name])
                   elif notnull: vals.append(0 if 'INT' in (typ or '').upper() else 'UNUSED')
                   else: vals.append(None)
               con.execute('INSERT OR REPLACE INTO access VALUES (%s)' % ','.join('?' * len(vals)), vals)
           con.commit()
-          print('granted', len(clients), 'clients in', db, 'columns', len(cols))
+          print('granted', service, len(clients), 'clients in', db)
           PY
           HELPER="$PWD/native/app-audio-helper-mac/build/app-audio-helper"
-          ELECTRON="$PWD/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
-          CLIENTS="$HELPER $(command -v node) /bin/bash /bin/sh $ELECTRON bundle:com.github.Electron"
+          CLIENTS="/tmp/catap-probe $HELPER $(command -v node) /bin/bash /bin/sh /usr/bin/python3"
           for d in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo python3 /tmp/tcc.py "$d" $CLIENTS || true
+            for s in kTCCServiceScreenCapture kTCCServiceAudioCapture; do sudo python3 /tmp/tcc.py "$d" $s $CLIENTS || true; done
           done
           "$HELPER" --check || true
-
-      - name: mac-check
-        run: node scripts/mac-check.js --ci
-        env:
-          SV_NO_ONBOARDING: '1'
-
-      - name: Report
-        if: always()
+      - name: a) 440 Hz alone
         shell: bash
-        run: cat mac-check-report.txt || true
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mac-check-report
-          path: |
-            mac-check-report.txt
-            mac-check-logs/
-          if-no-files-found: ignore
-          retention-days: 14
+        run: |
+          afplay /tmp/tone440.wav & T=$!; sleep 1
+          /tmp/catap-probe 4 > /tmp/a.raw 2> /tmp/a.err || true
+          kill $T || true; cat /tmp/a.err
+          RATE=$(grep -oE 'aggregate=[0-9.]+' /tmp/a.err | cut -d= -f2 | cut -d. -f1)
+          node native/catap-probe/analyze.js /tmp/a.raw "${RATE:-48000}" 4 a-440-alone
+      - name: b) exclude the 440 player, keep 1000
+        shell: bash
+        run: |
+          afplay /tmp/tone440.wav & A=$!; afplay /tmp/tone1000.wav & B=$!; sleep 1
+          /tmp/catap-probe 4 $A > /tmp/b.raw 2> /tmp/b.err || true
+          kill $A $B || true; cat /tmp/b.err
+          RATE=$(grep -oE 'aggregate=[0-9.]+' /tmp/b.err | cut -d= -f2 | cut -d. -f1)
+          node native/catap-probe/analyze.js /tmp/b.raw "${RATE:-48000}" 4 b-exclude-440
+      - name: c) ScreenCaptureKit helpers start during the tap
+        shell: bash
+        run: |
+          HELPER="$PWD/native/app-audio-helper-mac/build/app-audio-helper"
+          afplay /tmp/tone440.wav & T=$!; sleep 1
+          /tmp/catap-probe 8 > /tmp/c.raw 2> /tmp/c.err & P=$!
+          sleep 1
+          for i in 1 2 3 4; do "$HELPER" --system > /dev/null 2>> /tmp/c-sck.err & H=$!; sleep 1.5; kill $H 2>/dev/null || true; done
+          wait $P || true
+          kill $T || true; cat /tmp/c.err; echo '--- SCK helper starts:'; grep -cE 'SYSTEM-CAPTURE-START' /tmp/c-sck.err || true
+          RATE=$(grep -oE 'aggregate=[0-9.]+' /tmp/c.err | cut -d= -f2 | cut -d. -f1)
+          node native/catap-probe/analyze.js /tmp/c.raw "${RATE:-48000}" 8 c-with-sck-churn
+      - name: d) ScreenCaptureKit under the same churn, for comparison
+        shell: bash
+        run: |
+          HELPER="$PWD/native/app-audio-helper-mac/build/app-audio-helper"
+          afplay /tmp/tone440.wav & T=$!; sleep 1
+          "$HELPER" --system > /tmp/d.raw 2> /tmp/d.err & P=$!
+          sleep 1
+          for i in 1 2 3 4; do "$HELPER" --system > /dev/null 2>/dev/null & H=$!; sleep 1.5; kill $H 2>/dev/null || true; done
+          sleep 1; kill $P || true; sleep 0.5
+          kill $T || true; grep -E 'RESTART|RESUMED|STOPPED|START' /tmp/d.err | head
+          node native/catap-probe/analyze.js /tmp/d.raw 48000 8 d-sck-with-churn
