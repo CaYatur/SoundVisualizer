@@ -6,12 +6,14 @@
  */
 // Uygulama başına ses yakalama — macOS yardımcısı (ScreenCaptureKit).
 //
-// !!! GERÇEK DONANIMDA DOĞRULANMADI !!!
-// Bu dosya Windows'ta yazıldı ve yalnızca CI'daki macOS koşucusunda
-// derlendiği biliniyor. Hiçbir Mac'te çalıştırılıp ses yakaladığı
-// ölçülmedi. Aşağıdaki davranış Apple'ın belgelerine göre beklenen
-// davranıştır; ölçülmüş değildir. İlk gerçek denemede bakılacaklar en
-// altta (DOĞRULANACAKLAR).
+// GERÇEK MAC'TE DENENDİ, HEPSİ DEĞİL. Windows'ta yazıldı; 09.12.2026'da
+// gerçek bir Mac'te (M2 Pro, macOS 27.2.1, kaynaktan) scripts/mac-check.js
+// ile ölçüldü. Geçenler: izin okuma (--check), --list, --system ile tüm
+// sistem sesi (440 Hz ton), --system <pid> ile bir uygulamayı hariç tutma,
+// include/exclude, 48 kHz float32 stereo biçim, TARGET-EXITED ve
+// PARENT-EXITED, uygulamanın Varsayılan kaynaktan sesi duyması. Aynı
+// deneme -3805 kesintisini buldu (runStream'deki yeniden başlatma). Henüz
+// ölçülmeyenler en altta (DOĞRULANACAKLAR).
 //
 // NEDEN AYRI BİR SÜREÇ: ScreenCaptureKit bir Objective-C/Swift çerçevesi ve
 // Node'dan çağrılamıyor. Windows yardımcısıyla (native/app-audio-helper) aynı
@@ -586,17 +588,15 @@ enum AppAudioHelper {
     }
 }
 
-// DOĞRULANACAKLAR (ilk gerçek Mac denemesinde):
-//  1. --check izin yokken false, verildikten sonra true dönüyor mu; izin
-//     Electron uygulamasına mı (sorumlu süreç) yoksa yardımcıya mı yazılıyor?
-//  2. include: yalnız hedefin sesi geliyor mu (iki ayrı uygulamada iki ton).
-//     Tarayıcının ayrı ses süreci hedef uygulamaya sayılıyor mu?
-//  3. exclude: hedef dışındaki her şey geliyor, hedef gelmiyor mu?
-//  4. Ses tamponu biçimi gerçekten 48 kHz planar float32 mi?
-//  5. Sessizlikte ScreenCaptureKit tampon gönderiyor mu (sessizlik saati
-//     gereksiz mi)?
-//  6. Penceresi olmayan (yalnız menü çubuğunda duran) bir oynatıcı
+// DOĞRULANACAKLAR (09.12 gerçek Mac denemesinden sonra kalanlar):
+//  1. --check izin verilmişken true döndü. Açık: izin yokken false mı, ve
+//     izin Electron uygulamasına mı (sorumlu süreç) yoksa yardımcıya mı yazılıyor?
+//  2. include ve exclude ölçüldü (iki uygulamada iki ton, 70 dB'den fazla ayrım).
+//     Açık: tarayıcının ayrı ses süreci hedef uygulamaya sayılıyor mu?
+//  3. Sessizlikte ScreenCaptureKit'in kendisi tampon gönderiyor mu? Ölçülen
+//     akış sessizlik saatinin sıfırlarını da içeriyor, bu yüzden belli değil.
+//  4. Penceresi olmayan (yalnız menü çubuğunda duran) bir oynatıcı
 //     SCShareableContent.applications içinde görünüyor mu?
-//  7. --system: tüm uygulamaların sesi geliyor, görselleştiricinin kendi
-//     sesi (zaman çizelgesi, demo) gelmiyor mu? Ana süreç kapanınca
-//     yardımcı birkaç saniyede çıkıyor mu (PARENT-EXITED)?
+//  5. --system başka bir uygulamayı hariç tuttu ve PARENT-EXITED çalıştı.
+//     Açık: görselleştiricinin KENDİ sesi (zaman çizelgesi, demo) gelmiyor mu?
+//  6. Kurulu .dmg ile (geliştirme kopyası değil) izin ve güncelleme sonrası.

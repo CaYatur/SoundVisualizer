@@ -15,8 +15,8 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g,
 const SWIFT = read('native/app-audio-helper-mac/AppAudioHelper.swift');
 const pkg = JSON.parse(read('package.json'));
 
-test('yardımcı gerçek donanımda doğrulanmadığını söylüyor', () => {
-  assert.match(SWIFT, /GERÇEK DONANIMDA DOĞRULANMADI/);
+test("yardımcı gerçek Mac'te neyin ölçüldüğünü ve neyin kaldığını söylüyor", () => {
+  assert.match(SWIFT, /GERÇEK MAC'TE DENENDİ, HEPSİ DEĞİL/);
   assert.match(SWIFT, /DOĞRULANACAKLAR/);
 });
 
