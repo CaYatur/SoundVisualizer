@@ -4,11 +4,16 @@ This document records, honestly, what has actually shipped and what is planned.
 A row is only marked done when the feature works in the application and is
 covered by a test or by the GPU self-test.
 
-**Current release: v4.0.0** (2026-11-13) · **In progress: v4.0.1** (not yet released) · **Next: the music video studio**
+**Current release: v4.0.0** (2026-11-13) · **Ready, not yet released: v4.0.1** · **Next: the music video studio**
 
 **Where things stand (13 November 2026):** v4.0.0 is released. Every change since v3.1.7 is listed in
 [What changed since v3.1.7](#what-changed-since-v317), the status table has a v4.0.0 column, and
 the README's "Use cases" and "New in v4" sum it up for users.
+
+**v4.0.1 (9 December 2026):** built and checked, waiting for the owner's release. Everything merged
+after v4.0.0 is in it; [v4.0.1](#v401--audio-setup-timeline-editing-phone-link-and-the-web-version--ready-not-released)
+below sums it up by area, the status table's last column shows what it changes, and
+[CHANGELOG.md](CHANGELOG.md) lists every pull request.
 
 v3.1.6 carried three planned releases at once. The broadcast layout editor (first planned as v3.1.7)
 and redundancy, failover and frame sync (first planned as v3.2.0) were built ahead of time, and the
@@ -35,7 +40,7 @@ decision, moves after that.
 | v3.1.6 | Video export, music video tools, broadcast layout editor, redundancy, CaYaDev presets | 2026-10-29 | Shipped |
 | v3.1.7 | Fixes and performance: half the memory, background shader compiles, low-power mode, a preset per MilkDrop layer, GPU export on Linux | 2026-11-03 | Shipped |
 | **v4.0.0** | **New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup** | **2026-11-13** | **Current** |
-| v4.0.1 | Fixes, guided sound repair, native macOS and Linux system audio, the Android app in the same release | — | In progress |
+| v4.0.1 | Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version | — | Ready, not released |
 | After v4.0.0 | Music video studio: video project, guided setup, music structure, lyrics, 3D and particles | — | Planned |
 | Later | NDI output (first planned as v3.1.8, then v3.1.7) | — | Waiting for a licence decision |
 
@@ -43,20 +48,21 @@ decision, moves after that.
 
 ## Status table
 
-Each column is a released version, except the last one marked (beta): v4.0.1 is being prepared and
-is not released yet. Rows added for v4 show ❌ in the
-earlier columns; [What changed since v3.1.7](#what-changed-since-v317) has the full list.
+Each column is a released version, except the last one marked (beta): v4.0.1 is built and checked
+but not released yet. Rows added for v4 show ❌ in the earlier columns; [What changed since
+v3.1.7](#what-changed-since-v317) has the full list for v4.0.0. Notes marked "v4.0.1" describe what
+changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 
 | Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | **v4.0.0** | v4.0.1 (beta) | Note |
 | --- | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | --- |
 | Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays |
-| System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux |
+| System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
 | Multi-source mixing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Mixed before the FFT |
 | Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit, never run on a Mac), and a live level meter per application |
 | Layer compositing | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unlimited layers, 17 blend modes, groups, solo/mute/lock. v4: every scene, template and saved look is a layer list |
 | Layer masks | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Alpha from another layer, plus shape and gradient masks |
-| Post-FX | ❌ | ❌ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | 40 GPU effects, orderable, audio-bindable, per-layer chains. v4: 44 effects, with Flash, Strobe, Tonemap (ACES / AgX) and 3D LUT (.cube). Audio Accent hits on raw-band jumps and does not hold black. Instant Black follows the hit and opens when it ends. |
-| Visualizer modes | 14 | 31 | 32 | **48** | **48** | **48** | **50** | **50** | **50** | **60** | **60** | **60** | **71** | **71** | Includes 14 generative modes, nowplaying and geometry. Ten added in v3.1.5 (#638), among them Stereo Trails, which launches each band from its place in the stereo image. v4.0.0 adds 11, among them Reaction-Diffusion |
+| Post-FX | ❌ | ❌ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | 40 GPU effects, orderable, audio-bindable, per-layer chains. v4.0.0: 44 effects, with Flash, Strobe, Tonemap (ACES / AgX) and 3D LUT (.cube). v4.0.1: 46, adding Audio Accent (hits on raw-band jumps, does not hold black) and Instant Black (follows the hit, opens when it ends); layer effects can be bound to audio. |
+| Visualizer modes | 14 | 31 | 32 | **48** | **48** | **48** | **50** | **50** | **50** | **60** | **60** | **60** | **71** | **77** | Includes 14 generative modes, nowplaying and geometry. v4.0.1 adds six: Drawn Path, Logo Orb, Light Strips, Neon Tunnel, Spike Crown and Lit Blobs. Ten added in v3.1.5 (#638), among them Stereo Trails, which launches each band from its place in the stereo image. v4.0.0 adds 11, among them Reaction-Diffusion |
 | Spectrum metering | ❌ | ❌ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Four frequency scales, dB amplitude, attack/release ballistics, spread and smoothing |
 | Broadcast layouts | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Bar placement, logo beside the bars, track and artist text. v3.1.5: music video cards with the cover beside the text, from one layer. v3.1.6: a layout editor with snapping and the SMPTE/EBU safe areas at 16:9, 9:16 and 1:1, layout files, text styles, logo swapping and reveal animations; live and exported frames are compared pixel by pixel in 23 cases |
 | Backgrounds | 10 | 19 | 19 | **31** | **31** | **31** | **31** | **31** | **31** | **43** | **43** | **43** | **51** | **51** | All share the palette and template system. v4.0.0 adds 8, five of them calm grounds for text and a logo |
@@ -74,7 +80,7 @@ earlier columns; [What changed since v3.1.7](#what-changed-since-v317) has the f
 | Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **43** | All compile on the GPU in the self-test |
 | Shadertoy / ISF import | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Local converters; no service is contacted |
 | Scene templates | ❌ | ❌ | ❌ | **72** | **72** | **72** | **72** | **72** | **72** | **81** | **83** | **83** | **83** | **83** | Ten groups, each verified not to damage a working setup. v3.1.5 adds the Music Video cards and the Music Backdrop group. v3.1.6 adds Title Card and End Card |
-| Text and lyrics | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Audio-reactive typography, LRC/SRT import, timing editor. v3.1.5: a lyrics library that follows the playing track. v4: a karaoke fill by the word, held syllables, timing tools and an optional lookup that sends nothing until you add a provider |
+| Text and lyrics | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Audio-reactive typography, LRC/SRT import, timing editor. v3.1.5: a lyrics library that follows the playing track. v4: a karaoke fill by the word, held syllables, timing tools and an optional lookup that sends nothing until you add a provider. v4.0.1: imported TTF, OTF, WOFF and WOFF2 fonts and the computer's installed fonts, also on the OBS page and in the show package |
 | MIDI | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Learn; CC/note → any setting or action. v4: controller maps with LED feedback, MIDI clock in and out |
 | OSC | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Hand-written OSC 1.0 parser. v3.1.5 adds input on a fixed address tree with OSCQuery and mDNS, and output of levels, hits, tempo and show state |
 | Art-Net / DMX | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ArtDMX output; packet layout tested byte by byte. v4: input from a lighting desk, a matrix mode with serpentine wiring, and sACN and WLED next to it |
@@ -85,14 +91,14 @@ earlier columns; [What changed since v3.1.7](#what-changed-since-v317) has the f
 | OBS integration | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ◐ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Browser source — no plugin, real transparency. v3.1.3's overlay crashed on load and showed an empty page (#563); the self-test now opens it from the stream server on every run |
 | Offline render | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Frame-exact and deterministic — the regression net. v3.1.6: twelve formats including alpha, 10-bit and PNG/EXR sequences, about 3× faster, profiles, a queue, chapters, and BT.709 colours that match the screen |
 | Windows Dynamic Lighting | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unusual in this class. Windows only — elsewhere the card explains why and OpenRGB takes over |
-| Mobile remote | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Scenes, templates, Studio presets. v4: rebuilt in the panel's design, five pages, on the fixed control tree, protocol documented in `docs/REMOTE-PROTOCOL.md` |
-| Automated tests | ❌ | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **4549** unit tests at v4.0.0 + a GPU self-test over every engine (3785 at v3.1.7, 3666 at v3.1.6, 2999 at v3.1.5, 1597 at v3.1.4, 1128 at v3.1.3, 971 at v3.1.2, 808 at v3.1.1, 703 at v3.1.0) |
-| Timeline | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Shipped in v3.1.0: tracks, clips, automation lanes, markers, one shared transport. v3.1.5 (#636): a DAW-style editor with undo, split, duplicate and solo, multi-select with box selection, a loop brace, fade handles, tempo changes on the ruler, and media clips with a target. v3.1.6: YouTube chapters written from the markers. v4: several timelines, Use Timeline, cue markers with GO, MTC chase |
+| Mobile remote | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Scenes, templates, Studio presets. v4: rebuilt in the panel's design, five pages, on the fixed control tree, protocol documented in `docs/REMOTE-PROTOCOL.md`. v4.0.1: see "Phone link and Android app" |
+| Automated tests | ❌ | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **5120** unit tests at v4.0.1 (4549 at v4.0.0) + a GPU self-test over every engine (3785 at v3.1.7, 3666 at v3.1.6, 2999 at v3.1.5, 1597 at v3.1.4, 1128 at v3.1.3, 971 at v3.1.2, 808 at v3.1.1, 703 at v3.1.0) |
+| Timeline | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Shipped in v3.1.0: tracks, clips, automation lanes, markers, one transport. v3.1.5 (#636): a DAW-style editor with undo, split, multi-select, loop brace, fades and tempo changes. v3.1.6: YouTube chapters from markers. v4: several timelines, cue markers with GO, MTC chase. v4.0.1: audio lanes (fades, crossfades, ducking, LUFS), video clip sound and editing, export from the timeline's audio |
 | Clip deck | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0: sparse grid, beat-quantised launch, follow actions, performance view. v3.1.5 (#637): several decks, trigger/toggle/gate launch modes, keyboard play, drag and drop, video, image and shader slots on a chosen layer, and action slots |
 | Accidental-close protection | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0. Recovery and an Esc lock, both off by default |
 | Windows build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | NSIS installer and a portable build. v3.1.6 fixes two crashes of the packaged app: a native message box ended it, and starting the portable exe a second time deleted the running copy's files |
-| macOS build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. `.dmg` and `.zip`, Apple Silicon, built on a macOS runner. Unsigned. From v4.0.1 system audio is captured natively through the ScreenCaptureKit helper, with BlackHole only as a fallback (not yet run on a Mac). Never launched on a real Mac. v3.1.6 needs macOS 13 Ventura or later (Electron 44) |
-| Linux build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. AppImage and `.deb`, x64, built on a Linux runner. The audio engine loads; never launched on a real desktop |
+| macOS build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. `.dmg` and `.zip`, Apple Silicon, built on a macOS runner. Unsigned. Needs macOS 13 Ventura or later since v3.1.6 (Electron 44). v4.0.1: native system audio through the ScreenCaptureKit helper; `scripts/mac-check.js` passes on CI's macOS runner (panel opens, Default hears a test tone); not yet run on a real Mac |
+| Linux build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. AppImage and `.deb`, x64, built on a Linux runner. The audio engine loads; never launched on a real desktop. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 in a virtual machine (no GPU there, so no WebGL) |
 | Runs without a Node install | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Windows never needed one: every build since v1.3.1 carried its own 93 MB `node.exe`. v3.1.1 drops that payload and covers all three platforms — the helper runs on the app’s own binary (`ELECTRON_RUN_AS_NODE`) |
 | OpenRGB | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. All three platforms, per-LED, sharing one renderer with Dynamic Lighting. Tested against a protocol-level server, not real devices |
 | Spout / Syphon | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. GPU handoff, measured end to end on Windows at 30 fps with none dropped. Syphon shares the code path but has never run on a Mac. Absent on Linux. v3.1.6 adds input: another application's sender becomes a layer. Spout input was measured on Windows; Syphon input has never received a picture on a Mac |
@@ -116,13 +122,19 @@ earlier columns; [What changed since v3.1.7](#what-changed-since-v317) has the f
 | MIDI Time Code chase | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | 24, 25, 29.97 drop-frame and 30 fps with an offset. Decoded from synthetic messages; no MTC source has driven it (#987) |
 | Art-Net input | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | DMX channels of one universe to any slider or action, `127.0.0.1` by default; real ArtDmx packets received on localhost in the tests (#987) |
 | sACN output | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | E1.31 to the multicast address or one host, the same fixtures and colours as Art-Net; packets tested byte by byte and sent to a loopback listener (#984) |
-| WLED (DDP and Audio Sync) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | Pixels over DDP with mDNS discovery, and WLED Audio Sync v2. Tested against a fake WLED server and loopback listeners, never a real controller (#984) |
+| WLED (DDP and Audio Sync) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | Pixels over DDP with mDNS discovery, and WLED Audio Sync v2. Tested against a fake WLED server and loopback listeners, never a real controller (#984). v4.0.1: LED count, columns and rows are plain numbers up to the DDP offset limit, and the Matrix source can show the live picture (#1065) |
 | MIDI controller maps | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | APC40 mkII, Launchpad Mini MK3 / X / Pro MK3, nanoKONTROL2 and Push 2, with LED feedback. Written from the vendors' protocol documents and tested with fake devices, not on the hardware (#986) |
 | MQTT / Home Assistant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | State, discovery and opt-in commands over MQTT 3.1.1 with TLS. Tested against a fake broker, not a running Home Assistant (#991) |
 | HTTP API (OpenAPI) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | On the MCP server, off by default, the same token and permission mode; the tests start a real loopback server (#989) |
 | Companion module | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | In `integrations/companion/`, outside the app. Every action is checked against the app's OSC tree and the module runs against a fake Companion base, not inside Companion (#989) |
 | Full backup and restore | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | One `.svbackup` with the settings, scenes, presets, libraries, textures and videos; restored into a second profile in the app with the original folders removed (#1039) |
 | Session recovery | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | Rotating settings snapshots; after a crash a damaged settings file is restored from the newest healthy one (#939, #942) |
+| Guided sound repair | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1294): Fix Sound Problems checks the device, the system-audio source, silence, restarts, permissions and tools on Windows, macOS and Linux, offers fixes in order and can undo a source change; `sv_repair_audio` for automation |
+| Shape layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1246, #1253, #1265): rectangles, circles, lines, arrows, polygons and stars with fills, strokes, shadows and audio reaction; multi-select, align, groups and a rotate handle in the Layout Editor |
+| Preview mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1188 onward): edits go to a draft while the outputs keep the program; Take with a cut, crossfade or the scene's transition, freeze, mute and blackout on the program. Off by default |
+| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.1 (#1122 to #1159; #1054): QR or six-digit pairing approved on the computer, an encrypted session, per-phone access; the phone runs scenes, the T-bar, the timeline and outputs and can send its audio. Checked with an emulator and the two-phone probe; the release APK waits for the release signing key |
+| Web version | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1306, #1308): the same panel and engine in the browser at app.cayadev.com/soundvisualizer; features a browser cannot do are hidden |
+| First-run welcome | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1307, #1311): asks where the sound comes from, a short tour of real controls and an optional phone step; existing installs see nothing |
 Legend: ✅ present · ✅✅ best-in-class · ◐ partial · ❌ absent
 
 ### Not shipped yet
@@ -150,7 +162,7 @@ shipped" — but calling them proven would be a lie.
 | What | Verified | Not verified |
 |---|---|---|
 | macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present | Never launched on a Mac. Gatekeeper behaviour, native system audio capture, the BlackHole fallback and CoreAudio enumeration are all unobserved |
-| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0` | Never launched on a desktop. Monitor-source enumeration is untested against a real PulseAudio or PipeWire server |
+| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never launched on a desktop. Monitor-source enumeration is untested against a real PulseAudio or PipeWire server |
 | OpenRGB | Protocol encoded and decoded against a server implementing the wire format, 38 tests | Never driven a physical LED. Vendor quirks and per-device direct-mode support are unknown |
 | Syphon | Shares the whole code path with Spout, which was measured end to end on Windows. The macOS handle conversion is unit-tested | Never run on a Mac. The IOSurface path has never touched a real GPU |
 | Per-app audio capture on Linux | Implemented with `pactl`/`parec` and measured in WSLg (PulseAudio 17): include, exclude, exclude while the target is silent, and reattach by name after a restart. `pactl` parsing runs against real output as fixtures | Not run on a Linux desktop or under PipeWire's pipewire-pulse. The full Electron app was not run in WSL; the capture module was |
@@ -4146,6 +4158,60 @@ Afterwards comes the native output decision, then other requests from users.
 
 What must not break: the translation keys, settings search, the dots that mark changed settings, live
 preview, colours coming only from the theme tokens, and export producing the same video for the same job.
+
+## v4.0.1 — Audio setup, timeline editing, phone link and the web version · ready, not released
+
+Everything merged after v4.0.0 (13 November) up to 9 December. [CHANGELOG.md](CHANGELOG.md) lists each
+change with its pull request; this section keeps what was measured and what is still unproven.
+
+### What it adds
+
+| Area | What | Pull requests |
+|---|---|---|
+| Audio setup | Fix Sound Problems, a guided repair on all three platforms | #1294 (#1285) |
+| Audio setup | Linux listens to the default output's monitor and follows output changes | #1296 (#1284), #1315 |
+| Audio setup | macOS records system audio with its own ScreenCaptureKit helper; BlackHole is only a fallback | #1297 (#1283) |
+| Audio setup | No capture source, or a sample source | #1151 |
+| Visuals | Drawn Path, Logo Orb, Light Strips, Neon Tunnel, Spike Crown, Lit Blobs: 77 visualizer modes | #1276, #1277 |
+| Visuals | Shape layer; your own fonts | #1244, #1246, #1252, #1253, #1265 |
+| Visuals | Audio Accent and Instant Black: 46 effects; layer effects bound to audio | #1228, #1235, #1238, #1241 |
+| Timeline | Audio lanes, sound from video, video clip editing, export from the timeline's audio | #1196 to #1257 |
+| Live | Preview mode with Take, freeze and blackout; Pre-show Check relinks missing files | #1188 to #1204, #1251 |
+| Phone | The desktop side of the phone link, and the Android app in the same release | #1122 to #1159, #1225, #1260, #1270 |
+| Web | The app in the browser at app.cayadev.com/soundvisualizer | #1306, #1308, #1309 |
+| Panel | First-run welcome and tour; Automatic preview; a closable shelf with Themes and Studio presets | #1307, #1310, #1311, #1195 to #1208 |
+| Lighting | Tighter light response; DDP LED count for large matrices | #1065, #1233, #1237 |
+| Fixes | Crashed windows reload; export with library images; the CaYaDev SoundVisualizer name | #1070, #1291, #1292 |
+
+### Measured
+
+- **Linux system audio, Ubuntu 24.04.3 with PipeWire 1.0.5, VirtualBox, `.deb` from this release.** With
+  a 440 Hz tone the Default source went from 0.0000 to 0.20–0.21 (RMS of the panel's frames); after
+  the default output was switched to another sink it followed (0 → 0.20), and after switching back
+  and removing that sink it returned (0 → 0.21). The default input was a silent source during the
+  test, so the tone could only come from the output's monitor. The VM's emulated sound card stalled
+  PipeWire, so the test ran on null sinks with the card profile off.
+- **What that test found** (#1315): the audio module's PulseAudio backend lists each output once and
+  records its monitor through it. The device rules only knew monitors as inputs named "monitor", so
+  a working capture still raised "No monitor source was found". Fixed and re-measured with the
+  release package.
+- **macOS, CI's macOS runner (macOS 26, arm64).** `scripts/mac-check.js` builds the helper, plays
+  tones from two small apps and checks the capture: the system mix, excluding one app, including
+  one app, and the helper exiting with its target and its parent. In the app the Default source
+  heard the tone (0 → 0.05–0.07). On the runner the helper's stream also stops and restarts a few
+  times ("application connection interrupted") and some runs are refused Screen Recording; whether
+  this happens on a real Mac is not known yet.
+- **Tests:** 5120 unit tests (one skipped) and the self-test pass; the Windows packages pass the
+  packaged self-test.
+
+### Not run against real devices yet
+
+- **macOS:** still not launched on a real Mac. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
+  runs the same checks there and writes a report to the Desktop.
+- **Linux with a physical sound card under PipeWire:** how a real microphone appears in the audio
+  module's list next to the outputs was not measured.
+- **The Android app on a physical phone** for every phone-link feature, and the release APK, which
+  needs the release signing key.
 
 ## After v4.0.0 — Music video studio · planned
 
