@@ -221,8 +221,20 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         writePCM(sampleBuffer)
     }
 
+    /* Bağlantı kesintisi (SCStreamError -3805) runStream'e ayrı bildiriliyor:
+       orada aynı süzgeçle yeniden başlatılıyor. */
+    var onInterrupted: ((String) -> Void)?
+
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + error.localizedDescription)
+        let ns = error as NSError
+        // Alan ve kod da yazılıyor: aynı metin farklı nedenlerden gelebiliyor (#1283)
+        let text = error.localizedDescription + " [\(ns.domain) \(ns.code)]"
+        if ns.domain == SCStreamErrorDomain && ns.code == SCStreamError.Code.connectionInterrupted.rawValue,
+           let restart = onInterrupted {
+            restart(text)
+            return
+        }
+        onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + text)
     }
 
     /* Ses tamponu genelde "planar" float32 geliyor (her kanal ayrı tampon).
@@ -400,12 +412,18 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
     cfg.excludesCurrentProcessAudio = true
 
     let cap = Capture()
-    let stream = SCStream(filter: filter, configuration: cfg, delegate: cap)
-    do {
+    /* Akış nesnesi kesintiden sonra yenisiyle değişiyor; son hâli kapanışta durduruluyor. */
+    let current = StreamBox()
+    func openStream() async throws -> SCStream {
+        let s = SCStream(filter: filter, configuration: cfg, delegate: cap)
         // Görüntü çıkışı da ekleniyor: eklenmezse çerçeve her kareyi "çıkış yok" diye günlüğe yazıyor
-        try stream.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
-        try stream.addStreamOutput(cap, type: .audio, sampleHandlerQueue: cap.audioQueue)
-        try await stream.startCapture()
+        try s.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
+        try s.addStreamOutput(cap, type: .audio, sampleHandlerQueue: cap.audioQueue)
+        try await s.startCapture()
+        return s
+    }
+    do {
+        current.set(try await openStream())
     } catch {
         if isPermissionError(error) { err("PERMISSION-DENIED " + error.localizedDescription); return 3 }
         err("START-FAIL " + error.localizedDescription)
@@ -428,6 +446,38 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
             cont.resume(returning: why)
         }
         cap.onStop = finish
+        /* KESİNTİDE YENİDEN BAŞLAT (#1283). Başka bir süreç ScreenCaptureKit'ten
+           paylaşılabilir içerik listesi isteyince (SCShareableContent, örneğin
+           uygulama listesi için `--list`) o an açık olan her akış -3805 ile
+           duruyor; süzgeçte hiçbir şey hariç tutulmasa da. Gerçek bir Mac'te
+           (M2 Pro, macOS 27.2) ve CI'da ölçüldü: liste her yenilendiğinde akış
+           düşüyor, yardımcı çıkıyor, ana süreç 2 sn sonra yeniden bağlanıyordu.
+           Artık aynı süzgeçle yeni bir akış açılıyor (yeni içerik listesi
+           İSTENMİYOR: o da başka yardımcıların akışını keserdi). Aradaki kısa
+           boşluğu sessizlik saati sıfırla dolduruyor. Kesinti art arda
+           geliyorsa (dakikada 30'dan fazla) eskisi gibi çıkılır. */
+        var restarts: [Date] = []
+        cap.onInterrupted = { why in
+            lock.lock()
+            let now = Date()
+            restarts = restarts.filter { now.timeIntervalSince($0) < 60 } + [now]
+            let tooMany = restarts.count > 30
+            let over = done
+            lock.unlock()
+            if over { return }
+            if tooMany { finish("STREAM-STOPPED " + why + " (30 restarts in a minute)"); return }
+            err("STREAM-RESTART " + why)
+            Task {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                do {
+                    current.set(try await openStream())
+                    err("STREAM-RESUMED")
+                } catch {
+                    finish((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED restart failed: ")
+                        + error.localizedDescription)
+                }
+            }
+        }
         /* Doğrudan ebeveyn yakalama sürecidir (loopback-helper); kaynak her
            değiştiğinde yeniden kuruluyor. Ebeveyn değişirse (öldürüldü,
            launchd'ye devredildik) akış açık kalmasın: kayıt göstergesi
@@ -445,8 +495,17 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
         cap.watch = watch // kapanana dek saat yaşasın
     }
     err(reason)
-    try? await stream.stopCapture()
+    if let s = current.get() { try? await s.stopCapture() }
     return reason.hasPrefix("PERMISSION-DENIED") ? 3 : 0
+}
+
+/* Kesintiden sonra değişen akış nesnesi; kilitli, çünkü yeniden başlatma
+   ayrı bir görevde, kapanış ana akışta. */
+final class StreamBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stream: SCStream?
+    func set(_ s: SCStream) { lock.lock(); stream = s; lock.unlock() }
+    func get() -> SCStream? { lock.lock(); defer { lock.unlock() }; return stream }
 }
 
 // MARK: - giriş

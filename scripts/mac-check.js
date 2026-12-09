@@ -294,6 +294,11 @@ async function main() {
     if (r.status !== 0) {
       const fails = out.split('\n').filter((l) => /^not ok|✖/.test(l)).slice(0, 15);
       fails.forEach((l) => note('test fail: ' + l.trim()));
+      /* Satır başlığı nedeni söylemiyor (dosya bütün olarak düşebiliyor: çökme, süre
+         aşımı). Çıktının tamamı günlüklere, hata satırları rapora. */
+      keepLog('npm-test.log', out);
+      out.split('\n').filter((l) => /^\s+(error|code|failureType|message):|Error:|ERR_/.test(l))
+        .slice(0, 12).forEach((l) => note('test detail: ' + redact(l.trim()).slice(0, 220)));
     }
   }
 
@@ -374,6 +379,27 @@ async function main() {
           const rate = m.frames / Math.max(0.001, (seg.length ? seg[seg.length - 1].t - seg[0].t : 1) / 1000);
           note(`--system örnek hızı (kaba): ${Math.round(rate)} /sn (beklenen ~48000)`);
         } catch (e) { rec('FAIL', 'ton sistem sesinde', e.message); }
+        stopTones();
+        /* Başka bir süreç uygulama listesini (--list, SCShareableContent)
+           isteyince açık akış -3805 ile duruyor (#1283; gerçek Mac'te ve CI'da
+           ölçüldü). Yardımcı aynı süzgeçle yeniden başlamalı ve çıkmamalı;
+           ton boyunca ses kesintisiz gelmeli. */
+        try {
+          const t = await startTone('a', 440, 5);
+          await sleep(800);
+          for (let i = 0; i < 3; i++) { run(HELPER, ['--list']); await sleep(700); }
+          await sleep(1000);
+          const seg = h.chunks.filter((c) => c.t >= t.start + 500);
+          const span = seg.length ? (seg[seg.length - 1].t - seg[0].t) / 1000 : 0;
+          const m = toMono(seg.map((c) => c.data));
+          const v = toneVerdict(m.mono, 440, 1000);
+          const restarts = (h.err.match(/STREAM-RESTART/g) || []).length;
+          const resumed = (h.err.match(/STREAM-RESUMED/g) || []).length;
+          const alive = h.exit == null;
+          rec(alive && v.pa > 1e-4 && m.frames > SR * span * 0.85 ? 'PASS' : 'FAIL',
+            '--list sırasında akış sürüyor (yeniden başlatma)',
+            `çıkış=${alive ? 'yok' : h.exit}, ${(m.frames / SR).toFixed(2)} sn veri / ${span.toFixed(2)} sn, yeniden başlatma ${restarts}, sürdü ${resumed}, 440 Hz ${v.diffDb.toFixed(1)} dB`);
+        } catch (e) { rec('FAIL', '--list sırasında akış', e.message); }
         stopTones();
       }
       await h.stop();
@@ -631,6 +657,8 @@ async function main() {
     if (stops.length) note(`${where}: yardımcı akışı ${stops.length} kez durdu; ilki: ${stops[0].trim().slice(0, 200)}`);
     const starts = lines.filter((l) => /SYSTEM-CAPTURE-START/.test(l));
     if (starts.length) note(`${where}: ${starts.length} kez başladı; ilki: ${starts[0].trim().slice(0, 160)}`);
+    const restarts = lines.filter((l) => /STREAM-RESTART/.test(l));
+    if (restarts.length) note(`${where}: akış ${restarts.length} kez kendi içinde yeniden başladı (yardımcı çıkmadan)`);
   }
   // Ayrıntılı günlük: CI'da artefakta girer, Mac'te geçici klasörde kalır
   function keepLog(name, text) {

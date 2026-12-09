@@ -14754,8 +14754,17 @@ async function runSmoke() {
         if (ts.dropped > ts.frames / 10) errors.push('texture-share: dropped ' + ts.dropped + ' of ' + (ts.frames + ts.dropped) + ' frames');
       } finally {
         const stopped = await textureShare.stop();
-        const after = textureShare.listSenders().map((x) => x.name);
-        if (after.indexOf('CAYADEV Smoke') >= 0) errors.push('texture-share: the sender stayed registered after stop');
+        /* Syphon'un sunucu dizini kapanışı dağıtık bildirimle, birkaç yüz ms sonra
+           öğreniyor (macOS'ta hem gerçek Mac'te hem CI'da hemen sonra listede kalıyordu).
+           Alıcılar da aynı dizini okuyor: 3 sn içinde düşmesi yeterli. */
+        const goneT0 = Date.now();
+        let after = textureShare.listSenders().map((x) => x.name);
+        while (after.indexOf('CAYADEV Smoke') >= 0 && Date.now() - goneT0 < 3000) {
+          await new Promise((r) => setTimeout(r, 100));
+          after = textureShare.listSenders().map((x) => x.name);
+        }
+        if (after.indexOf('CAYADEV Smoke') >= 0) errors.push('texture-share: the sender stayed registered 3 s after stop');
+        else console.log('[SMOKE] texture-share: sender gone ' + (Date.now() - goneT0) + ' ms after stop');
         if (stopped.running) errors.push('texture-share: still running after stop');
         currentConfig = prevConfig;
         if (currentConfig && currentConfig.textureShare) currentConfig.textureShare.enabled = false;
