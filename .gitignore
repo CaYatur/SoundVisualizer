@@ -14,3 +14,4 @@ native/app-audio-helper/bin/
 native/app-audio-helper/obj/
 src/visualizer/*.gen.*
 packaged-smoke.log
+mac-check-report.txt

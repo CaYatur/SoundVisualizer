@@ -1,0 +1,519 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
+'use strict';
+/* GERÇEK MAC SINAMASI (#1283, #1286, #1288).
+
+   Tek satırla çalıştırılır (scripts/mac-check.sh indirir, kurar, bunu çağırır):
+     curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash
+   Depo kopyasında doğrudan: npm run check:mac [-- --skip-tests] [-- --skip-app]
+
+   Ölçtükleri (AppAudioHelper.swift sonundaki DOĞRULANACAKLAR listesi):
+     - ses motoru (audify) yükleniyor mu, birim testleri bu Mac'te geçiyor mu
+     - Swift yardımcısı derleniyor mu, Ekran Kaydı izni okunuyor mu
+     - --list: pencereli bir uygulama listede, sesli işareti doğru mu
+     - --system: bilinen frekanstaki ton yakalanıyor mu; biçim 48 kHz stereo
+       float32 mi; sessizlikte tampon geliyor mu; gecikme kabaca ne kadar
+     - --capture include/exclude: iki uygulamada iki ton; yalnız seçilen geliyor mu
+     - ebeveyn kapanınca yardımcı çıkıyor mu (PARENT-EXITED)
+     - uygulamanın öz testi (--smoke) ve uygulamanın kendisi sistem sesini
+       "Varsayılan" kaynaktan alıyor mu, kapanınca yardımcı kalıyor mu
+
+   Ton, native/mac-check-tone'daki küçük bir uygulamadan çalar (hoparlörden
+   kısa bip sesleri gelir). Rapor masaüstüne yazılır ve panoya kopyalanır;
+   ev klasörü yolu ~ olarak yazılır, aygıt adları yazılmaz.
+
+   Çıkış: 0 hepsi geçti, 1 en az bir FAIL, 2 Ekran Kaydı izni gerekiyor. */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cp = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const SR = 48000;
+
+// ---------- saf yardımcılar (tests/mac-check.test.js) ----------
+
+/* Ham PCM (float32 LE, stereo, serpiştirilmiş) parçalarını tek mono diziye
+   çevirir. Parçalar örnek sınırında bölünmüş olmayabilir; artık atılmaz,
+   sonraki parçayla birleşir. */
+function toMono(chunks) {
+  const buf = Buffer.concat(chunks.map((c) => (Buffer.isBuffer(c) ? c : c.data)));
+  const frames = Math.floor(buf.length / 8);
+  const out = new Float32Array(frames);
+  let bad = 0;
+  for (let i = 0; i < frames; i++) {
+    const l = buf.readFloatLE(i * 8);
+    const r = buf.readFloatLE(i * 8 + 4);
+    if (!Number.isFinite(l) || !Number.isFinite(r) || Math.abs(l) > 4 || Math.abs(r) > 4) bad++;
+    out[i] = (l + r) / 2;
+  }
+  return { mono: out, frames, remainder: buf.length % 8, bad };
+}
+
+// Tek frekansın gücü (Goertzel), örnek başına normalize
+function goertzel(x, freq, sr = SR, start = 0, end = x.length) {
+  const n = end - start;
+  if (n <= 0) return 0;
+  const w = (2 * Math.PI * freq) / sr;
+  const c = 2 * Math.cos(w);
+  let s1 = 0;
+  let s2 = 0;
+  for (let i = start; i < end; i++) {
+    const s0 = x[i] + c * s1 - s2;
+    s2 = s1;
+    s1 = s0;
+  }
+  const p = s1 * s1 + s2 * s2 - c * s1 * s2;
+  return p / (n * n);
+}
+
+function rms(x, start = 0, end = x.length) {
+  let s = 0;
+  for (let i = start; i < end; i++) s += x[i] * x[i];
+  return end > start ? Math.sqrt(s / (end - start)) : 0;
+}
+
+const db = (a, b) => 10 * Math.log10((a + 1e-20) / (b + 1e-20));
+
+/* Hangi ton baskın: iki frekansın gücü arasındaki dB farkı ve toplam
+   seviye. 0.25 genlikli sinüsün Goertzel gücü ~ (0.25/2)^2 = 0.0156. */
+function toneVerdict(mono, fa, fb) {
+  const pa = goertzel(mono, fa);
+  const pb = goertzel(mono, fb);
+  return { level: rms(mono), pa, pb, diffDb: db(pa, pb) };
+}
+
+/* İlk kez tonun duyulduğu an (ms, parçanın varış saati). chunks: {t, data}.
+   Blok blok bakılır; ton gücü eşiği geçen ilk blok. */
+function firstHeard(chunks, freq, threshold = 1e-4) {
+  let carry = Buffer.alloc(0);
+  for (const c of chunks) {
+    const buf = Buffer.concat([carry, c.data]);
+    const frames = Math.floor(buf.length / 8);
+    carry = buf.subarray(frames * 8);
+    if (frames < 256) continue;
+    const mono = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) mono[i] = (buf.readFloatLE(i * 8) + buf.readFloatLE(i * 8 + 4)) / 2;
+    if (goertzel(mono, freq) > threshold) return c.t;
+  }
+  return null;
+}
+
+// Ev klasörü ve kullanıcı adı rapora girmesin
+function redact(s, home = os.homedir(), user = (() => { try { return os.userInfo().username; } catch { return ''; } })()) {
+  let out = String(s == null ? '' : s);
+  if (home) out = out.split(home).join('~');
+  if (user && user.length > 2) out = out.replace(new RegExp(user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '<user>');
+  return out;
+}
+
+function parseArgs(argv) {
+  const o = { skipTests: false, skipApp: false, ci: false };
+  for (const a of argv) {
+    if (a === '--skip-tests') o.skipTests = true;
+    else if (a === '--skip-app') o.skipApp = true;
+    else if (a === '--ci') o.ci = true;
+  }
+  return o;
+}
+
+module.exports = { toMono, goertzel, rms, db, toneVerdict, firstHeard, redact, parseArgs };
+
+// ---------- çalıştırma ----------
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error('Beklenmeyen hata: ' + redact(e && e.stack ? e.stack : e));
+    process.exit(1);
+  });
+}
+
+async function main() {
+  if (process.platform !== 'darwin') {
+    console.log('Bu sınama yalnız macOS içindir.');
+    process.exit(1);
+  }
+  const opts = parseArgs(process.argv.slice(2));
+  const WORK = path.join(os.tmpdir(), 'sv-mac-check');
+  fs.mkdirSync(WORK, { recursive: true });
+  const HELPER = path.join(ROOT, 'native', 'app-audio-helper-mac', 'build', 'app-audio-helper');
+  const REPORT = opts.ci ? path.join(ROOT, 'mac-check-report.txt') : path.join(os.homedir(), 'Desktop', 'SoundVisualizer-mac-check.txt');
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const results = [];
+  const lines = [];
+  const note = (s) => { lines.push(redact(s)); console.log('  ' + redact(s)); };
+  const rec = (status, title, detail) => {
+    results.push({ status, title, detail: redact(detail || '') });
+    const mark = { PASS: '\x1b[32mPASS\x1b[0m', FAIL: '\x1b[31mFAIL\x1b[0m', INFO: '\x1b[36mINFO\x1b[0m', SKIP: '\x1b[33mSKIP\x1b[0m' }[status] || status;
+    console.log(`[${mark}] ${title}${detail ? ' — ' + redact(detail) : ''}`);
+  };
+  const run = (cmd, args, o = {}) => cp.spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...o });
+  const section = (s) => console.log('\n\x1b[1m' + s + '\x1b[0m');
+
+  function writeReport(extra) {
+    const head = [
+      'SoundVisualizer mac-check',
+      'date: ' + new Date().toISOString(),
+      'commit: ' + (run('git', ['rev-parse', '--short', 'HEAD']).stdout || '?').trim(),
+      'macOS: ' + (run('sw_vers', ['-productVersion']).stdout || '?').trim() + ' (' + (run('sw_vers', ['-buildVersion']).stdout || '?').trim() + ')',
+      'machine: ' + (run('sysctl', ['-n', 'machdep.cpu.brand_string']).stdout || '?').trim() + ', ' + os.arch() + ', ' + Math.round(os.totalmem() / 2 ** 30) + ' GB',
+      'node: ' + process.version,
+      '',
+    ];
+    const body = results.map((r) => `[${r.status}] ${r.title}${r.detail ? ' — ' + r.detail : ''}`);
+    const text = head.concat(body, ['', 'notes:'], lines, extra ? ['', extra] : []).join('\n') + '\n';
+    fs.writeFileSync(REPORT, text);
+    if (!opts.ci) { try { cp.spawnSync('pbcopy', [], { input: text }); } catch { /* pano yoksa geç */ } }
+    return text;
+  }
+
+  // ---- ton uygulaması ----
+  const toneApps = {};
+  function buildTone() {
+    const bin = path.join(WORK, 'SVTone');
+    const src = path.join(ROOT, 'native', 'mac-check-tone', 'main.swift');
+    const r = run('xcrun', ['swiftc', '-O', '-target', (os.arch() === 'x64' ? 'x86_64' : 'arm64') + '-apple-macos13.0', src, '-o', bin]);
+    if (r.status !== 0) throw new Error('ton uygulaması derlenemedi: ' + (r.stderr || '').slice(-600));
+    // İki ayrı paket kimliği: include/exclude iki ayrı "uygulama" ister
+    for (const [key, id] of [['a', 'com.cayadev.svcheck.tone-a'], ['b', 'com.cayadev.svcheck.tone-b']]) {
+      const app = path.join(WORK, `SVTone-${key}.app`);
+      fs.rmSync(app, { recursive: true, force: true });
+      fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
+      fs.copyFileSync(bin, path.join(app, 'Contents', 'MacOS', 'SVTone'));
+      fs.chmodSync(path.join(app, 'Contents', 'MacOS', 'SVTone'), 0o755);
+      fs.writeFileSync(path.join(app, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>${id}</string>
+<key>CFBundleName</key><string>SVTone ${key.toUpperCase()}</string>
+<key>CFBundleExecutable</key><string>SVTone</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+</dict></plist>
+`);
+      run('codesign', ['--force', '--sign', '-', app]);
+      toneApps[key] = app;
+    }
+  }
+  /* Tonu başlatır; pid ve START anını (epoch ms) döner. open -n her seferinde
+     yeni örnek açar, -g öne getirmez. */
+  async function startTone(key, hz, secs) {
+    const out = path.join(WORK, `tone-${key}-${Date.now()}.out`);
+    fs.writeFileSync(out, '');
+    const r = run('open', ['-n', '-g', '--stdout', out, '--stderr', out, toneApps[key], '--args', String(hz), String(secs)]);
+    if (r.status !== 0) throw new Error('open başarısız: ' + (r.stderr || '').trim());
+    const end = Date.now() + 8000;
+    let pid = 0;
+    let start = 0;
+    while (Date.now() < end) {
+      if (!pid) {
+        const p = run('pgrep', ['-n', '-f', `SVTone-${key}.app/Contents/MacOS/SVTone ${hz}`]);
+        pid = Number((p.stdout || '').trim().split('\n').pop()) || 0;
+      }
+      const txt = fs.readFileSync(out, 'utf8');
+      const m = txt.match(/START (\d+)/);
+      if (m) start = Number(m[1]);
+      if (/ENGINE-FAIL/.test(txt)) throw new Error('ton çalınamadı: ' + txt.trim());
+      if (pid && start) break;
+      await sleep(100);
+    }
+    if (!pid || !start) throw new Error(`ton uygulaması başlamadı (pid=${pid}, start=${start})`);
+    return { pid, start };
+  }
+  const stopTones = () => { run('pkill', ['-f', 'SVTone-[ab].app/Contents/MacOS/SVTone']); };
+
+  /* Yardımcıyı başlatır, stdout'u zaman damgalı parçalar olarak toplar. */
+  function startHelper(args) {
+    const child = cp.spawn(HELPER, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const h = { child, chunks: [], err: '', exit: null, started: null };
+    child.stdout.on('data', (d) => h.chunks.push({ t: Date.now(), data: d }));
+    child.stderr.on('data', (d) => {
+      h.err += d.toString();
+      if (h.started == null && /CAPTURE-START/.test(h.err)) h.started = Date.now();
+    });
+    child.on('exit', (code, sig) => { h.exit = code == null ? sig : code; });
+    h.waitStart = async (ms = 8000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end && h.started == null && h.exit == null) await sleep(50);
+      return h.started != null;
+    };
+    h.stop = async () => {
+      if (h.exit == null) { child.kill('SIGTERM'); }
+      const end = Date.now() + 3000;
+      while (Date.now() < end && h.exit == null) await sleep(50);
+      if (h.exit == null) child.kill('SIGKILL');
+    };
+    h.since = (t) => h.chunks.filter((c) => c.t >= t);
+    return h;
+  }
+  const errLine = (h) => redact(h.err.trim().split('\n').slice(-3).join(' | '));
+
+  console.log('\nSoundVisualizer Mac sınaması. Başka bir uygulamada müzik çalıyorsa durdurun;');
+  console.log('hoparlörden birkaç kez kısa bip sesi gelecek. Toplam 10–25 dakika sürer.\n');
+
+  // 1. ortam
+  section('Ortam');
+  const swVer = (run('sw_vers', ['-productVersion']).stdout || '').trim();
+  rec(Number(swVer.split('.')[0]) >= 13 ? 'PASS' : 'FAIL', 'macOS 13 ya da yenisi', swVer);
+  rec('INFO', 'işlemci', os.arch());
+
+  // 2. ses motoru
+  section('Ses motoru');
+  {
+    const r = run(process.execPath, ['scripts/check-runtime.js']);
+    const dev = ((r.stdout || '').match(/^aygıt\s*:.*$/m) || [''])[0];
+    rec(r.status === 0 ? 'PASS' : 'FAIL', 'audify yükleniyor (npm run check:runtime)', r.status === 0 ? dev.replace(/\s+/g, ' ') : (r.stderr || r.stdout || '').trim().slice(-400));
+  }
+
+  // 3. birim testleri
+  section('Birim testleri');
+  if (opts.skipTests) rec('SKIP', 'birim testleri', '--skip-tests');
+  else {
+    console.log('  (1–3 dakika)');
+    const r = run(process.execPath, ['scripts/test.js']);
+    const out = (r.stdout || '') + (r.stderr || '');
+    const pick = (k) => ((out.match(new RegExp('^[#ℹ] ' + k + ' (\\d+)', 'm')) || [])[1]);
+    const summary = `tests ${pick('tests') || '?'}, pass ${pick('pass') || '?'}, fail ${pick('fail') || '?'}, skipped ${pick('skipped') || '?'}`;
+    rec(r.status === 0 ? 'PASS' : 'FAIL', 'npm test', summary);
+    if (r.status !== 0) {
+      const fails = out.split('\n').filter((l) => /^not ok|✖/.test(l)).slice(0, 15);
+      fails.forEach((l) => note('test fail: ' + l.trim()));
+    }
+  }
+
+  // 4. yardımcı ve ton uygulaması
+  section('Ses yakalama yardımcısı');
+  {
+    const r = run(process.execPath, ['scripts/prepare-app-audio-mac.js', '--strict']);
+    const ok = r.status === 0 && fs.existsSync(HELPER);
+    rec(ok ? 'PASS' : 'FAIL', 'Swift yardımcısı derleniyor', ok ? '' : (r.stderr || r.stdout || '').trim().slice(-600));
+    if (!ok) { finish(); return; }
+    const sig = run('codesign', ['-dv', HELPER]);
+    note('codesign: ' + ((sig.stderr || '').match(/Signature=.*$/m) || ['?'])[0]);
+  }
+  try { buildTone(); rec('PASS', 'ton uygulaması derlendi', ''); } catch (e) { rec('FAIL', 'ton uygulaması derlendi', e.message); finish(); return; }
+
+  // 5. izin
+  section('Ekran Kaydı izni');
+  const check = () => { try { return JSON.parse(run(HELPER, ['--check']).stdout.trim()).permission === true; } catch { return false; } };
+  if (!check()) {
+    run(HELPER, ['--request']);
+    if (opts.ci) {
+      rec('SKIP', 'Ekran Kaydı izni', 'koşucuda izin yok; yakalama adımları atlandı');
+    } else {
+      rec('INFO', 'Ekran Kaydı izni', 'henüz verilmedi');
+      const msg = [
+        'Ekran Kaydı izni gerekiyor (ScreenCaptureKit yalnız ses için de bunu istiyor).',
+        '1. Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı (ya da Ekran Kaydı) bölümünü açın.',
+        '2. Listede Terminal (ya da kullandığınız uçbirim) için anahtarı açın. Listede yoksa + ile ekleyin.',
+        '3. macOS "çıkıp yeniden açın" derse Terminal\'i tamamen kapatıp (Cmd+Q) yeniden açın.',
+        '4. Aynı satırı yeniden çalıştırın; bu sefer bağımlılık kurulumu atlanır.',
+      ];
+      console.log('\n\x1b[33m' + msg.join('\n') + '\x1b[0m');
+      run('open', ['x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture']);
+      writeReport('PERMISSION NEEDED: run again after granting Screen Recording to the terminal');
+      process.exit(2);
+    }
+  } else {
+    rec('PASS', 'Ekran Kaydı izni', 'verilmiş (--check true)');
+  }
+  const canCapture = check();
+
+  if (canCapture) {
+    // 6. uygulama listesi
+    section('Uygulama listesi (--list)');
+    try {
+      const t = await startTone('a', 440, 6);
+      await sleep(1500);
+      const r = run(HELPER, ['--list']);
+      let list = [];
+      try { list = JSON.parse(r.stdout); } catch { /* aşağıda */ }
+      const me = list.find((a) => a.pid === t.pid);
+      rec(Array.isArray(list) && list.length ? 'PASS' : 'FAIL', '--list JSON döndü', `${list.length} uygulama`);
+      rec(me ? 'PASS' : 'FAIL', 'pencereli ton uygulaması listede', me ? `name=${me.name} audible=${me.audible}` : 'listede yok');
+      if (me) rec(me.audible === true ? 'PASS' : 'INFO', 'çalan uygulama "sesli" işaretli (macOS 14.2+)', String(me.audible));
+      stopTones();
+    } catch (e) { stopTones(); rec('FAIL', '--list', e.message); }
+
+    // 7. tüm sistem sesi
+    section('Tüm sistem sesi (--system)');
+    {
+      const h = startHelper(['--system']);
+      const ok = await h.waitStart();
+      rec(ok ? 'PASS' : 'FAIL', 'SYSTEM-CAPTURE-START', ok ? (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0] : `çıkış=${h.exit} ${errLine(h)}`);
+      if (ok) {
+        await sleep(1500);
+        const quiet = toMono(h.since(h.started).map((c) => c.data));
+        rec(quiet.frames > SR * 0.8 ? 'PASS' : 'INFO', 'sessizlikte de tampon geliyor', `${(quiet.frames / SR).toFixed(2)} sn veri / ~1.5 sn`);
+        try {
+          const t = await startTone('a', 440, 4);
+          await sleep(3500);
+          const seg = h.chunks.filter((c) => c.t >= t.start);
+          const m = toMono(seg.map((c) => c.data));
+          const v = toneVerdict(m.mono, 440, 1000);
+          rec(m.remainder === 0 && m.bad === 0 ? 'PASS' : 'FAIL', 'biçim: float32 stereo, geçerli değerler', `artık bayt ${m.remainder}, geçersiz örnek ${m.bad}`);
+          rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'FAIL', '440 Hz ton sistem sesinde duyuldu', `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB`);
+          const heard = firstHeard(seg, 440);
+          rec('INFO', 'gecikme (ses motoru başlangıcından ilk duyulan bloğa)', heard ? `${heard - t.start} ms` : 'ölçülemedi');
+          const rate = m.frames / Math.max(0.001, (seg.length ? seg[seg.length - 1].t - seg[0].t : 1) / 1000);
+          note(`--system örnek hızı (kaba): ${Math.round(rate)} /sn (beklenen ~48000)`);
+        } catch (e) { rec('FAIL', 'ton sistem sesinde', e.message); }
+        stopTones();
+      }
+      await h.stop();
+    }
+
+    // 8. uygulama başına: içer / hariç tut
+    section('Uygulama başına yakalama (--capture)');
+    try {
+      const a = await startTone('a', 440, 9);
+      const b = await startTone('b', 1000, 9);
+      await sleep(800);
+      for (const mode of ['include', 'exclude']) {
+        const h = startHelper(['--capture', String(a.pid), mode]);
+        const ok = await h.waitStart();
+        if (!ok) { rec('FAIL', `--capture ${mode}`, `çıkış=${h.exit} ${errLine(h)}`); await h.stop(); continue; }
+        await sleep(2500);
+        const m = toMono(h.since(h.started + 300).map((c) => c.data));
+        const v = toneVerdict(m.mono, 440, 1000);
+        await h.stop();
+        if (mode === 'include') {
+          rec(v.diffDb > 15 ? 'PASS' : 'FAIL', 'include: yalnız seçilen uygulamanın sesi (440 Hz)', `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
+        } else {
+          rec(v.diffDb < -15 ? 'PASS' : 'FAIL', 'exclude: seçilen dışındaki ses (1000 Hz), seçilen yok', `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
+        }
+      }
+    } catch (e) { rec('FAIL', '--capture', e.message); }
+    stopTones();
+    await sleep(500);
+
+    // 9. hedef kapanınca
+    section('Hedef ve ebeveyn kapanınca');
+    try {
+      const a = await startTone('a', 440, 3);
+      const h = startHelper(['--capture', String(a.pid), 'include']);
+      await h.waitStart();
+      const end = Date.now() + 9000;
+      while (Date.now() < end && h.exit == null) await sleep(100);
+      rec(h.exit != null && /TARGET-EXITED/.test(h.err) ? 'PASS' : 'FAIL', 'hedef uygulama kapanınca yardımcı çıkıyor (TARGET-EXITED)', h.exit != null ? `çıkış=${h.exit}` : 'hâlâ çalışıyor');
+      await h.stop();
+    } catch (e) { rec('FAIL', 'TARGET-EXITED', e.message); }
+    {
+      // Ebeveyn bash; 2 sn sonra çıkar, yardımcı launchd'ye kalır ve kendini kapatmalı
+      const r = run('bash', ['-c', `"${HELPER}" --system >/dev/null 2>&1 & echo $!; sleep 2`]);
+      const pid = Number((r.stdout || '').trim()) || 0;
+      const t0 = Date.now();
+      let alive = pid > 0;
+      while (alive && Date.now() - t0 < 8000) {
+        try { process.kill(pid, 0); await sleep(200); } catch { alive = false; }
+      }
+      if (alive) { try { process.kill(pid, 'SIGKILL'); } catch { /* yok */ } }
+      rec(pid && !alive ? 'PASS' : 'FAIL', 'ebeveyn kapanınca yardımcı çıkıyor (PARENT-EXITED)', pid ? (alive ? '8 sn sonra hâlâ çalışıyordu' : `${Date.now() - t0} ms içinde`) : 'başlatılamadı');
+    }
+  } else {
+    rec('SKIP', 'yakalama ölçümleri', 'Ekran Kaydı izni yok');
+  }
+
+  // 10. uygulama
+  section('Uygulama');
+  if (opts.skipApp) rec('SKIP', 'uygulama sınamaları', '--skip-app');
+  else {
+    const smokeUd = path.join(WORK, 'smoke-profile');
+    fs.rmSync(smokeUd, { recursive: true, force: true });
+    console.log('  öz test (5–12 dakika, pencereler açılıp kapanır)');
+    const r = run(process.execPath, ['scripts/start.js', '--user-data-dir=' + smokeUd, '--smoke'], { timeout: 25 * 60 * 1000 });
+    const out = (r.stdout || '') + (r.stderr || '');
+    const res = (out.match(/RESULT: (\w+)/) || [])[1];
+    rec(res === 'PASS' ? 'PASS' : 'FAIL', 'öz test (npm run smoke, yalıtılmış profil)', res || (r.error ? r.error.message : 'RESULT satırı yok'));
+    if (res !== 'PASS') out.split('\n').filter((l) => /FAIL|✗|hata|error/i.test(l)).slice(0, 20).forEach((l) => note('smoke: ' + l.trim()));
+    fs.writeFileSync(path.join(WORK, 'smoke.log'), out);
+
+    if (canCapture) await appAudio();
+  }
+
+  finish();
+
+  /* Uygulamanın kendisi: "Varsayılan" kaynakla açılır (macOS'ta yardımcının
+     --system kipi), panel önizlemesine gelen ses karelerinin seviyesi tonla
+     ve tonsuz ölçülür; kapanınca yardımcı süreç kalmamalı. */
+  async function appAudio() {
+    const ud = path.join(WORK, 'app-profile');
+    fs.rmSync(ud, { recursive: true, force: true });
+    fs.mkdirSync(ud, { recursive: true });
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ audio: { sources: ['default'] }, stream: { enabled: false } }));
+    const port = 9339;
+    const env = { ...process.env, SV_NO_ONBOARDING: '1' };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const app = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud, '--remote-debugging-port=' + port], { cwd: ROOT, env, stdio: 'ignore', detached: true });
+    const kill = () => {
+      run('pkill', ['-f', 'user-data-dir=' + ud]);
+      try { process.kill(-app.pid, 'SIGTERM'); } catch { /* yok */ }
+    };
+    try {
+      let target = null;
+      for (let i = 0; i < 60 && !target; i++) {
+        await sleep(1000);
+        try {
+          const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+          target = list.find((x) => x.type === 'page' && /admin\/index\.html/.test(x.url));
+        } catch { /* henüz yok */ }
+      }
+      if (!target) { rec('FAIL', 'uygulama açıldı (panel)', '60 sn içinde panel bulunamadı'); kill(); return; }
+      rec('PASS', 'uygulama açıldı (panel)', '');
+      const ws = new WebSocket(target.webSocketDebuggerUrl);
+      await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+      let id = 0;
+      const pend = new Map();
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
+      const ev = (expression) => new Promise((res) => {
+        const i = ++id;
+        pend.set(i, (d) => res(d.result && d.result.result ? d.result.result.value : null));
+        ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+      });
+      await ev(`(()=>{window.__svlv=[];window.api.onNativeAudio(f=>{const a=f&&f.left;if(!a)return;let s=0;for(let i=0;i<a.length;i++)s+=a[i]*a[i];window.__svlv.push([Date.now(),Math.sqrt(s/a.length)])});return true})()`);
+      await sleep(6000); // yakalama başlasın, sonra sessizlik ölçülsün
+      const quiet = await ev(`(()=>{const t=Date.now()-2500;const v=window.__svlv.filter(x=>x[0]>t).map(x=>x[1]);return [v.length, v.length? v.reduce((a,b)=>a+b,0)/v.length : 0]})()`);
+      const tone = await startTone('a', 440, 4);
+      await sleep(3000);
+      const loud = await ev(`(()=>{const t=Date.now()-2500;const v=window.__svlv.filter(x=>x[0]>t).map(x=>x[1]);return [v.length, v.length? v.reduce((a,b)=>a+b,0)/v.length : 0]})()`);
+      stopTones();
+      const qv = quiet ? quiet[1] : 0;
+      const lv = loud ? loud[1] : 0;
+      rec(loud && loud[0] > 10 ? 'PASS' : 'FAIL', 'panele ses kareleri geliyor', `${loud ? loud[0] : 0} kare / 2.5 sn`);
+      rec(lv > 0.01 && lv > qv * 4 ? 'PASS' : 'FAIL', 'uygulama sistem sesini Varsayılan kaynaktan alıyor', `sessiz ${qv.toFixed(4)} → tonla ${lv.toFixed(4)}`);
+      void tone;
+      const st = await ev(`(async()=>{try{const s=await window.api.getSettings();return JSON.stringify(s.audio&&s.audio.sources)}catch(e){return String(e)}})()`);
+      note('app audio.sources: ' + st);
+      ws.close();
+    } catch (e) {
+      rec('FAIL', 'uygulama ses sınaması', e.message);
+    }
+    kill();
+    await sleep(1000);
+    const t0 = Date.now();
+    let left = '';
+    while (Date.now() - t0 < 8000) {
+      left = (run('pgrep', ['-f', 'app-audio-helper-mac/build/app-audio-helper']).stdout || '').trim();
+      if (!left) break;
+      await sleep(250);
+    }
+    rec(left ? 'FAIL' : 'PASS', 'uygulama kapanınca yardımcı kalmıyor', left ? `kalan pid: ${left.replace(/\n/g, ',')}` : `${Date.now() - t0} ms`);
+    if (left) run('pkill', ['-f', 'app-audio-helper-mac/build/app-audio-helper']);
+  }
+
+  function finish() {
+    stopTones();
+    const fails = results.filter((r) => r.status === 'FAIL').length;
+    const text = writeReport(fails ? `${fails} FAIL` : 'ALL PASS');
+    void text;
+    console.log('\n' + (fails ? `\x1b[31m${fails} adım başarısız.\x1b[0m` : '\x1b[32mHepsi geçti.\x1b[0m'));
+    console.log('Rapor: ' + redact(REPORT) + (opts.ci ? '' : '  (panoya da kopyalandı: sohbete yapıştırabilirsiniz)'));
+    process.exit(fails ? 1 : 0);
+  }
+}
