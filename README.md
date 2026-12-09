@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **71 visualizer modes**, layers and **45 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **77 visualizer modes**, layers and **46 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -59,7 +59,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 <div align="center">
 
-| **71** visualizer modes | **51** backgrounds | **45** GPU effects | **18** scene transitions |
+| **77** visualizer modes | **51** backgrounds | **46** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
 | **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
@@ -409,7 +409,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
   or generate new ones. **60 CaYaDev presets** of our own are built in, free for any MilkDrop player
   under CC BY 4.0. [→ MilkDrop](#milkdrop)
 - **A compositor, not a single effect.** Unlimited layers, 17 blend modes, masks, an A/B
-  crossfader, 45 GPU effects per layer or on the whole frame, and a modulation matrix that routes
+  crossfader, 46 GPU effects per layer or on the whole frame, and a modulation matrix that routes
   LFOs, envelopes and live audio analysis to any setting. [→ Layers](#layers-masks-and-effects)
 - **Bring other apps and the web in.** A **Spout / Syphon input** puts TouchDesigner, Resolume, OBS
   or a camera app on a layer over the GPU, and a **web page layer** adds alerts, chat, a scoreboard or
@@ -655,7 +655,7 @@ and 174 BPM signals), with tap tempo and a BPM lock shared by Auto VJ, the clip 
 
 <div align="center">
 
-**All 71 visualizer modes**
+**All 77 visualizer modes**
 
 ![Every visualizer mode](docs/screenshots/modes-visualizer.jpg)
 
@@ -669,7 +669,7 @@ These two sheets are generated from the mode catalogue itself, so a new mode app
 next time the screenshots are rendered. Any visualizer can sit on any background, and with layers
 you can stack as many of each as you like.
 
-**Visualizer modes — 71**
+**Visualizer modes — 77**
 
 - **Basic** — Bars · Center · Blocks (LED equaliser) · Dot Matrix · City Skyline (buildings with lit
   windows) · Capsule Wave (rounded bars opening from the centre, for speech and podcasts) · Stage
@@ -692,6 +692,9 @@ you can stack as many of each as you like.
   onsets) · Galaxy · DNA Helix · Isometric City · Attractor Field (discrete maps from the formula
   library with two parameters bound to audio) · Pendulum Wave · Cardioid · Reaction-Diffusion
   (coral-like growth on a small grid, fed by the bass)
+- **Music video** — Drawn Path (bars, spikes, dots or a wave along a ready shape or a path you draw)
+  · Logo Orb (a ball whose edge bulges with a band, with your logo or the album art inside) · Light
+  Strips · Neon Tunnel · Spike Crown · Lit Blobs
 - **Text** — Text / Lyrics · Now Playing
 - **Metering** — Oscilloscope (XY) · Goniometer (stereo phase scope) · Chroma Wheel (pitch classes in
   circle-of-fifths order, highlighting the detected chord root) · VU Meter · Level Meter (PPM)
@@ -822,7 +825,7 @@ decay sliders, four wave styles, and bass-driven zoom and rotation for the class
 - **One broken layer no longer takes the frame with it**, and layers hidden under
   an opaque MilkDrop layer are not drawn at all.
 
-**Post-processing — 45 GPU effects**, orderable, each with its own opacity, toggleable, and
+**Post-processing — 46 GPU effects**, orderable, each with its own opacity, toggleable, and
 available per layer as well as on the composite. An effect on a single layer keeps that layer's
 transparency, so the layers below stay visible.
 
@@ -837,7 +840,7 @@ transparency, so the layers below stay visible.
   Kaleidoscope · Mirror
 - **Colour and light** — Gradient Map · Levels & Curve · God Rays · Star Filter · Tonemap (ACES /
   AgX) · 3D LUT (.cube)
-- **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Accent.
+- **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Accent · Instant Black.
   Audio Accent reads the raw band and throws a short motion hit (zoom, spin, slide, color split) when that band jumps. Any darkening lasts only for the accent length and never past two seconds. Silence does not hold the picture black. Adapt follows the song's own loudness. The listened band, length and edge are on the effect. Instant Black is the black-only partner: the picture snaps black in the short hole between hits and opens on the next sample of sound. A long silence does not stay black. Sensitivity chooses how shallow a hole still qualifies.
 
 Any parameter of any effect can be driven by the modulation matrix.
