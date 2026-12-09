@@ -89,12 +89,14 @@ async function waitFor(fn, ms) {
 
     const audify = hasAudify();
     let devices = null;
+    let devA = null;
     if (audify) {
       devices = helperList();
       console.log('audify devices:\n' + devices.map((d) => '  ' + JSON.stringify({ name: d.name, kind: d.kind, isDefault: d.isDefault })).join('\n'));
       const dev = M.matchDevice(monA, devices);
-      assert.ok(dev, 'audify listesinde sv_a monitörü açıklamayla eşleşmedi');
-      step('audify names the monitor by its description: ' + dev.name);
+      assert.ok(dev, 'audify listesinde sv_a monitörü eşleşmedi');
+      devA = dev;
+      step('audify shows the default output monitor: ' + dev.name + ' (' + dev.kind + ', ' + (dev.api || '?') + ')');
     } else {
       console.log('audify not found on NODE_PATH: helper checks skipped');
     }
@@ -109,7 +111,8 @@ async function waitFor(fn, ms) {
 
     if (audify) {
       const r = await helperStart(watcher.hint());
-      assert.strictEqual(r.started, monA.description, 'yardımcı başka aygıt açtı:\n' + r.stderr);
+      assert.strictEqual(r.started, devA.name, 'yardımcı başka aygıt açtı:\n' + r.stderr);
+      assert.ok(!/NO-LOOPBACK/.test(r.stderr), 'monitör açıldığı hâlde "monitör yok" uyarısı:\n' + r.stderr);
       step('helper opens "default" on the default output monitor');
     }
 
@@ -123,7 +126,9 @@ async function waitFor(fn, ms) {
 
     if (audify) {
       const r = await helperStart(watcher.hint());
-      assert.strictEqual(r.started, monB.description, 'yardımcı yeni monitörü açmadı:\n' + r.stderr);
+      const devB = M.matchDevice(monB, helperList());
+      assert.ok(devB, 'audify listesinde sv_b monitörü eşleşmedi');
+      assert.strictEqual(r.started, devB.name, 'yardımcı yeni monitörü açmadı:\n' + r.stderr);
       step('helper follows to the new monitor');
     }
 

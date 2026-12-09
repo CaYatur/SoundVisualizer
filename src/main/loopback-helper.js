@@ -55,6 +55,10 @@ const devices = require('../shared/audio-devices.js');
 
 // Hem çıkış (hoparlör -> loopback) hem giriş (mikrofon -> kayıt) aygıtları
 function listAll(rt) {
+  /* Arka uç ve giriş kanalları: Linux'ta Pulse arka ucunun çıkış aygıtı
+     giriş olarak açılınca monitörünü veriyor (audio-devices.isPulseOutputMonitor). */
+  let api = '';
+  try { api = String(rt.getApi ? rt.getApi() : '').toLowerCase(); } catch { api = ''; }
   return devices.markLoopback(
     rt.getDevices().map((d) => {
       const isOut = d.outputChannels > 0;
@@ -63,6 +67,8 @@ function listAll(rt) {
         name: d.name,
         kind: isOut ? 'output' : 'input',
         channels: isOut ? d.outputChannels : d.inputChannels,
+        inputChannels: d.inputChannels || 0,
+        api,
         isDefault: isOut ? !!d.isDefaultOutput : !!d.isDefaultInput,
         sampleRate: d.preferredSampleRate || 48000,
       };
@@ -258,7 +264,8 @@ function makeCallback(src, nCh, pcmRate) {
 for (const d of resolved) {
   try {
     const inst = makeRt();
-    const nCh = Math.min(2, d.channels) || 2;
+    // Pulse çıkışı monitörüyle açılır: giriş kanallarına göre
+    const nCh = Math.min(2, devices.isPulseOutputMonitor(d) ? d.inputChannels : d.channels) || 2;
     const src = new frameFormat.SourceRings();
     inst.openStream(
       null,

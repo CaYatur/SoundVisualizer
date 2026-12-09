@@ -138,3 +138,22 @@ test('"monitor" kelimesi ada gömülü geçince yanlış eşleşmez', () => {
      yanlış aygıtın seçilmesine yol açardı. */
   assert.strictEqual(D.isLoopbackDevice(dev('Monitoring Headset', 'input'), 'linux'), false);
 });
+
+// Ses modülünün Pulse arka ucu: çıkış giriş olarak açılınca monitörünü verir
+const PULSE = [
+  { id: 129, name: 'Built-in Audio', kind: 'output', channels: 2, inputChannels: 2, api: 'pulse', isDefault: true },
+  { id: 130, name: 'USB Headset', kind: 'output', channels: 2, inputChannels: 2, api: 'pulse', isDefault: false },
+];
+
+test('Linux Pulse arka ucu: çıkış aygıtı sistem sesini verir, uyarı çıkmaz', () => {
+  assert.strictEqual(D.isLoopbackDevice(PULSE[0], 'linux'), true);
+  assert.strictEqual(D.loopbackAdvice(PULSE, 'linux'), null);
+  assert.strictEqual(D.pickDefault(PULSE, 'linux').id, 129);
+});
+
+test('Linux Pulse arka ucu: giriş kanalı yoksa ya da arka uç ALSA ise sayılmaz', () => {
+  assert.strictEqual(D.isLoopbackDevice(Object.assign({}, PULSE[0], { inputChannels: 0 }), 'linux'), false);
+  assert.strictEqual(D.isLoopbackDevice(Object.assign({}, PULSE[0], { api: 'alsa' }), 'linux'), false);
+  // Windows ve macOS kuralı değişmez
+  assert.strictEqual(D.isLoopbackDevice(Object.assign({}, PULSE[0], { kind: 'input' }), 'darwin'), false);
+});
