@@ -387,7 +387,10 @@ async function main() {
         try {
           const t = await startTone('a', 440, 7);
           await sleep(800);
-          for (let i = 0; i < 3; i++) { run(HELPER, ['--list']); await sleep(700); }
+          /* --list engellemeden: spawnSync Node'u durdurur, yardımcının borusu
+             okunmaz ve dolunca ses kendiliğinden düşer; ölçülen şey kesinti olmalı. */
+          const listAsync = () => new Promise((res) => { const c = cp.spawn(HELPER, ['--list'], { stdio: 'ignore' }); c.on('exit', res); c.on('error', res); });
+          for (let i = 0; i < 3; i++) { await listAsync(); await sleep(700); }
           // Art arda iki kesinti: ikincisi yeniden başlatma sürerken gelir (uygulamada görüldü)
           cp.spawn(HELPER, ['--list'], { stdio: 'ignore' });
           await sleep(200);
