@@ -67,9 +67,13 @@ jobs:
                    'auth_reason': 4, 'auth_version': 1, 'flags': 0, 'last_modified': int(time.time()),
                    'indirect_object_identifier': 'UNUSED', 'boot_uuid': 'UNUSED', 'last_reminded': 0}
           for c in clients:
+              # bundle:<id> is a bundle identifier (client_type 0), anything else a path (1)
+              kind = 0 if c.startswith('bundle:') else 1
+              c = c[7:] if kind == 0 else c
               vals = []
               for _, name, typ, notnull, dflt, _pk in cols:
                   if name == 'client': vals.append(c)
+                  elif name == 'client_type': vals.append(kind)
                   elif name in known: vals.append(known[name])
                   elif notnull: vals.append(0 if 'INT' in (typ or '').upper() else 'UNUSED')
                   else: vals.append(None)
@@ -78,7 +82,8 @@ jobs:
           print('granted', len(clients), 'clients in', db, 'columns', len(cols))
           PY
           HELPER="$PWD/native/app-audio-helper-mac/build/app-audio-helper"
-          CLIENTS="$HELPER $(command -v node) /bin/bash /bin/sh"
+          ELECTRON="$PWD/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+          CLIENTS="$HELPER $(command -v node) /bin/bash /bin/sh $ELECTRON bundle:com.github.Electron"
           for d in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
             sudo python3 /tmp/tcc.py "$d" $CLIENTS || true
           done
@@ -98,6 +103,8 @@ jobs:
         if: always()
         with:
           name: mac-check-report
-          path: mac-check-report.txt
+          path: |
+            mac-check-report.txt
+            mac-check-logs/
           if-no-files-found: ignore
           retention-days: 14

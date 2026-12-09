@@ -431,8 +431,12 @@ async function main() {
     const out = (r.stdout || '') + (r.stderr || '');
     const res = (out.match(/RESULT: (\w+)/) || [])[1];
     rec(res === 'PASS' ? 'PASS' : 'FAIL', 'öz test (npm run smoke, yalıtılmış profil)', res || (r.error ? r.error.message : 'RESULT satırı yok'));
-    if (res !== 'PASS') out.split('\n').filter((l) => /FAIL|✗|hata|error/i.test(l)).slice(0, 20).forEach((l) => note('smoke: ' + l.trim()));
-    fs.writeFileSync(path.join(WORK, 'smoke.log'), out);
+    if (res !== 'PASS') {
+      const own = out.split('\n').filter((l) => /\[SMOKE\]\s+!/.test(l));
+      (own.length ? own : out.split('\n').filter((l) => /FAIL|✗/.test(l))).slice(0, 20).forEach((l) => note('smoke: ' + l.trim()));
+    }
+    noteStreamStops('smoke', out);
+    keepLog('smoke.log', out);
 
     if (canCapture) await appAudio();
   }
@@ -450,7 +454,10 @@ async function main() {
     const port = 9339;
     const env = { ...process.env, SV_NO_ONBOARDING: '1' };
     delete env.ELECTRON_RUN_AS_NODE;
-    const app = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud, '--remote-debugging-port=' + port], { cwd: ROOT, env, stdio: 'ignore', detached: true });
+    let appOut = '';
+    const app = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud, '--remote-debugging-port=' + port], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    app.stdout.on('data', (d) => { appOut += d; });
+    app.stderr.on('data', (d) => { appOut += d; });
     const kill = () => {
       run('pkill', ['-f', 'user-data-dir=' + ud]);
       try { process.kill(-app.pid, 'SIGTERM'); } catch { /* yok */ }
@@ -503,8 +510,26 @@ async function main() {
       if (!left) break;
       await sleep(250);
     }
+    noteStreamStops('app', appOut);
+    keepLog('app.log', appOut);
     rec(left ? 'FAIL' : 'PASS', 'uygulama kapanınca yardımcı kalmıyor', left ? `kalan pid: ${left.replace(/\n/g, ',')}` : `${Date.now() - t0} ms`);
     if (left) run('pkill', ['-f', 'app-audio-helper-mac/build/app-audio-helper']);
+  }
+
+  /* Uygulama içinde yardımcının akışı kesiliyorsa (STREAM-STOPPED) kaç kez ve
+     ilk nedeni: tek başına yardımcı çalışırken uygulamada kopma ayrı bir bulgu. */
+  function noteStreamStops(where, out) {
+    const lines = out.split('\n');
+    const stops = lines.filter((l) => /STREAM-STOPPED|PERMISSION-DENIED|START-FAIL|CONTENT-FAIL/.test(l));
+    if (stops.length) note(`${where}: yardımcı akışı ${stops.length} kez durdu; ilki: ${stops[0].trim().slice(0, 200)}`);
+    const starts = lines.filter((l) => /SYSTEM-CAPTURE-START/.test(l));
+    if (starts.length) note(`${where}: ${starts.length} kez başladı; ilki: ${starts[0].trim().slice(0, 160)}`);
+  }
+  // Ayrıntılı günlük: CI'da artefakta girer, Mac'te geçici klasörde kalır
+  function keepLog(name, text) {
+    const dir = opts.ci ? path.join(ROOT, 'mac-check-logs') : WORK;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, name), redact(text));
   }
 
   function finish() {
