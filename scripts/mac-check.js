@@ -404,6 +404,11 @@ async function main() {
           const restarts = (h.err.match(/STREAM-RESTART/g) || []).length;
           const resumed = (h.err.match(/STREAM-RESUMED/g) || []).length;
           const alive = h.exit == null;
+          // Boşluk nerede: parçalar arası en uzun süre ve yeniden başlatma süreleri
+          let maxGap = 0;
+          for (let i = 1; i < seg.length; i++) maxGap = Math.max(maxGap, seg[i].t - seg[i - 1].t);
+          const took = (h.err.match(/STREAM-RESUMED after (\d+) ms/g) || []).map((x) => x.replace(/\D+/g, ''));
+          note(`--list satırı: en uzun veri boşluğu ${maxGap} ms; yeniden başlatma süreleri ${took.join(', ') || '-'} ms`);
           rec(alive && v.pa > 1e-4 && m.frames > SR * span * 0.85 ? 'PASS' : 'FAIL',
             '--list sırasında akış sürüyor (yeniden başlatma)',
             `çıkış=${alive ? 'yok' : h.exit}, ${(m.frames / SR).toFixed(2)} sn veri / ${span.toFixed(2)} sn, yeniden başlatma ${restarts}, sürdü ${resumed}, 440 Hz ${v.diffDb.toFixed(1)} dB`);
@@ -667,6 +672,8 @@ async function main() {
     if (starts.length) note(`${where}: ${starts.length} kez başladı; ilki: ${starts[0].trim().slice(0, 160)}`);
     const restarts = lines.filter((l) => /STREAM-RESTART/.test(l));
     if (restarts.length) note(`${where}: akış ${restarts.length} kez kendi içinde yeniden başladı (yardımcı çıkmadan)`);
+    const early = lines.filter((l) => /STREAM-EARLY-STOP/.test(l));
+    if (early.length) note(`${where}: akış ${early.length} kez açılırken durdu (işleyiciler kurulunca işlendi)`);
   }
   // Ayrıntılı günlük: CI'da artefakta girer, Mac'te geçici klasörde kalır
   function keepLog(name, text) {

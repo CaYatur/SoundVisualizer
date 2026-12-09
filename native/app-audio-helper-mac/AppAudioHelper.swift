@@ -227,7 +227,38 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
        orada aynı süzgeçle yeniden başlatılıyor. */
     var onInterrupted: ((SCStream, String) -> Void)?
 
+    /* İŞLEYİCİLER KURULMADAN GELEN DURMA (#1283). Akış açılırken ya da açılıp
+       işleyiciler kurulmadan hemen önce gelen bir kesinti eskiden hiçbir yere
+       gitmiyordu: akış ölü kalıyor, yardımcı yalnız sessizlik saatinin
+       sıfırlarını yazıyor, günlükte de hiçbir şey görünmüyordu (gerçek Mac,
+       10.12: panel 34 uygulamayı listelerken uygulama 0 duydu). Artık saklanıp
+       hooksReady() ile işleniyor. */
+    private let hookLock = NSLock()
+    private var ready = false
+    private var missed: [(SCStream, Error)] = []
+
+    func hooksReady() {
+        hookLock.lock()
+        ready = true
+        let m = missed
+        missed = []
+        hookLock.unlock()
+        for (s, e) in m { handleStop(s, e) }
+    }
+
     func stream(_ stream: SCStream, didStopWithError error: Error) {
+        hookLock.lock()
+        if !ready {
+            missed.append((stream, error))
+            hookLock.unlock()
+            err("STREAM-EARLY-STOP " + error.localizedDescription + " [\((error as NSError).code)] (handled once the stream is up)")
+            return
+        }
+        hookLock.unlock()
+        handleStop(stream, error)
+    }
+
+    private func handleStop(_ stream: SCStream, _ error: Error) {
         let ns = error as NSError
         // Alan ve kod da yazılıyor: aynı metin farklı nedenlerden gelebiliyor (#1283)
         let text = error.localizedDescription + " [\(ns.domain) \(ns.code)]"
@@ -425,9 +456,21 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
         try await s.startCapture()
         return s
     }
+    /* İlk açılış da takılabiliyor (açılırken gelen kesintide startCapture
+       dönmüyor; yeniden başlatmada CI'da görüldü). 4 sn'de açılmazsa çık:
+       ana süreç 2 sn sonra yeni bir yardımcı açıyor. */
+    let openGuard = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+    openGuard.schedule(deadline: .now() + 4)
+    openGuard.setEventHandler {
+        err("STREAM-STOPPED the stream did not start in 4 s")
+        exit(0)
+    }
+    openGuard.resume()
     do {
         current.set(try await openStream())
+        openGuard.cancel()
     } catch {
+        openGuard.cancel()
         if isPermissionError(error) { err("PERMISSION-DENIED " + error.localizedDescription); return 3 }
         err("START-FAIL " + error.localizedDescription)
         return 1
@@ -469,6 +512,7 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
         func restartLoop() {
             Task {
                 var attempt = 0
+                let began = DispatchTime.now()
                 while true {
                     attempt += 1
                     try? await Task.sleep(nanoseconds: UInt64(min(attempt, 4)) * 100_000_000)
@@ -497,7 +541,11 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
                     let more = again
                     if !more { restarting = false }
                     lock.unlock()
-                    if !more { err("STREAM-RESUMED"); return }
+                    if !more {
+                        let ms = (DispatchTime.now().uptimeNanoseconds - began.uptimeNanoseconds) / 1_000_000
+                        err("STREAM-RESUMED after \(ms) ms")
+                        return
+                    }
                     err("STREAM-RESTART again: interrupted while opening")
                 }
             }
@@ -537,6 +585,8 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
         }
         watch.resume()
         cap.watch = watch // kapanana dek saat yaşasın
+        // İşleyiciler hazır: bu ana dek gelen durma bildirimleri şimdi işlenir
+        cap.hooksReady()
     }
     err(reason)
     if let s = current.get() { try? await s.stopCapture() }
