@@ -228,9 +228,19 @@ async function main() {
   }
   const stopTones = () => { run('pkill', ['-f', 'SVTone-[ab].app/Contents/MacOS/SVTone']); };
 
-  /* Yardımcıyı başlatır, stdout'u zaman damgalı parçalar olarak toplar. */
-  function startHelper(args) {
-    const child = cp.spawn(HELPER, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  /* Yardımcıyı başlatır, stdout'u zaman damgalı parçalar olarak toplar.
+     viaElectron: uygulamadaki gibi araya ELECTRON_RUN_AS_NODE ile çalışan
+     Electron ikilisi girer (native-audio.js → loopback-helper.js → yardımcı). */
+  function startHelper(args, viaElectron) {
+    let child;
+    if (viaElectron) {
+      const relay = path.join(WORK, 'relay.js');
+      fs.writeFileSync(relay, "const c=require('child_process').spawn(process.argv[2],process.argv.slice(3),{stdio:['ignore','inherit','inherit']});c.on('exit',(x)=>process.exit(x==null?1:x));process.on('SIGTERM',()=>{c.kill('SIGTERM');});\n");
+      const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+      child = cp.spawn(require(path.join(ROOT, 'node_modules', 'electron')), [relay, HELPER, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    } else {
+      child = cp.spawn(HELPER, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    }
     const h = { child, chunks: [], err: '', exit: null, started: null };
     child.stdout.on('data', (d) => h.chunks.push({ t: Date.now(), data: d }));
     child.stderr.on('data', (d) => {
@@ -373,26 +383,28 @@ async function main() {
        (uygulama kendi ana sürecini verir). A (440) hariç, B (1000) duyulmalı;
        akış kopmamalı. */
     section('Tüm sistem sesi, bir uygulama hariç (--system <pid>)');
-    try {
-      const a = await startTone('a', 440, 9);
-      const b = await startTone('b', 1000, 9);
-      void b;
-      await sleep(600);
-      const h = startHelper(['--system', String(a.pid)]);
-      const ok = await h.waitStart();
-      if (!ok) rec('FAIL', '--system <pid> başladı', `çıkış=${h.exit} ${errLine(h)}`);
-      else {
-        await sleep(3000);
-        const m = toMono(h.since(h.started + 300).map((c) => c.data));
-        const v = toneVerdict(m.mono, 440, 1000);
-        const stopped = /STREAM-STOPPED/.test(h.err) || h.exit != null;
-        rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]);
-        rec(v.diffDb < -15 ? 'PASS' : 'FAIL', '--system <pid>: hariç tutulan uygulama duyulmuyor, öteki duyuluyor', `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
-      }
-      await h.stop();
-    } catch (e) { rec('FAIL', '--system <pid>', e.message); }
-    stopTones();
-    await sleep(500);
+    for (const via of [false, true]) {
+      const tag = via ? ' (Electron üzerinden, uygulamadaki gibi)' : '';
+      try {
+        const a = await startTone('a', 440, 9);
+        await startTone('b', 1000, 9);
+        await sleep(600);
+        const h = startHelper(['--system', String(a.pid)], via);
+        const ok = await h.waitStart();
+        if (!ok) rec('FAIL', '--system <pid> başladı' + tag, `çıkış=${h.exit} ${errLine(h)}`);
+        else {
+          await sleep(3000);
+          const m = toMono(h.since(h.started + 300).map((c) => c.data));
+          const v = toneVerdict(m.mono, 440, 1000);
+          const stopped = /STREAM-STOPPED/.test(h.err) || h.exit != null;
+          rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor' + tag, stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]);
+          rec(v.diffDb < -15 ? 'PASS' : 'FAIL', '--system <pid>: hariç tutulan duyulmuyor, öteki duyuluyor' + tag, `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
+        }
+        await h.stop();
+      } catch (e) { rec('FAIL', '--system <pid>' + tag, e.message); }
+      stopTones();
+      await sleep(500);
+    }
 
     // 8. uygulama başına: içer / hariç tut
     section('Uygulama başına yakalama (--capture)');
@@ -522,6 +534,24 @@ async function main() {
       void tone;
       const st = await ev(`(async()=>{try{const s=await window.api.getSettings();return JSON.stringify(s.audio&&s.audio.sources)}catch(e){return String(e)}})()`);
       note('app audio.sources: ' + st);
+      /* Ayırıcı deney: uygulama açıkken onun ana sürecini, uygulamanın DIŞINDAN
+         başlatılan yardımcıyla hariç tut. Burada kopmuyorsa kopma uygulamanın
+         yardımcıyı başlatma zincirinden, kopuyorsa Electron uygulamasını hariç
+         tutmaktan geliyor. */
+      const ps = (run('ps', ['-axo', 'pid=,args=']).stdout || '').split('\n');
+      const mainLine = ps.find((l) => l.includes('user-data-dir=' + ud) && !l.includes('--type=') && /Electron/.test(l));
+      const mainPid = mainLine ? Number(mainLine.trim().split(/\s+/)[0]) : 0;
+      if (mainPid) {
+        const h = startHelper(['--system', String(mainPid)]);
+        const ok = await h.waitStart();
+        await startTone('a', 440, 4);
+        await sleep(3000);
+        const stopped = !ok || /STREAM-STOPPED/.test(h.err) || h.exit != null;
+        const m = toMono(h.since((h.started || Date.now()) + 300).map((c) => c.data));
+        rec(stopped ? 'FAIL' : 'PASS', 'dışarıdan yardımcı, açık uygulama hariç: akış sürüyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : `seviye ${rms(m.mono).toFixed(4)}`);
+        await h.stop();
+        stopTones();
+      } else note('uygulamanın ana süreci bulunamadı (ps)');
       ws.close();
     } catch (e) {
       rec('FAIL', 'uygulama ses sınaması', e.message);
