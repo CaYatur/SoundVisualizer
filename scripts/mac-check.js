@@ -156,6 +156,21 @@ async function main() {
   const run = (cmd, args, o = {}) => cp.spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...o });
   const section = (s) => console.log('\n\x1b[1m' + s + '\x1b[0m');
 
+  /* Önceki (yarıda kesilmiş) turlardan kalan yardımcılar ScreenCaptureKit
+     bağlantısını tutup yeni akışları sessiz bırakabiliyor; ölçümden önce
+     temizlenir ve kaç tane bulunduğu rapora yazılır. Yalnız bu klasörün
+     derlediği yardımcı ve sınama tonları; kurulu uygulamaya dokunulmaz. */
+  {
+    const stale = (run('pgrep', ['-f', 'app-audio-helper-mac/build/app-audio-helper']).stdout || '').trim();
+    const tones = (run('pgrep', ['-f', 'SVTone-[ab].app/Contents/MacOS/SVTone']).stdout || '').trim();
+    if (stale) run('pkill', ['-9', '-f', 'app-audio-helper-mac/build/app-audio-helper']);
+    if (tones) run('pkill', ['-9', '-f', 'SVTone-[ab].app/Contents/MacOS/SVTone']);
+    const count = (s) => (s ? s.split('\n').length : 0);
+    lines.push(`başlangıçta kalan yardımcı: ${count(stale)}, kalan ton: ${count(tones)}${stale || tones ? ' (sonlandırıldı)' : ''}`);
+    const others = (run('pgrep', ['-f', 'app-audio-helper']).stdout || '').trim();
+    if (others) lines.push('başka app-audio-helper süreçleri (dokunulmadı): ' + others.split('\n').length);
+  }
+
   function writeReport(extra) {
     const head = [
       'SoundVisualizer mac-check',
