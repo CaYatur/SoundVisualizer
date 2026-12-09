@@ -223,7 +223,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     /* Bağlantı kesintisi (SCStreamError -3805) runStream'e ayrı bildiriliyor:
        orada aynı süzgeçle yeniden başlatılıyor. */
-    var onInterrupted: ((String) -> Void)?
+    var onInterrupted: ((SCStream, String) -> Void)?
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         let ns = error as NSError
@@ -232,7 +232,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         // -3805 = SCStreamError failedApplicationConnectionInterrupted (gerçek Mac'te ve CI'da ölçülen kod)
         if ns.domain == SCStreamErrorDomain && ns.code == -3805,
            let restart = onInterrupted {
-            restart(text)
+            restart(stream, text)
             return
         }
         onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + text)
@@ -458,26 +458,67 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
            boşluğu sessizlik saati sıfırla dolduruyor. Kesinti art arda
            geliyorsa (dakikada 30'dan fazla) eskisi gibi çıkılır. */
         var restarts: [Date] = []
-        cap.onInterrupted = { why in
+        /* Yeniden başlatmalar TEK TEK: açılış sürerken gelen ikinci kesinti
+           (çoğu zaman yeni akışın kendisi) ayrı bir görev açmıyor, bitince bir
+           tur daha deneniyor. CI'da iki görev üst üste binince ikisinin de
+           startCapture'ı dönmedi ve uygulama yalnız sessizlik aldı. */
+        var restarting = false
+        var again = false
+        func restartLoop() {
+            Task {
+                var attempt = 0
+                while true {
+                    attempt += 1
+                    try? await Task.sleep(nanoseconds: UInt64(min(attempt, 4)) * 100_000_000)
+                    lock.lock(); again = false; let over = done; lock.unlock()
+                    if over { return }
+                    /* Açılış dönmezse (gözlendi) süreç çıkar: ana süreç 2 sn
+                       sonra yardımcıyı baştan açıyor, o yol her zaman çalıştı. */
+                    let guardTimer = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+                    guardTimer.schedule(deadline: .now() + 3)
+                    guardTimer.setEventHandler {
+                        err("STREAM-STOPPED restart did not finish in 3 s")
+                        exit(0)
+                    }
+                    guardTimer.resume()
+                    do {
+                        let s = try await openStream()
+                        guardTimer.cancel()
+                        current.set(s)
+                    } catch {
+                        guardTimer.cancel()
+                        finish((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED restart failed: ")
+                            + error.localizedDescription)
+                        return
+                    }
+                    lock.lock()
+                    let more = again
+                    if !more { restarting = false }
+                    lock.unlock()
+                    if !more { err("STREAM-RESUMED"); return }
+                    err("STREAM-RESTART again: interrupted while opening")
+                }
+            }
+        }
+        cap.onInterrupted = { stream, why in
             lock.lock()
             let now = Date()
             restarts = restarts.filter { now.timeIntervalSince($0) < 60 } + [now]
             let tooMany = restarts.count > 30
             let over = done
+            let busy = restarting
+            let live = current.get()
+            /* Kesinti hangi akıştan: açık olandan (yeniden başlat), açılmakta
+               olandan (bir tur daha) ya da çoktan bırakılmış eskisinden (yok say;
+               yoksa iki akış aynı anda yazar). */
+            let stale = !busy && live != nil && stream !== live
+            if busy { if stream !== live { again = true } } else if !stale { restarting = true }
             lock.unlock()
-            if over { return }
+            if over || stale { return }
             if tooMany { finish("STREAM-STOPPED " + why + " (30 restarts in a minute)"); return }
+            if busy { return }
             err("STREAM-RESTART " + why)
-            Task {
-                try? await Task.sleep(nanoseconds: 50_000_000)
-                do {
-                    current.set(try await openStream())
-                    err("STREAM-RESUMED")
-                } catch {
-                    finish((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED restart failed: ")
-                        + error.localizedDescription)
-                }
-            }
+            restartLoop()
         }
         /* Doğrudan ebeveyn yakalama sürecidir (loopback-helper); kaynak her
            değiştiğinde yeniden kuruluyor. Ebeveyn değişirse (öldürüldü,

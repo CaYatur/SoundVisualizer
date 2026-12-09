@@ -147,6 +147,8 @@
       if (rect.bottom < 0 || rect.top > win.innerHeight || rect.right < 0 || rect.left > win.innerWidth) continue;
       const cs = win.getComputedStyle(el);
       if (cs.visibility !== 'visible' || cs.display === 'none') continue;
+      // font-size 0: ad bilerek gizli (dar ekranda yalnız simge düğmeler); okunacak yazı yok
+      if (!(parseFloat(cs.fontSize) > 0)) continue;
       let fg = parse(cs.color);
       if (!fg) continue;
       // Opaklık: öğe ve ataları (devre dışı görünüm, soluk yazılar)

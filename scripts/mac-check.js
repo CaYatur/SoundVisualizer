@@ -385,9 +385,14 @@ async function main() {
            ölçüldü). Yardımcı aynı süzgeçle yeniden başlamalı ve çıkmamalı;
            ton boyunca ses kesintisiz gelmeli. */
         try {
-          const t = await startTone('a', 440, 5);
+          const t = await startTone('a', 440, 7);
           await sleep(800);
           for (let i = 0; i < 3; i++) { run(HELPER, ['--list']); await sleep(700); }
+          // Art arda iki kesinti: ikincisi yeniden başlatma sürerken gelir (uygulamada görüldü)
+          cp.spawn(HELPER, ['--list'], { stdio: 'ignore' });
+          await sleep(200);
+          cp.spawn(HELPER, ['--list'], { stdio: 'ignore' });
+          await sleep(1500);
           await sleep(1000);
           const seg = h.chunks.filter((c) => c.t >= t.start + 500);
           const span = seg.length ? (seg[seg.length - 1].t - seg[0].t) / 1000 : 0;
