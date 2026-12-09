@@ -290,7 +290,15 @@ async function main() {
     const out = (r.stdout || '') + (r.stderr || '');
     const pick = (k) => ((out.match(new RegExp('^[#ℹ] ' + k + ' (\\d+)', 'm')) || [])[1]);
     const summary = `tests ${pick('tests') || '?'}, pass ${pick('pass') || '?'}, fail ${pick('fail') || '?'}, skipped ${pick('skipped') || '?'}`;
-    rec(r.status === 0 ? 'PASS' : 'FAIL', 'npm test', summary);
+    /* Node 24'ün eski sürümleri macOS'ta saf JS bir test dosyasını ara sıra
+       SIGSEGV ile düşürüyor: CI'da layer-mode-sections 10 koşuda 24.11.1'de 4,
+       24.12.0'da 2 kez çöktü; 24.22.3 ve 22'de hiç (10.12.2026). Bu bir test
+       hatası değil; düşen her dosya çökmeyse ayrıca söylenir. */
+    const segv = (out.match(/signal: 'SIGSEGV'/g) || []).length;
+    const failed = Number(pick('fail') || 0);
+    const onlyCrash = r.status !== 0 && segv > 0 && segv >= failed;
+    rec(r.status === 0 ? 'PASS' : onlyCrash ? 'INFO' : 'FAIL', 'npm test', summary
+      + (onlyCrash ? ` — ${segv} dosyada Node çöktü (SIGSEGV), test hatası değil; Node ${process.version} yerine güncel bir 22 ya da 24 sürümü önerilir` : ''));
     if (r.status !== 0) {
       const fails = out.split('\n').filter((l) => /^not ok|✖/.test(l)).slice(0, 15);
       fails.forEach((l) => note('test fail: ' + l.trim()));
