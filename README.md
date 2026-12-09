@@ -453,7 +453,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
 ### Download
 
 Get the latest build from **[Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest)**.
-The newest release is v4.0.0. Coming from v3.1.7 or older, download it by hand: the old updater cannot
+The newest release is v4.0.1. Coming from v3.1.7 or older, download it by hand: the old updater cannot
 start the installer. Settings convert once to the v4 format and the old file is kept as
 `settings.v3-backup.json`.
 

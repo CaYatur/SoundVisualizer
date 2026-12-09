@@ -456,7 +456,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 ### İndir
 
 Son derlemeyi **[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest)** sayfasından alın.
-En yeni sürüm v4.0.0. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
+En yeni sürüm v4.0.1. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
 dosyasını başlatamıyor. Ayarlar bir kez v4 biçimine dönüşür, eski dosya `settings.v3-backup.json`
 olarak saklanır.
 

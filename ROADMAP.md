@@ -4,14 +4,14 @@ This document records, honestly, what has actually shipped and what is planned.
 A row is only marked done when the feature works in the application and is
 covered by a test or by the GPU self-test.
 
-**Current release: v4.0.0** (2026-11-13) · **Ready, not yet released: v4.0.1** · **Next: the music video studio**
+**Current release: v4.0.1** (2026-12-09) · **Next: the music video studio**
 
 **Where things stand (13 November 2026):** v4.0.0 is released. Every change since v3.1.7 is listed in
 [What changed since v3.1.7](#what-changed-since-v317), the status table has a v4.0.0 column, and
 the README's "Use cases" and "New in v4" sum it up for users.
 
-**v4.0.1 (9 December 2026):** built and checked, waiting for the owner's release. Everything merged
-after v4.0.0 is in it; [v4.0.1](#v401--audio-setup-timeline-editing-phone-link-and-the-web-version--ready-not-released)
+**v4.0.1 (9 December 2026):** released. Everything merged after v4.0.0 is in it;
+[v4.0.1](#v401--audio-setup-timeline-editing-phone-link-and-the-web-version--shipped)
 below sums it up by area, the status table's last column shows what it changes, and
 [CHANGELOG.md](CHANGELOG.md) lists every pull request.
 
@@ -39,8 +39,8 @@ decision, moves after that.
 | v3.1.5 | MilkDrop library and editor, MCP, OSC in and out, updates | 2026-10-13 | Shipped |
 | v3.1.6 | Video export, music video tools, broadcast layout editor, redundancy, CaYaDev presets | 2026-10-29 | Shipped |
 | v3.1.7 | Fixes and performance: half the memory, background shader compiles, low-power mode, a preset per MilkDrop layer, GPU export on Linux | 2026-11-03 | Shipped |
-| **v4.0.0** | **New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup** | **2026-11-13** | **Current** |
-| v4.0.1 | Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version | — | Ready, not released |
+| v4.0.0 | New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup | 2026-11-13 | Shipped |
+| **v4.0.1** | **Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version** | **2026-12-09** | **Current** |
 | After v4.0.0 | Music video studio: video project, guided setup, music structure, lyrics, 3D and particles | — | Planned |
 | Later | NDI output (first planned as v3.1.8, then v3.1.7) | — | Waiting for a licence decision |
 
@@ -48,12 +48,11 @@ decision, moves after that.
 
 ## Status table
 
-Each column is a released version, except the last one marked (beta): v4.0.1 is built and checked
-but not released yet. Rows added for v4 show ❌ in the earlier columns; [What changed since
+Each column is a released version. Rows added for v4 show ❌ in the earlier columns; [What changed since
 v3.1.7](#what-changed-since-v317) has the full list for v4.0.0. Notes marked "v4.0.1" describe what
 changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 
-| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | **v4.0.0** | v4.0.1 (beta) | Note |
+| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | v4.0.0 | **v4.0.1** | Note |
 | --- | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | --- |
 | Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays |
 | System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
@@ -222,7 +221,7 @@ npm start -- --smoke
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
   more with v3.1.6 — 3666 at that tag — and 119
-  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag.
+  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag — and 571 more with v4.0.1 — 5120 at that tag.
   Formulas are checked against values derived
   by hand from their definitions — Viviani's curve staying on its sphere, the
   torus tube radius, Chladni's m↔n antisymmetry, every attractor staying
@@ -4159,9 +4158,9 @@ Afterwards comes the native output decision, then other requests from users.
 What must not break: the translation keys, settings search, the dots that mark changed settings, live
 preview, colours coming only from the theme tokens, and export producing the same video for the same job.
 
-## v4.0.1 — Audio setup, timeline editing, phone link and the web version · ready, not released
+## v4.0.1 — Audio setup, timeline editing, phone link and the web version · shipped
 
-Everything merged after v4.0.0 (13 November) up to 9 December. [CHANGELOG.md](CHANGELOG.md) lists each
+Everything merged after v4.0.0 (13 November) up to the release on 9 December 2026. [CHANGELOG.md](CHANGELOG.md) lists each
 change with its pull request; this section keeps what was measured and what is still unproven.
 
 ### What it adds
