@@ -229,7 +229,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         let ns = error as NSError
         // Alan ve kod da yazılıyor: aynı metin farklı nedenlerden gelebiliyor (#1283)
         let text = error.localizedDescription + " [\(ns.domain) \(ns.code)]"
-        if ns.domain == SCStreamErrorDomain && ns.code == SCStreamError.Code.connectionInterrupted.rawValue,
+        // -3805 = SCStreamError failedApplicationConnectionInterrupted (gerçek Mac'te ve CI'da ölçülen kod)
+        if ns.domain == SCStreamErrorDomain && ns.code == -3805,
            let restart = onInterrupted {
             restart(text)
             return
