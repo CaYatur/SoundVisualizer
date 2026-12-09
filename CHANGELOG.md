@@ -60,7 +60,9 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   PulseAudio or PipeWire for the default output and listens to that output's monitor. Switching to
   headphones, HDMI or USB moves capture with it. When this cannot work (no PulseAudio layer, ALSA
   only, no default output), Fix Sound Problems names the reason. The AppImage no longer passes its
-  own libraries to the system audio tools.
+  own libraries to the system audio tools. On PipeWire the audio module lists each output once and
+  records its monitor through it; that output now counts as the system-audio source, so a working
+  capture no longer shows "No monitor source was found" (#1315; measured on Ubuntu 24.04).
 - **macOS captures system audio without a virtual driver** (#1297; #1283). The app's ScreenCaptureKit
   helper (macOS 13 or later) records the whole system mix without this app's own output, after you
   allow Screen Recording. A virtual device such as BlackHole is only a fallback: it is used when the
