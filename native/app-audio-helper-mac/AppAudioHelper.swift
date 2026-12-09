@@ -246,8 +246,26 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         for (s, e) in m { handleStop(s, e) }
     }
 
+    /* Açılmakta olan akışlar: startCapture dönmeden gelen durma buraya gider,
+       openOnce o akışı bırakıp yenisini açar. */
+    private var opening: [ObjectIdentifier: (Error) -> Void] = [:]
+
+    func watchOpening(_ s: SCStream, _ f: @escaping (Error) -> Void) {
+        hookLock.lock(); opening[ObjectIdentifier(s)] = f; hookLock.unlock()
+    }
+
+    func openingDone(_ s: SCStream) {
+        hookLock.lock(); opening.removeValue(forKey: ObjectIdentifier(s)); hookLock.unlock()
+    }
+
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         hookLock.lock()
+        if let f = opening.removeValue(forKey: ObjectIdentifier(stream)) {
+            hookLock.unlock()
+            err("STREAM-OPEN-STOP " + error.localizedDescription + " [\((error as NSError).code)]")
+            f(error)
+            return
+        }
         if !ready {
             missed.append((stream, error))
             hookLock.unlock()
@@ -448,21 +466,74 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
     let cap = Capture()
     /* Akış nesnesi kesintiden sonra yenisiyle değişiyor; son hâli kapanışta durduruluyor. */
     let current = StreamBox()
-    func openStream() async throws -> SCStream {
+
+    /* Ebeveyn ve hedef bekçisi AÇILIŞTAN ÖNCE de çalışıyor: akış açılırken
+       takılırsa ana süreç kapandığında yardımcı geride kalıyordu (gerçek Mac,
+       10.12: "uygulama kapanınca yardımcı kalmıyor" düştü). Akış açılınca
+       aşağıdaki asıl bekçi devralıyor. */
+    let startParent = getppid()
+    let earlyWatch = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+    earlyWatch.schedule(deadline: .now() + 1, repeating: 1)
+    earlyWatch.setEventHandler {
+        let pp = getppid()
+        if pp != startParent || pp == 1 { err("PARENT-EXITED orphaned"); exit(0) }
+        if watchPid > 0 && kill(watchPid, 0) != 0 && errno == ESRCH { err(exitLine); exit(0) }
+    }
+    earlyWatch.resume()
+
+    /* AÇILIRKEN KESİLEN AKIŞ (#1283). Başka bir süreç içerik listesi isterken
+       açılan akış -3805 ile duruyor ve startCapture o zaman HİÇ DÖNMÜYOR
+       (gerçek Mac, 10.12: 34 uygulama, mac-check'in --system satırları her
+       seferinde). O akış bırakılıyor, kısa bir beklemeyle yenisi açılıyor.
+       Geç dönen bir startCapture olursa o akış hemen durduruluyor; iki akış
+       aynı anda yazmasın. */
+    func openOnce() async throws -> SCStream {
         let s = SCStream(filter: filter, configuration: cfg, delegate: cap)
         // Görüntü çıkışı da ekleniyor: eklenmezse çerçeve her kareyi "çıkış yok" diye günlüğe yazıyor
         try s.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
         try s.addStreamOutput(cap, type: .audio, sampleHandlerQueue: cap.audioQueue)
-        try await s.startCapture()
-        return s
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<SCStream, Error>) in
+            let once = OnceFlag()
+            cap.watchOpening(s) { _ in
+                if once.claim() { cont.resume(throwing: OpenInterrupted()) }
+            }
+            Task {
+                do {
+                    try await s.startCapture()
+                    cap.openingDone(s)
+                    if once.claim() { cont.resume(returning: s) } else { try? await s.stopCapture() }
+                } catch {
+                    cap.openingDone(s)
+                    if once.claim() { cont.resume(throwing: error) }
+                }
+            }
+        }
     }
-    /* İlk açılış da takılabiliyor (açılırken gelen kesintide startCapture
-       dönmüyor; yeniden başlatmada CI'da görüldü). 4 sn'de açılmazsa çık:
-       ana süreç 2 sn sonra yeni bir yardımcı açıyor. */
+    func openStream() async throws -> SCStream {
+        var tries = 0
+        while true {
+            tries += 1
+            do {
+                return try await openOnce()
+            } catch is OpenInterrupted {
+                if tries >= 10 { throw OpenInterrupted() }
+                err("STREAM-OPEN-INTERRUPTED try \(tries), opening a new stream")
+            } catch {
+                /* İzin varken gelen "reddedildi" (-3801) de bir kesintinin yüzü
+                   olabiliyor: gerçek Mac'te izin verilmişken öz testin ilk açılışı
+                   böyle düştü. İzin gerçekten yoksa birkaç denemeden sonra düşer. */
+                guard isPermissionError(error) && CGPreflightScreenCaptureAccess() && tries < 4 else { throw error }
+                err("STREAM-OPEN-DECLINED try \(tries) although permission is granted, retrying")
+            }
+            try? await Task.sleep(nanoseconds: UInt64(min(tries, 4)) * 150_000_000)
+        }
+    }
+    /* Açılış yine de takılırsa (başka bir nedenle) çık: ana süreç 2 sn sonra
+       yeni bir yardımcı açıyor. Denemelere yer kalsın diye 8 sn. */
     let openGuard = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
-    openGuard.schedule(deadline: .now() + 4)
+    openGuard.schedule(deadline: .now() + 8)
     openGuard.setEventHandler {
-        err("STREAM-STOPPED the stream did not start in 4 s")
+        err("STREAM-STOPPED the stream did not start in 8 s")
         exit(0)
     }
     openGuard.resume()
@@ -521,9 +592,9 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
                     /* Açılış dönmezse (gözlendi) süreç çıkar: ana süreç 2 sn
                        sonra yardımcıyı baştan açıyor, o yol her zaman çalıştı. */
                     let guardTimer = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
-                    guardTimer.schedule(deadline: .now() + 3)
+                    guardTimer.schedule(deadline: .now() + 8)
                     guardTimer.setEventHandler {
-                        err("STREAM-STOPPED restart did not finish in 3 s")
+                        err("STREAM-STOPPED restart did not finish in 8 s")
                         exit(0)
                     }
                     guardTimer.resume()
@@ -575,7 +646,7 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
            launchd'ye devredildik) akış açık kalmasın: kayıt göstergesi
            yanık kalır ve kullanıcı kaynağı değiştirdiği halde yakalama
            sürerdi. stdout yazımı da EPIPE'te çıkıyor; bu ikinci güvence. */
-        let startParent = getppid()
+        earlyWatch.cancel() // asıl bekçi devralıyor
         let watch = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
         watch.schedule(deadline: .now() + 1, repeating: 1)
         watch.setEventHandler {
@@ -591,6 +662,21 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
     err(reason)
     if let s = current.get() { try? await s.stopCapture() }
     return reason.hasPrefix("PERMISSION-DENIED") ? 3 : 0
+}
+
+/* Açılırken kesilen akış: openStream yenisini açar. */
+struct OpenInterrupted: Error {}
+
+/* Bir devamın (continuation) yalnız bir kez sürdürülmesi için. */
+final class OnceFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var used = false
+    func claim() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if used { return false }
+        used = true
+        return true
+    }
 }
 
 /* Kesintiden sonra değişen akış nesnesi; kilitli, çünkü yeniden başlatma
