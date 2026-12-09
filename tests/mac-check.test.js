@@ -73,8 +73,8 @@ test('redact: ev klasörü ~ olur, kullanıcı adı gizlenir', () => {
 });
 
 test('parseArgs: bayraklar', () => {
-  assert.deepStrictEqual(M.parseArgs([]), { skipTests: false, skipApp: false, ci: false });
-  assert.deepStrictEqual(M.parseArgs(['--skip-tests', '--ci']), { skipTests: true, skipApp: false, ci: true });
+  assert.deepStrictEqual(M.parseArgs([]), { skipTests: false, skipApp: false, skipSmoke: false, ci: false });
+  assert.deepStrictEqual(M.parseArgs(['--skip-tests', '--ci']), { skipTests: true, skipApp: false, skipSmoke: false, ci: true });
 });
 
 test('tek satırlık betik: macOS dışı durur, Node 22 sağlaması doğrulanır, bash 3.2 boş argümanı', () => {

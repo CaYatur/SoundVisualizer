@@ -113,10 +113,11 @@ function redact(s, home = os.homedir(), user = (() => { try { return os.userInfo
 }
 
 function parseArgs(argv) {
-  const o = { skipTests: false, skipApp: false, ci: false };
+  const o = { skipTests: false, skipApp: false, skipSmoke: false, ci: false };
   for (const a of argv) {
     if (a === '--skip-tests') o.skipTests = true;
     else if (a === '--skip-app') o.skipApp = true;
+    else if (a === '--skip-smoke') o.skipSmoke = true;
     else if (a === '--ci') o.ci = true;
   }
   return o;
@@ -421,7 +422,9 @@ async function main() {
           const bins = [];
           for (const c of seg) { const k = Math.floor((c.t - seg[0].t) / 500); bins[k] = (bins[k] || 0) + c.data.length / 8; }
           note('--list satırı: 0.5 sn dilimlerde kare (beklenen 24000): ' + Array.from(bins, (x) => Math.round((x || 0) / 1000) + 'k').join(' '));
-          rec(alive && v.pa > 1e-4 && m.frames > SR * span * 0.85 ? 'PASS' : 'FAIL',
+          /* --list artık ScreenCaptureKit'e sormuyor (NSWorkspace): akış hiç
+             kesilmemeli. Yeniden başlatma olduysa tetikleyici hâlâ duruyor. */
+          rec(alive && restarts === 0 && v.pa > 1e-4 && m.frames > SR * span * 0.85 ? 'PASS' : 'FAIL',
             '--list sırasında akış sürüyor (yeniden başlatma)',
             `çıkış=${alive ? 'yok' : h.exit}, ${(m.frames / SR).toFixed(2)} sn veri / ${span.toFixed(2)} sn, yeniden başlatma ${restarts}, sürdü ${resumed}, 440 Hz ${v.diffDb.toFixed(1)} dB`);
         } catch (e) { rec('FAIL', '--list sırasında akış', e.message); }
@@ -511,7 +514,11 @@ async function main() {
   // 10. uygulama
   section('Uygulama');
   if (opts.skipApp) rec('SKIP', 'uygulama sınamaları', '--skip-app');
-  else {
+  else if (opts.skipSmoke) {
+    // Hızlı tur: öz test atlanır, uygulamanın ses satırları kalır
+    rec('SKIP', 'öz test', '--skip-smoke');
+    if (canCapture) await appAudio();
+  } else {
     const smokeUd = path.join(WORK, 'smoke-profile');
     fs.rmSync(smokeUd, { recursive: true, force: true });
     console.log('  öz test (5–12 dakika, pencereler açılıp kapanır)');

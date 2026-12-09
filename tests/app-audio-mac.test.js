@@ -37,13 +37,14 @@ test('Windows yardımcısıyla aynı kipler ve biçim', () => {
   assert.match(SWIFT, /SCContentFilter\(display: display, excludingApplications:/);
 });
 
-/* Liste her açılışta isteniyor. İzin yokken SCShareableContent çağrılsaydı
-   özelliği hiç kullanmayan herkese Ekran Kaydı sorulurdu. */
-test('liste izin yokken sistem penceresi açmıyor', () => {
+/* Liste her açılışta ve ses durumu değiştikçe isteniyor. ScreenCaptureKit'ten
+   alınmamalı: bir süreç SCShareableContent isteyince açık bütün yakalama
+   akışları -3805 ile duruyor (#1283; gerçek Mac ve CI'da ölçüldü), yani
+   uygulama kendi sistem sesi yakalamasını keserdi. İzin de sorulmamalı. */
+test("liste ScreenCaptureKit'e sormuyor ve izin penceresi açmıyor", () => {
   const body = SWIFT.slice(SWIFT.indexOf('func listApps()'), SWIFT.indexOf('// MARK: - yakalama'));
-  const pre = body.indexOf('CGPreflightScreenCaptureAccess()');
-  const sc = body.indexOf('SCShareableContent.');
-  assert.ok(pre > 0 && sc > pre, 'izin denetimi SCShareableContent çağrısından önce olmalı');
+  assert.ok(body.includes('NSWorkspace.shared.runningApplications'), "liste NSWorkspace'ten");
+  assert.ok(!/SCShareableContent\.\w/.test(body), 'liste SCShareableContent çağırmamalı');
   assert.ok(!/CGRequestScreenCaptureAccess/.test(body), 'liste izin istememeli');
 });
 
