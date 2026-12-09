@@ -87,13 +87,29 @@
     return list.find((s) => s.monitorOf === sink) || list.find((s) => s.name === sink + '.monitor') || null;
   }
 
-  /* Sunucudaki kaynağı ses modülünün aygıt listesinde bul. */
+  /* Ses modülünün Pulse arka ucu monitörü ayrı listelemiyor; çıkışın
+     kendisi giriş olarak açılınca monitörü veriyor (bkz.
+     audio-devices.isPulseOutputMonitor). */
+  function pulseOutputMonitor(d) {
+    return !!d && d.kind === 'output' && d.api === 'pulse' && Number(d.inputChannels) > 0;
+  }
+  function isMonitorDevice(d) {
+    return !!d && ((d.kind === 'input' && /(^|[^a-z])monitor([^a-z]|$)/i.test(d.name || '')) || pulseOutputMonitor(d));
+  }
+
+  /* VARSAYILAN çıkışın monitörünü ses modülünün aygıt listesinde bul.
+     Önce ad (ALSA arka ucu ya da ayrı listelenen monitör), sonra Pulse
+     arka ucunun varsayılan işaretli çıkışı: adı sunucudaki açıklamayla
+     birebir tutmayabiliyor ("Built-in Audio" / "Built-in Audio Analog
+     Stereo"), varsayılan işareti ise sunucunun varsayılanını izliyor. */
   function matchDevice(source, devices) {
     if (!source) return null;
-    const inputs = (devices || []).filter((d) => d && d.kind === 'input' && d.name);
+    const list = devices || [];
+    const inputs = list.filter((d) => d && d.kind === 'input' && d.name);
     return (
       inputs.find((d) => d.name === source.description) ||
       inputs.find((d) => d.name === source.name) ||
+      list.find((d) => pulseOutputMonitor(d) && d.isDefault) ||
       null
     );
   }
@@ -106,7 +122,7 @@
     const I = input || {};
     const tools = I.tools || {};
     const devices = Array.isArray(I.devices) ? I.devices : [];
-    const nameMonitors = devices.filter((d) => d && d.kind === 'input' && /(^|[^a-z])monitor([^a-z]|$)/i.test(d.name || ''));
+    const nameMonitors = devices.filter(isMonitorDevice);
     const base = { sink: I.defaultSink || null, monitor: null, device: null };
 
     if (!tools.pactl) {

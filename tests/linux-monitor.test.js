@@ -198,3 +198,38 @@ test('onarım: monitör görünür ama varsayılanınki değilse de söylenir', 
   const ok = R.assess(linuxFacts({ setupCode: 'OK', monitor: { name: 'h.monitor', description: 'Monitor of HDMI' }, defaultMonitor: 'Monitor of HDMI' }, devices));
   assert.strictEqual(ok.state, 'healthy');
 });
+
+/* Ses modülünün Pulse arka ucunun gerçek listesi (Ubuntu 24.04, PipeWire
+   1.0.5, sanal makinede ölçüldü): her çıkış bir kez, adı sunucudaki
+   açıklamayla birebir değil, giriş kanalları o çıkışın monitörü. Ayrı
+   "Monitor of …" girişi yok. */
+const PULSE_DEVICES = [
+  { id: 129, name: 'Built-in Audio', kind: 'output', channels: 2, inputChannels: 2, api: 'pulse', isDefault: true },
+  { id: 130, name: 'SV_B', kind: 'output', channels: 2, inputChannels: 2, api: 'pulse', isDefault: false },
+];
+
+test('Pulse arka ucu: varsayılan çıkışın kendisi monitör olarak eşleşir', () => {
+  const sources = M.parseSources(SOURCES);
+  const mon = M.monitorOfSink('alsa_output.pci-0000_00_1f.3.analog-stereo', sources);
+  assert.strictEqual(M.matchDevice(mon, PULSE_DEVICES).name, 'Built-in Audio');
+  const r = M.resolve({ tools: TOOLS, server: true, defaultSink: 'alsa_output.pci-0000_00_1f.3.analog-stereo', sources, devices: PULSE_DEVICES });
+  assert.strictEqual(r.code, 'OK', 'monitör görünüyor; "görünmüyor" uyarısı yanlış olur');
+  assert.strictEqual(r.device.id, 129);
+});
+
+test('Pulse arka ucu: varsayılan değişince işaretli çıkış seçilir', () => {
+  const moved = PULSE_DEVICES.map((d) => Object.assign({}, d, { isDefault: d.name === 'SV_B' }));
+  assert.strictEqual(M.matchDevice({ name: 'SV_B.monitor', description: 'Monitor of SV_B' }, moved).name, 'SV_B');
+});
+
+test('pactl yokken de Pulse arka ucunun monitörü görülür: PipeWire katmansız denmez', () => {
+  const r = M.resolve({ tools: { pactl: false, pipewire: true }, devices: PULSE_DEVICES });
+  assert.strictEqual(r.code, 'NAME_ONLY');
+  assert.strictEqual(r.device.name, 'Built-in Audio');
+});
+
+test('ALSA arka ucunun çıkışı monitör sayılmaz (giriş olarak mikrofonu verir)', () => {
+  const alsa = [{ id: 129, name: 'Default ALSA Device', kind: 'output', channels: 64, inputChannels: 64, api: 'alsa', isDefault: true }];
+  assert.strictEqual(M.matchDevice({ name: 'x.monitor', description: 'Monitor of X' }, alsa), null);
+  assert.strictEqual(M.resolve({ tools: { pactl: false, pipewire: true }, devices: alsa }).code, 'NO_PULSE_LAYER');
+});

@@ -12,8 +12,11 @@
  *
  *   win32   Çıkış aygıtı doğrudan yakalamaya açılır (WASAPI loopback).
  *   linux   PulseAudio/PipeWire her çıkışa otomatik bir "monitor" kaynağı
- *           verir; bu bir GİRİŞ aygıtıdır. Çıkış arayan kod Linux'ta
- *           hoparlörü seçip onu girişmiş gibi açmaya çalışır ve başarısız olur.
+ *           verir. ALSA arka ucunda ya da adı "monitor" geçen bir GİRİŞ
+ *           olarak görünür; ses modülünün Pulse arka ucunda ise ÇIKIŞIN
+ *           kendisi listelenir ve giriş kanalları o monitördür (bkz.
+ *           isPulseOutputMonitor). ALSA'da hoparlörü girişmiş gibi açmak
+ *           sistem sesini vermez.
  *   darwin  CoreAudio bir loopback AYGITI vermez. Sistem sesi uygulamanın
  *           kendi ScreenCaptureKit yardımcısından gelir (#1283; aygıt listesi
  *           dışında, bkz. internal-audio.planNativeSystem). Bu modül yalnız
@@ -33,11 +36,21 @@
      sistem sesi yakalanamaz. */
   const VIRTUAL_RE = /blackhole|soundflower|loopback audio|vb-?cable|virtual (audio|cable)/i;
 
+  /* Ses modülünün (audify, RtAudio) PulseAudio arka ucu her çıkışı TEK
+     aygıt olarak listeliyor: adı çıkışınki, giriş kanalları da o çıkışın
+     monitörü. Ayrı bir "Monitor of …" girişi yok; bu aygıt giriş olarak
+     açılınca çıkışta çalanı veriyor (Ubuntu 24.04, PipeWire 1.0.5 üzerinde
+     ölçüldü: varsayılan giriş sessiz bir kaynakken de ton duyuldu). ALSA
+     arka ucunda aynı biçim mikrofonu verir; o yüzden yalnız Pulse. */
+  function isPulseOutputMonitor(device) {
+    return !!device && device.kind === 'output' && device.api === 'pulse' && Number(device.inputChannels) > 0;
+  }
+
   /* Bu aygıt "bilgisayarda çalanı" verir mi? */
   function isLoopbackDevice(device, platform) {
     if (!device || !device.name) return false;
     const p = platform || process.platform;
-    if (p === 'linux') return device.kind === 'input' && MONITOR_RE.test(device.name);
+    if (p === 'linux') return (device.kind === 'input' && MONITOR_RE.test(device.name)) || isPulseOutputMonitor(device);
     if (p === 'darwin') return device.kind === 'input' && VIRTUAL_RE.test(device.name);
     return device.kind === 'output';
   }
@@ -93,7 +106,7 @@
     };
   }
 
-  const api = { isLoopbackDevice, markLoopback, pickDefault, loopbackAdvice, MONITOR_RE, VIRTUAL_RE };
+  const api = { isLoopbackDevice, isPulseOutputMonitor, markLoopback, pickDefault, loopbackAdvice, MONITOR_RE, VIRTUAL_RE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVAudioDevices = api;
 })();
