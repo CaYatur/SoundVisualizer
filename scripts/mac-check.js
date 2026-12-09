@@ -492,7 +492,8 @@ async function main() {
     const env = { ...process.env, SV_NO_ONBOARDING: '1' };
     delete env.ELECTRON_RUN_AS_NODE;
     let appOut = '';
-    const app = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud, '--remote-debugging-port=' + port], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const inspectPort = 9340;
+    const app = cp.spawn(process.execPath, ['scripts/start.js', '--user-data-dir=' + ud, '--remote-debugging-port=' + port, '--inspect=' + inspectPort], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     app.stdout.on('data', (d) => { appOut += d; });
     app.stderr.on('data', (d) => { appOut += d; });
     const kill = () => {
@@ -552,6 +553,7 @@ async function main() {
         await h.stop();
         stopTones();
       } else note('uygulamanın ana süreci bulunamadı (ps)');
+      await mainProcessSpawns(inspectPort);
       ws.close();
     } catch (e) {
       rec('FAIL', 'uygulama ses sınaması', e.message);
@@ -569,6 +571,45 @@ async function main() {
     keepLog('app.log', appOut);
     rec(left ? 'FAIL' : 'PASS', 'uygulama kapanınca yardımcı kalmıyor', left ? `kalan pid: ${left.replace(/\n/g, ',')}` : `${Date.now() - t0} ms`);
     if (left) run('pkill', ['-f', 'app-audio-helper-mac/build/app-audio-helper']);
+  }
+
+  /* Yardımcıyı uygulamanın ANA SÜRECİNDEN başlatır (Node denetçisiyle):
+     uygulamadaki ata zinciri birebir. Bir kez uygulamayı hariç tutarak
+     (--system <ana pid>), bir kez hiçbir şeyi hariç tutmadan (--system 1:
+     izlenen süreç launchd, dışlanan uygulama yok). Biri kopup öteki
+     kopmuyorsa neden "kendi uygulamasını hariç tutmak". */
+  async function mainProcessSpawns(inspectPort) {
+    let target = null;
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${inspectPort}/json/list`)).json();
+      target = list[0];
+    } catch { /* yok */ }
+    if (!target) { note('ana süreç denetçisine bağlanılamadı'); return; }
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+    let id = 0;
+    const pend = new Map();
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
+    const ev = (expression) => new Promise((res) => {
+      const i = ++id;
+      pend.set(i, (d) => res(d.result && d.result.result ? d.result.result.value : JSON.stringify(d.result || d.error || null)));
+      ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+    });
+    for (const [label, argExpr] of [['uygulama hariç', 'String(process.pid)'], ['hiçbir şey hariç değil', "'1'"]]) {
+      await startTone('a', 440, 6);
+      const expr = `new Promise((res)=>{const cp=process.mainModule.require('child_process');`
+        + `const c=cp.spawn(${JSON.stringify(HELPER)},['--system',${argExpr}],{stdio:['ignore','pipe','pipe']});`
+        + `let n=0,err='';c.stdout.on('data',d=>{n+=d.length});c.stderr.on('data',d=>{err+=d});`
+        + `setTimeout(()=>{try{c.kill()}catch(e){};res(JSON.stringify({bytes:n,err:err.slice(0,400)}))},4000)})`;
+      const out = await ev(expr);
+      stopTones();
+      let r = null;
+      try { r = JSON.parse(out); } catch { r = { bytes: 0, err: String(out) }; }
+      const stopped = /STREAM-STOPPED|START-FAIL|PERMISSION/.test(r.err);
+      rec(stopped || r.bytes < 48000 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`, `${r.bytes} bayt / 4 sn; ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 220)}`);
+      await sleep(500);
+    }
+    ws.close();
   }
 
   /* Uygulama içinde yardımcının akışı kesiliyorsa (STREAM-STOPPED) kaç kez ve
