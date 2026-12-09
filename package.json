@@ -35,6 +35,7 @@
     "prepare:appaudio:mac": "node scripts/prepare-app-audio-mac.js",
     "dist:mac:arm64": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && node scripts/prepare-app-audio-mac.js --arch=arm64 && npm run icons && electron-builder --mac --arm64 --publish never",
     "check:runtime": "node scripts/check-runtime.js",
+    "check:mac": "node scripts/mac-check.js",
     "release:assets": "node scripts/release-assets.js",
     "bench": "node scripts/bench.js",
     "perf": "node scripts/perf.js",

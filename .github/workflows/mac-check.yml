@@ -1,0 +1,110 @@
+name: mac check
+
+# scripts/mac-check.js on a GitHub macOS runner (Apple hardware, virtualised).
+# The same script a person runs on a real Mac with one line (mac-check.sh).
+#
+# Best effort, never blocks a merge: the runner has no person to grant
+# Screen Recording and may have no audio output. A step tries to grant the
+# permission through the system TCC database (SIP is off on these runners);
+# if that does not work the capture steps are reported as SKIP. The report
+# is uploaded as an artifact either way.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/mac-check.js'
+      - 'scripts/mac-check.sh'
+      - 'native/mac-check-tone/**'
+      - 'native/app-audio-helper-mac/**'
+      - '.github/workflows/mac-check.yml'
+
+# Read-only: this job never writes to the repository (#777).
+permissions:
+  contents: read
+
+jobs:
+  mac-check:
+    name: mac check (best effort)
+    runs-on: macos-latest
+    timeout-minutes: 50
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        shell: bash
+        run: |
+          for i in 1 2 3; do
+            npm ci && exit 0
+            echo "npm ci failed (attempt $i/3), retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+
+      - name: Build the helper (needed for the permission rows)
+        run: node scripts/prepare-app-audio-mac.js --strict
+
+      # Screen Recording for the processes that start the helper. Column sets
+      # differ between macOS versions, so the row is built from the table's
+      # own column list. Any failure here only means the capture steps SKIP.
+      - name: Try to grant Screen Recording
+        continue-on-error: true
+        shell: bash
+        run: |
+          sw_vers
+          csrutil status || true
+          cat > /tmp/tcc.py <<'PY'
+          import sqlite3, sys, time
+          db, clients = sys.argv[1], sys.argv[2:]
+          con = sqlite3.connect(db)
+          cols = con.execute('PRAGMA table_info(access)').fetchall()
+          known = {'service': 'kTCCServiceScreenCapture', 'client_type': 1, 'auth_value': 2,
+                   'auth_reason': 4, 'auth_version': 1, 'flags': 0, 'last_modified': int(time.time()),
+                   'indirect_object_identifier': 'UNUSED', 'boot_uuid': 'UNUSED', 'last_reminded': 0}
+          for c in clients:
+              # bundle:<id> is a bundle identifier (client_type 0), anything else a path (1)
+              kind = 0 if c.startswith('bundle:') else 1
+              c = c[7:] if kind == 0 else c
+              vals = []
+              for _, name, typ, notnull, dflt, _pk in cols:
+                  if name == 'client': vals.append(c)
+                  elif name == 'client_type': vals.append(kind)
+                  elif name in known: vals.append(known[name])
+                  elif notnull: vals.append(0 if 'INT' in (typ or '').upper() else 'UNUSED')
+                  else: vals.append(None)
+              con.execute('INSERT OR REPLACE INTO access VALUES (%s)' % ','.join('?' * len(vals)), vals)
+          con.commit()
+          print('granted', len(clients), 'clients in', db, 'columns', len(cols))
+          PY
+          HELPER="$PWD/native/app-audio-helper-mac/build/app-audio-helper"
+          ELECTRON="$PWD/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+          CLIENTS="$HELPER $(command -v node) /bin/bash /bin/sh $ELECTRON bundle:com.github.Electron"
+          for d in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo python3 /tmp/tcc.py "$d" $CLIENTS || true
+          done
+          "$HELPER" --check || true
+
+      - name: mac-check
+        run: node scripts/mac-check.js --ci
+        env:
+          SV_NO_ONBOARDING: '1'
+
+      - name: Report
+        if: always()
+        shell: bash
+        run: cat mac-check-report.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-check-report
+          path: |
+            mac-check-report.txt
+            mac-check-logs/
+          if-no-files-found: ignore
+          retention-days: 14
