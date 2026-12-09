@@ -94,6 +94,18 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   computer (#1280). A real stop clears it on the computer too.
 - **Restoring a phone backup** changes only the sections it carries (#1121).
 
+### Web version
+
+- **SoundVisualizer runs in the browser** (#1306, #1308, #1309), at
+  [app.cayadev.com/soundvisualizer](https://app.cayadev.com/soundvisualizer). It is the same panel and
+  engine as the desktop app. Audio comes from a file, the microphone, a browser tab's sound or the
+  demo clip; the timeline, Now Playing from file tags, lyrics, MilkDrop presets and a second output
+  window work. Features a browser cannot do (lights, network outputs, phone link, system audio
+  capture, video export, backups, updates) are hidden instead of failing. Settings stay in the
+  browser. Chrome or Edge is recommended.
+- **The web version has its own welcome** (#1307). It offers the audio choices the browser has and
+  points to the free desktop and Android apps. A plain loading screen shows while it starts (#1309).
+
 ### Lighting
 
 - **A tighter light response** (#1233, #1237, #1241). Lights follow the selected band, and the light
@@ -112,13 +124,20 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Panel
 
-- **Optional first-run welcome and a short tour, on the desktop and the phone** (#1118). A new
+- **Optional first-run welcome and a short tour, on the desktop and the phone** (#1118, #1307, #1311). A new
   install asks where the sound comes from and starts the picture in one click; a short tour points
   at real controls, including the phone link. Skip or Esc (Back on the phone) closes both for good;
   Settings replays them. Existing installs that update see nothing. After the sound choice the
   desktop asks whether to connect an Android phone: yes shows a QR code that downloads the app,
   install steps and links, then pairs the phone in the same window. The phone asks whether to
-  connect to a computer and opens Connect to PC.
+  connect to a computer and opens Connect to PC. "Show the welcome on next launch" in Settings brings
+  back the whole flow, including the tour and the phone step; with a phone already paired, that step
+  says so and offers to add another one.
+- **Automatic panel preview** (#1310), the new default. The preview stays smooth while an output
+  window is open and only drops to a lower rate and size when the output itself starts missing
+  frames for a few seconds. It returns to smooth after the output has been steady for a while,
+  waiting longer each time the slowdown comes back. The earlier choices (slower while an output is
+  open, always smooth, always slower) are still there; a saved choice is kept.
 - **A shelf you can close, with Themes and Studio presets on it** (#1195, #1198, #1200, #1206, #1208).
   Built-in palettes and saved colour themes have previews, and Studio presets get thumbnails,
   categories and favourites.
