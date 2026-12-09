@@ -4204,7 +4204,9 @@ change with its pull request; this section keeps what was measured and what is s
   (0 → 0.05). It also showed the stream stopping ("application connection interrupted", -3805)
   every time something read the app list, so the app's sound came in short bursts. Measured on
   the CI runner: any ScreenCaptureKit request for shareable content stops every open stream. The
-  helper now restarts the stream in place (#1319), and mac-check has a row for it.
+  app list no longer asks ScreenCaptureKit, the helper restarts an interrupted stream in place
+  (#1319), and mac-check has a row for it. That passed every row on the CI runner; a physical Mac
+  has not re-run it yet.
 - **Tests:** 5120 unit tests (one skipped) and the self-test pass; the Windows packages pass the
   packaged self-test.
 
