@@ -634,7 +634,7 @@ async function main() {
   }
   // Ayrıntılı günlük: CI'da artefakta girer, Mac'te geçici klasörde kalır
   function keepLog(name, text) {
-    const dir = opts.ci ? path.join(ROOT, 'mac-check-logs') : WORK;
+    const dir = opts.ci ? path.join(ROOT, 'mac-check-logs') : path.join(WORK, 'logs');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, name), redact(text));
   }
@@ -642,10 +642,20 @@ async function main() {
   function finish() {
     stopTones();
     const fails = results.filter((r) => r.status === 'FAIL').length;
+    /* Mac'te ayrıntılı günlükler (uygulama, öz test) de masaüstüne, tek
+       zip olarak: rapordaki bir kopmanın nedeni çoğu zaman onlarda. */
+    let zip = '';
+    if (!opts.ci && fs.existsSync(path.join(WORK, 'logs'))) {
+      zip = path.join(os.homedir(), 'Desktop', 'SoundVisualizer-mac-check-logs.zip');
+      try { fs.rmSync(zip, { force: true }); } catch { /* yok */ }
+      if (run('ditto', ['-c', '-k', '--keepParent', path.join(WORK, 'logs'), zip]).status !== 0) zip = '';
+    }
+    if (zip) note('logs: ' + redact(zip));
     const text = writeReport(fails ? `${fails} FAIL` : 'ALL PASS');
     void text;
     console.log('\n' + (fails ? `\x1b[31m${fails} adım başarısız.\x1b[0m` : '\x1b[32mHepsi geçti.\x1b[0m'));
     console.log('Rapor: ' + redact(REPORT) + (opts.ci ? '' : '  (panoya da kopyalandı: sohbete yapıştırabilirsiniz)'));
+    if (zip) console.log('Günlükler: ' + redact(zip));
     process.exit(fails ? 1 : 0);
   }
 }
