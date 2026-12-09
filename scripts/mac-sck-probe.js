@@ -35,6 +35,19 @@ app.whenReady().then(() => {
   if (kind === 'transparent') {
     const t = new BrowserWindow({ width: 400, height: 300, transparent: true, frame: false }); t.loadURL('data:text/html,<body style="background:transparent">t</body>');
   }
+  // Pencere çalkantısı: gizli ya da görünür pencere 300 ms'de bir açılıp kapanıyor
+  if (kind === 'churn-hidden' || kind === 'churn-visible') {
+    const w = new BrowserWindow({ width: 400, height: 300 }); w.loadURL(page);
+    setInterval(() => {
+      const h = new BrowserWindow({ show: kind === 'churn-visible', width: 200, height: 150, x: 600, y: 100 });
+      h.loadURL(page);
+      setTimeout(() => h.destroy(), 150);
+    }, 300);
+  }
+  if (kind === 'resize') {
+    const w = new BrowserWindow({ width: 400, height: 300 }); w.loadURL(page);
+    let k = 0; setInterval(() => { k++; w.setSize(400 + (k % 2) * 50, 300); }, 300);
+  }
   if (kind === 'audio' || kind === 'audio-silent') {
     const w = new BrowserWindow({ width: 400, height: 300 });
     const g = kind === 'audio' ? 0.2 : 0;
@@ -110,7 +123,7 @@ async function suite(label, pid) {
 
 (async () => {
   log('helper --check: ' + cp.spawnSync(HELPER, ['--check'], { encoding: 'utf8' }).stdout.trim());
-  for (const kind of ['audio', 'audio-silent', 'visible']) {
+  for (const kind of ['churn-hidden', 'churn-visible', 'resize']) {
     const a = startProbeApp(kind);
     await sleep(5000);
     await suite('electron ' + kind, a.pid);
@@ -121,6 +134,9 @@ async function suite(label, pid) {
     const sv = startSv(sources, flags);
     let pid = 0;
     for (let i = 0; i < 40 && !pid; i++) { await sleep(1000); pid = sv.mainPid(); }
+    log('\n== SV startup (helper started as soon as the pid exists)');
+    await runHelper(pid, 'apps', false);
+    await runHelper(pid, 'apps', false);
     await sleep(8000);
     log('\n-- SV flags=' + flags.join(' ') + ' own helper lines (first 20 s):');
     sv.log().split('\n').filter((l) => /loopback|AUDIO-STATUS|native-audio|CAPTURE|demo|Demo/.test(l)).slice(0, 15).forEach((l) => log('   ' + l.slice(0, 200)));
