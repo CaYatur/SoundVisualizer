@@ -4207,7 +4207,7 @@ change with its pull request; this section keeps what was measured and what is s
   app list no longer asks ScreenCaptureKit, the helper restarts an interrupted stream in place
   (#1319), and mac-check has a row for it. That passed every row on the CI runner; a physical Mac
   has not re-run it yet.
-- **Tests:** 5120 unit tests (one skipped) and the self-test pass; the Windows packages pass the
+- **Tests:** 5121 unit tests and the self-test pass; the Windows packages pass the
   packaged self-test.
 
 ### Not run against real devices yet
