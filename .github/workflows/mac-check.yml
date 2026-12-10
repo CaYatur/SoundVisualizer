@@ -26,7 +26,7 @@ permissions:
 jobs:
   mac-check:
     name: mac check (best effort)
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 50
     continue-on-error: true
     steps:
