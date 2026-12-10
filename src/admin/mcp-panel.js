@@ -121,21 +121,22 @@
     P().toast(tx('mcp.card.copyFail'), 'warn');
   }
 
-  function copy(text) {
+  async function copy(text) {
     const value = text == null ? '' : String(text);
     if (!value) {
       P().toast(tx('mcp.card.copyFail'), 'warn');
       return;
     }
-    if (window.api && typeof window.api.copyToClipboard === 'function' && window.api.copyToClipboard(value)) {
-      P().toast(tx('mcp.card.copied'), 'ok');
-      return;
-    }
+    try {
+      const fn = window.api && window.api.copyToClipboard;
+      if (typeof fn === 'function') {
+        const r = fn(value);
+        const ok = r && typeof r.then === 'function' ? await r : r;
+        if (ok) { P().toast(tx('mcp.card.copied'), 'ok'); return; }
+      }
+    } catch { /* sıradaki yol */ }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(value).then(function () {
-        P().toast(tx('mcp.card.copied'), 'ok');
-      }, function () { fallbackCopy(value); });
-      return;
+      try { await navigator.clipboard.writeText(value); P().toast(tx('mcp.card.copied'), 'ok'); return; } catch { /* sıradaki yol */ }
     }
     fallbackCopy(value);
   }
