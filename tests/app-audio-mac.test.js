@@ -103,6 +103,18 @@ test('dinleme kurulumu ölçülebilir ve izin penceresinde takılmıyor', () => 
   assert.match(read('src/main/loopback-helper.js'), /code === appCapture\.EXIT_TAP_PERMISSION/);
 });
 
+/* İzin yoksa ya da başka bir uygulamaya yazıldıysa dinleme hata vermeden
+   sıfır veriyor (Terminal.app'te NSAudioCaptureUsageDescription yok, CI'da
+   ölçüldü): yardımcı bunu söylüyor, mac-check dinlemeyi Electron.app
+   kimliğiyle (open) sınıyor. */
+test('sessiz dinleme raporlanıyor, mac-check dinlemeyi uygulama kimliğiyle sınıyor', () => {
+  assert.ok(SWIFT.includes('TAP-SILENT'));
+  assert.match(SWIFT, /!t\.heardSound\(\), t\.somethingAudibleToTap\(\)/);
+  const mc = read('scripts/mac-check.js');
+  assert.match(mc, /'open', \['-n', '-W', '-g', '--env', 'ELECTRON_RUN_AS_NODE=1'/);
+  assert.match(mc, /startHelper\(\['--system-tap', '1'\], 'app'\)/);
+});
+
 test('mac-check ölçümü ilk gerçek ses verisinden sayıyor', () => {
   const mc = read('scripts/mac-check.js');
   assert.match(mc, /\/AUDIO-FLOWING\/g/);
