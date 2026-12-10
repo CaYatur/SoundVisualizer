@@ -94,7 +94,7 @@ test('dinleme kurulumu ölçülebilir ve izin penceresinde takılmıyor', () => 
   // Kurulum ayrı iş parçacığında ve ebeveyn bekçisi kurulduktan sonra
   const rs = SWIFT.slice(SWIFT.indexOf('func runStream'), SWIFT.indexOf('final class StreamBox'));
   assert.ok(rs.indexOf('launchTap(t, why: why, onFail: why)') > rs.indexOf('finish("PARENT-EXITED orphaned")'));
-  assert.match(rs, /DispatchQueue\.global\(\)\.async \{\s*switch startTapNow/);
+  assert.match(rs, /DispatchQueue\.global\(\)\.async \{[\s\S]{0,700}defer \{ limit\.cancel\(\) \}\s*switch startTapNow/);
   // Reddedilen izin: 5 ile çıkış, ana süreç ayrı ileti
   assert.match(SWIFT, /tapPermission\(\) == \.denied \? \.denied : \.failed/);
   assert.match(rs, /hasPrefix\("TAP-PERMISSION-DENIED"\) \{ return 5 \}/);
@@ -110,9 +110,26 @@ test('dinleme kurulumu ölçülebilir ve izin penceresinde takılmıyor', () => 
 test('sessiz dinleme raporlanıyor, mac-check dinlemeyi uygulama kimliğiyle sınıyor', () => {
   assert.ok(SWIFT.includes('TAP-SILENT'));
   assert.match(SWIFT, /!t\.heardSound\(\), t\.somethingAudibleToTap\(\)/);
+  // Pencerede yeni verilen izin: yeni süreçle geçerli olsun, döngü olmasın
+  assert.match(SWIFT, /t\.permissionAtStart != \.authorized && now == \.authorized/);
   const mc = read('scripts/mac-check.js');
   assert.match(mc, /'open', \['-n', '-W', '-g', '--env', 'ELECTRON_RUN_AS_NODE=1'/);
   assert.match(mc, /startHelper\(\['--system-tap', '1'\], 'app'\)/);
+});
+
+/* Chromium'un catap_audio_input_stream.mm'si ile karşılaştırıldı: birleşik
+   aygıt 48 kHz'e ayarlanıyor, IOProc'tan sonra tanım okunup geri yazılarak
+   izin sınanıyor, yanıtsız izin penceresi 59 sn'de bırakılıyor. Yedeğe geçiş
+   zinciri tanı anahtarıyla CI'da da sınanabiliyor. */
+test('dinleme kurulumu Chromium ile aynı korumaları taşıyor, yedek zorlanabiliyor', () => {
+  assert.match(SWIFT, /TAP-STEP set-rate/);
+  assert.match(SWIFT, /AudioObjectGetPropertyData\(tap, &descAddr[\s\S]{0,200}AudioObjectSetPropertyData\(tap, &descAddr/);
+  assert.match(SWIFT, /e\.hasPrefix\("PERMISSION"\)/);
+  assert.match(SWIFT, /asyncAfter\(deadline: \.now\(\) \+ 59/);
+  assert.match(SWIFT, /responsible=\\\(resp\)/);
+  assert.match(SWIFT, /!tapActive, !FORCE_TAP_FALLBACK/);
+  const mc = read('scripts/mac-check.js');
+  assert.match(mc, /startHelper\(\['--system'\], 'app', \['SV_MAC_FORCE_TAP_FALLBACK=1'\]\)/);
 });
 
 test('mac-check ölçümü ilk gerçek ses verisinden sayıyor', () => {
