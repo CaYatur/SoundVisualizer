@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const { contextBridge, ipcRenderer, clipboard, sharedTexture, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, sharedTexture, webUtils } = require('electron');
 
 /* Söz saati çıpası panel dinleyiciyi geç kurabilir. Son çıpa burada durur. */
 function createLateEvent() {
@@ -46,15 +46,8 @@ contextBridge.exposeInMainWorld('api', {
   reportRendererError: (rec) => ipcRenderer.send('renderer-error', rec),
   // Çizim süreci tekrar tekrar giden çıkış penceresi (#1290)
   onRenderGaveUp: (cb) => ipcRenderer.on('render-gave-up', (e, info) => cb(info)),
-  // Pano (yerel Electron API güvencesi)
-  copyToClipboard: (text) => {
-    try {
-      clipboard.writeText(String(text || ''));
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  // Pano ana süreçte (clipboard:write). Kum havuzunda clipboard modülü yok.
+  copyToClipboard: (text) => ipcRenderer.invoke('clipboard:write', String(text == null ? '' : text)),
 
   // Sorgular
   getDisplays: () => ipcRenderer.invoke('get-displays'),
@@ -135,6 +128,9 @@ contextBridge.exposeInMainWorld('api', {
   // Canlı önizleme (panel içi): ses karesi akışını aç/kapat
   allSections: process.argv.includes('--sv-all-sections'),
   subscribePreview: (on) => ipcRenderer.send('preview:subscribe', on),
+  // Gecikme testi (main/latency-session.js): yakalama test süresince testin aygıtına alınır, ayar değişmez
+  latencyStreamInfo: () => ipcRenderer.invoke('latency:stream-info'),
+  latencySession: (on, sources) => ipcRenderer.invoke('latency:session', !!on, Array.isArray(sources) ? sources : []),
   sendMomentaryFx: (list) => ipcRenderer.send('momentary-fx', list),
   // Video sarma (#905): anlık, ayara yazılmıyor
   sendMediaScrub: (m) => ipcRenderer.send('media-scrub', m),

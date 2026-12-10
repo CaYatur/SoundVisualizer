@@ -1097,16 +1097,22 @@
         type: 'button', title: String(k),
         text: k === 0 ? '0' : '',
         icon: k === 0 ? '' : (on ? 'star-fill' : 'star'),
-        onclick: () => setRating(id, k),
+        onclick: () => setRating(id, k, true),
       }));
     }
   }
 
-  function setRating(id, k) {
+  /* Yıldızda aynı puana tekrar basmak puanı kaldırır (`toggle`). Artır ve
+     azalt bunu kullanmaz: 0'da azaltmak puanı silip dosyadaki puana
+     döndürmesin, alt sınır 0 kalsın. */
+  function setRating(id, k, toggle) {
     const cfg = P().cfg();
     const lib = library(cfg);
+    const cur = Object.prototype.hasOwnProperty.call(lib.ratings, id) ? Number(lib.ratings[id]) : NaN;
+    const shown = isFinite(cur) ? Math.max(0, Math.min(5, cur)) : null;
     const next = Object.assign({}, lib.ratings);
-    next[id] = k;
+    if (toggle && shown !== null && shown === k) delete next[id];
+    else next[id] = k;
     lib.ratings = next;
     applyShelf();
   }
@@ -2208,7 +2214,7 @@
       }
       nodes.push(el('div', {
         class: 'studio-note dim-hint',
-        text: 'Yıldızlar yalnız sizin verdiğiniz puanı gösterir; puan vermediğiniz preset boş görünür ve rastgele sırada kendi dosyasındaki fRating değeriyle (yoksa 3) seçilir. Rastgele sırada presetler puanlarıyla orantılı olasılıkla gelir ve 0 puanlı preset hiç gelmez — MilkDrop 2\'nin kuralı. Verdiğiniz puan ayarlara yazılır, preset dosyasına dokunulmaz. Önceki ve Sonraki ekranda gösterilenlerin geçmişinde gezer; otomatik geçişin seçtikleri de o geçmişte.',
+        text: 'Yıldızlar yalnız sizin verdiğiniz puanı gösterir; aynı yıldıza bir daha basınca puan kalkar. Puan vermediğiniz preset boş görünür ve rastgele sırada kendi dosyasındaki fRating değeriyle (yoksa 3) seçilir. Rastgele sırada presetler puanlarıyla orantılı olasılıkla gelir ve 0 puanlı preset hiç gelmez — MilkDrop 2\'nin kuralı. Verdiğiniz puan ayarlara yazılır, preset dosyasına dokunulmaz. Önceki ve Sonraki ekranda gösterilenlerin geçmişinde gezer; otomatik geçişin seçtikleri de o geçmişte.',
       }));
     }
 

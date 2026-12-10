@@ -93,6 +93,20 @@ test('macOS "About" panelin Hakkında sayfasını açar; kanca yoksa sistemin pe
   assert.match(read('src/main/main.js'), /onAbout: \(\) => \{[\s\S]{0,260}adminWin\.webContents\.send\('open-about'\);/);
 });
 
+test('bilgileri kopyala panoyu ana süreçte yazar ve başarısızlığı söyler', () => {
+  const panel = read('src/admin/about-panel.js');
+  assert.match(panel, /async function copy\(text\)/);
+  assert.match(panel, /typeof r\.then === 'function' \? await r : r/);
+  assert.match(panel, /execCommand\('copy'\)/);
+  assert.match(panel, /tt\('Kopyalanamadı\.'\)/);
+  const pre = read('src/main/preload-admin.js');
+  assert.match(pre, /copyToClipboard: \(text\) => ipcRenderer\.invoke\('clipboard:write', String\(text == null \? '' : text\)\)/);
+  assert.ok(!pre.includes('clipboard.writeText'));
+  const main = read('src/main/main.js');
+  assert.match(main, /ipcMain\.handle\('clipboard:write', async \(e, text\) => \{[\s\S]{0,280}await require\('electron'\)\.clipboard\.writeText\(text\)/);
+  assert.match(main, /if \(!fromAdmin\(e\) \|\| typeof text !== 'string' \|\| text\.length > 256000\) return false;/);
+});
+
 test('panel: Ayarlar bölümü, logo ve sayfa betiği', () => {
   const admin = read('src/admin/admin.js');
   assert.match(admin, /id: 'settings-about',\s*category: 'settings',/);

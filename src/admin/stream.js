@@ -25,17 +25,17 @@
     P().rerender();
   }
 
-  function copy(text, label) {
-    if (window.api && typeof window.api.copyToClipboard === 'function' && window.api.copyToClipboard(text)) {
-      P().toast(label + ' kopyalandı.', 'ok');
-      return;
-    }
+  async function copy(text, label) {
+    try {
+      const fn = window.api && window.api.copyToClipboard;
+      if (typeof fn === 'function') {
+        const r = fn(text);
+        const ok = r && typeof r.then === 'function' ? await r : r;
+        if (ok) { P().toast(label + ' kopyalandı.', 'ok'); return; }
+      }
+    } catch { /* sıradaki yol */ }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(text).then(
-        () => P().toast(label + ' kopyalandı.', 'ok'),
-        () => fallbackCopy(text, label)
-      );
-      return;
+      try { await navigator.clipboard.writeText(text); P().toast(label + ' kopyalandı.', 'ok'); return; } catch { /* sıradaki yol */ }
     }
     fallbackCopy(text, label);
   }

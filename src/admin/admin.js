@@ -965,6 +965,8 @@
       }
       case 'bridgepanel':
         return window.SVBridgePanel ? window.SVBridgePanel.panel() : null;
+      case 'latencypanel':
+        return window.SVLatencyPanel ? window.SVLatencyPanel.panel() : null;
       case 'preshowpanel':
         return window.SVPreshowPanel ? window.SVPreshowPanel.panel() : null;
       case 'studiopanel':
@@ -3050,6 +3052,19 @@
             hint: 'Açıkken 50/60 Hz donanım uğultusu ve boşta dip gürültüsü sessizlik sayılır. Temiz stüdyo donanımında ham analiz için kapatılabilir (müzikte kayıp olmaz; yalnızca çok kısık saf test sinyallerinde etkilidir).',
           },
         ],
+      },
+      {
+        /* Gecikme testi: yakalama, çözümleme ve çizim gecikmesinin dökümü ve
+           uçtan uca tık testi (src/admin/latency-panel.js). Kart yalnız bir
+           düğme taşır; basılana kadar hiçbir şey çalışmaz. */
+        id: 'latency',
+        category: 'audio',
+        icon: 'metronome',
+        wide: true,
+        title: 'Gecikme Testi',
+        desc: 'Sesin görüntüye kaç milisaniyede yansıdığını ölçer: aygıt tamponu, çözümleme, çizim ve uçtan uca tık testi.',
+        keywords: ['gecikme', 'latency', 'tık testi', 'click test', 'wasapi', 'mikrofon gecikmesi', 'senkron', 'sync', 'ms'],
+        controls: [{ type: 'latencypanel' }],
       },
       {
         /* MilkDrop Ses Girişi (#957): Ses Analizi'nin hemen altında ayrı kart.

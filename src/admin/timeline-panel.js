@@ -4527,7 +4527,7 @@
        tutmuyorsa liste yine kopyalanıyor, uyarı nedenini söylüyor. */
     const ytChapters = el('button', { class: 'btn small', type: 'button', text: 'YouTube Bölümlerini Kopyala',
       title: 'İşaretçileri video açıklamasına yapıştırılacak bölüm listesi olarak kopyalar' });
-    ytChapters.addEventListener('click', () => {
+    ytChapters.addEventListener('click', async () => {
       const FX = window.SVExportFormats;
       if (!FX || !tl.markers.length) {
         p.toast('Önce zaman çizelgesine işaret ekleyin.', 'warn');
@@ -4537,7 +4537,14 @@
       const en = window.SVI18n && window.SVI18n.locale === 'en';
       const r = FX.youtubeChapters(tl.markers, TL().timelineLength(tl),
         en ? { first: 'Start', chapter: 'Chapter' } : { first: 'Başlangıç', chapter: 'Bölüm' });
-      const ok = window.api && typeof window.api.copyToClipboard === 'function' && window.api.copyToClipboard(r.text);
+      let ok = false;
+      try {
+        const fn = window.api && window.api.copyToClipboard;
+        if (typeof fn === 'function') {
+          const wrote = fn(r.text);
+          ok = !!(wrote && typeof wrote.then === 'function' ? await wrote : wrote);
+        }
+      } catch { ok = false; }
       if (!ok) {
         p.toast('Pano kullanılamadı.', 'warn');
         return;
