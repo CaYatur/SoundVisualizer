@@ -2097,6 +2097,13 @@
         if (m.file) {
           const prev = el('video', { class: 'layer-preview', muted: true, loop: true, autoplay: true, playsinline: true });
           prev.muted = true;
+          /* Seçici "Tümü" süzgeciyle video olmayan dosyayı da kabul ediyor: çözülemezse satır
+             bunu söylesin (eskiden hata yutuluyor, katman sessizce boş kalıyordu). */
+          prev.addEventListener('error', () => {
+            const hint = info.querySelector('.dim-hint');
+            if (hint) { hint.textContent = (m.fileName || tr('seçildi')) + ' — ' + tr('bu dosya oynatılamıyor; desteklenen bir video seçin (MP4, WebM, MOV…)'); hint.style.color = 'var(--danger-text)'; }
+            prev.hidden = true;
+          });
           prev.src = m.file;
           prev.play().catch(() => { /* ön izleme oynatılamazsa satır yine de dursun */ });
           out.push(prev);
@@ -2391,8 +2398,10 @@
             title: 'Bütün web katmanlarının çerezlerini, oturumlarını ve önbelleğini siler.',
             onclick: async () => {
               if (!(await P().confirm('Bütün web katmanlarının çerezleri, oturum açma bilgileri ve önbelleği silinecek; sayfalar yeniden yüklenecek.', { danger: true, okText: 'Temizle' }))) return;
-              if (window.api && window.api.webLayerClear) await window.api.webLayerClear();
-              P().toast('Web katmanı verileri temizlendi.');
+              // Sonuç okunur: temizlik başarısızsa "temizlendi" denmez
+              const ok = !!(window.api && window.api.webLayerClear && await window.api.webLayerClear().catch(() => false));
+              if (ok) P().toast('Web katmanı verileri temizlendi.');
+              else P().toast('Web katmanı verileri temizlenemedi. Uygulamayı yeniden başlatıp tekrar deneyin.', 'err');
             },
           }),
         ]),

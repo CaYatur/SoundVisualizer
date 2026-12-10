@@ -130,6 +130,9 @@
       const i = list.findIndex((x) => x && x.id === id);
       const j = i + dir;
       if (i < 0 || j < 0 || j >= list.length) return false;
+      /* Kilit denetçinin oklarıyla aynı kural (scene-panels moveItem): kilitli katman yerinden
+         oynamaz, komşusu da onun üstünden geçemez. Bağlam menüsü kilide bakmıyordu. */
+      if ((list[i] && list[i].locked) || (list[j] && list[j].locked)) { lockedMoveNote(); return false; }
       const [m] = list.splice(i, 1);
       list.splice(j, 0, m);
       P().apply();
@@ -345,6 +348,11 @@
       row.classList.remove('dropb', 'dropa');
       const from = Number(e.dataTransfer.getData('text/sv-layer'));
       if (!Number.isInteger(from) || from === i) return;
+      // Aradaki kilitli katman da kayardı: sürükleyip bırakma da kilide uyar
+      const at = list.indexOf(l);
+      const lo = Math.min(from, at);
+      const hi = Math.max(from, at);
+      if (list.slice(lo, hi + 1).some((x) => x && x.locked)) { lockedMoveNote(); return; }
       const moved = list.splice(from, 1)[0];
       if (!moved) return;
       // Liste ekranda ters sırada: üstte görünen dizide sonda
@@ -354,6 +362,10 @@
       P().apply();
     });
     return row;
+  }
+
+  function lockedMoveNote() {
+    if (P().toast) P().toast(tr('Kilitli katman yerinden oynamaz; başka bir katman da onun üstünden geçemez. Önce kilidi açın.'), 'warn');
   }
 
   function closeMenus() {

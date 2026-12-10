@@ -901,13 +901,16 @@ function create(deps) {
      (panel, görselleştirici) dokunmaz. */
   function clearWebData() {
     const ses = getWebSession();
+    // Çerez ve önbellek silinemezse panel "temizlendi" demesin
+    let failed = false;
+    const fail = () => { failed = true; };
     return Promise.all([
-      ses.clearStorageData().catch(() => {}),
-      ses.clearCache().catch(() => {}),
+      ses.clearStorageData().catch(fail),
+      ses.clearCache().catch(fail),
       typeof ses.clearAuthCache === 'function' ? ses.clearAuthCache().catch(() => {}) : null,
     ]).then(() => {
       for (const s of sources.values()) if (s.kind === 'web') s.reload();
-      return true;
+      return !failed;
     });
   }
 

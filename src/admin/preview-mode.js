@@ -72,7 +72,10 @@
     ui.revert = iconBtn('undo', 'Geri Al', 'Son gönderimi geri al', () => { P().draftRevert(); sync(); });
     ui.freeze = iconBtn('pause', 'Dondur', 'Çıkışta son kareyi tut', () => toggleSafety('freeze'));
     ui.mute = iconBtn('mute', 'Sessiz', 'Uygulamanın çaldığı sesi kapat', () => toggleSafety('mute'));
-    const save = iconBtn('save', 'Sahne Olarak Kaydet', 'Taslağı kayıtlı sahnelere ekle; Canlı sayfasından çağrılabilir', () => { P().saveScene(); P().toast(tr('Taslak sahne olarak kaydedildi.'), 'ok'); });
+    const save = iconBtn('save', 'Sahne Olarak Kaydet', 'Taslağı kayıtlı sahnelere ekle; Canlı sayfasından çağrılabilir', () => {
+      // Timeline klibi düzenlenirken sahne kaydedilmez; saveScene kendi iletisini verir
+      if (P().saveScene()) P().toast(tr('Taslak sahne olarak kaydedildi.'), 'ok');
+    });
     const copy = iconBtn('layers', 'Program\'dan Kopyala', 'Taslağı yayındaki görünüme döndür', () => P().draftFromProgram());
     const clear = iconBtn('x', 'Boşalt', 'Taslağın sahnesini boşalt (aygıt ve ağ ayarları kalır)', () => P().draftClearScene());
     const exit = iconBtn('x', 'Çık', 'Önizleme modundan çık', () => leave());

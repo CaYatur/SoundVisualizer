@@ -65,5 +65,7 @@ test('sahne ve şablon aynı push/apply yolundan çıkar (özel şablon yolu yok
   const prevAt = ADMIN.indexOf('function previewConfig(force)');
   // Önizleme modu kapalıyken previewTarget() çıkış yapılandırmasının kendisi (#1167)
   assert.match(ADMIN.slice(prevAt, prevAt + 600), /SVPreview\.setConfig\(previewTarget\(\)\)/);
-  assert.match(ADMIN, /function previewTarget\(\) \{ return draftOn\(\) \? draftView\(\) : outputConfig\(\); \}/);
+  // Canlı sayfasında önizleme "Canlı" monitöründe: orada her zaman Program (denetim 10.12, madde 1.1)
+  assert.match(ADMIN, /function previewShowsDraft\(\) \{ return draftOn\(\) && activeCategory !== 'live'; \}/);
+  assert.match(ADMIN, /function previewTarget\(\) \{ return previewShowsDraft\(\) \? draftView\(\) : outputConfig\(\); \}/);
 });

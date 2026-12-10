@@ -304,7 +304,7 @@
 
     nodes.push(el('div', {
       class: 'studio-note dim-hint',
-      text: 'Kayıt paneldeki canlı önizlemeden alınır ve o anki sesle birlikte ekranda göründüğü gibi kaydedilir — modülasyon, geçişler, efektler dahil. Sahne seçilen çözünürlükte sabit bir tuvale basılır, en-boy oranı korunur. Kaynak önizleme olduğu için büyütmek ayrıntı eklemez; bir ses dosyasının tamamını gerçek yüksek çözünürlükte işlemek için Video Dışa Aktarma kartını kullanın.',
+      text: 'Kayıt paneldeki canlı önizlemeden alınır ve ekranda göründüğü gibi kaydedilir — modülasyon, geçişler, efektler dahil. Dosyaya yalnız görüntü yazılır; ses kayda girmez. Sahne seçilen çözünürlükte sabit bir tuvale basılır, en-boy oranı korunur. Kaynak önizleme olduğu için büyütmek ayrıntı eklemez. Sesli video için ya da bir ses dosyasının tamamını gerçek yüksek çözünürlükte işlemek için Video Dışa Aktarma kartını kullanın.',
     }));
 
     return el('div', { class: 'rec-panel' }, nodes);

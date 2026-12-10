@@ -33,7 +33,7 @@
 
   /* Panelde odak bir denetimdeyken Boşluk o denetimindir (düğmeye basar, kutuyu işaretler,
      yazı alanına boşluk yazar). Ctrl+S ve Ctrl+R yalnız yazı alanlarında bırakılır. */
-  function panelAllows(action, target) {
+  function panelAllows(action, target, opts) {
     const t = target || {};
     const tag = String(t.tagName || '').toUpperCase();
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!t.isContentEditable;
@@ -43,9 +43,16 @@
       if (tag === 'INPUT' && (type === 'range' || type === 'checkbox' || type === 'radio' || type === 'color')) return true;
       return !typing;
     }
-    if (typing || tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return false;
+    if (typing) return false;
     const role = typeof t.getAttribute === 'function' ? String(t.getAttribute('role') || '') : '';
-    if (role === 'button' || role === 'tab' || role === 'slider' || role === 'option' || role === 'menuitem' || role === 'switch') return false;
+    /* Fareyle tıklanmış düğme odağı tutuyor: Boşluk o düğmeye yeniden basardı (Canlı
+       sayfasında AL'e tıkladıktan sonra Boşluk karartmak yerine sıradaki sahneyi alıyordu).
+       Panel odağın fareyle geldiğini izler (opts.pointerFocus); öyleyse Boşluk karartır.
+       Klavyeyle gezen kullanıcı için Boşluk düğmenin kendisi kalır. */
+    const buttonish = tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY'
+      || role === 'button' || role === 'tab' || role === 'option' || role === 'menuitem' || role === 'switch';
+    if (buttonish) return !!(opts && opts.pointerFocus);
+    if (role === 'slider') return false;
     if (typeof t.closest === 'function' && t.closest('[tabindex], .code-editor, [contenteditable]')) return false;
     return true;
   }
@@ -54,12 +61,13 @@
      `mac: true` satırında Ctrl yerine Cmd gösterilir. */
   const GROUPS = [
     { title: 'Her Yerde', keys: [
-      { keys: ['Boşluk Tuşu'], text: 'Sahneyi karart; tekrar basınca geri gelir' },
+      { keys: ['Boşluk Tuşu'], text: 'Sahneyi karart; tekrar basınca geri gelir. Zaman ve Stüdyo sayfalarında çalışmaz; klavyeyle odaklanılmış düğmede o düğmeye basar.' },
       { keys: ['Ctrl', 'S'], text: 'Anlık görüntü (PNG) kaydet', mac: true },
       { keys: ['Ctrl', 'R'], text: 'Kaydı başlat ya da durdur', mac: true },
     ] },
     { title: 'Panel', keys: [
       { keys: ['Ctrl', 'K'], text: 'Bütün ayarlarda ara', mac: true },
+      { keys: ['Ctrl', 'F'], text: 'Ara: fare ya da odak raftaysa rafta, değilse bütün ayarlarda', mac: true },
       { keys: ['Alt', '1…5'], text: 'Sayfa değiştir: Sahne, Canlı, Zaman, Stüdyo, Çıktı' },
       { keys: ['Ctrl', 'Z'], text: 'Geri al: son çalışılan alan (sahne, zaman çizelgesi ya da önizleme taslağı)', mac: true },
       { keys: ['Ctrl', 'Y'], text: 'Yinele', mac: true },
@@ -67,7 +75,7 @@
       { keys: ['?'], text: 'Bu listeyi aç' },
     ] },
     { title: 'Canlı Sayfası', keys: [
-      { keys: ['F1…F12'], text: 'Sahneyi sıraya al' },
+      { keys: ['F1…F12'], text: 'Görünen bankadaki sahneyi sıraya al' },
       { keys: ['Enter'], text: 'Sıradaki sahneyi canlıya al' },
       { keys: ['Ctrl', 'Shift', 'Enter'], text: 'Önizleme kipinde taslağı sahneye gönder', mac: true },
     ] },

@@ -746,7 +746,7 @@
         class: 'btn ghost', type: 'button', text: 'Hepsini Temizle',
         onclick: async () => {
           if (!routes.length) return;
-          if (await P().confirm('Tüm yönlendirmeler silinsin mi?')) { routes.length = 0; rerender(); }
+          if (await P().confirm('Tüm yönlendirmeler silinsin mi?', { danger: true })) { routes.length = 0; rerender(); }
         },
       }),
     ]));

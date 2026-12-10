@@ -105,6 +105,15 @@
       const suffix = d.isDefault ? ' (' + tr('varsayılan') + ')' : '';
       rows.push(makeRow(d.name, icon, d.name + suffix));
     });
+    /* Seçili ama şu an listede olmayan aygıt (çekilmiş USB ses kartı, kapalı Bluetooth):
+       satır düşmesin, seçim görünür kalsın ve kaldırılabilsin. Uygulama satırlarıyla aynı kural. */
+    const named = new Set(devices.map((d) => d.name));
+    getCur().forEach((s) => {
+      // Liste henüz gelmediyse (açılış) hepsi "bağlı değil" görünmesin
+      if (!devices.length || typeof s !== 'string' || s === 'default' || s === 'demo' || named.has(s)) return;
+      if (AA && AA.isAppSource(s)) return;
+      rows.push(makeRow(s, 'pause', s, 'bağlı değil'));
+    });
     const kids = [
       el('label', { class: 'lbl', text: def.label }),
       el('div', { class: 'source-list' }, rows),

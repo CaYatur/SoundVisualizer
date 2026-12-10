@@ -127,7 +127,7 @@
     if (force) {
       lastPreviewSig = null;
     } else {
-      const sig = draftOn() ? draftSig() : outputSig();
+      const sig = previewShowsDraft() ? draftSig() : outputSig();
       if (sig === lastPreviewSig) return;
       lastPreviewSig = sig;
     }
@@ -225,8 +225,11 @@
   function draftOn() { return !!(draft && draft.active()); }
   function draftView() { return window.SVTimelineTarget ? window.SVTimelineTarget.persistent(cfg) : cfg; }
   function outputConfig() { const base = draftView(); return draft ? draft.persistent(base) : base; }
-  // Panel önizlemesinin göstereceği: mod açıkken taslak, değilse çıkışla aynı
-  function previewTarget() { return draftOn() ? draftView() : outputConfig(); }
+  /* Panel önizlemesinin göstereceği: mod açıkken taslak, değilse çıkışla aynı. Canlı sayfasında
+     önizleme "Canlı" monitörünün içinde duruyor ve o sayfanın denetimleri Program'ı sürüyor:
+     orada her zaman Program (seyircinin gördüğü). Eskiden "Canlı" yazan monitör taslağı çiziyordu. */
+  function previewShowsDraft() { return draftOn() && activeCategory !== 'live'; }
+  function previewTarget() { return previewShowsDraft() ? draftView() : outputConfig(); }
   function lightSig() {
     const cfg = outputConfig();
     const m = new Map();
@@ -351,7 +354,9 @@
       });
       document.body.appendChild(backdrop);
       document.addEventListener('keydown', onKey, true);
-      if (o.defaultCancel) cancelBtn.focus();
+      /* Yıkıcı onayda (silme, sıfırlama, üzerine yazma) odak Vazgeç'te: alışkanlıkla basılan
+         Enter işi yapmasın. Bilinçli olarak Tamam'a odaklanmak isteyen defaultCancel: false verir. */
+      if (o.defaultCancel || (o.danger && o.defaultCancel !== false)) cancelBtn.focus();
       else okBtn.focus();
     });
   }
@@ -384,11 +389,21 @@
       host = el('div', { class: 'toast hidden', id: 'toast' });
       document.body.appendChild(host);
     }
+    // Ekran okuyucu bildirimi duysun; hata ve uyarı hemen okunur
+    host.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    host.setAttribute('aria-live', kind === 'err' || kind === 'warn' ? 'assertive' : 'polite');
     // Messages from the main process and modules are Turkish source text
     host.textContent = window.SVI18n && window.SVI18n.t ? window.SVI18n.t(String(message)) : message;
     host.className = 'toast' + (kind ? ' ' + kind : '');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => host.classList.add('hidden'), 4200);
+    /* Hata ve uyarı daha uzun kalır (okumaya vakit); üzerine gelinirken kapanmaz.
+       Eskiden her tür 4,2 sn'de gidiyordu. */
+    const ms = kind === 'err' ? 9000 : kind === 'warn' ? 7000 : 4200;
+    const hide = () => {
+      if (host.matches && host.matches(':hover')) { toastTimer = setTimeout(hide, 1200); return; }
+      host.classList.add('hidden');
+    };
+    toastTimer = setTimeout(hide, ms);
   }
 
   // --------------------------------------------------------------------------
@@ -1703,7 +1718,7 @@
       });
       name.addEventListener('change', () => actions.renameScene(sc.id, name.value));
       const applyBtn = el('button', { class: 'btn small', text: 'Uygula', onclick: () => actions.applyScene(sc.id) });
-      const updBtn = el('button', { class: 'btn ghost small', icon: 'refresh', text: 'Güncelle', title: 'Mevcut görünümle güncelle', onclick: () => actions.updateScene(sc.id) });
+      const updBtn = el('button', { class: 'btn ghost small', icon: 'refresh', text: 'Güncelle', title: 'Mevcut görünümle güncelle', onclick: () => confirmUpdateScene(sc.id) });
       const delBtn = el('button', { class: 'btn ghost small danger', icon: 'trash', title: 'Sil', onclick: () => actions.deleteScene(sc.id) });
       list.appendChild(
         el('div', { class: 'up-item' + (sc.id === activeSceneId ? ' active' : '') }, [
@@ -2216,8 +2231,10 @@
       class: 'btn primary', id: 'exportRunBtn', icon: 'clapper', text: 'Videoya Aktar',
       onclick: () => actions.runExport(),
     });
+    // Yalnız süren işi iptal eder; kuyrukta bekleyenler sürer ("Kuyruğu Durdur" hepsini durdurur)
     const cancelBtn = el('button', {
       class: 'btn ghost small', id: 'exportCancelBtn', icon: 'stop', text: 'İptal',
+      title: 'Süren dışa aktarmayı iptal et. Kuyrukta bekleyen işler sırayla sürer; hepsini durdurmak için Kuyruğu Durdur.',
       onclick: () => window.api.cancelExport(),
     });
     cancelBtn.style.display = exporting ? 'inline-flex' : 'none';
@@ -4372,6 +4389,8 @@
     localStorage.setItem('sv-category', id);
     pendingCategoryScrollId = id;
     render();
+    // Önizleme kipinde Canlı sayfası Program'ı, diğerleri taslağı gösterir: sayfa değişince yenile
+    if (draftOn()) previewConfig(true);
     if (window.SVUndoScope) window.SVUndoScope.paint(); // geri al kapsamı sayfayla değişir (#1170)
   }
 
@@ -5293,8 +5312,8 @@
 
   /* Satırın altındaki açıklama ipucuna geçiyor: formlar kısa kalıyor, açıklama ⓘ'de. Canlı güncellenen
      (kimlikli) ya da içinde düğme olan notlar yerinde. */
-  /* Kategorinin tamamını sıfırlama: ağacın içinde, kategorinin altında. Başlıktaki düğme yalnız
-     o bölümü sıfırlıyor; ikisi yan yana aynı simgeyle durmasın. */
+  /* Kategorinin tamamını sıfırlama: ağacın içinde, kategorinin altında. Başlıktaki #catResetBtn de
+     aynı işi yapar (resetCategory(activeCategory)); bölüm sıfırlama kartın kendi menüsünde. */
   function categoryResetRow(catId) {
     return el('button', { class: 'sv-nav-reset', type: 'button', icon: 'reset', text: tr('Kategoriyi Sıfırla'), title: tr('Bu kategoriyi varsayılana döndür'), onclick: () => resetCategory(catId) });
   }
@@ -6044,7 +6063,12 @@
     window.SVShow.blackout = !!blackoutSaved;
     /* OSC paketi adımları sırayla yazar, ağa bir kez gider. */
     if (opts && opts.quiet) return;
-    push(true);
+    /* Karartma bir düzenleme değil: etkin sahne vurgusu kalır. Eskiden push() bunu "görünüm
+       sahneden uzaklaştı" sayıp etkin sahneyi siliyordu; karartma kalkınca Canlı ızgarasında
+       canlı rozeti dönmüyor, otomatik sıra listenin başına atlıyordu. */
+    const inFlight = sceneActionInFlight;
+    sceneActionInFlight = true;
+    try { push(true); } finally { sceneActionInFlight = inFlight; }
     render();
   }
 
@@ -6202,8 +6226,10 @@
     // Korunan canlı değişiklikler taslağa da yazılır: taslak gönderilen görünümle aynı kalsın
     if (keep.length) { keep.forEach((f) => { try { f(cfg); } catch { /* katman artık yok */ } }); push(true); }
     // Geri al (#1170): gönderilen taslağın geçmişi kapanır; gönderimin kendisi "Geri Al" ile döner
+    /* T-bar gönderimi çubuk başa dönünce geri alınabilir (draftTbarRestore): taslağın geçmişi
+       korunur. Eskiden çubuğu %0,5 oynatmak bile taslağın adım adım geri alma geçmişini siliyordu. */
     const H = window.SVUndoHistory;
-    if (H && H.base && H.base() === 'draft') { H.dropBase('draft'); H.reset(); }
+    if (!tbar && H && H.base && H.base() === 'draft') { H.dropBase('draft'); H.reset(); }
     // Seçilen geçiş yalnız bu gönderim içindi: bitince Program taslağın geçişine döner
     if (!tbar && mode !== 'scene' && own) {
       const wait = (mode === 'fade' ? Math.max(0.05, Number(seconds) || 1) : 0) * 1000 + 400;
@@ -7225,7 +7251,7 @@
 
   actions.saveScene = () => {
     if (window.SVTimelineTarget && window.SVTimelineTarget.active()) {
-      push(true); svToast(tr('Klip ayarları kaydedildi; asıl sahne değiştirilmedi.'), 'ok'); return;
+      push(true); svToast(tr('Klip ayarları kaydedildi; asıl sahne değiştirilmedi.'), 'ok'); return null;
     }
     const arr = ensureScenes();
     // Electron window.prompt'u uygulamaz (çağrı sessizce undefined döner), bu
@@ -7248,6 +7274,7 @@
         item.select();
       }
     });
+    return scene;
   };
 
   /* İLK AÇILIŞTA ÖRNEK SAHNELER. Yeni kullanıcının hiç kayıtlı sahnesi yok: Canlı sayfasının
@@ -7531,6 +7558,17 @@
     renderScenes({ selectionOnly: true });
   };
 
+  /* Kitaplıktaki "Güncelle" düğmeleri: kayıtlı sahnenin üzerine yazmak geri alınamıyor (sahne
+     listesi geri alma yığınında değil), önce sorulur. Telefon ve MCP doğrudan actions.updateScene. */
+  async function confirmUpdateScene(id) {
+    const sc = ensureScenes().find((x) => x.id === id);
+    if (!sc) return;
+    const ok = await svConfirm(tr('Bu sahnenin kayıtlı görünümü şu anki görünümle değiştirilecek. Bu işlem geri alınamaz.') + '\n\n' + tr(sc.name || 'Sahne'), {
+      title: tr('Sahneyi Güncelle'), okText: tr('Güncelle'), danger: true,
+    });
+    if (ok) actions.updateScene(id);
+  }
+
   actions.updateScene = (id) => {
     if (window.SVTimelineTarget && window.SVTimelineTarget.active()) {
       push(true); svToast(tr('Klip ayarları kaydedildi; asıl sahne değiştirilmedi.'), 'ok'); return;
@@ -7690,7 +7728,7 @@
           thumb,
           el('div', { class: 'scene-main' }, [name, el('div', { class: 'scene-meta', text: sceneSummary(sc) })]),
           el('div', { class: 'scene-acts' }, [
-            el('button', { class: 'icon-btn small', type: 'button', icon: 'refresh', title: tr('Mevcut görünümle güncelle'), onclick: () => actions.updateScene(sc.id) }),
+            el('button', { class: 'icon-btn small', type: 'button', icon: 'refresh', title: tr('Mevcut görünümle güncelle'), onclick: () => confirmUpdateScene(sc.id) }),
             el('button', { class: 'icon-btn small', type: 'button', icon: 'trash', title: tr('Sil'), onclick: () => actions.deleteScene(sc.id) }),
             el('button', { class: 'icon-btn small sv-tl-add', type: 'button', icon: 'plus', title: tr('Oynatma kafasına ekle'), 'aria-label': tr('Oynatma kafasına ekle'),
               onclick: (e) => { e.stopPropagation(); if (window.SVTimelinePanel) window.SVTimelinePanel.addSceneAtHead(sc.id); } }),
@@ -7741,7 +7779,7 @@
       svToast('Bu dosya geçerli bir CaYaDev SoundVisualizer ayar yedeği değil.', 'err');
       return;
     }
-    const proceed = await svConfirm('Mevcut ayarlar yedekteki değerlerle değiştirilecek. Renk şablonlarınız ve sahneleriniz korunacak.', { okText: 'İçe aktar' });
+    const proceed = await svConfirm('Mevcut ayarlar yedekteki değerlerle değiştirilecek. Renk şablonlarınız ve sahneleriniz korunacak.', { okText: 'İçe aktar', danger: true });
     if (!proceed) return;
 
     // Kullanıcı içeriğini yedekten bağımsız olarak koru
@@ -8023,8 +8061,13 @@
      Dosyalar seçilen adla: "<ad>.json", yanına aynı adla .csv ve .mid. */
   actions.runAnalysisExport = async () => {
     if (exporting) return;
+    /* Analiz yalnız seçilen dosyayı çözümler; video aktarımı gibi çizelge sesini karıştırmaz.
+       Çizelge sesi kullanılırken bu açıkça söylenir (eskiden yalnız "ses dosyası seçin" deniyordu). */
+    const fromTimeline = exportAudioFrom() !== 'file';
     if (!exportAudioPath) {
-      setExportStatus('Önce bir ses dosyası seçin.', 'err');
+      setExportStatus(fromTimeline
+        ? 'Yalnız ses analizi bir ses dosyası ister; zaman çizelgesi sesi bu işte kullanılmaz. Bir ses dosyası seçin.'
+        : 'Önce bir ses dosyası seçin.', 'err');
       return;
     }
     const base = (exportAudioName || 'ses').replace(/\.[^.]+$/, '');
@@ -8039,7 +8082,7 @@
     }
     exporting = true;
     setExportUI(true);
-    setExportStatus('Ses çözümleniyor…');
+    setExportStatus(fromTimeline ? 'Seçili ses dosyası çözümleniyor (zaman çizelgesi sesi değil)…' : 'Ses çözümleniyor…');
   };
 
   async function init() {
@@ -8416,7 +8459,12 @@
       redoBtn.title = tr('Yinele') + ' · ' + scope + (rs[0] && rs[0].length ? ': ' + names(rs[0]) : '') + ' (Ctrl+Y)' + list(rs);
       undoBtn.dataset.scope = scope;
       redoBtn.dataset.scope = scope;
-      if (tl) { undoBtn.disabled = false; redoBtn.disabled = false; }
+      if (tl) {
+        // Zaman sayfasında düğmeler çizelgenin kendi yığınını izler (boşken kapalı)
+        const T = window.SVTimelinePanel;
+        undoBtn.disabled = !(T && T.canUndo ? T.canUndo() : true);
+        redoBtn.disabled = !(T && T.canRedo ? T.canRedo() : true);
+      }
     }
     window.SVUndoHistory = undoHistory;
     window.SVUndoScope = { name: undoScopeName, paint: paintUndo };
@@ -8431,14 +8479,22 @@
     document.addEventListener('keydown', (e) => {
       // Alt + 1..5: sayfalar. Kapsüldeki sırayla
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '5') {
-        const tops = CATEGORIES.filter((c) => !c.setup && !(simpleOn && c.adv) && !categoryCapHidden(c.id));
+        /* Numara sabit (kısayol listesindeki sıra): basit görünüm gizli sayfaları atlayıp
+           numaraları kaydırmasın. Gizli sayfanın numarası bildirim verir. */
+        const tops = CATEGORIES.filter((c) => !c.setup && !categoryCapHidden(c.id));
         const c = tops[Number(e.key) - 1];
-        if (c) { e.preventDefault(); setCategory(c.id); }
+        if (!c) return;
+        e.preventDefault();
+        if (simpleOn && c.adv) { svToast(tr('Bu sayfa basit görünümde gizli. Üst çubuktan basit görünümü kapatın.'), 'warn'); return; }
+        setCategory(c.id);
         return;
       }
       if (!(e.ctrlKey || e.metaKey) || activeCategory === 'time') return;
       const t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      /* Yazı alanında tarayıcının kendi geri alması kalır. Kaydırıcı, onay kutusu ve renk
+         seçicinin kendi geri alması yok: orada uygulamanınki çalışsın. */
+      const plain = t && t.tagName === 'INPUT' && /^(range|checkbox|radio|color|button)$/i.test(String(t.type || ''));
+      if (t && !plain && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const k = String(e.key).toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
@@ -8509,6 +8565,16 @@
     if (window.api.onHotkey) window.api.onHotkey(runHotkey);
     const keysBtn = $('keysBtn');
     if (keysBtn) keysBtn.addEventListener('click', () => { if (window.SVShortcutsHelp) window.SVShortcutsHelp.open(); });
+    /* Odak fareyle mi geldi? Fareyle tıklanmış düğmede Boşluk karartır (hotkeys.panelAllows);
+       Tab ya da başka bir yolla gelen odakta düğmenin kendisi kalır. */
+    let pointerFocusEl = null;
+    document.addEventListener('pointerdown', (e) => { pointerFocusEl = e.target && e.target.closest ? e.target.closest('button, a, summary, [role]') : null; }, true);
+    document.addEventListener('focusin', (e) => {
+      if (!pointerFocusEl || e.target === pointerFocusEl) return;
+      // Fareyle tıklanan öğenin içindeki ya da kendisi değilse odak başka yoldan geldi
+      pointerFocusEl = null;
+    }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Tab') pointerFocusEl = null; }, true);
     document.addEventListener('keydown', (e) => {
       const HK = window.SVHotkeys;
       if (!HK || e.defaultPrevented) return;
@@ -8521,7 +8587,7 @@
         return;
       }
       const action = HK.match(HK.fromEvent(e));
-      if (!action || !HK.panelAllows(action, t)) return;
+      if (!action || !HK.panelAllows(action, t, { pointerFocus: !!pointerFocusEl && t === pointerFocusEl })) return;
       if (action === 'blackout' && (activeCategory === 'time' || activeCategory === 'studio')) return;
       e.preventDefault();
       if (!e.repeat) runHotkey(action);

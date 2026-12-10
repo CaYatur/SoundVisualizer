@@ -786,8 +786,20 @@
   function removeSel(ripple) {
     const ids = picked();
     if (!ids.length) {
-      // Seçili klip yoksa seçili şerit silinir
-      if (selTrack) return removeTrack(selTrack);
+      /* Seçili klip yoksa seçili şerit silinir. İçinde klip varsa önce sorulur: Del'in
+         klip yerine bütün şeridi götürmesi beklenmiyor (görüntü parçası da soruyor). */
+      if (selTrack) {
+        const t = clone().find((x) => x.id === selTrack);
+        const n = t && Array.isArray(t.clips) ? t.clips.length : 0;
+        const SP = window.SVPanel;
+        if (n && SP && SP.confirm) {
+          const id = selTrack;
+          SP.confirm(tr('Seçili ses şeridi ve içindeki bütün klipler silinecek.') + ' (' + n + ')', { danger: true, okText: tr('Sil') })
+            .then((ok) => { if (ok) removeTrack(id); });
+          return true;
+        }
+        return removeTrack(selTrack);
+      }
       return false;
     }
     if (lockedHit()) { lockedNote(); return false; }

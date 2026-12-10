@@ -70,6 +70,11 @@
   let lastAnchorKey = '';
   let clipboard = null;
   let hist = null; // geri al / yinele (shared/timeline-edit.js History)
+  /* Sekme başına geçmiş: sekme değişince eskisinin yığını saklanır, dönünce geri gelir.
+     Eskiden sekme değişimi, yeni sekme ve silme geçmişi tamamen atıyordu. */
+  const histByTab = new Map();
+  function parkHistory(id) { if (id && hist) histByTab.set(id, hist); }
+  function resumeHistory(id) { hist = (id && histByTab.get(id)) || null; }
   /* Çoklu seçim (#636 TL-2): birden fazla klip seçiliyken birincil dahil
      hepsi, kimlikle. Tek klipte boş; birincil her zaman `selection`da. */
   let multi = [];
@@ -1762,8 +1767,12 @@
     return openMenu(pairs.map(([v, lb]) => [[(v === cur ? '• ' : ''), lb], '', () => onPick(v)]), cx, cy);
   }
 
-  function addClipAt(trk, at) {
+  /* fill: klibi geçmişe yazmadan önce doldur (sahne türü ve kaynağı). Eskiden
+     "kafaya sahne ekle" önce boş klibi, sonra türünü ayrı ayrı yazıyordu: ilk
+     geri al görünür hiçbir şey yapmıyordu. */
+  function addClipAt(trk, at, fill) {
     const c = TL().makeClip({ start: at, dur: TE().gridStep(ensureTransport().tl.tempo, 'bar', 60, at) * 2 });
+    if (fill) fill(c);
     trk.clips.push(c);
     TE().sortClips(trk);
     selection = { kind: 'clip', trackId: trk.id, clipId: c.id };
@@ -2159,10 +2168,7 @@
   function addSceneAtHead(id) {
     const trk = targetClipTrack();
     if (trk.locked) { P().toast('Parça kilitli.', 'warn'); return; }
-    const c = addClipAt(trk, snap(ensureTransport().time, false));
-    c.type = 'scene';
-    c.ref = id;
-    commit();
+    addClipAt(trk, snap(ensureTransport().time, false), (c) => { c.type = 'scene'; c.ref = id; });
     linkOutput();
     P().rerender();
   }
@@ -2749,6 +2755,16 @@
     const tag = tg && tg.tagName ? tg.tagName.toLowerCase() : '';
     return tag === 'input' || tag === 'textarea' || tag === 'select' || !!(tg && tg.isContentEditable);
   }
+  /* Kaydırıcı, onay kutusu ve renk seçicinin kendi geri alması yok: odak oradayken Ctrl+Z /
+     Ctrl+Y çizelgeye gelsin. Ok tuşları ve Boşluk yine denetimin kendisinde kalır. */
+  function undoKeyOnControl(e) {
+    const tg = e && e.target;
+    const tag = tg && tg.tagName ? tg.tagName.toLowerCase() : '';
+    if (tag !== 'input' || !/^(range|checkbox|radio|color|button)$/i.test(String(tg.type || ''))) return false;
+    if (!(e.ctrlKey || e.metaKey)) return false;
+    const low = String(e.key || '').toLowerCase();
+    return low === 'z' || low === 'y';
+  }
 
   /* Bitişik işarete atla ve seç (#957): Alt+←/→, işaret seçiliyken Tab */
   function jumpMarker(dir) {
@@ -2767,7 +2783,7 @@
 
   function onEditorKey(e) {
     const tg = e.target;
-    if (isTyping(tg)) return;
+    if (isTyping(tg) && !undoKeyOnControl(e)) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key;
     const low = typeof k === 'string' && k.length === 1 ? k.toLowerCase() : k;
@@ -2854,7 +2870,7 @@
     if (typeof document === 'undefined' || !document.body) return;
     const onTime = (document.body.getAttribute && document.body.getAttribute('data-page') === 'time') || fullWin;
     if (!onTime || !canvas || !canvas.isConnected) return;
-    if (isTyping(e.target)) return;
+    if (isTyping(e.target) && !undoKeyOnControl(e)) return;
     if (document.querySelector && document.querySelector('.sv-menu, .sv-modal, dialog[open], .tl-keys-dlg')) {
       if (!(e.key === 'Escape' && document.querySelector('.tl-keys-dlg'))) return;
     }
@@ -2898,7 +2914,26 @@
     document.body.appendChild(dlg);
   }
 
+  /* Klip düzenleme hedefi açılırken klibin yerel kopyası (ensureLocal) çizelge
+     verisine yazılıyor. Bu kullanıcının düzenlemesi değil; eskiden sonraki çizimde
+     sync() bunu dış değişiklik sayıp geri al yığınını sıfırlıyordu: çizelgeye
+     sahne ekleyip seçince "geri al" kapanıyordu. Yığının başı değişiklikten
+     önceki hâlse yerinde güncellenir; gerçekten dışarıdan gelen değişiklik yine
+     yeni taban olur. */
+  function absorb(fn) {
+    const cfg = tlCfg();
+    const before = cfg ? TE().snapshot(cfg) : null;
+    const out = fn();
+    if (hist && before !== null && hist.current() === before) {
+      hist.stack[hist.idx] = TE().snapshot(tlCfg());
+    }
+    return out;
+  }
+
   const api = {
+    absorb,
+    canUndo: () => history_().canUndo(),
+    canRedo: () => history_().canRedo(),
     panel,
     start,
     play,
@@ -3426,6 +3461,7 @@
       b.addEventListener('click', () => {
         if (it.id === cfg.id) return;
         commit(); /* mevcut belgeyi kaydet */
+        parkHistory(cfg.id);
         TL().switchTimeline(cfg, it.id);
         transport = null;
         lastAppliedClip = new Map();
@@ -3435,7 +3471,7 @@
         selection = null;
         multi = [];
         invalidateModel();
-        hist = null;
+        resumeHistory(cfg.id);
         p.push(true);
         p.rerender();
       });
@@ -3458,8 +3494,12 @@
           p.rerender();
         });
         if (items.length > 1) {
-          add(tt('Sil'), () => {
-            if (!window.confirm(tt('Bu zaman çizelgesi silinsin mi?'))) return;
+          add(tt('Sil'), async () => {
+            /* Uygulamanın kendi onayı: window.confirm görüntü iş parçacığını kilitliyor (bkz. svConfirm) */
+            if (!(await p.confirm(tt('Bu zaman çizelgesi silinsin mi?'), { danger: true, okText: tt('Sil') }))) return;
+            if (it.id !== cfg.id) parkHistory(cfg.id);
+            histByTab.delete(it.id);
+            if (it.id === cfg.id) hist = null;
             TL().removeTimeline(cfg, it.id);
             transport = null;
             lastAppliedClip = new Map();
@@ -3467,7 +3507,7 @@
             selection = null;
             multi = [];
             invalidateModel();
-            hist = null;
+            resumeHistory(cfg.id);
             p.push(true);
             p.rerender();
           }, true);
@@ -3506,6 +3546,7 @@
     const add = el('button', { class: 'tl-tab add', type: 'button', icon: 'plus', title: tt('Yeni zaman çizelgesi') });
     add.addEventListener('click', () => {
       commit();
+      parkHistory(cfg.id);
       TL().addTimeline(cfg);
       transport = null;
       lastAppliedClip = new Map();
@@ -3657,6 +3698,12 @@
       b.setAttribute(b === r.linkBtn ? 'aria-checked' : 'aria-pressed', String(!!v));
     };
     on(r.playBtn, tr.playing);
+    /* Oynat yalnız çizelgenin saatini yürütür; çıkış çizelgeyi "Timeline kullan" açıkken izler.
+       Kapalıyken ipucu bunu söylesin (saat çalıyor, seyirci elle seçilen sahnede kalıyor). */
+    const playTip = cfg.useTimeline === true
+      ? tt('Oynat / duraklat (Boşluk)')
+      : tt('Oynat / duraklat (Boşluk). "Timeline kullan" kapalı: çıkış çizelgeyi izlemez, yalnız çizelge sesi ve saat çalar.');
+    if (r.playBtn.title !== playTip) r.playBtn.title = playTip;
     const want = tr.playing ? 'pause' : 'play';
     if (r.playBtn._ico !== want) {
       r.playBtn._ico = want;
@@ -3683,6 +3730,8 @@
     on(r.fullBtn, fullWin);
     r.undoBtn.disabled = !history_().canUndo();
     r.redoBtn.disabled = !history_().canRedo();
+    // Üst çubuktaki geri al / yinele de aynı yığını izlesin (Zaman sayfası)
+    if (window.SVUndoScope && window.SVUndoScope.paint) window.SVUndoScope.paint();
     showHeadTempo();
   }
 
@@ -3727,6 +3776,8 @@
       const name = el('input', { class: 'txt tl-trackname', type: 'text', value: trk.name, title: trk.name });
       name.addEventListener('change', () => {
         trk.name = name.value.trim() || trk.name;
+        // Boş ad kabul edilmez: kutu eski adı göstersin (eskiden boş kalıyordu)
+        if (name.value.trim() !== trk.name) name.value = trk.name;
         commit();
         refreshInspector();
       });
@@ -4189,7 +4240,7 @@
 
     // Parça
     box.insertBefore(el('div', { class: 'tl-insp-head', icon: trk.kind === 'clip' ? 'clapper' : 'wave', text: trk.name }), grid);
-    grid.appendChild(p.row('Parçanın Adı', textInput(trk.name, (v) => { trk.name = v || trk.name; commit(); refreshHeads(); })));
+    grid.appendChild(p.row('Parçanın Adı', textInput(trk.name, (v, inp) => { trk.name = v || trk.name; if (inp && !v) inp.value = trk.name; commit(); refreshHeads(); })));
     if (trk.kind === 'automation') {
       // Hedef: aranabilir seçici; elle yol yazmak "Gelişmiş" altında
       const meta = targetMeta(trk);
@@ -4343,7 +4394,7 @@
 
   function textInput(value, onChange) {
     const i = P().el('input', { class: 'txt', type: 'text', value: value || '' });
-    i.addEventListener('change', () => onChange(i.value.trim()));
+    i.addEventListener('change', () => onChange(i.value.trim(), i));
     return i;
   }
 
