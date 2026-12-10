@@ -14,8 +14,8 @@
 // PARENT-EXITED, uygulamanın Varsayılan kaynaktan sesi duyması. Aynı
 // deneme -3805 kesintisini buldu (runStream'deki yeniden başlatma). 10.12'de
 // aynı Mac'te ScreenCaptureKit akışı açtı ama hiç ses tamponu vermedi (-3818);
-// sistem sesinde artık Core Audio Tap yedeği var (SystemTap). Henüz
-// ölçülmeyenler en altta (DOĞRULANACAKLAR).
+// sistem sesinde ve uygulama başına yakalamada artık Core Audio Tap yedeği
+// var (SystemTap). Henüz ölçülmeyenler en altta (DOĞRULANACAKLAR).
 //
 //   app-audio-helper --system-tap [pid]   yalnız Core Audio Tap (macOS 14.2+)
 //   app-audio-helper --tap-check          {"tap":"authorized|denied|unknown","available":bool}
@@ -45,7 +45,12 @@
 // "sorumlu süreç" kuralı) veriliyor. Uygulama imzasız (ad-hoc) dağıtıldığı
 // için her güncellemede imza değişir ve macOS izni yeniden isteyebilir.
 //
-// Çıkış kodları: 0 normal, 1 hata, 2 hatalı argüman, 3 izin yok, 4 hedef yok.
+// Durum satırları (stderr): *-CAPTURE-START ... backend=screencapturekit|coreaudio-tap,
+// AUDIO-FLOWING backend=... (ilk gerçek ses verisi), NO-AUDIO, TAP-STEP/TAP-FAIL
+// (dinleme kurulumu), STREAM-RESTART/STREAM-RESUMED, TARGET-EXITED, PARENT-EXITED.
+//
+// Çıkış kodları: 0 normal, 1 hata, 2 hatalı argüman, 3 Ekran Kaydı izni yok,
+// 4 hedef yok, 5 Sistem Sesi Kaydı izni yok (Core Audio Tap reddedildi).
 
 import Foundation
 import Darwin
@@ -272,6 +277,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         // Görüntü yalnızca ScreenCaptureKit bir görüntü filtresi istediği için var; atılıyor
         guard type == .audio, CMSampleBufferIsValid(sampleBuffer), !tapActive else { return }
+        // İlk gerçek tampon: mac-check ölçüme bu satırdan sonra başlıyor
+        if lastAudio.uptimeNanoseconds == 0 { err("AUDIO-FLOWING backend=screencapturekit") }
         lastAudio = DispatchTime.now()
         writePCM(sampleBuffer)
     }
@@ -406,7 +413,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
-// MARK: - Core Audio Tap (macOS 14.2+) — sistem sesinde ScreenCaptureKit'in yedeği
+// MARK: - Core Audio Tap (macOS 14.2+) — ScreenCaptureKit'in yedeği
 
 /* NEDEN (#1283): gerçek bir Mac'te (M2 Pro, macOS 27.2.1, 10.12) ScreenCaptureKit
    akışı açtı ama HİÇ ses tamponu vermedi ve uygulamada "akış sesi
@@ -415,7 +422,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
    sistem sesini ScreenCaptureKit yerine Core Audio süreç dinlemesiyle (tap)
    alıyor (media/audio/mac/catap_audio_input_stream.mm); bu yol replayd'ye ve
    ScreenCaptureKit kesintilerine bağlı değil. Kurulum sırası oradakiyle aynı:
-   CATapDescription(stereoGlobalTapButExcludeProcesses:), özel (private) dinleme,
+   CATapDescription(stereoGlobalTapButExcludeProcesses:) — uygulama başına
+   "yalnız bu uygulama"da stereoMixdownOfProcesses: —, özel (private) dinleme,
    yalnız dinlemeden oluşan özel birleşik aygıt (TapAutoStart hayır, kayma
    düzeltmesi açık), IOProc, AudioDeviceStart.
 
@@ -423,9 +431,11 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
    uygulamanın Info.plist'inde NSAudioCaptureUsageDescription var (package.json).
    İzin yokken dinleme hata vermeden sessiz kalabildiği için önce TCC'ye
    soruluyor (AudioCap'in yaptığı gibi özel TCCAccessPreflight); "reddedildi"
-   ise dinlemeye geçilmiyor. Henüz sorulmadıysa ilk IOProc oluşturma izin
-   penceresini açar ve yanıt gelene dek (en çok ~60 sn) bekler; bu arada
-   ScreenCaptureKit yolu açık kalır.
+   ise dinlemeye geçilmiyor. Henüz sorulmadıysa kurulum izin penceresini açar
+   ve yanıt gelene dek bekler (CI'da yanıtlayan yokken 15 sn'den uzun sürdü;
+   hangi adımda beklediği TAP-STEP satırlarından okunur). Bu yüzden kurulum
+   hiçbir bekçinin kuyruğunda yapılmıyor. "İzin Verme" denirse dinleme hata
+   vermeden sıfır verebilir: kurulumdan sonra izin yeniden soruluyor.
 
    CI'DA ÖLÇÜLEMİYOR: GitHub'ın barındırılan macOS koşucularında dinleme ve
    birleşik aygıt oluşuyor ama AudioDeviceStart 0x10004003 ile düşüyor (bizim
@@ -517,6 +527,78 @@ func excludedAudioObjects(root: pid_t) -> [AudioObjectID] {
     }.sorted()
 }
 
+/* Dinlemenin kapsamı: ScreenCaptureKit'teki üç süzgecin karşılığı. */
+enum TapTarget {
+    case system(root: pid_t)                // her şey, uygulamamız hariç (--system)
+    case include(pid: pid_t)                // yalnız bu uygulama (--capture include)
+    case exclude(pid: pid_t, root: pid_t)   // bu uygulama ve uygulamamız hariç (--capture exclude)
+
+    var isInclude: Bool { if case .include = self { return true }; return false }
+    var label: String {
+        switch self {
+        case .system: return "system"
+        case .include(let p): return "include pid=\(p)"
+        case .exclude(let p, _): return "exclude pid=\(p)"
+        }
+    }
+}
+
+/* Bir sürecin "sorumlu" süreci (Safari'nin WebKit ses süreci gibi launchd'nin
+   açtığı yardımcılar için uygulamanın kendisi). Özel ama libsystem'de; yoksa 0. */
+func responsiblePid(_ pid: pid_t) -> pid_t {
+    typealias Fn = @convention(c) (pid_t) -> pid_t
+    guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") else { return 0 }
+    return unsafeBitCast(sym, to: Fn.self)(pid)
+}
+
+/* Çalışan bir sürecin paket kimliği (.app içindeyse), yoksa boş. */
+func bundleIdOfPid(_ pid: pid_t) -> String {
+    var buf = [CChar](repeating: 0, count: 4096)
+    guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { return "" }
+    let path = String(cString: buf)
+    guard let r = path.range(of: ".app/Contents/MacOS/", options: .backwards) else { return "" }
+    return Bundle(path: String(path[..<r.lowerBound]) + ".app")?.bundleIdentifier ?? ""
+}
+
+/* Ses süreci hedef uygulamaya mı ait: kendisi, alt süreci, sorumlusu o, ya
+   da paket kimliği onunki ya da altı (com.google.Chrome.helper gibi).
+   ScreenCaptureKit'in uygulama süzgeci de uygulamanın bütün süreçlerini alıyor. */
+@available(macOS 14.2, *)
+func belongsToTarget(_ id: AudioObjectID, pid target: pid_t, bundle: String) -> Bool {
+    let p = processPid(id)
+    if p > 0 && (p == target || isSelfOrDescendant(p, of: target) || responsiblePid(p) == target) { return true }
+    if bundle.isEmpty { return false }
+    let b = processBundle(id)
+    return b == bundle || b.hasPrefix(bundle + ".")
+}
+
+/* Dinleme tanımındaki süreç nesneleri: include'da dinlenenler, ötekilerde
+   hariç tutulanlar. */
+@available(macOS 14.2, *)
+func tapProcessObjects(_ t: TapTarget, targetBundle: String) -> [AudioObjectID] {
+    switch t {
+    case .system(let root):
+        return excludedAudioObjects(root: root)
+    case .include(let pid):
+        return audioProcessObjects().filter { belongsToTarget($0, pid: pid, bundle: targetBundle) }.sorted()
+    case .exclude(let pid, let root):
+        let target = audioProcessObjects().filter { belongsToTarget($0, pid: pid, bundle: targetBundle) }
+        return Array(Set(excludedAudioObjects(root: root) + target)).sorted()
+    }
+}
+
+/* Hedef uygulama şu an ses çıkarıyor mu (Core Audio "çıkış yapıyor").
+   Uygulama başına yakalamada ScreenCaptureKit hedef susunca tampon
+   göndermeyebilir; "ses yok" kararı yalnız hedef çalarken verilir. */
+@available(macOS 14.2, *)
+func targetIsPlaying(pid: pid_t, bundle: String) -> Bool {
+    for id in audioProcessObjects() where belongsToTarget(id, pid: pid, bundle: bundle) {
+        var running: UInt32 = 0
+        if readProperty(id, kAudioProcessPropertyIsRunningOutput, &running) == noErr, running != 0 { return true }
+    }
+    return false
+}
+
 func readProperty<T>(_ obj: AudioObjectID, _ selector: AudioObjectPropertySelector, _ value: inout T) -> OSStatus {
     var addr = AudioObjectPropertyAddress(mSelector: selector,
                                           mScope: kAudioObjectPropertyScopeGlobal,
@@ -527,7 +609,8 @@ func readProperty<T>(_ obj: AudioObjectID, _ selector: AudioObjectPropertySelect
 
 @available(macOS 14.2, *)
 final class SystemTap: @unchecked Sendable {
-    let root: pid_t
+    let target: TapTarget
+    let targetBundle: String
     let queue: DispatchQueue          // Capture.audioQueue: stdout'a tek yerden yazılır
     let write: (UnsafeRawPointer, Int) -> Void
     private var tap = AudioObjectID(kAudioObjectUnknown)
@@ -543,9 +626,16 @@ final class SystemTap: @unchecked Sendable {
     private let lock = NSLock()
     private var lastCallback = DispatchTime(uptimeNanoseconds: 0)
     private(set) var rate: Double = 0
+    // Günlük için (yalnız `queue` üzerinde): ilk IOProc verisi, ilk sessiz olmayan blok
+    private var sawData = false
+    private var sawSound = false
 
-    init(root: pid_t, queue: DispatchQueue, write: @escaping (UnsafeRawPointer, Int) -> Void) {
-        self.root = root
+    init(target: TapTarget, queue: DispatchQueue, write: @escaping (UnsafeRawPointer, Int) -> Void) {
+        self.target = target
+        switch target {
+        case .include(let p), .exclude(let p, _): targetBundle = bundleIdOfPid(p)
+        case .system: targetBundle = ""
+        }
         self.queue = queue
         self.write = write
     }
@@ -560,11 +650,16 @@ final class SystemTap: @unchecked Sendable {
     /* Kurar ve başlatır; hata metni ya da nil döner. İlk seferde izin
        penceresi açıksa AudioDeviceCreateIOProcIDWithBlock yanıt gelene dek bekler. */
     func start() -> String? {
-        excluded = excludedAudioObjects(root: root)
-        let d = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+        /* Her adım günlüğe: CI dinlemeyi çalıştıramıyor, gerçek Mac'in raporu
+           tek kanıt; hangi adımda durduğu oradan okunur. */
+        excluded = tapProcessObjects(target, targetBundle: targetBundle)
+        let d = target.isInclude
+            ? CATapDescription(stereoMixdownOfProcesses: excluded)
+            : CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
         d.name = "CAYADEV Visualizer"
         d.isPrivate = true
         var st = AudioHardwareCreateProcessTap(d, &tap)
+        err("TAP-STEP create-process-tap \(target.label) processes=\(excluded.count) bundle=\(targetBundle) status=\(st)")
         guard st == noErr else { return "AudioHardwareCreateProcessTap \(st)" }
         desc = d
         let aggDesc: [String: Any] = [
@@ -576,6 +671,7 @@ final class SystemTap: @unchecked Sendable {
             kAudioAggregateDeviceIsPrivateKey: true,
         ]
         st = AudioHardwareCreateAggregateDevice(aggDesc as CFDictionary, &agg)
+        err("TAP-STEP create-aggregate-device status=\(st)")
         guard st == noErr else { teardown(); return "AudioHardwareCreateAggregateDevice \(st)" }
 
         /* Biçim dinlemeden, hız birleşik aygıttan: dinleme 48 kHz derken aygıt
@@ -588,6 +684,7 @@ final class SystemTap: @unchecked Sendable {
             asbd.mSampleRate = nominal
         }
         rate = asbd.mSampleRate
+        err("TAP-STEP format rate=\(Int(asbd.mSampleRate)) channels=\(asbd.mChannelsPerFrame) flags=\(asbd.mFormatFlags) bits=\(asbd.mBitsPerChannel)")
         guard let inF = AVAudioFormat(streamDescription: &asbd) else { teardown(); return "unsupported tap format" }
         inFormat = inF
         let direct = inF.commonFormat == .pcmFormatFloat32 && inF.isInterleaved
@@ -598,8 +695,10 @@ final class SystemTap: @unchecked Sendable {
         st = AudioDeviceCreateIOProcIDWithBlock(&proc, agg, nil) { [weak self] _, input, _, _, _ in
             self?.ioProc(input)
         }
+        err("TAP-STEP create-ioproc status=\(st) converter=\(direct ? "none" : "yes")")
         guard st == noErr, proc != nil else { teardown(); return "AudioDeviceCreateIOProcIDWithBlock \(st)" }
         st = AudioDeviceStart(agg, proc)
+        err("TAP-STEP device-start status=\(st)")
         guard st == noErr else { teardown(); return "AudioDeviceStart \(st)" }
         listen()
         return nil
@@ -641,6 +740,14 @@ final class SystemTap: @unchecked Sendable {
 
     private func emit(_ chunks: [Data]) {
         guard let inF = inFormat else { return }
+        if !sawData {
+            sawData = true
+            err("AUDIO-FLOWING backend=coreaudio-tap")
+        }
+        if !sawSound, chunks.contains(where: { c in c.contains { $0 != 0 } }) {
+            sawSound = true
+            err("TAP-FIRST-SOUND non-silent data from the tap")
+        }
         guard let conv = converter else {
             chunks[0].withUnsafeBytes { raw in
                 if let base = raw.baseAddress { write(base, raw.count / (CHANNELS * 4)) }
@@ -699,7 +806,7 @@ final class SystemTap: @unchecked Sendable {
 
     private func refreshExcluded() {
         guard let d = desc, tap != kAudioObjectUnknown else { return }
-        let now = excludedAudioObjects(root: root)
+        let now = tapProcessObjects(target, targetBundle: targetBundle)
         if now == excluded { return }
         excluded = now
         d.processes = now
@@ -710,7 +817,7 @@ final class SystemTap: @unchecked Sendable {
         let st = withUnsafeMutablePointer(to: &obj) {
             AudioObjectSetPropertyData(tap, &addr, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), $0)
         }
-        err("TAP-EXCLUDED \(now.count) process objects" + (st == noErr ? "" : " (update failed \(st))"))
+        err("TAP-PROCESSES \(target.label) \(now.count) process objects" + (st == noErr ? "" : " (update failed \(st))"))
     }
 
     private func rebuild(_ why: String) {
@@ -772,7 +879,8 @@ func capture(pid: pid_t, exclude: Bool) async -> Int32 {
         filter: filter,
         startLine: "APP-CAPTURE-START pid=\(pid) mode=\(exclude ? "exclude" : "include") sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit",
         watchPid: pid,
-        exitLine: "TARGET-EXITED pid=\(pid)"
+        exitLine: "TARGET-EXITED pid=\(pid)",
+        tapTarget: exclude ? .exclude(pid: pid, root: getppid()) : .include(pid: pid)
     )
 }
 
@@ -786,7 +894,7 @@ func captureSystem(selfPid: pid_t, forceTap: Bool = false) async -> Int32 {
     if forceTap {
         // Yalnız Core Audio Tap (mac-check'in ayırıcı satırı): ScreenCaptureKit'e hiç sorulmuyor
         return await runStream(filter: nil, startLine: "", watchPid: parent,
-                               exitLine: "PARENT-EXITED pid=\(parent)", systemRoot: parent, forceTap: true)
+                               exitLine: "PARENT-EXITED pid=\(parent)", tapTarget: .system(root: parent), forceTap: true)
     }
     guard CGPreflightScreenCaptureAccess() else {
         err("PERMISSION-DENIED ekran kaydi izni yok")
@@ -816,31 +924,54 @@ func captureSystem(selfPid: pid_t, forceTap: Bool = false) async -> Int32 {
         startLine: "SYSTEM-CAPTURE-START excluded=\(excluded.count) sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=screencapturekit",
         watchPid: parent,
         exitLine: "PARENT-EXITED pid=\(parent)",
-        systemRoot: parent
+        tapTarget: .system(root: parent)
     )
 }
 
 /* Dinlemeyi kurar (izin reddedilmişse kurmaz). Başarılıysa ScreenCaptureKit
-   tamponları artık yazılmaz. AnyObject: SystemTap macOS 14.2+ türü. */
-func startTapNow(root: pid_t, cap: Capture, why: String) -> AnyObject? {
+   tamponları artık yazılmaz. İzin henüz sorulmadıysa start() izin penceresi
+   yanıtlanana dek bekler: bu yüzden hiçbir bekçinin kuyruğunda çağrılmaz.
+   "İzin Verme" denirse dinleme hata vermeden sıfır verir; start() döndükten
+   sonra izin yeniden soruluyor ve reddedildiyse ayrı bir çıkış kodu (5). */
+enum TapStart {
+    case started(AnyObject)
+    case denied
+    case failed
+}
+
+func startTapNow(target: TapTarget, cap: Capture, why: String) -> TapStart {
     guard #available(macOS 14.2, *) else {
         err("TAP-UNAVAILABLE macOS older than 14.2")
-        return nil
+        return .failed
     }
     let perm = tapPermission()
     if perm == .denied {
         err("TAP-PERMISSION-DENIED System Audio Recording is off for this app (\(why))")
-        return nil
+        return .denied
     }
-    err("TAP-STARTING \(why) permission=\(perm.rawValue)")
-    let t = SystemTap(root: root, queue: cap.audioQueue) { p, n in cap.writeTapFrames(p, frames: n) }
+    err("TAP-STARTING \(why) \(target.label) permission=\(perm.rawValue)")
+    let t = SystemTap(target: target, queue: cap.audioQueue) { p, n in cap.writeTapFrames(p, frames: n) }
     if let e = t.start() {
         err("TAP-FAIL " + e)
-        return nil
+        return tapPermission() == .denied ? .denied : .failed
+    }
+    let after = tapPermission()
+    if after == .denied {
+        t.stop()
+        err("TAP-PERMISSION-DENIED System Audio Recording was declined (\(why))")
+        return .denied
     }
     cap.audioQueue.sync { cap.tapActive = true }
-    err("SYSTEM-CAPTURE-START excluded=\(t.excluded.count) sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=coreaudio-tap tapRate=\(Int(t.rate))")
-    return t
+    let tail = "sr=\(SAMPLE_RATE) ch=\(CHANNELS) backend=coreaudio-tap tapRate=\(Int(t.rate)) permission=\(after.rawValue)"
+    switch target {
+    case .system:
+        err("SYSTEM-CAPTURE-START excluded=\(t.excluded.count) " + tail)
+    case .include(let p):
+        err("APP-CAPTURE-START pid=\(p) mode=include processes=\(t.excluded.count) " + tail)
+    case .exclude(let p, _):
+        err("APP-CAPTURE-START pid=\(p) mode=exclude excluded=\(t.excluded.count) " + tail)
+    }
+    return .started(t)
 }
 
 /* Etkin dinleme (varsa); zamanlayıcı ve kapanış ayrı iş parçacıklarında. */
@@ -856,7 +987,7 @@ final class TapBox: @unchecked Sendable {
 /* Ortak akış: ses tamponlarını 48 kHz stereo float32 olarak stdout'a yazar;
    watchPid kapanınca ya da akış durunca döner. */
 func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exitLine: String,
-               systemRoot: pid_t? = nil, forceTap: Bool = false) async -> Int32 {
+               tapTarget: TapTarget? = nil, forceTap: Bool = false) async -> Int32 {
     let cfg = SCStreamConfiguration()
     // Görüntü istenmiyor ama akış bir görüntü boyutu şart koşuyor: en küçüğü
     cfg.width = 2
@@ -884,9 +1015,12 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
        dönmüyor; yeniden başlatmada CI'da görüldü). 4 sn'de açılmazsa çık:
        ana süreç 2 sn sonra yeni bir yardımcı açıyor. */
     let tapBox = TapBox()
-    if forceTap, let root = systemRoot {
-        guard let t = startTapNow(root: root, cap: cap, why: "requested") else { return 1 }
-        tapBox.set(t)
+    /* Dinleme ilk anda gerekiyorsa nedeni; kendisi aşağıda, ebeveyn bekçisi
+       kurulduktan sonra ayrı bir iş parçacığında başlatılıyor (izin penceresi
+       beklerken uygulama kapanırsa yardımcı öksüz kalmasın). */
+    var tapAtStart: String? = nil
+    if forceTap, tapTarget != nil {
+        tapAtStart = "requested"
     } else {
         let openGuard = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
         openGuard.schedule(deadline: .now() + 4)
@@ -904,11 +1038,10 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
             if isPermissionError(error) { err("PERMISSION-DENIED " + error.localizedDescription); return 3 }
             let ns = error as NSError
             err("START-FAIL " + error.localizedDescription + " [\(ns.domain) \(ns.code)]")
-            /* Gerçek Mac'te (macOS 27.2.1): -3818 "akış sesi başlatamadı". Sistem
-               sesinde dinlemeye geç; uygulama başına yakalamada yedek yok. */
-            guard let root = systemRoot,
-                  let t = startTapNow(root: root, cap: cap, why: "screencapturekit could not start") else { return 1 }
-            tapBox.set(t)
+            /* Gerçek Mac'te (macOS 27.2.1, 10.12): -3818 "akış sesi başlatamadı".
+               Core Audio Tap'a geç (sistem ve uygulama başına). */
+            guard tapTarget != nil else { return 1 }
+            tapAtStart = "screencapturekit could not start"
         }
     }
     cap.startSilenceClock()
@@ -926,18 +1059,31 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
             done = true
             cont.resume(returning: why)
         }
-        var tapTried = tapBox.get() != nil
+        var tapTried = tapAtStart != nil
+        /* Dinlemeyi ayrı bir iş parçacığında başlatır (izin penceresinde
+           bekleyebilir). Başlamazsa: izin reddi 5, öteki hata 1 ile çıkılır. */
+        func launchTap(_ t: TapTarget, why: String, onFail: String) {
+            DispatchQueue.global().async {
+                switch startTapNow(target: t, cap: cap, why: why) {
+                case .started(let obj):
+                    tapBox.set(obj)
+                    if let s = current.get() { Task { try? await s.stopCapture() } }
+                case .denied:
+                    finish("TAP-PERMISSION-DENIED " + onFail)
+                case .failed:
+                    finish("TAP-FAILED " + onFail)
+                }
+            }
+        }
         cap.onStop = { why in
             if tapBox.get() != nil { return } // dinleme çalışıyor; eski akışın durması önemsiz
             lock.lock(); let triedBefore = tapTried; tapTried = true; lock.unlock()
-            if let root = systemRoot, !why.hasPrefix("PERMISSION-DENIED"), !triedBefore {
+            if let t = tapTarget, !why.hasPrefix("PERMISSION-DENIED"), !triedBefore {
                 err(why + " — trying Core Audio Tap")
-                DispatchQueue.global().async {
-                    if let t = startTapNow(root: root, cap: cap, why: "screencapturekit stopped") { tapBox.set(t) }
-                    else { finish(why) }
-                }
+                launchTap(t, why: "screencapturekit stopped", onFail: why)
                 return
             }
+            if triedBefore && tapTarget != nil { return } // dinleme deneniyor; sonucu kararı verir
             finish(why)
         }
         /* KESİNTİDE YENİDEN BAŞLAT (#1283). Başka bir süreç ScreenCaptureKit'ten
@@ -1002,6 +1148,11 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
         }
         cap.onInterrupted = { stream, why in
             if tapBox.get() != nil { return } // dinleme çalışıyor
+            /* Dinleme kuruluyor (izin penceresi açık olabilir): sesi zaten
+               vermeyen akışı yeniden açmak, kurulumu "yeniden açılamadı"
+               çıkışıyla yarıda kesebilirdi. */
+            lock.lock(); let tapPending = tapTried; lock.unlock()
+            if tapPending && tapTarget != nil { return }
             lock.lock()
             let now = Date()
             restarts = restarts.filter { now.timeIntervalSince($0) < 60 } + [now]
@@ -1040,7 +1191,13 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
         /* SES GELİYOR MU (#1283). Sistem sesinde: ScreenCaptureKit 2.5 sn hiç ses
            tamponu vermezse (sessizlikte de verir) dinlemeye geç. Dinleme
            çalışırken: 3 sn IOProc çağrısı yoksa çık, ana süreç baştan açar. */
-        if let root = systemRoot {
+        if let target = tapTarget {
+            let targetBundle: String
+            switch target {
+            case .include(let p), .exclude(let p, _): targetBundle = bundleIdOfPid(p)
+            case .system: targetBundle = ""
+            }
+            var playingSince = DispatchTime(uptimeNanoseconds: 0)
             let wd = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
             wd.schedule(deadline: .now() + 0.5, repeating: 0.5)
             wd.setEventHandler {
@@ -1058,18 +1215,27 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
                 let opened = sckOpenedAt
                 lock.unlock()
                 if busy { return }
+                /* Yalnız bir uygulama dinlenirken: o uygulama susunca
+                   ScreenCaptureKit tampon göndermeyebilir. Karar hedef çalarken
+                   verilir; ölçüm çalmaya başladığı andan sayılır. */
+                if case .include(let p) = target {
+                    var playing = false
+                    if #available(macOS 14.2, *) { playing = targetIsPlaying(pid: p, bundle: targetBundle) }
+                    if !playing { playingSince = DispatchTime(uptimeNanoseconds: 0); return }
+                    if playingSince.uptimeNanoseconds == 0 { playingSince = DispatchTime.now(); return }
+                }
                 let last = cap.audioQueue.sync { cap.lastAudio }
-                let ref = max(last.uptimeNanoseconds, opened.uptimeNanoseconds)
+                let ref = max(last.uptimeNanoseconds, opened.uptimeNanoseconds, playingSince.uptimeNanoseconds)
                 guard DispatchTime.now().uptimeNanoseconds - ref > 2_500_000_000 else { return }
                 lock.lock(); tapTried = true; lock.unlock()
-                err("NO-AUDIO screencapturekit delivered no sound buffers for 2.5 s")
-                if let t = startTapNow(root: root, cap: cap, why: "no audio from screencapturekit") {
-                    tapBox.set(t)
-                    if let s = current.get() { Task { try? await s.stopCapture() } }
-                }
+                err("NO-AUDIO screencapturekit delivered no sound buffers for 2.5 s (\(target.label))")
+                launchTap(target, why: "no audio from screencapturekit", onFail: "screencapturekit delivered no sound and the tap could not start")
             }
             wd.resume()
             cap.wd = wd
+        }
+        if let why = tapAtStart, let t = tapTarget {
+            launchTap(t, why: why, onFail: why)
         }
         // İşleyiciler hazır: bu ana dek gelen durma bildirimleri şimdi işlenir
         cap.hooksReady()
@@ -1077,7 +1243,10 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
     err(reason)
     if #available(macOS 14.2, *), let t = tapBox.get() as? SystemTap { t.stop() }
     if let s = current.get() { try? await s.stopCapture() }
-    return reason.hasPrefix("PERMISSION-DENIED") ? 3 : 0
+    if reason.hasPrefix("PERMISSION-DENIED") { return 3 }
+    if reason.hasPrefix("TAP-PERMISSION-DENIED") { return 5 } // Sistem Sesi Kaydı izni
+    if reason.hasPrefix("TAP-FAILED") { return 1 }
+    return 0
 }
 
 /* Kesintiden sonra değişen akış nesnesi; kilitli, çünkü yeniden başlatma
@@ -1151,4 +1320,6 @@ enum AppAudioHelper {
 //     koşucularında AudioDeviceStart 0x10004003 ile başlamıyor. Açık: gerçek
 //     Mac'te tonu duyuyor mu, izin penceresi uygulama adına mı açılıyor,
 //     uygulamanın kendi ses hizmeti (Electron alt süreci) hariç kalıyor mu,
-//     44.1 kHz çıkışta dönüştürme doğru mu. mac-check'in "--system-tap" satırı.
+//     44.1 kHz çıkışta dönüştürme doğru mu, include'da tarayıcının ayrı ses
+//     süreci hedefe sayılıyor mu. mac-check'in "--system-tap" satırı ve
+//     raporun "arka uç" notları (backend=, TAP-STEP).

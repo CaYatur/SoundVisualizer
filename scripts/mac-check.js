@@ -257,14 +257,20 @@ async function main() {
     } else {
       child = cp.spawn(HELPER, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     }
-    const h = { child, chunks: [], err: '', exit: null, started: null };
+    /* started: İLK GERÇEK SES VERİSİ (AUDIO-FLOWING), *-CAPTURE-START değil.
+       ScreenCaptureKit akışı açıp hiç ses vermeyebiliyor (gerçek Mac, 10.12);
+       yardımcı o zaman 2.5 sn sonra Core Audio Tap'a geçiyor ve ikinci bir
+       AUDIO-FLOWING yazıyor. Ölçüm her zaman en sonuncudan sayılır; yoksa
+       yedeğe geçmiş, çalışan bir akış sessizlik penceresinden ölçülürdü. */
+    const h = { child, chunks: [], err: '', exit: null, started: null, flows: 0 };
     child.stdout.on('data', (d) => h.chunks.push({ t: Date.now(), data: d }));
     child.stderr.on('data', (d) => {
       h.err += d.toString();
-      if (h.started == null && /CAPTURE-START/.test(h.err)) h.started = Date.now();
+      const n = (h.err.match(/AUDIO-FLOWING/g) || []).length;
+      if (n > h.flows) { h.flows = n; h.started = Date.now(); }
     });
     child.on('exit', (code, sig) => { h.exit = code == null ? sig : code; });
-    h.waitStart = async (ms = 8000) => {
+    h.waitStart = async (ms = 12000) => {
       const end = Date.now() + ms;
       while (Date.now() < end && h.started == null && h.exit == null) await sleep(50);
       return h.started != null;
@@ -380,12 +386,56 @@ async function main() {
       stopTones();
     } catch (e) { stopTones(); rec('FAIL', '--list', e.message); }
 
+    /* 6b. Core Audio Tap (#1283): ScreenCaptureKit ses vermezse yardımcı
+       sesi macOS 14.2+ Core Audio Tap ile alıyor (sistem ve uygulama başına).
+       Bu yolun AYRI bir izni var (Yalnız Sistem Sesi Kaydı); ilk kullanımda
+       macOS bir pencere açar ve yanıtlanana dek kurulum bekler. Bu yüzden
+       izin ölçümlerden ÖNCE, burada isteniyor: sonraki bölümlerde yedeğe
+       geçilirse pencere yüzünden ölçüm kaçmasın. Burada yalnız dinleme
+       (--system-tap) denenir: hangi yolun bu Mac'te çalıştığı ayrı ayrı
+       görünsün. GitHub'ın barındırılan koşucularında dinleme başlamıyor
+       (yanıtlayan yok / AudioDeviceStart 0x10004003): duyulmaması FAIL değil
+       INFO; ScreenCaptureKit'in sesi aşağıdaki bölümlerde zaten ölçülüyor. */
+    section('Core Audio Tap (--system-tap)');
+    {
+      const tc = run(HELPER, ['--tap-check']);
+      const tcOut = (tc.stdout || tc.stderr || '').trim();
+      rec('INFO', 'Sistem Sesi Kaydı izni (Core Audio Tap)', tcOut);
+      const asked = !/"tap":"authorized"/.test(tcOut) && !/"tap":"denied"/.test(tcOut);
+      if (asked && !opts.ci) {
+        console.log('\n\x1b[33mmacOS şimdi bir izin penceresi gösterebilir: bu terminal uygulaması "sistem sesini kaydetmek"');
+        console.log('istiyor. İzin Ver\'e basın (90 sn bekleniyor). Bu izin yalnız Sistem Sesi Kaydı içindir; daha sonra');
+        console.log('Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı\'ndan kaldırılabilir.\x1b[0m\n');
+      }
+      try {
+        await startTone('a', 440, asked && !opts.ci ? 95 : 8);
+        await sleep(500);
+        const h = startHelper(['--system-tap', '1']);
+        const ok = await h.waitStart(asked && !opts.ci ? 90000 : 15000);
+        if (!ok) rec('INFO', 'Core Audio Tap başladı', `hayır: ${errLine(h)}`);
+        else {
+          await sleep(3000);
+          const m = toMono(h.since(h.started + 300).map((c) => c.data));
+          const v = toneVerdict(m.mono, 440, 1000);
+          rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'INFO', 'Core Audio Tap: 440 Hz ton duyuldu',
+            `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~2.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]}`);
+        }
+        await h.stop();
+        noteBackends('--system-tap', h.err);
+        const after = (run(HELPER, ['--tap-check']).stdout || '').trim();
+        if (after !== tcOut) note('Sistem Sesi Kaydı izni sonra: ' + after);
+      } catch (e) { rec('INFO', 'Core Audio Tap', e.message); }
+      stopTones();
+      await sleep(500);
+    }
+
     // 7. tüm sistem sesi
     section('Tüm sistem sesi (--system)');
     {
       const h = startHelper(['--system']);
       const ok = await h.waitStart();
-      rec(ok ? 'PASS' : 'FAIL', 'SYSTEM-CAPTURE-START', ok ? (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0] : `çıkış=${h.exit} ${errLine(h)}`);
+      const startLines = (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/g) || []);
+      rec(ok ? 'PASS' : 'FAIL', 'SYSTEM-CAPTURE-START ve ilk ses verisi', ok ? startLines[startLines.length - 1] : `çıkış=${h.exit} ${errLine(h)}`);
       if (ok) {
         await sleep(1500);
         const quiet = toMono(h.since(h.started).map((c) => c.data));
@@ -449,35 +499,6 @@ async function main() {
       noteBackends('--system', h.err);
     }
 
-    /* 7a. Core Audio Tap (#1283): ScreenCaptureKit ses vermezse yardımcı sistem
-       sesini macOS 14.2+ Core Audio Tap ile alıyor. Burada yalnız dinleme
-       (--system-tap) denenir: hangi yolun bu Mac'te çalıştığı ayrı ayrı
-       görünsün. GitHub'ın barındırılan koşucularında dinleme başlamıyor
-       (AudioDeviceStart 0x10004003), bu yüzden duyulmaması FAIL değil INFO. */
-    section('Core Audio Tap (--system-tap)');
-    {
-      const tc = run(HELPER, ['--tap-check']);
-      rec('INFO', 'Sistem Sesi Kaydı izni (Core Audio Tap)', (tc.stdout || tc.stderr || '').trim());
-      try {
-        await startTone('a', 440, 6);
-        await sleep(500);
-        const h = startHelper(['--system-tap', '1']);
-        const ok = await h.waitStart(15000);
-        if (!ok) rec('INFO', 'Core Audio Tap başladı', `hayır: ${errLine(h)}`);
-        else {
-          await sleep(3000);
-          const m = toMono(h.since(h.started + 300).map((c) => c.data));
-          const v = toneVerdict(m.mono, 440, 1000);
-          rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'INFO', 'Core Audio Tap: 440 Hz ton duyuldu',
-            `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~2.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]}`);
-        }
-        await h.stop();
-        noteBackends('--system-tap', h.err);
-      } catch (e) { rec('INFO', 'Core Audio Tap', e.message); }
-      stopTones();
-      await sleep(500);
-    }
-
     /* 7b. uygulamanın kendi kullanımı: --system <pid> o uygulamayı hariç tutar
        (uygulama kendi ana sürecini verir). A (440) hariç, B (1000) duyulmalı;
        akış kopmamalı. */
@@ -496,7 +517,7 @@ async function main() {
           const m = toMono(h.since(h.started + 300).map((c) => c.data));
           const v = toneVerdict(m.mono, 440, 1000);
           const stopped = /STREAM-STOPPED/.test(h.err) || h.exit != null;
-          rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor' + tag, stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]);
+          rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor' + tag, stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/g) || ['']).pop());
           rec(v.diffDb < -15 ? 'PASS' : 'FAIL', '--system <pid>: hariç tutulan duyulmuyor, öteki duyuluyor' + tag, `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
         }
         await h.stop();
@@ -508,8 +529,9 @@ async function main() {
     // 8. uygulama başına: içer / hariç tut
     section('Uygulama başına yakalama (--capture)');
     try {
-      const a = await startTone('a', 440, 9);
-      const b = await startTone('b', 1000, 9);
+      // Yedeğe geçilirse her kip ~3 sn geç başlıyor: ton ikisini de kapsasın
+      const a = await startTone('a', 440, 16);
+      const b = await startTone('b', 1000, 16);
       await sleep(800);
       for (const mode of ['include', 'exclude']) {
         const h = startHelper(['--capture', String(a.pid), mode]);
@@ -519,6 +541,7 @@ async function main() {
         const m = toMono(h.since(h.started + 300).map((c) => c.data));
         const v = toneVerdict(m.mono, 440, 1000);
         await h.stop();
+        noteBackends('--capture ' + mode, h.err);
         if (mode === 'include') {
           rec(v.diffDb > 15 ? 'PASS' : 'FAIL', 'include: yalnız seçilen uygulamanın sesi (440 Hz)', `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
         } else {
@@ -712,20 +735,26 @@ async function main() {
       ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
     });
     for (const [label, argExpr] of [['uygulama hariç', 'String(process.pid)'], ['hiçbir şey hariç değil', "'1'"]]) {
-      await startTone('a', 440, 6);
+      await startTone('a', 440, 12);
+      /* Baytlar ilk gerçek ses verisinden (AUDIO-FLOWING) sonra 3 sn sayılır:
+         ScreenCaptureKit ses vermezse yardımcı 2.5 sn sonra dinlemeye geçiyor.
+         Sessizlik saati tek başına ~120 bayt/ms yazar (gerçek Mac, 10.12),
+         gerçek tamponlar ~384 bayt/ms (48 kHz stereo float32). */
       const expr = `new Promise((res)=>{const cp=process.mainModule.require('child_process');`
         + `const c=cp.spawn(${JSON.stringify(HELPER)},['--system',${argExpr}],{stdio:['ignore','pipe','pipe']});`
-        + `let n=0,err='';c.stdout.on('data',d=>{n+=d.length});c.stderr.on('data',d=>{err+=d});`
-        + `setTimeout(()=>{try{c.kill()}catch(e){};res(JSON.stringify({bytes:n,err:err.slice(0,400)}))},4000)})`;
+        + `let n=0,n0=-1,t0=0,err='';const t1=Date.now();`
+        + `const done=()=>{try{c.kill()}catch(e){};res(JSON.stringify({bytes:n0<0?0:n-n0,ms:t0?Date.now()-t0:0,wait:t0?t0-t1:-1,err:err.slice(0,600)}))};`
+        + `c.stdout.on('data',d=>{n+=d.length});`
+        + `c.stderr.on('data',d=>{err+=d;if(n0<0&&/AUDIO-FLOWING/.test(err)){n0=n;t0=Date.now();setTimeout(done,3000)}});`
+        + `setTimeout(()=>{if(n0<0)done()},10000)})`;
       const out = await ev(expr);
       stopTones();
       let r = null;
-      try { r = JSON.parse(out); } catch { r = { bytes: 0, err: String(out) }; }
-      const stopped = /STREAM-STOPPED|START-FAIL|PERMISSION/.test(r.err);
-      /* Yalnız sessizlik saati ~480000 bayt / 4 sn yazar (gerçek Mac, 10.12);
-         gerçek tamponlarla ~1.4 MB (CI). Ses dinlemeye geçtiyse ilk 2.5 sn
-         boşluk olabilir: eşik 0.8 MB. */
-      rec(stopped || r.bytes < 800000 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`, `${r.bytes} bayt / 4 sn; ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 220)}`);
+      try { r = JSON.parse(out); } catch { r = { bytes: 0, ms: 0, wait: -1, err: String(out) }; }
+      const stopped = /STREAM-STOPPED|PERMISSION/.test(r.err);
+      const rate = r.ms > 0 ? r.bytes / r.ms : 0;
+      rec(stopped || rate < 300 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`,
+        `${Math.round(rate)} bayt/ms ilk sesten sonra (${r.wait < 0 ? 'ses gelmedi' : 'ilk ses ' + r.wait + ' ms'}); ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 260)}`);
       await sleep(500);
     }
     ws.close();

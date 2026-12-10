@@ -70,6 +70,46 @@ test('sistem sesinde Core Audio Tap yedeği var ve ölçülen arızada devreye g
   assert.ok(SWIFT.includes('"--system-tap"') && SWIFT.includes('"--tap-check"'), 'ayırıcı kipler');
 });
 
+/* 10.12 gerçek Mac: uygulama başına yakalama da 0 seviye verdi; yedek
+   orada da var, ama yalnız hedef çalarken "ses yok" deniyor (hedef susunca
+   ScreenCaptureKit tampon göndermeyebilir; çalışan bir Mac'te boşuna izin
+   penceresi açılmasın). */
+test('uygulama başına yakalamada da dinleme yedeği, hedef çalarken', () => {
+  assert.ok(SWIFT.includes('CATapDescription(stereoMixdownOfProcesses:'), 'include: yalnız hedefin süreçleri');
+  assert.match(SWIFT, /tapTarget: exclude \? \.exclude\(pid: pid, root: getppid\(\)\) : \.include\(pid: pid\)/);
+  assert.match(SWIFT, /targetIsPlaying\(pid: p, bundle: targetBundle\)/);
+  assert.match(SWIFT, /kAudioProcessPropertyIsRunningOutput/);
+  assert.match(SWIFT, /responsibility_get_pid_responsible_for_pid/, 'WebKit gibi launchd yardımcıları');
+});
+
+/* CI dinlemeyi çalıştıramıyor: gerçek Mac'in raporu tek kanıt, her adım
+   günlüğe yazılıyor; izin penceresi beklerken bekçiler durmuyor; reddedilen
+   izin sessizce "çalışıyor" görünmüyor. */
+test('dinleme kurulumu ölçülebilir ve izin penceresinde takılmıyor', () => {
+  for (const step of ['create-process-tap', 'create-aggregate-device', 'format', 'create-ioproc', 'device-start']) {
+    assert.ok(SWIFT.includes('TAP-STEP ' + step), step);
+  }
+  assert.ok(SWIFT.includes('AUDIO-FLOWING backend=screencapturekit') && SWIFT.includes('AUDIO-FLOWING backend=coreaudio-tap'));
+  assert.ok(SWIFT.includes('TAP-FIRST-SOUND'));
+  // Kurulum ayrı iş parçacığında ve ebeveyn bekçisi kurulduktan sonra
+  const rs = SWIFT.slice(SWIFT.indexOf('func runStream'), SWIFT.indexOf('final class StreamBox'));
+  assert.ok(rs.indexOf('launchTap(t, why: why, onFail: why)') > rs.indexOf('finish("PARENT-EXITED orphaned")'));
+  assert.match(rs, /DispatchQueue\.global\(\)\.async \{\s*switch startTapNow/);
+  // Reddedilen izin: 5 ile çıkış, ana süreç ayrı ileti
+  assert.match(SWIFT, /tapPermission\(\) == \.denied \? \.denied : \.failed/);
+  assert.match(rs, /hasPrefix\("TAP-PERMISSION-DENIED"\) \{ return 5 \}/);
+  const cap = require('../src/main/app-capture.js');
+  assert.strictEqual(cap.EXIT_TAP_PERMISSION, 5);
+  assert.match(read('src/main/loopback-helper.js'), /code === appCapture\.EXIT_TAP_PERMISSION/);
+});
+
+test('mac-check ölçümü ilk gerçek ses verisinden sayıyor', () => {
+  const mc = read('scripts/mac-check.js');
+  assert.match(mc, /\/AUDIO-FLOWING\/g/);
+  // İzin, sistem sesi ölçümlerinden önce isteniyor
+  assert.ok(mc.indexOf("section('Core Audio Tap (--system-tap)')") < mc.indexOf("section('Tüm sistem sesi (--system)')"));
+});
+
 test('izin reddi ayrı bir koddan çıkıyor', () => {
   assert.match(SWIFT, /PERMISSION-DENIED/);
   assert.match(SWIFT, /userDeclined/);
