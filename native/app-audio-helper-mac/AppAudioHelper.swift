@@ -640,6 +640,24 @@ final class SystemTap: @unchecked Sendable {
         self.write = write
     }
 
+    /* Dinleme şimdiye dek sessiz olmayan bir blok verdi mi (bekçi okur). */
+    func heardSound() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return sawSound
+    }
+
+    /* Başka bir süreç şu an ses çıkarıyor mu (dinlemenin duyması gereken):
+       include'da hedef, ötekilerde hariç tutulmayan herhangi bir süreç. */
+    func somethingAudibleToTap() -> Bool {
+        if case .include(let p) = target { return targetIsPlaying(pid: p, bundle: targetBundle) }
+        let skip = Set(excluded)
+        for id in audioProcessObjects() where !skip.contains(id) {
+            var running: UInt32 = 0
+            if readProperty(id, kAudioProcessPropertyIsRunningOutput, &running) == noErr, running != 0 { return true }
+        }
+        return false
+    }
+
     /* Son IOProc çağrısından bu yana geçen süre (ms); hiç çağrılmadıysa nil. */
     func msSinceCallback() -> UInt64? {
         lock.lock(); defer { lock.unlock() }
@@ -745,7 +763,7 @@ final class SystemTap: @unchecked Sendable {
             err("AUDIO-FLOWING backend=coreaudio-tap")
         }
         if !sawSound, chunks.contains(where: { c in c.contains { $0 != 0 } }) {
-            sawSound = true
+            lock.lock(); sawSound = true; lock.unlock()
             err("TAP-FIRST-SOUND non-silent data from the tap")
         }
         guard let conv = converter else {
@@ -1198,6 +1216,7 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
             case .system: targetBundle = ""
             }
             var playingSince = DispatchTime(uptimeNanoseconds: 0)
+            var silentReported = false
             let wd = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
             wd.schedule(deadline: .now() + 0.5, repeating: 0.5)
             wd.setEventHandler {
@@ -1206,6 +1225,15 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
                         let since = t.msSinceCallback()
                         if (since ?? 0) > 3000 || (since == nil && tapBox.msSinceStart() > 5000) {
                             finish("STREAM-STOPPED the tap delivered nothing for 3 s")
+                        }
+                        /* İzin yoksa ya da izin başka bir uygulamaya yazıldıysa (terminal,
+                           Info.plist'inde NSAudioCaptureUsageDescription yok) dinleme hata
+                           vermeden yalnız sıfır veriyor. Ses çalan bir süreç varken 4 sn
+                           hep sıfırsa bir kez söyle; karar raporu okuyana kalır (çalan
+                           süreç gerçekten sessizlik çalıyor olabilir). */
+                        if !silentReported, tapBox.msSinceStart() > 4000, !t.heardSound(), t.somethingAudibleToTap() {
+                            silentReported = true
+                            err("TAP-SILENT the tap delivers only zeros while another process plays audio: System Audio Recording may be off, or granted to a different app (\(target.label), permission=\(tapPermission().rawValue))")
                         }
                     }
                     return

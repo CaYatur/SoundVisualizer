@@ -247,9 +247,72 @@ async function main() {
   /* Yardımcıyı başlatır, stdout'u zaman damgalı parçalar olarak toplar.
      viaElectron: uygulamadaki gibi araya ELECTRON_RUN_AS_NODE ile çalışan
      Electron ikilisi girer (native-audio.js → loopback-helper.js → yardımcı). */
+  /* Yardımcıyı Electron.app'in KENDİ kimliğiyle başlatır (LaunchServices,
+     `open`): macOS'un izin için baktığı "sorumlu uygulama" o zaman terminal
+     değil Electron.app olur. Core Audio Tap'ın izni (Sistem Sesi Kaydı)
+     sorumlu uygulamanın Info.plist'inde NSAudioCaptureUsageDescription
+     istiyor: Terminal.app'te yok (CI'da ölçüldü), Electron.app'te ve paketli
+     uygulamada var. Anahtar yokken macOS sormadan yalnız sıfır veriyor; bu
+     kip olmadan sınama paketli uygulamayı temsil etmezdi. stdout/stderr
+     dosyaya yazılıp okunuyor (open borusu taşımıyor). */
+  function startHelperAsApp(args) {
+    const tag = `app-${Date.now()}`;
+    const outF = path.join(WORK, tag + '.out');
+    const errF = path.join(WORK, tag + '.err');
+    const pidF = path.join(WORK, tag + '.pid');
+    const exitF = path.join(WORK, tag + '.exit');
+    for (const f of [outF, errF]) fs.writeFileSync(f, '');
+    const relay = path.join(WORK, 'relay-app.js');
+    fs.writeFileSync(relay, [
+      "const fs=require('fs');const [pidF,exitF,exe,...a]=process.argv.slice(2);",
+      "fs.writeFileSync(pidF,String(process.pid));",
+      "const c=require('child_process').spawn(exe,a,{stdio:['ignore','inherit','inherit']});",
+      "c.on('exit',(x,s)=>{fs.writeFileSync(exitF,String(x==null?(s||1):x));process.exit(x==null?1:x);});",
+      "process.on('SIGTERM',()=>{c.kill('SIGTERM');});",
+      '',
+    ].join('\n'));
+    const app = path.join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app');
+    const opener = cp.spawn('open', ['-n', '-W', '-g', '--env', 'ELECTRON_RUN_AS_NODE=1', '--stdout', outF, '--stderr', errF,
+      app, '--args', relay, pidF, exitF, HELPER, ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = new (require('events'))();
+    child.stdout = new (require('events'))();
+    child.stderr = new (require('events'))();
+    let openErr = '';
+    opener.stderr.on('data', (d) => { openErr += d; });
+    const offs = { out: 0, err: 0 };
+    const pump = () => {
+      for (const [k, f, ev] of [['out', outF, child.stdout], ['err', errF, child.stderr]]) {
+        let size = 0;
+        try { size = fs.statSync(f).size; } catch { continue; }
+        if (size <= offs[k]) continue;
+        const fd = fs.openSync(f, 'r');
+        const buf = Buffer.alloc(size - offs[k]);
+        fs.readSync(fd, buf, 0, buf.length, offs[k]);
+        fs.closeSync(fd);
+        offs[k] = size;
+        ev.emit('data', buf);
+      }
+    };
+    const timer = setInterval(pump, 50);
+    opener.on('exit', (code) => {
+      pump();
+      clearInterval(timer);
+      let x = null;
+      try { x = Number(fs.readFileSync(exitF, 'utf8')); } catch { x = code === 0 ? 0 : 'open-failed ' + openErr.trim(); }
+      if (openErr.trim()) child.stderr.emit('data', Buffer.from('OPEN ' + openErr.trim() + '\n'));
+      child.emit('exit', x, null);
+    });
+    child.kill = (sig) => {
+      try { process.kill(Number(fs.readFileSync(pidF, 'utf8')), sig || 'SIGTERM'); } catch { /* henüz yok ya da çıktı */ }
+    };
+    return child;
+  }
+
   function startHelper(args, viaElectron) {
     let child;
-    if (viaElectron) {
+    if (viaElectron === 'app') {
+      child = startHelperAsApp(args);
+    } else if (viaElectron) {
       const relay = path.join(WORK, 'relay.js');
       fs.writeFileSync(relay, "const c=require('child_process').spawn(process.argv[2],process.argv.slice(3),{stdio:['ignore','inherit','inherit']});c.on('exit',(x)=>process.exit(x==null?1:x));process.on('SIGTERM',()=>{c.kill('SIGTERM');});\n");
       const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
@@ -412,27 +475,31 @@ async function main() {
         const key = appPath ? run('plutil', ['-extract', 'NSAudioCaptureUsageDescription', 'raw', path.join(appPath, 'Contents', 'Info.plist')]) : null;
         note(`izin sorumlusu: ${termId} (${appPath || 'yolu bulunamadı'}), NSAudioCaptureUsageDescription ${key && key.status === 0 ? 'var' : 'yok'}`);
       }
-      const asked = !/"tap":"authorized"/.test(tcOut) && !/"tap":"denied"/.test(tcOut);
-      if (asked && !opts.ci) {
-        console.log('\n\x1b[33mmacOS şimdi bir izin penceresi gösterebilir: bu terminal uygulaması "sistem sesini kaydetmek"');
-        console.log('istiyor. İzin Ver\'e basın (90 sn bekleniyor). Bu izin yalnız Sistem Sesi Kaydı içindir; daha sonra');
-        console.log('Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı\'ndan kaldırılabilir.\x1b[0m\n');
+      /* Dinleme Electron.app kimliğiyle (paketli uygulamadaki gibi) başlatılıyor;
+         --tap-check terminalin iznini gösteriyor, Electron.app'inkini değil.
+         İzin verilmişse ses hemen gelir ve beklenmez. */
+      const wait = opts.ci ? 15000 : 90000;
+      if (!opts.ci) {
+        console.log('\n\x1b[33mmacOS şimdi bir izin penceresi gösterebilir: "Electron" sistem sesini kaydetmek istiyor.');
+        console.log('İzin Ver\'e basın (en çok 90 sn bekleniyor). Bu, uygulamanın kullandığı yedek ses yolunun izni');
+        console.log('(Sistem Sesi Kaydı); sonra Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı\'ndan');
+        console.log('kaldırılabilir. Pencere çıkmazsa bir şey yapmanız gerekmiyor.\x1b[0m\n');
       }
       try {
-        await startTone('a', 440, asked && !opts.ci ? 95 : 8);
+        await startTone('a', 440, wait / 1000 + 8);
         await sleep(500);
-        const h = startHelper(['--system-tap', '1']);
-        const ok = await h.waitStart(asked && !opts.ci ? 90000 : 15000);
+        const h = startHelper(['--system-tap', '1'], 'app');
+        const ok = await h.waitStart(wait);
         if (!ok) rec('INFO', 'Core Audio Tap başladı', `hayır: ${errLine(h)}`);
         else {
           await sleep(3000);
           const m = toMono(h.since(h.started + 300).map((c) => c.data));
           const v = toneVerdict(m.mono, 440, 1000);
-          rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'INFO', 'Core Audio Tap: 440 Hz ton duyuldu',
+          rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'INFO', 'Core Audio Tap (uygulama kimliğiyle): 440 Hz ton duyuldu',
             `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~2.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]}`);
         }
         await h.stop();
-        noteBackends('--system-tap', h.err);
+        noteBackends('--system-tap (uygulama kimliğiyle)', h.err);
         const after = (run(HELPER, ['--tap-check']).stdout || '').trim();
         if (after !== tcOut) note('Sistem Sesi Kaydı izni sonra: ' + after);
       } catch (e) { rec('INFO', 'Core Audio Tap', e.message); }
@@ -778,6 +845,14 @@ async function main() {
   function noteBackends(where, out) {
     const lines2 = String(out || '').split('\n').filter((l) => /backend=|NO-AUDIO|TAP-|START-FAIL/.test(l));
     if (lines2.length) note(`${where}: ` + lines2.map((l) => l.trim().slice(0, 140)).join(' | ').slice(0, 600));
+    /* Terminalden başlatılan yardımcı yedeğe geçip yalnız sıfır aldıysa neden
+       büyük olasılıkla izin sahibidir (terminalde NSAudioCaptureUsageDescription
+       yok): bir kez açıkla ki o satırlardaki FAIL uygulamaya yorulmasın. */
+    if (!noteBackends.explained && /TAP-SILENT/.test(String(out || '')) && !/uygulama kimliğiyle/.test(where)) {
+      noteBackends.explained = true;
+      note('yedek yol terminalden başlatıldığında sessiz kaldı (TAP-SILENT): macOS bu izni terminal uygulamasına yazıyor ve terminalde '
+        + 'Sistem Sesi Kaydı açıklaması yok. Paketli uygulamayı temsil eden satır "Core Audio Tap (uygulama kimliğiyle)" satırıdır.');
+    }
   }
 
   function noteStreamStops(where, out) {
