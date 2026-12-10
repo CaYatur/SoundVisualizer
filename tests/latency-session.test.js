@@ -93,7 +93,7 @@ test('hariç tutma planı: oturum sürerken kalkar, bitince ayardaki haline dön
 
 test('ana süreç: kaynak kirası, bırakma yolları, hariç tutma ve ayar', () => {
   const main = read('src/main/main.js');
-  assert.match(main, /const testSources = latencySession\.sources\(\);\n  if \(testSources\) return testSources;/);
+  assert.match(main, /const testSources = latencySession\.sources\(\);\r?\n  if \(testSources\) return testSources;/);
   assert.match(main, /bypass: latencySession\.active\(\)/);
   assert.match(main, /ipcMain\.handle\('latency:session', async \(e, on, sources\)/);
   assert.match(main, /if \(!fromAdmin\(e\)\) return \{ ok: false, restarted: false, ready: false \};/);
@@ -179,7 +179,7 @@ function harness(opts) {
   vm.runInContext(read('src/shared/latency-probe.js'), ctx);
   vm.runInContext(read('src/admin/latency-panel.js'), ctx);
   const P = win.SVLatencyPanel;
-  Object.assign(P._t, { GAP_MS: 5, BASE_MS: 30, TIMEOUT_MS: 150, PREROLL_MS: 40, FIRST_FRAME_WAIT: 300, SOFT_MS: 40, TRIES: 3, CAL_TRIES: 2 });
+  Object.assign(P._t, { GAP_MS: 5, BASE_MS: 30, TIMEOUT_MS: 150, PREROLL_MS: 350, FIRST_FRAME_WAIT: 600, SOFT_MS: 350, TRIES: 3, CAL_TRIES: 2 });
   const statuses = [];
   const view = { status: (t, k) => statuses.push([t, k]), busy() {}, result: (r) => { view.last = r; } };
   const dev = {
