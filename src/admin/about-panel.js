@@ -449,7 +449,8 @@
     return card('Lisans', [
       el('p', { class: 'about-lic' }, [
         el('strong', { text: 'MIT Lisansı' }),
-        document.createTextNode(' · Copyright (c) 2026 Çağan Turgut (CaYatur), CaYaDev'),
+        // Kişi adı çevrilmez; data-user-text çeviriciyi ve öz testin taramasını durdurur
+        el('span', { 'data-user-text': '', text: ' · Copyright (c) 2026 Çağan Turgut (CaYatur), CaYaDev' }),
       ]),
       el('div', { class: 'about-note', text: 'Kaynak kodu açık: kullanabilir, değiştirebilir ve dağıtabilirsiniz. İçe aktardığınız presetlerin lisansı yazarlarına aittir.' }),
       el('div', { class: 'about-parts' }, parts.map(([n, l]) => kv(n, l))),
