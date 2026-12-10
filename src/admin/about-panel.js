@@ -126,10 +126,43 @@
     });
   }
 
-  function copy(text) {
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /* Masaüstünde pano ana süreçte biter (söz). Tarayıcı izni ya da eski yol
+     yetmezse gizli alan; o da olmazsa sessiz kalınmaz. */
+  async function copy(text) {
+    const value = text == null ? '' : String(text);
     const done = () => { if (P() && P().toast) P().toast(tt('Kopyalandı'), 'ok'); };
-    if (window.api && typeof window.api.copyToClipboard === 'function' && window.api.copyToClipboard(text)) return done();
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => {});
+    const fail = () => { if (P() && P().toast) P().toast(tt('Kopyalanamadı.'), 'err'); };
+    try {
+      const fn = window.api && window.api.copyToClipboard;
+      if (typeof fn === 'function') {
+        const r = fn(value);
+        const ok = r && typeof r.then === 'function' ? await r : r;
+        if (ok) return done();
+      }
+    } catch { /* sıradaki yol */ }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try { await navigator.clipboard.writeText(value); return done(); } catch { /* sıradaki yol */ }
+    }
+    if (fallbackCopy(value)) return done();
+    fail();
   }
 
   function extLink(href, kids, cls, title) {

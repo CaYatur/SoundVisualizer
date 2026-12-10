@@ -1608,8 +1608,12 @@
     }
 
     const api = {
-      copyToClipboard: (text) => {
-        try { navigator.clipboard.writeText(String(text || '')); return true; } catch (e) { return false; }
+      copyToClipboard: async (text) => {
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return false;
+          await navigator.clipboard.writeText(String(text || ''));
+          return true;
+        } catch (e) { return false; }
       },
       getDisplays: () => Promise.resolve(displays()),
       pathForFile: () => '',

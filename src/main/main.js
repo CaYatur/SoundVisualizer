@@ -2648,10 +2648,14 @@ ipcMain.handle('bridge-win:autostart', (e, on) => {
 });
 ipcMain.handle('bridge-win:exit-mode', (e) => (fromBridgeWin(e) ? exitBridgeMode() : { ok: false }));
 // Adres ve parolayı kopyala: yalnız kısa metin
-ipcMain.handle('bridge-win:copy', (e, text) => {
+ipcMain.handle('bridge-win:copy', async (e, text) => {
   if (!fromBridgeWin(e) || typeof text !== 'string' || text.length > 300) return false;
-  require('electron').clipboard.writeText(text);
-  return true;
+  try {
+    await require('electron').clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 });
 /* Paneldeki "Yalnız Ses Köprüsü" anahtarı (#822): değişince "şimdi yeniden
    başlatılsın mı" sorulur; evetse ayar diske yazılır, doğrulanır, uygulama
@@ -3065,6 +3069,18 @@ ipcMain.handle('about:reveal', (e, key) => {
   if (t.file) shell.showItemInFolder(t.path);
   else shell.openPath(t.path);
   return true;
+});
+/* Pano ana süreçte. Kum havuzundaki preload'da clipboard modülü yok; Electron 44
+   writeText söz döndürür, bitmeden başarı sayılmaz. Yalnız panel. Sınır, hata
+   raporu ve bölüm listesi için. */
+ipcMain.handle('clipboard:write', async (e, text) => {
+  if (!fromAdmin(e) || typeof text !== 'string' || text.length > 256000) return false;
+  try {
+    await require('electron').clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 });
 ipcMain.handle('updates:state', () => Object.assign({}, updateState, { auto: UPDATE_AUTO, mode: updateMode() }));
 ipcMain.handle('updates:check', () => runUpdateCheck(true));
@@ -3578,12 +3594,16 @@ ipcMain.handle('audio-repair:undo', (e, current) => {
   return { sources: prev, steps: session.steps(), canUndo: session.canUndo() };
 });
 
-ipcMain.handle('audio-repair:log', (e, mode) => {
+ipcMain.handle('audio-repair:log', async (e, mode) => {
   if (!fromAdmin(e)) return null;
   const text = repairSessionNow(false).exportText(repairMeta());
   if (mode === 'copy') {
-    require('electron').clipboard.writeText(text);
-    return { ok: true };
+    try {
+      await require('electron').clipboard.writeText(text);
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
   }
   if (mode === 'save') {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);

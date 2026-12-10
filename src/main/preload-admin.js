@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const { contextBridge, ipcRenderer, clipboard, sharedTexture, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, sharedTexture, webUtils } = require('electron');
 
 /* Söz saati çıpası panel dinleyiciyi geç kurabilir. Son çıpa burada durur. */
 function createLateEvent() {
@@ -46,15 +46,8 @@ contextBridge.exposeInMainWorld('api', {
   reportRendererError: (rec) => ipcRenderer.send('renderer-error', rec),
   // Çizim süreci tekrar tekrar giden çıkış penceresi (#1290)
   onRenderGaveUp: (cb) => ipcRenderer.on('render-gave-up', (e, info) => cb(info)),
-  // Pano (yerel Electron API güvencesi)
-  copyToClipboard: (text) => {
-    try {
-      clipboard.writeText(String(text || ''));
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  // Pano ana süreçte (clipboard:write). Kum havuzunda clipboard modülü yok.
+  copyToClipboard: (text) => ipcRenderer.invoke('clipboard:write', String(text == null ? '' : text)),
 
   // Sorgular
   getDisplays: () => ipcRenderer.invoke('get-displays'),
