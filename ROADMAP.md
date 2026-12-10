@@ -4205,8 +4205,9 @@ change with its pull request; this section keeps what was measured and what is s
   every time something read the app list, so the app's sound came in short bursts. Measured on
   the CI runner: any ScreenCaptureKit request for shareable content stops every open stream. The
   app list no longer asks ScreenCaptureKit, the helper restarts an interrupted stream in place
-  (#1319), and mac-check has a row for it. That passed every row on the CI runner; a physical Mac
-  has not re-run it yet.
+  (#1319), and mac-check has a row for it. That passed every row on the CI runner (macOS 26), but a
+  later run on the physical Mac (macOS 27.2.1) heard no system audio at all: ScreenCaptureKit
+  opened the stream and delivered no sound. Open in #1283; BlackHole is the workaround.
 - **Tests:** 5121 unit tests and the self-test pass; the Windows packages pass the
   packaged self-test.
 

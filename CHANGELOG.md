@@ -70,12 +70,11 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   Fix Sound Problems can ask for it again. Checked on a real Mac (M2 Pro, macOS 27.2.1) with
   `scripts/mac-check.sh`: the system mix, excluding and including one app, and the helper exiting
   with its target and its parent all passed, and the app heard a test tone.
-- **macOS system audio no longer drops every few seconds** (#1283, #1319). The real-Mac run showed
-  the capture stream stopping each time the app list was read: any request to ScreenCaptureKit for
-  shareable content interrupts every open stream. The app list now comes from the list of running
-  apps instead, and when macOS still interrupts the stream (another capture starting) the helper
-  restarts it in place instead of exiting. Checked on GitHub's macOS runner, where every mac-check
-  row passes; not yet re-checked on a physical Mac.
+- **macOS system audio: known issue** (#1283). The app no longer interrupts its own capture when
+  it reads the app list, and an interrupted stream restarts in place (#1319); every mac-check row
+  passes on GitHub's macOS runner (macOS 26). On a physical Mac with macOS 27.2.1 the system
+  audio still does not come through: ScreenCaptureKit opens the stream but delivers no sound.
+  Until that is fixed, use [BlackHole](https://github.com/ExistentialAudio/BlackHole) as the input.
 
 ### Live use
 
