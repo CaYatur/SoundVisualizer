@@ -10,10 +10,13 @@
    yalnız izinli adlar görünür: "CaYaDev SoundVisualizer", "SoundVisualizer",
    "CaYaDev Visualizer".
 
-   ESKİ AD YALNIZ PAKET KİMLİĞİNDE KALIR: package.json build.productName
-   (kullanıcı verisi klasörü bu adla bulunuyor; değişirse ayarlar, kitaplıklar
-   ve medya kaybolmuş görünür), macOS .app klasörü, dmg birim adı ve sürüm
-   dosyası adları (uygulama içi güncelleyici bu kalıpları arıyor). */
+   ESKİ AD YALNIZ WINDOWS VE LINUX PAKET KİMLİĞİNDE KALIR: package.json
+   build.productName (Windows exe adı, kurulum klasörü, Dynamic Lighting kimliği)
+   ve sürüm dosyası adları (uygulama içi güncelleyici bu kalıpları arıyor).
+   Kullanıcı verisi klasörü bu ada bağlı DEĞİL: paketlenmiş package.json'da
+   productName yok, app.name paket adı "soundvisualizer" (10.12 Mac paketinde
+   ölçüldü). macOS'ta .app, menü çubuğu ve dmg yeni adı taşır: dist:mac:arm64
+   productName'i yalnız Mac için değiştirir, uygulama menüsü app-menu.js'te. */
 
 const APP_NAME = 'CaYaDev SoundVisualizer';
 const LEGACY_NAME = 'CAYADEV Visualizer';

@@ -73,7 +73,10 @@ function arg(name, def) {
 
 async function main() {
   const pkg = require(path.join(ROOT, 'package.json'));
-  const productName = (pkg.build && pkg.build.productName) || pkg.productName || pkg.name;
+  /* Mac derlemesi .app adını yeni adla üretir (dist:mac:arm64 -c.productName); Windows ve
+     Linux paket adını korur. */
+  const productName = process.platform === 'darwin' ? require('../src/shared/brand').APP_NAME
+    : (pkg.build && pkg.build.productName) || pkg.productName || pkg.name;
   const exe = arg('exe', '') || packagedExe(ROOT, process.platform, productName, pkg.name);
   if (!fs.existsSync(exe)) {
     console.error('Paket yok: ' + exe + '\nÖnce: npm run pack:dir');

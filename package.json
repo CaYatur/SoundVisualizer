@@ -33,7 +33,7 @@
     "smoke:packaged": "node scripts/packaged-smoke.js",
     "dist:linux": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && npm run icons && electron-builder --linux --x64 --publish never",
     "prepare:appaudio:mac": "node scripts/prepare-app-audio-mac.js",
-    "dist:mac:arm64": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && node scripts/prepare-app-audio-mac.js --arch=arm64 && npm run icons && electron-builder --mac --arm64 --publish never",
+    "dist:mac:arm64": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && node scripts/prepare-app-audio-mac.js --arch=arm64 && npm run icons && electron-builder --mac --arm64 --publish never -c.productName=\"CaYaDev SoundVisualizer\"",
     "check:runtime": "node scripts/check-runtime.js",
     "check:mac": "node scripts/mac-check.js",
     "release:assets": "node scripts/release-assets.js",
@@ -204,7 +204,7 @@
       "artifactName": "CAYADEV-Visualizer-${version}-macos-${arch}.${ext}"
     },
     "dmg": {
-      "title": "CAYADEV Visualizer",
+      "title": "CaYaDev SoundVisualizer",
       "artifactName": "CAYADEV-Visualizer-${version}-macos-${arch}.dmg"
     },
     "linux": {
