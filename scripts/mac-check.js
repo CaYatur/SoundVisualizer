@@ -148,13 +148,32 @@ async function main() {
   const results = [];
   const lines = [];
   const note = (s) => { lines.push(redact(s)); console.log('  ' + redact(s)); };
+  /* Bu bölümde TERMİNALDEN başlatılan bir yardımcı ScreenCaptureKit ses
+     vermediği için Core Audio Tap'a geçtiyse, dinleme terminalin kimliğiyle
+     çalışıyor: macOS Sistem Sesi Kaydı iznini terminale yazıyor ve terminalin
+     Info.plist'inde bu izin için açıklama yok (CI'da ölçüldü), dinleme hata
+     vermeden sıfır veriyor. Paketli uygulamada bu durum yok. O bölümdeki FAIL
+     satırları INFO'ya iniyor; yedek yolun kararı "uygulama kimliğiyle"
+     satırlarında (Electron.app kimliği, açıklaması var) ve onlar FAIL veriyor. */
+  let terminalTap = null;
+  let seenTerminalTap = null; // bu Mac'te terminal kimliğiyle yedeğe geçildi mi
+  let tapProven = false; // uygulama kimliğiyle dinleme bu Mac'te tonu duydu mu
   const rec = (status, title, detail) => {
+    /* Gevşetme yalnız yedek yol bu Mac'te uygulama kimliğiyle KANITLANDIYSA:
+       yoksa her yerde sessiz kalan bir dinleme "ALL PASS" gösterirdi. */
+    if (status === 'FAIL' && terminalTap && (opts.ci || tapProven)) {
+      status = 'INFO';
+      detail = `${detail || ''} [yedek yol terminal kimliğiyle (${terminalTap}); karar "uygulama kimliğiyle" satırlarında]`;
+    }
     results.push({ status, title, detail: redact(detail || '') });
     const mark = { PASS: '\x1b[32mPASS\x1b[0m', FAIL: '\x1b[31mFAIL\x1b[0m', INFO: '\x1b[36mINFO\x1b[0m', SKIP: '\x1b[33mSKIP\x1b[0m' }[status] || status;
     console.log(`[${mark}] ${title}${detail ? ' — ' + redact(detail) : ''}`);
   };
   const run = (cmd, args, o = {}) => cp.spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...o });
-  const section = (s) => console.log('\n\x1b[1m' + s + '\x1b[0m');
+  /* "Uygulama" bölümünde uygulama terminalden açılıyor: yardımcısı yedeğe
+     geçerse o da terminal kimliğiyle çalışır; önceki bölümlerde görüldüyse
+     orada da aynı açıklama geçerli. */
+  const section = (s) => { terminalTap = s === 'Uygulama' ? seenTerminalTap : null; console.log('\n\x1b[1m' + s + '\x1b[0m'); };
 
   /* Önceki (yarıda kesilmiş) turlardan kalan yardımcılar ScreenCaptureKit
      bağlantısını tutup yeni akışları sessiz bırakabiliyor; ölçümden önce
@@ -247,9 +266,72 @@ async function main() {
   /* Yardımcıyı başlatır, stdout'u zaman damgalı parçalar olarak toplar.
      viaElectron: uygulamadaki gibi araya ELECTRON_RUN_AS_NODE ile çalışan
      Electron ikilisi girer (native-audio.js → loopback-helper.js → yardımcı). */
-  function startHelper(args, viaElectron) {
+  /* Yardımcıyı Electron.app'in KENDİ kimliğiyle başlatır (LaunchServices,
+     `open`): macOS'un izin için baktığı "sorumlu uygulama" o zaman terminal
+     değil Electron.app olur. Core Audio Tap'ın izni (Sistem Sesi Kaydı)
+     sorumlu uygulamanın Info.plist'inde NSAudioCaptureUsageDescription
+     istiyor: Terminal.app'te yok (CI'da ölçüldü), Electron.app'te ve paketli
+     uygulamada var. Anahtar yokken macOS sormadan yalnız sıfır veriyor; bu
+     kip olmadan sınama paketli uygulamayı temsil etmezdi. stdout/stderr
+     dosyaya yazılıp okunuyor (open borusu taşımıyor). */
+  function startHelperAsApp(args, extraEnv = []) {
+    const tag = `app-${Date.now()}`;
+    const outF = path.join(WORK, tag + '.out');
+    const errF = path.join(WORK, tag + '.err');
+    const pidF = path.join(WORK, tag + '.pid');
+    const exitF = path.join(WORK, tag + '.exit');
+    for (const f of [outF, errF]) fs.writeFileSync(f, '');
+    const relay = path.join(WORK, 'relay-app.js');
+    fs.writeFileSync(relay, [
+      "const fs=require('fs');const [pidF,exitF,exe,...a]=process.argv.slice(2);",
+      "fs.writeFileSync(pidF,String(process.pid));",
+      "const c=require('child_process').spawn(exe,a,{stdio:['ignore','inherit','inherit']});",
+      "c.on('exit',(x,s)=>{fs.writeFileSync(exitF,String(x==null?(s||1):x));process.exit(x==null?1:x);});",
+      "process.on('SIGTERM',()=>{c.kill('SIGTERM');});",
+      '',
+    ].join('\n'));
+    const app = path.join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app');
+    const opener = cp.spawn('open', ['-n', '-W', '-g', '--env', 'ELECTRON_RUN_AS_NODE=1', ...extraEnv.flatMap((e) => ['--env', e]), '--stdout', outF, '--stderr', errF,
+      app, '--args', relay, pidF, exitF, HELPER, ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = new (require('events'))();
+    child.stdout = new (require('events'))();
+    child.stderr = new (require('events'))();
+    let openErr = '';
+    opener.stderr.on('data', (d) => { openErr += d; });
+    const offs = { out: 0, err: 0 };
+    const pump = () => {
+      for (const [k, f, ev] of [['out', outF, child.stdout], ['err', errF, child.stderr]]) {
+        let size = 0;
+        try { size = fs.statSync(f).size; } catch { continue; }
+        if (size <= offs[k]) continue;
+        const fd = fs.openSync(f, 'r');
+        const buf = Buffer.alloc(size - offs[k]);
+        fs.readSync(fd, buf, 0, buf.length, offs[k]);
+        fs.closeSync(fd);
+        offs[k] = size;
+        ev.emit('data', buf);
+      }
+    };
+    const timer = setInterval(pump, 50);
+    opener.on('exit', (code) => {
+      pump();
+      clearInterval(timer);
+      let x = null;
+      try { x = Number(fs.readFileSync(exitF, 'utf8')); } catch { x = code === 0 ? 0 : 'open-failed ' + openErr.trim(); }
+      if (openErr.trim()) child.stderr.emit('data', Buffer.from('OPEN ' + openErr.trim() + '\n'));
+      child.emit('exit', x, null);
+    });
+    child.kill = (sig) => {
+      try { process.kill(Number(fs.readFileSync(pidF, 'utf8')), sig || 'SIGTERM'); } catch { /* henüz yok ya da çıktı */ }
+    };
+    return child;
+  }
+
+  function startHelper(args, viaElectron, extraEnv = []) {
     let child;
-    if (viaElectron) {
+    if (viaElectron === 'app') {
+      child = startHelperAsApp(args, extraEnv);
+    } else if (viaElectron) {
       const relay = path.join(WORK, 'relay.js');
       fs.writeFileSync(relay, "const c=require('child_process').spawn(process.argv[2],process.argv.slice(3),{stdio:['ignore','inherit','inherit']});c.on('exit',(x)=>process.exit(x==null?1:x));process.on('SIGTERM',()=>{c.kill('SIGTERM');});\n");
       const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
@@ -257,14 +339,22 @@ async function main() {
     } else {
       child = cp.spawn(HELPER, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     }
-    const h = { child, chunks: [], err: '', exit: null, started: null };
+    /* started: İLK GERÇEK SES VERİSİ (AUDIO-FLOWING), *-CAPTURE-START değil.
+       ScreenCaptureKit akışı açıp hiç ses vermeyebiliyor (gerçek Mac, 10.12);
+       yardımcı o zaman 2.5 sn sonra Core Audio Tap'a geçiyor ve ikinci bir
+       AUDIO-FLOWING yazıyor. Ölçüm her zaman en sonuncudan sayılır; yoksa
+       yedeğe geçmiş, çalışan bir akış sessizlik penceresinden ölçülürdü. */
+    const h = { child, chunks: [], err: '', exit: null, started: null, flows: 0 };
     child.stdout.on('data', (d) => h.chunks.push({ t: Date.now(), data: d }));
     child.stderr.on('data', (d) => {
       h.err += d.toString();
-      if (h.started == null && /CAPTURE-START/.test(h.err)) h.started = Date.now();
+      const n = (h.err.match(/AUDIO-FLOWING/g) || []).length;
+      if (n > h.flows) { h.flows = n; h.started = Date.now(); }
+      const who = /TAP-STARTING[^\n]*responsible=-?\d+ ?(\S*)/.exec(h.err);
+      if (who && viaElectron !== 'app' && !terminalTap && !/Electron|cayadev/i.test(who[1])) seenTerminalTap = terminalTap = who[1] || 'terminal';
     });
     child.on('exit', (code, sig) => { h.exit = code == null ? sig : code; });
-    h.waitStart = async (ms = 8000) => {
+    h.waitStart = async (ms = 12000) => {
       const end = Date.now() + ms;
       while (Date.now() < end && h.started == null && h.exit == null) await sleep(50);
       return h.started != null;
@@ -380,12 +470,136 @@ async function main() {
       stopTones();
     } catch (e) { stopTones(); rec('FAIL', '--list', e.message); }
 
+    /* 6b. Core Audio Tap (#1283): ScreenCaptureKit ses vermezse yardımcı
+       sesi macOS 14.2+ Core Audio Tap ile alıyor (sistem ve uygulama başına).
+       Bu yolun AYRI bir izni var (Yalnız Sistem Sesi Kaydı); ilk kullanımda
+       macOS bir pencere açar ve yanıtlanana dek kurulum bekler. Bu yüzden
+       izin ölçümlerden ÖNCE, burada isteniyor: sonraki bölümlerde yedeğe
+       geçilirse pencere yüzünden ölçüm kaçmasın. Burada yalnız dinleme
+       (--system-tap) denenir: hangi yolun bu Mac'te çalıştığı ayrı ayrı
+       görünsün. GitHub'ın barındırılan koşucularında dinleme başlamıyor
+       (yanıtlayan yok / AudioDeviceStart 0x10004003): duyulmaması FAIL değil
+       INFO; ScreenCaptureKit'in sesi aşağıdaki bölümlerde zaten ölçülüyor. */
+    section('Core Audio Tap (--system-tap)');
+    {
+      const tc = run(HELPER, ['--tap-check']);
+      const tcOut = (tc.stdout || tc.stderr || '').trim();
+      rec('INFO', 'Sistem Sesi Kaydı izni (Core Audio Tap)', tcOut);
+      /* Terminalden çalışırken izin terminal uygulamasına yazılıyor (sorumlu
+         süreç). Onun Info.plist'inde kullanım açıklaması yoksa macOS izni
+         sormadan reddedebilir: o zaman bu Mac'te dinlemenin sonucu
+         uygulamanın kendisini (paketteki anahtar var) temsil etmez. */
+      const termId = process.env.__CFBundleIdentifier || '';
+      if (termId) {
+        let appPath = termId === 'com.apple.Terminal' ? '/System/Applications/Utilities/Terminal.app' : '';
+        if (!appPath) appPath = ((run('mdfind', [`kMDItemCFBundleIdentifier == '${termId}'`]).stdout || '').split('\n')[0] || '').trim();
+        const key = appPath ? run('plutil', ['-extract', 'NSAudioCaptureUsageDescription', 'raw', path.join(appPath, 'Contents', 'Info.plist')]) : null;
+        note(`izin sorumlusu: ${termId} (${appPath || 'yolu bulunamadı'}), NSAudioCaptureUsageDescription ${key && key.status === 0 ? 'var' : 'yok'}`);
+      }
+      /* Dinleme Electron.app kimliğiyle (paketli uygulamadaki gibi) başlatılıyor;
+         --tap-check terminalin iznini gösteriyor, Electron.app'inkini değil.
+         İzin verilmişse ses hemen gelir ve beklenmez. */
+      const wait = opts.ci ? 15000 : 62000; // yardımcı yanıtsız pencerede 59 sn'de çıkıyor
+      if (!opts.ci) {
+        console.log('\n\x1b[33mmacOS şimdi bir izin penceresi gösterebilir: "Electron" sistem sesini kaydetmek istiyor.');
+        console.log('İzin Ver\'e basın (yaklaşık 55 sn içinde). Bu, uygulamanın kullandığı yedek ses yolunun izni');
+        console.log('(Sistem Sesi Kaydı); sonra Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı\'ndan');
+        console.log('kaldırılabilir. Pencere çıkmazsa bir şey yapmanız gerekmiyor.\x1b[0m\n');
+      }
+      try {
+        await startTone('a', 440, wait / 1000 + 30);
+        await sleep(500);
+        /* İzin pencerede yeni verildiyse yardımcı sessiz kalıp kendini kapatıyor
+           ("permission was granted while this helper ran"); uygulamada ana süreç
+           yenisini açar, burada bir kez yeniden deneniyor. */
+        let tapHeard = false;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const h = startHelper(['--system-tap', '1'], 'app');
+          const ok = await h.waitStart(wait);
+          let regrant = false;
+          if (!ok) {
+            /* Pencere 59 sn'de yanıtlanmadıysa yardımcı çıkıyor; ikinci deneme
+               pencereyi yeniden getirir. */
+            regrant = /not answered in 59 s/.test(h.err);
+            if (!(regrant && attempt === 1)) rec(opts.ci ? 'INFO' : 'FAIL', 'Core Audio Tap (uygulama kimliğiyle) başladı', `hayır: ${errLine(h)}`);
+          }
+          else {
+            await sleep(5000);
+            regrant = /permission was granted while/.test(h.err);
+            if (!(regrant && attempt === 1)) {
+              const m = toMono(h.since(h.started + 300).map((c) => c.data));
+              const v = toneVerdict(m.mono, 440, 1000);
+              if (v.pa > 1e-4 && v.diffDb > 10) tapHeard = tapProven = true;
+              /* Gerçek Mac'te bu satır yedek yolun kararı: başladı ama duymadıysa FAIL
+                 (CI'da dinleme başlamıyor, orada INFO). */
+              rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : (opts.ci ? 'INFO' : 'FAIL'), 'Core Audio Tap (uygulama kimliğiyle): 440 Hz ton duyuldu',
+                `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~4.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]}`);
+            }
+          }
+          await h.stop();
+          noteBackends(`--system-tap (uygulama kimliğiyle${attempt > 1 ? ', 2. deneme' : ''})`, h.err);
+          if (!(regrant && attempt === 1)) break;
+          note(/not answered in 59 s/.test(h.err) ? 'izin penceresi 59 sn içinde yanıtlanmadı; bir kez daha soruluyor'
+            : 'Sistem Sesi Kaydı izni bu sınama sırasında verildi; yardımcı yeniden başlatıldı');
+        }
+        /* Yedeğe geçiş, uygulamanın kullandığı yolla (--system) uçtan uca:
+           SV_MAC_FORCE_TAP_FALLBACK=1 ScreenCaptureKit sesini yok saydırıyor,
+           yardımcı 2.5 sn'de NO-AUDIO deyip dinlemeye geçmeli. CI dinlemeyi
+           başlatamıyor (0x10004003), orada geçiş kararı ve kurulum adımları
+           sınanır; gerçek Mac'te izin verildiyse ton da duyulmalı. */
+        /* Yalnız CI'da: --system önce ScreenCaptureKit'i açıyor, onun izni
+           (Ekran Kaydı) de sorumlu uygulamaya yazılıyor. Gerçek Mac'te
+           Electron.app'in bu izni yok; satır yeni bir izin penceresi açar ve
+           yanlış FAIL verirdi. Orada kararı yukarıdaki satır veriyor. */
+        if (!opts.ci) note('zorlanmış yedek satırı yalnız CI\'da koşuyor (Electron.app\'in burada Ekran Kaydı izni yok); yedek yolun kararı "Core Audio Tap (uygulama kimliğiyle)" satırı');
+        else {
+        stopTones();
+        await startTone('a', 440, 30);
+        await sleep(500);
+        {
+          const h = startHelper(['--system'], 'app', ['SV_MAC_FORCE_TAP_FALLBACK=1']);
+          const end = Date.now() + 20000;
+          while (Date.now() < end && h.exit == null && !/AUDIO-FLOWING backend=coreaudio-tap|TAP-FAIL|TAP-PERMISSION|TAP-STEP format/.test(h.err)) await sleep(100);
+          await sleep(1000);
+          const chain = /FORCED-FALLBACK/.test(h.err) && /NO-AUDIO/.test(h.err) && /TAP-STARTING/.test(h.err)
+            && /create-aggregate-device status=0/.test(h.err) && !/AUDIO-FLOWING backend=screencapturekit/.test(h.err);
+          rec(chain ? 'PASS' : 'FAIL', 'zorlanmış yedek: ses gelmeyince Core Audio Tap\'a geçiyor', chain ? 'NO-AUDIO → TAP-STARTING → kurulum adımları' : `çıkış=${h.exit} ${errLine(h)}`);
+          if (/AUDIO-FLOWING backend=coreaudio-tap/.test(h.err) || tapHeard) {
+            await h.waitStart(5000);
+            await sleep(3000);
+            const m = toMono(h.since((h.started || Date.now()) + 300).map((c) => c.data));
+            const v = toneVerdict(m.mono, 440, 1000);
+            const heard = v.pa > 1e-4 && v.diffDb > 10;
+            rec(heard ? 'PASS' : (tapHeard ? 'FAIL' : 'INFO'), 'zorlanmış yedek: 440 Hz ton --system yolunda duyuldu',
+              `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~2.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*coreaudio-tap[^\n]*/) || [''])[0]}`);
+          }
+          await h.stop();
+          noteBackends('zorlanmış yedek (uygulama kimliğiyle)', h.err);
+        }
+        }
+        const after = (run(HELPER, ['--tap-check']).stdout || '').trim();
+        if (after !== tcOut) note('Sistem Sesi Kaydı izni sonra: ' + after);
+      } catch (e) { rec('INFO', 'Core Audio Tap', e.message); }
+      stopTones();
+      /* İzin penceresinde bekleyen (yanıtlanmamış) bir yardımcı ya da onu
+         taşıyan Electron kalırsa sonraki ölçümleri etkileyebilir: kaç tane
+         kaldığı rapora, kendisi sonlandırılır. */
+      await sleep(1000);
+      const left = (run('pgrep', ['-f', 'app-audio-helper-mac/build/app-audio-helper']).stdout || '').trim();
+      const relays = (run('pgrep', ['-f', 'relay-app.js']).stdout || '').trim();
+      if (left) run('pkill', ['-9', '-f', 'app-audio-helper-mac/build/app-audio-helper']);
+      if (relays) run('pkill', ['-9', '-f', 'relay-app.js']);
+      if (left || relays) note(`dinleme bölümünden kalan süreç: yardımcı ${left ? left.split('\n').length : 0}, aktarıcı ${relays ? relays.split('\n').length : 0} (sonlandırıldı)`);
+      await sleep(500);
+    }
+
     // 7. tüm sistem sesi
     section('Tüm sistem sesi (--system)');
     {
       const h = startHelper(['--system']);
       const ok = await h.waitStart();
-      rec(ok ? 'PASS' : 'FAIL', 'SYSTEM-CAPTURE-START', ok ? (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0] : `çıkış=${h.exit} ${errLine(h)}`);
+      const startLines = (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/g) || []);
+      rec(ok ? 'PASS' : 'FAIL', 'SYSTEM-CAPTURE-START ve ilk ses verisi', ok ? startLines[startLines.length - 1] : `çıkış=${h.exit} ${errLine(h)}`);
       if (ok) {
         await sleep(1500);
         const quiet = toMono(h.since(h.started).map((c) => c.data));
@@ -446,6 +660,7 @@ async function main() {
         stopTones();
       }
       await h.stop();
+      noteBackends('--system', h.err);
     }
 
     /* 7b. uygulamanın kendi kullanımı: --system <pid> o uygulamayı hariç tutar
@@ -466,7 +681,7 @@ async function main() {
           const m = toMono(h.since(h.started + 300).map((c) => c.data));
           const v = toneVerdict(m.mono, 440, 1000);
           const stopped = /STREAM-STOPPED/.test(h.err) || h.exit != null;
-          rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor' + tag, stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]);
+          rec(stopped ? 'FAIL' : 'PASS', '--system <pid>: akış kopmadan sürüyor' + tag, stopped ? `çıkış=${h.exit} ${errLine(h)}` : (h.err.match(/SYSTEM-CAPTURE-START[^\n]*/g) || ['']).pop());
           rec(v.diffDb < -15 ? 'PASS' : 'FAIL', '--system <pid>: hariç tutulan duyulmuyor, öteki duyuluyor' + tag, `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
         }
         await h.stop();
@@ -478,8 +693,9 @@ async function main() {
     // 8. uygulama başına: içer / hariç tut
     section('Uygulama başına yakalama (--capture)');
     try {
-      const a = await startTone('a', 440, 9);
-      const b = await startTone('b', 1000, 9);
+      // Yedeğe geçilirse her kip ~3 sn geç başlıyor: ton ikisini de kapsasın
+      const a = await startTone('a', 440, 16);
+      const b = await startTone('b', 1000, 16);
       await sleep(800);
       for (const mode of ['include', 'exclude']) {
         const h = startHelper(['--capture', String(a.pid), mode]);
@@ -489,6 +705,7 @@ async function main() {
         const m = toMono(h.since(h.started + 300).map((c) => c.data));
         const v = toneVerdict(m.mono, 440, 1000);
         await h.stop();
+        noteBackends('--capture ' + mode, h.err);
         if (mode === 'include') {
           rec(v.diffDb > 15 ? 'PASS' : 'FAIL', 'include: yalnız seçilen uygulamanın sesi (440 Hz)', `440/1000 farkı ${v.diffDb.toFixed(1)} dB, seviye ${v.level.toFixed(4)}`);
         } else {
@@ -633,7 +850,9 @@ async function main() {
         await sleep(3000);
         const stopped = !ok || /STREAM-STOPPED/.test(h.err) || h.exit != null;
         const m = toMono(h.since((h.started || Date.now()) + 300).map((c) => c.data));
-        rec(stopped ? 'FAIL' : 'PASS', 'dışarıdan yardımcı, açık uygulama hariç: akış sürüyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : `seviye ${rms(m.mono).toFixed(4)}`);
+        const lvl = rms(m.mono);
+        // Ton çalıyor: yalnız sessizlik saatinin sıfırları geliyorsa geçmemeli (gerçek Mac, 10.12)
+        rec(stopped || lvl < 0.01 ? 'FAIL' : 'PASS', 'dışarıdan yardımcı, açık uygulama hariç: akış sürüyor ve tonu duyuyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : `seviye ${lvl.toFixed(4)}`);
         await h.stop();
         stopTones();
       } else note('uygulamanın ana süreci bulunamadı (ps)');
@@ -680,17 +899,26 @@ async function main() {
       ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
     });
     for (const [label, argExpr] of [['uygulama hariç', 'String(process.pid)'], ['hiçbir şey hariç değil', "'1'"]]) {
-      await startTone('a', 440, 6);
+      await startTone('a', 440, 12);
+      /* Baytlar ilk gerçek ses verisinden (AUDIO-FLOWING) sonra 3 sn sayılır:
+         ScreenCaptureKit ses vermezse yardımcı 2.5 sn sonra dinlemeye geçiyor.
+         Sessizlik saati tek başına ~120 bayt/ms yazar (gerçek Mac, 10.12),
+         gerçek tamponlar ~384 bayt/ms (48 kHz stereo float32). */
       const expr = `new Promise((res)=>{const cp=process.mainModule.require('child_process');`
         + `const c=cp.spawn(${JSON.stringify(HELPER)},['--system',${argExpr}],{stdio:['ignore','pipe','pipe']});`
-        + `let n=0,err='';c.stdout.on('data',d=>{n+=d.length});c.stderr.on('data',d=>{err+=d});`
-        + `setTimeout(()=>{try{c.kill()}catch(e){};res(JSON.stringify({bytes:n,err:err.slice(0,400)}))},4000)})`;
+        + `let n=0,n0=-1,t0=0,err='';const t1=Date.now();`
+        + `const done=()=>{try{c.kill()}catch(e){};res(JSON.stringify({bytes:n0<0?0:n-n0,ms:t0?Date.now()-t0:0,wait:t0?t0-t1:-1,err:err.slice(0,600)}))};`
+        + `c.stdout.on('data',d=>{n+=d.length});`
+        + `c.stderr.on('data',d=>{err+=d;if(n0<0&&/AUDIO-FLOWING/.test(err)){n0=n;t0=Date.now();setTimeout(done,3000)}});`
+        + `setTimeout(()=>{if(n0<0)done()},10000)})`;
       const out = await ev(expr);
       stopTones();
       let r = null;
-      try { r = JSON.parse(out); } catch { r = { bytes: 0, err: String(out) }; }
-      const stopped = /STREAM-STOPPED|START-FAIL|PERMISSION/.test(r.err);
-      rec(stopped || r.bytes < 48000 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`, `${r.bytes} bayt / 4 sn; ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 220)}`);
+      try { r = JSON.parse(out); } catch { r = { bytes: 0, ms: 0, wait: -1, err: String(out) }; }
+      const stopped = /STREAM-STOPPED|PERMISSION/.test(r.err);
+      const rate = r.ms > 0 ? r.bytes / r.ms : 0;
+      rec(stopped || rate < 300 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`,
+        `${Math.round(rate)} bayt/ms ilk sesten sonra (${r.wait < 0 ? 'ses gelmedi' : 'ilk ses ' + r.wait + ' ms'}); ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 260)}`);
       await sleep(500);
     }
     ws.close();
@@ -698,6 +926,21 @@ async function main() {
 
   /* Uygulama içinde yardımcının akışı kesiliyorsa (STREAM-STOPPED) kaç kez ve
      ilk nedeni: tek başına yardımcı çalışırken uygulamada kopma ayrı bir bulgu. */
+  /* Hangi yoldan ses geldi, ScreenCaptureKit ses vermedi mi, dinleme neden
+     başlamadı: ayırt edici satırlar rapora. */
+  function noteBackends(where, out) {
+    const lines2 = String(out || '').split('\n').filter((l) => /backend=|NO-AUDIO|TAP-|START-FAIL/.test(l));
+    if (lines2.length) note(`${where}: ` + lines2.map((l) => l.trim().slice(0, 140)).join(' | ').slice(0, 600));
+    /* Terminalden başlatılan yardımcı yedeğe geçip yalnız sıfır aldıysa neden
+       büyük olasılıkla izin sahibidir (terminalde NSAudioCaptureUsageDescription
+       yok): bir kez açıkla ki o satırlardaki FAIL uygulamaya yorulmasın. */
+    if (!noteBackends.explained && /TAP-SILENT/.test(String(out || '')) && !/uygulama kimliğiyle/.test(where)) {
+      noteBackends.explained = true;
+      note('yedek yol terminalden başlatıldığında sessiz kaldı (TAP-SILENT): macOS bu izni terminal uygulamasına yazıyor ve terminalde '
+        + 'Sistem Sesi Kaydı açıklaması yok. Paketli uygulamayı temsil eden satır "Core Audio Tap (uygulama kimliğiyle)" satırıdır.');
+    }
+  }
+
   function noteStreamStops(where, out) {
     const lines = out.split('\n');
     const stops = lines.filter((l) => /STREAM-STOPPED|PERMISSION-DENIED|START-FAIL|CONTENT-FAIL/.test(l));

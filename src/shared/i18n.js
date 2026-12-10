@@ -5663,6 +5663,8 @@
       'Listening to an application needs the Screen Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording.',
     'Sistem sesini yakalamak için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.':
       'Capturing system audio needs the Screen Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording.',
+    'Ses yakalamak için Sistem Sesi Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı › Yalnızca Sistem Sesi Kaydı.':
+      'Capturing audio needs the System Audio Recording permission: System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only.',
     'Sistem sesi yakalanamadı; yeniden deneniyor.':
       'System audio could not be captured; retrying.',
     'Ekran Kaydı İzni İste': 'Request Screen Recording Permission',

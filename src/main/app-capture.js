@@ -178,6 +178,9 @@ function spawnSystem(selfPid) {
 
 // Yardımcının çıkış kodu: Ekran Kaydı izni yok
 const EXIT_PERMISSION = 3;
+/* macOS: ScreenCaptureKit ses vermedi, yedek Core Audio Tap'ın izni
+   (Sistem Sesi Kaydı) reddedildi (#1283). */
+const EXIT_TAP_PERMISSION = 5;
 
 /* Bağlı bir uygulama yakalamasının bekçi kararı (#813), saf:
      'pid-gone'   hedef süreç yok (uygulama kapandı)
@@ -354,7 +357,7 @@ function createMeterStream(opts) {
 }
 
 module.exports = {
-  helperPath, availability, list, resolve, spawn: spawnCapture, spawnSystem, EXIT_PERMISSION, linuxServers, staleVerdict, STALE_MS,
+  helperPath, availability, list, resolve, spawn: spawnCapture, spawnSystem, EXIT_PERMISSION, EXIT_TAP_PERMISSION, linuxServers, staleVerdict, STALE_MS,
   createMeterStream, METER_SEND_MS, METER_STOP_GRACE_MS, METER_MAX_FAILURES,
   requestPermission,
 };

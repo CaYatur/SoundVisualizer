@@ -409,6 +409,12 @@ function attachApp(app, index) {
         srcState(app, 'failed', app.system
           ? 'Sistem sesini yakalamak için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.'
           : 'Uygulama sesini dinlemek için Ekran Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı.');
+      } else if (code === appCapture.EXIT_TAP_PERMISSION) {
+        /* Ekran Kaydı yolu bu Mac'te ses vermedi; yedek yolun ayrı izni
+           (Yalnız Sistem Sesi Kaydı) kapalı. Yeniden deneme seyrek. */
+        appBackoffUntil[index] = Date.now() + DENIED_RETRY_MS;
+        process.stderr.write('APP-TAP-PERMISSION-DENIED ' + app.match + '\n');
+        srcState(app, 'failed', 'Ses yakalamak için Sistem Sesi Kaydı izni gerekiyor: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Sesi Kaydı › Yalnızca Sistem Sesi Kaydı.');
       } else if (app.system && code) {
         /* Tüm sistem yakalaması açılamadı (ekran kilitli, ekran yok, akış
            başlamadı): 2 sn'de bir sessizce yeniden başlatmak yerine biraz
