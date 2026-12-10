@@ -217,7 +217,7 @@ test('panel: 🎲 ve ▶ motorla AYNI kuralla seçiyor', () => {
 });
 
 test('panel: puan ayara yazılıyor, preset kaydına değil', () => {
-  const fn = /function setRating\(id, k\) \{[\s\S]*?\n  \}/.exec(PANEL);
+  const fn = /function setRating\(id, k, toggle\) \{[\s\S]*?\n  \}/.exec(PANEL);
   assert.ok(fn, 'setRating yok');
   assert.match(fn[0], /lib\.ratings = next;/);
   assert.doesNotMatch(fn[0], /savePreset/, 'her kayıt bütün listeyi yeniden yayınlıyor');
