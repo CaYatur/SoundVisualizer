@@ -1097,21 +1097,21 @@
         type: 'button', title: String(k),
         text: k === 0 ? '0' : '',
         icon: k === 0 ? '' : (on ? 'star-fill' : 'star'),
-        onclick: () => setRating(id, k),
+        onclick: () => setRating(id, k, true),
       }));
     }
   }
 
-  /* Aynı puana tekrar basmak puanı kaldırır: preset yine puansızdır ve
-     rastgele sıra dosyadaki fRating'e döner. 0 da puan; ona basmak "hiç
-     gelmesin"i siler, dosyadaki puana bırakır. */
-  function setRating(id, k) {
+  /* Yıldızda aynı puana tekrar basmak puanı kaldırır (`toggle`). Artır ve
+     azalt bunu kullanmaz: 0'da azaltmak puanı silip dosyadaki puana
+     döndürmesin, alt sınır 0 kalsın. */
+  function setRating(id, k, toggle) {
     const cfg = P().cfg();
     const lib = library(cfg);
     const cur = Object.prototype.hasOwnProperty.call(lib.ratings, id) ? Number(lib.ratings[id]) : NaN;
     const shown = isFinite(cur) ? Math.max(0, Math.min(5, cur)) : null;
     const next = Object.assign({}, lib.ratings);
-    if (shown !== null && shown === k) delete next[id];
+    if (toggle && shown !== null && shown === k) delete next[id];
     else next[id] = k;
     lib.ratings = next;
     applyShelf();
