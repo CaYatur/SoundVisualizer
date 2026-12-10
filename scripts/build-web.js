@@ -259,7 +259,22 @@ const INDEX = `<!DOCTYPE html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="CaYaDev SoundVisualizer web sürümü: müziğe tepki veren görselleri tarayıcıda deneyin." />
+    <meta name="description" content="Free, open-source music visualizer that runs in your browser. No install." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CaYaDev" />
+    <meta property="og:title" content="CaYaDev SoundVisualizer" />
+    <meta property="og:description" content="Free, open-source music visualizer that runs in your browser. No install." />
+    <meta property="og:url" content="https://app.cayadev.com/soundvisualizer/" />
+    <meta property="og:image" content="https://app.cayadev.com/soundvisualizer/assets/og-cover.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="CaYaDev SoundVisualizer: a synthwave sun over a neon grid" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CaYaDev SoundVisualizer" />
+    <meta name="twitter:description" content="Free, open-source music visualizer that runs in your browser. No install." />
+    <meta name="twitter:image" content="https://app.cayadev.com/soundvisualizer/assets/og-cover.png" />
+    <meta name="twitter:image:alt" content="CaYaDev SoundVisualizer: a synthwave sun over a neon grid" />
     <meta http-equiv="refresh" content="0; url=app/admin/index.html" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
     <title>CaYaDev SoundVisualizer — Web</title>
@@ -292,6 +307,8 @@ function build(outDir) {
   copyDir(path.join(ROOT, 'assets', 'mode-thumbs'), path.join(OUT, 'assets', 'mode-thumbs'));
   // Sekme simgesi: sayfalar gösteriyor, tarayıcı sitenin kökündeki /favicon.ico'yu sormuyor
   fs.copyFileSync(path.join(ROOT, 'assets', 'icon.svg'), path.join(OUT, 'assets', 'icon.svg'));
+  // Paylaşım kartı görseli (Open Graph / X): bağlantı önizlemelerinde görünür
+  fs.copyFileSync(path.join(ROOT, 'assets', 'og-cover.png'), path.join(OUT, 'assets', 'og-cover.png'));
   // Karşılama ekranının telefon görselleri (src/admin/onboarding.js, ../../assets/onboarding/)
   if (fs.existsSync(path.join(ROOT, 'assets', 'onboarding'))) copyDir(path.join(ROOT, 'assets', 'onboarding'), path.join(OUT, 'assets', 'onboarding'));
   // Yerleşik presetlerin resimleri (CC BY 4.0, presets/LICENSE.md)
@@ -303,12 +320,18 @@ function build(outDir) {
     + JSON.stringify(thumbs.map((f) => f.replace(/\.jpg$/, ''))) + ';\n');
   fs.writeFileSync(path.join(app, 'web-app', 'web-mode-thumbs.js'), "'use strict';\n/* ÜRETİLDİ: scripts/build-web.js */\nwindow.SV_WEB_MODE_THUMBS = "
     + JSON.stringify(modeThumbMap()) + ';\n');
+  // Kök adres anında yönetici paneline yönlenir; yönlendirmeyi izleyen önizleme
+  // tarayıcıları da aynı paylaşım kartını görsün diye etiketler oraya da eklenir.
+  const ogStart = INDEX.indexOf('    <meta property="og:type"');
+  const ogEnd = INDEX.indexOf('    <meta http-equiv="refresh"');
+  const OG_TAGS = INDEX.slice(ogStart, ogEnd);
   const thumbsPage = path.join(app, 'thumbs', 'index.html');
   fs.writeFileSync(thumbsPage, transformThumbsPage(fs.readFileSync(thumbsPage, 'utf8')).replace('</head>', '  ' + ICON_LINK('../../') + '\n  </head>'));
   const pages = ['admin', 'visualizer'];
   for (const page of pages) {
     const file = path.join(app, page, 'index.html');
     let html = transformPage(fs.readFileSync(file, 'utf8'), page);
+    if (page === 'admin') html = html.replace('\n  </head>', '\n' + OG_TAGS.trimEnd() + '\n  </head>');
     // Uygulama sayfaları arama sonucunda çıkmasın: tanıtım ürün sayfasının işi
     html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n    ' + ICON_LINK('../../') + '\n  </head>');
     if (!args.includes('--no-bundle')) {
