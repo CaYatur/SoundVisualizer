@@ -263,3 +263,27 @@ test('çizelge: fareyle tıklayınca odak çerçevesi yok, Tab ile gelince var',
   assert.match(tl, /editor\.addEventListener\('pointerdown', \(\) => \{ editorByMouse = true; editor\.classList\.add\('tl-mouse'\); \}, true\);/);
   assert.match(tl, /if \(e\.key === 'Tab'\) \{ editorByMouse = false; editor\.classList\.remove\('tl-mouse'\); \}/);
 });
+
+test('telefon: sahne güncellemek masaüstündeki gibi sorar; bilgi kutuları tek düğmeli', () => {
+  const sc = read('src/mobile/shell-scene.js');
+  assert.match(sc, /onclick: \(\) => askUpdate\(sc\)\.then/);
+  assert.match(sc, /return S\.confirm\(text, tr\('Güncelle'\), true\)\.then\(\(ok\) => \{ if \(ok\) update\(sc\.id\); return ok; \}\);/);
+  // Tamam tek düğmeli bilgi kutusu: iki düğmeli confirm kalmadı
+  for (const f of ['src/mobile/shell-library.js', 'src/mobile/shell-timeline-forms.js', 'src/mobile/shell-layers.js', 'src/mobile/shell-nowplaying.js', 'src/mobile/shell-timeline.js']) {
+    const left = read(f).split('\n').filter((l) => /[^.(]S\.confirm\([^)]*\)?.*'Tamam'\)/.test(l) && !/S\.alert \|\|/.test(l));
+    assert.deepStrictEqual(left, [], f);
+  }
+});
+
+test('eşleme satırı: hedefi olan eşleme sorulmadan silinmez', () => {
+  const src = read('src/admin/control.js');
+  assert.match(src, /if \(m\.target && P\(\)\.confirm && !\(await P\(\)\.confirm\(T\('Bu eşleme kaldırılsın mı\? Geri alınamaz\.'\), \{ danger: true, okText: T\('Kaldır'\) \}\)\)\) return;/);
+  // Soru sürerken liste değişmiş olabilir: sıra numarası değil, satırın kendisi bulunur
+  assert.match(src, /const at = list\.indexOf\(m\);/);
+});
+
+test('Canlı sayfası: Kaydet ne kaydettiğini söyler (önizlemede taslak)', () => {
+  const src = read('src/admin/live-shell.js');
+  assert.match(src, /title: saveTip, onclick: \(\) => \{ P\(\)\.saveScene\(\); paint\(\); \}/);
+  assert.ok(read('src/shared/i18n.js').includes("'Önizleme taslağını yeni sahne olarak kaydet (yayındaki görünüm değil)':"));
+});

@@ -6029,6 +6029,8 @@
     'Sahneyi karart; tekrar basınca geri gelir. Zaman ve Stüdyo sayfalarında çalışmaz; klavyeyle odaklanılmış düğmede o düğmeye basar. Fareyle tıklanan düğmeye basması Ayarlar, Panel bölümünden açılabilir.': 'Black out the scene; press again to bring it back. Not on the Time and Studio pages; on a button reached with the keyboard it presses that button. Settings, Panel can make it press a button you clicked with the mouse too.',
     'Boşluk Tıklanan Düğmeye Bassın': 'Space Presses the Clicked Button',
     'DMX kanalı 1 ile 512 arasında bir tam sayı olmalı.': 'The DMX channel must be a whole number from 1 to 512.',
+    'Önizleme taslağını yeni sahne olarak kaydet (yayındaki görünüm değil)': 'Save the preview draft as a new scene (not the look on air)',
+    'Bu eşleme kaldırılsın mı? Geri alınamaz.': 'Remove this mapping? This cannot be undone.',
     'Kapalıyken Boşluk, fareyle bir düğmeye tıkladıktan sonra da sahneyi karartır. Açıkken o düğmeye yeniden basar (eski davranış). Klavyeyle (Tab) gelinen düğmede Boşluk her zaman düğmeye basar.': 'When off, Space blacks out the scene even after you click a button with the mouse. When on, it presses that button again (the earlier behaviour). On a button reached with the keyboard (Tab), Space always presses the button.',
     'Ara: fare ya da odak raftaysa rafta, değilse bütün ayarlarda': 'Search: in the shelf when the pointer or focus is there, otherwise in all settings',
     'Görünen bankadaki sahneyi sıraya al': 'Cue a scene from the visible bank',

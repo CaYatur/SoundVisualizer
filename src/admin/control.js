@@ -1271,7 +1271,14 @@
           ...extras,
           el('button', {
             class: 'btn ghost small', type: 'button', icon: 'x', title: 'Eşlemeyi kaldır',
-            onclick: () => { list.splice(i, 1); P().push(true); P().rerender(); },
+            /* Hedefi seçilmiş eşleme (öğrenilmiş ya da elle kurulmuş) geri alınamıyor: önce sorulur.
+               Boş yeni satır sormadan gider. */
+            onclick: async () => {
+              if (m.target && P().confirm && !(await P().confirm(T('Bu eşleme kaldırılsın mı? Geri alınamaz.'), { danger: true, okText: T('Kaldır') }))) return;
+              const at = list.indexOf(m);
+              if (at < 0) return;
+              list.splice(at, 1); P().push(true); P().rerender();
+            },
           }),
         ])
       );

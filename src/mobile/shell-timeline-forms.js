@@ -229,7 +229,7 @@
       return p ? { ref: p.id, target: firstTarget(core, 'shader') } : null;
     }
     const opts = refOptions(core, type) || [];
-    if (!opts.length) { await S.confirm(core.tr(EMPTY[type] || EMPTY.action), core.tr('Tamam')); return null; }
+    if (!opts.length) { await (S.alert || S.confirm)(core.tr(EMPTY[type] || EMPTY.action), core.tr('Tamam')); return null; }
     // Eylemler düz liste; diğer kaynaklar resimli kitaplık sayfasından
     let v = '';
     if (type !== 'action' && L && L.pickRef && core.pageCtx()) {
@@ -282,7 +282,7 @@
     const q = await S.prompt(core.tr('Hedef ayar ara (boş: hepsi)'), '', null, true);
     if (q == null) return;
     const list = TE().filterTargets ? TE().filterTargets(cat, q) : cat.filter((x) => (x.label + ' ' + x.path).toLowerCase().includes(String(q).toLowerCase()));
-    if (!list.length) { await S.confirm(core.tr('Eşleşen ayar yok.'), core.tr('Tamam')); return; }
+    if (!list.length) { await (S.alert || S.confirm)(core.tr('Eşleşen ayar yok.'), core.tr('Tamam')); return; }
     const v = await S.choose(core.tr('Hedef Ayar'), list.map((x) => [x.path, core.tr(x.group || '') + ' · ' + core.tr(x.label || x.path)]), trk.target || '');
     if (!v) return;
     const hit = list.find((x) => x.path === v) || {};
@@ -416,7 +416,7 @@
     }
     if (locked) box.appendChild(note(t('Parça kilitli: taşınamaz, silinemez.')));
     box.appendChild(h('div', { class: 'btn-row' }, [
-      btn('cut', t('Böl'), () => { if (!core.splitAtPlayhead()) S.confirm(t('Oynatma kafası bu klibin içinde değil.'), t('Tamam')); }),
+      btn('cut', t('Böl'), () => { if (!core.splitAtPlayhead()) (S.alert || S.confirm)(t('Oynatma kafası bu klibin içinde değil.'), t('Tamam')); }),
       btn('copy', t('Çoğalt'), () => core.duplicateSelection()),
       btn('play', t('Başına git'), () => core.seek(c.start)),
       btn('trash', t('Sil'), () => { if (core.deleteSelection() && ctx) ctx.pop(); }, 'danger'),
@@ -561,7 +561,7 @@
         btn('music', t('Tempoyu sesten al'), () => {
           const V = window.SVMobileVJ;
           const b = V && V.tempo ? Math.round(V.tempo().bpm) : 0;
-          if (!b) { S.confirm(t('Tempo henüz bulunmadı; müzik çalarken yeniden deneyin.'), t('Tamam')); return; }
+          if (!b) { (S.alert || S.confirm)(t('Tempo henüz bulunmadı; müzik çalarken yeniden deneyin.'), t('Tamam')); return; }
           core.applyTempo(TE().setTempo(list, ti, { bpm: b }));
           if (ctx) ctx.refresh();
         }),
@@ -627,7 +627,7 @@
     const t = core.tr;
     const FX = window.SVExportFormats;
     const tl = core.model();
-    if (!FX || !tl.markers.length) { S.confirm(t('Önce zaman çizelgesine işaret ekleyin.'), t('Tamam')); return; }
+    if (!FX || !tl.markers.length) { (S.alert || S.confirm)(t('Önce zaman çizelgesine işaret ekleyin.'), t('Tamam')); return; }
     const r = FX.youtubeChapters(tl.markers, TL().timelineLength(tl), core.en() ? { first: 'Start', chapter: 'Chapter' } : { first: 'Başlangıç', chapter: 'Bölüm' });
     let ok = false;
     try { await navigator.clipboard.writeText(r.text); ok = true; } catch (e) { ok = false; }
