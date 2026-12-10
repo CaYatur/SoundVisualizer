@@ -98,6 +98,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   monitor and the clip deck show and drive the program, and a T-bar take keeps the draft history.
   Delete and reset questions focus Cancel, and they and the notices stay above the full-screen
   timeline.
+  Settings, Panel has a switch that makes Space press a button you clicked with the mouse again,
+  as before; it is off by default (#1323).
 
 ### Phone link
 
@@ -176,6 +178,9 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   size or LED fields, an OpenRGB rescan, a saved audio device that is not connected. The recording
   card says it records no sound, MIDI and Art-Net learning pick the control you actually moved, locked
   layers stay put from the menu too, and the library's Update button asks first.
+- **The timeline no longer draws a blue frame when you click it** (#1323); the frame still shows when you
+  reach it with Tab. Deleting an audio lane that has clips asks first from every menu, and a DMX
+  channel outside 1-512 keeps the previous value and says so.
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
