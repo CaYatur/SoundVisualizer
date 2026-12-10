@@ -87,6 +87,27 @@ test('verilen puan yıldız oluyor, 0 da', async () => {
   assert.strictEqual(lit(w), 1, 'yalnız 0 düğmesi');
 });
 
+test('aynı yıldıza tekrar basınca puan kalkıyor', async () => {
+  const { M, cfg } = await freshPanel();
+  cfg.milkdrop.presetId = 'm1';
+  cfg.milkdropLibrary.ratings = { m1: 3, m2: 2 };
+  const w = wrapStub();
+  M.fillStars(w, cfg);
+  w.kids.find((k) => k.props.title === '3').props.onclick();
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(cfg.milkdropLibrary.ratings, 'm1'), false);
+  assert.strictEqual(cfg.milkdropLibrary.ratings.m2, 2, 'başka presetin puanı durur');
+  M.fillStars(w, cfg);
+  assert.strictEqual(lit(w), 0);
+  cfg.milkdropLibrary.ratings.m1 = 0;
+  M.fillStars(w, cfg);
+  w.kids.find((k) => k.props.title === '0').props.onclick();
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(cfg.milkdropLibrary.ratings, 'm1'), false);
+  cfg.milkdropLibrary.ratings.m1 = 3;
+  M.fillStars(w, cfg);
+  w.kids.find((k) => k.props.title === '5').props.onclick();
+  assert.strictEqual(cfg.milkdropLibrary.ratings.m1, 5);
+});
+
 test('başka presete geçince önceki puan taşınmıyor', async () => {
   const { M, cfg } = await freshPanel();
   cfg.milkdropLibrary.ratings = { m1: 4 };
