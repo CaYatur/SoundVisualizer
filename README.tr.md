@@ -465,7 +465,7 @@ olarak saklanır.
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Önerilen. Işıklar arka planda da çalışsın diye Dynamic Lighting kimliğini kaydeder ve kendini güncelleyebilir. |
 | Windows, taşınabilir | `…-windows-portable.exe` | Kurulum yok. Dynamic Lighting yalnız uygulama odaktayken çalışır. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. **macOS 27'de yerleşik yakalama henüz ses vermiyor ([#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)); orada BlackHole kullanın.** |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. **Yerleşik yakalama sessiz kalırsa (bir kez macOS 27.2.1'de görüldü, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)) uygulama Core Audio dinlemesine geçer ve Sistem Sesi Kaydı izni ister; bu henüz fiziksel bir Mac'te doğrulanmadı, BlackHole yedek olarak kalır.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
 
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.

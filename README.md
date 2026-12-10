@@ -462,7 +462,7 @@ start the installer. Settings convert once to the v4 format and the old file is 
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Recommended. Registers the Dynamic Lighting identity so lights keep running in the background, and can update itself. |
 | Windows, portable | `…-windows-portable.exe` | No installation. Dynamic Lighting works only while the app is focused. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio is captured natively (macOS 13+, Screen Recording permission); a virtual device such as BlackHole is only a fallback. **On macOS 27 the native capture delivers no sound yet ([#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)); use BlackHole there.** |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio is captured natively (macOS 13+, Screen Recording permission); a virtual device such as BlackHole is only a fallback. **If the native capture stays silent (seen once on macOS 27.2.1, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)), the app switches to a Core Audio tap and asks for System Audio Recording; this is not yet confirmed on a physical Mac, so BlackHole remains the fallback.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | Needs PulseAudio or PipeWire. The AppImage can update itself. |
 
 Nothing else needs to be installed: the audio helper runs on the application's own binary.

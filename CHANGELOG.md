@@ -70,11 +70,15 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   Fix Sound Problems can ask for it again. Checked on a real Mac (M2 Pro, macOS 27.2.1) with
   `scripts/mac-check.sh`: the system mix, excluding and including one app, and the helper exiting
   with its target and its parent all passed, and the app heard a test tone.
-- **macOS system audio: known issue** (#1283). The app no longer interrupts its own capture when
-  it reads the app list, and an interrupted stream restarts in place (#1319); every mac-check row
-  passes on GitHub's macOS runner (macOS 26). On a physical Mac with macOS 27.2.1 the system
-  audio still does not come through: ScreenCaptureKit opens the stream but delivers no sound.
-  Until that is fixed, use [BlackHole](https://github.com/ExistentialAudio/BlackHole) as the input.
+- **macOS system audio: Core Audio fallback, not yet confirmed on a physical Mac** (#1283). The app
+  no longer interrupts its own capture when it reads the app list, and an interrupted stream
+  restarts in place (#1319). On one physical Mac (macOS 27.2.1) ScreenCaptureKit opened the stream
+  but delivered no sound, for the system mix and for single apps. When no sound arrives for 2.5 s,
+  the helper now switches to a Core Audio process tap (macOS 14.2+), set up the way Chromium does
+  it, which asks once for System Audio Recording (#1320). On GitHub's macOS 26 and 27 runners every
+  mac-check row passes, including a forced switch to the tap; the runners cannot start a tap, so
+  whether it delivers sound is first seen on a physical Mac. If there is still no sound, use
+  [BlackHole](https://github.com/ExistentialAudio/BlackHole) as the input.
 
 ### Live use
 

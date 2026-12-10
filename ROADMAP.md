@@ -4207,7 +4207,10 @@ change with its pull request; this section keeps what was measured and what is s
   app list no longer asks ScreenCaptureKit, the helper restarts an interrupted stream in place
   (#1319), and mac-check has a row for it. That passed every row on the CI runner (macOS 26), but a
   later run on the physical Mac (macOS 27.2.1) heard no system audio at all: ScreenCaptureKit
-  opened the stream and delivered no sound. Open in #1283; BlackHole is the workaround.
+  opened the stream and delivered no sound. The helper now falls back to a Core Audio process tap
+  when no sound arrives (#1320); the runners (macOS 26 and 27) pass every row, including a forced
+  switch to the tap, but cannot start a tap, so its sound still needs a physical Mac. Open in
+  #1283; BlackHole is the workaround until then.
 - **Tests:** 5121 unit tests and the self-test pass; the Windows packages pass the
   packaged self-test.
 
