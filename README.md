@@ -20,7 +20,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5156%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5157%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -2557,8 +2557,11 @@ them as *damaged and can’t be opened*; right-clicking and choosing **Open** do
 macOS 15 or later. Drag the app to Applications and remove the flag once:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/CAYADEV Visualizer.app"
+xattr -dr com.apple.quarantine "/Applications/CaYaDev SoundVisualizer.app"
 ```
+
+Coming from 4.0.0? The Mac app is now called **CaYaDev SoundVisualizer**; drag the old
+**CAYADEV Visualizer** from Applications to the Trash. Settings and libraries are kept.
 
 It then opens normally every time. To capture system audio, allow **Screen Recording** when asked
 (or in System Settings › Privacy & Security). A virtual device such as **BlackHole** is only needed
@@ -2612,7 +2615,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5156 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5157 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

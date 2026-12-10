@@ -53,9 +53,13 @@ optional **Startup** shortcut/autostart configuration is intentionally unchanged
 
 Linux overrides only desktop `Name` and `Keywords` (`Visualizer;SoundVisualizer;CaYaDev;`),
 including `.deb`'s existing bridge desktop action. Executable paths, desktop-file
-identity, icon name and StartupWMClass remain unchanged. macOS overrides only
-`CFBundleDisplayName`; bundle ID/name, `.app` directory, executable and DMG/update
-asset names remain unchanged.
+identity, icon name and StartupWMClass remain unchanged. On macOS the display
+label alone was not enough (Finder, Dock and the menu bar kept the old name on a
+real Mac, 2026-12-10), so the Mac build sets `productName` to CaYaDev SoundVisualizer:
+the `.app` directory, executable, `CFBundleName` and DMG title use the new name.
+The bundle ID and the DMG/update asset names remain unchanged, and user data is
+keyed to the package name, not the product name. A copy of the old
+`CAYADEV Visualizer.app` stays in Applications until the user deletes it.
 
 ## Manual acceptance on real machines
 

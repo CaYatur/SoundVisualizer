@@ -16,10 +16,29 @@
    Cmd+C/V/Q oradan geliyor: yalnız uygulama, Düzen ve Pencere menüleri kalıyor, Görünüm
    (yeniden yükle, geliştirici araçları) yok. `--dev` ile açıldığında F5 ve F12 duruyor. */
 
+const { APP_NAME } = require('../shared/brand');
+
 function template(platform, dev) {
   const out = [];
   if (platform === 'darwin') {
-    out.push({ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' });
+    /* Electron'un hazır uygulama menüsü "Hakkında/Gizle/Çık" yazılarını app.name'den
+       alıyor; o da paket adı (soundvisualizer, kullanıcı verisi klasörü buna bağlı,
+       değiştirilmez). Etiketler görünen adla açıkça yazılıyor. */
+    out.push({
+      role: 'appMenu',
+      label: APP_NAME,
+      submenu: [
+        { role: 'about', label: 'About ' + APP_NAME },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide', label: 'Hide ' + APP_NAME },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit', label: 'Quit ' + APP_NAME },
+      ],
+    }, { role: 'editMenu' }, { role: 'windowMenu' });
   }
   if (dev) {
     out.push({

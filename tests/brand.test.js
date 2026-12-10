@@ -36,11 +36,10 @@ test('texture share: the default and the load path use the new name', () => {
   assert.match(fn, /require\('\.\.\/shared\/brand'\)\.migrateTextureShareName\(cfg\)/);
 });
 
-test('packaging identity keeps the old name (user data, .app, disk, release files)', () => {
+test('Windows/Linux packaging keeps the old name; release file names stay', () => {
   const pkg = JSON.parse(read('package.json'));
   const b = pkg.build;
   assert.strictEqual(b.productName, 'CAYADEV Visualizer');
-  assert.strictEqual(b.dmg.title, 'CAYADEV Visualizer');
   assert.match(b.nsis.artifactName, /^CAYADEV-Visualizer-\$\{version\}-windows-setup\.exe$/);
   assert.match(b.portable.artifactName, /^CAYADEV-Visualizer-\$\{version\}-windows-portable\.exe$/);
   assert.match(b.dmg.artifactName, /^CAYADEV-Visualizer-\$\{version\}-macos-/);
@@ -62,4 +61,20 @@ test('no user-visible source still shows the old all-caps name', () => {
   // main.js: yalnız göç notu ve eski kısayol adı değil, görünen metinler
   const main = read('src/main/main.js');
   assert.doesNotMatch(main, /trUi\('CAYADEV Visualizer|title: 'CAYADEV Visualizer|generator: 'CAYADEV Visualizer/);
+});
+
+test('macOS shows the new name: .app, menu bar, disk title and app menu', () => {
+  const pkg = JSON.parse(read('package.json'));
+  // productName yalnız Mac derlemesinde değişir: .app klasörü ve CFBundleName yeni adı alır
+  assert.match(pkg.scripts['dist:mac:arm64'], /electron-builder --mac --arm64 --publish never -c\.productName="CaYaDev SoundVisualizer"$/);
+  assert.strictEqual(pkg.build.dmg.title, 'CaYaDev SoundVisualizer');
+  assert.strictEqual(pkg.build.mac.extendInfo.CFBundleDisplayName, 'CaYaDev SoundVisualizer');
+  // Kullanıcı verisi klasörü app.name'e (paket adı) bağlı, productName'e değil: paket adı değişmez
+  assert.strictEqual(pkg.name, 'soundvisualizer');
+  assert.strictEqual(pkg.productName, undefined);
+  const MENU = require('../src/main/app-menu.js');
+  const app = MENU.template('darwin', false)[0];
+  assert.strictEqual(app.label, 'CaYaDev SoundVisualizer');
+  const labels = app.submenu.filter((x) => x.label).map((x) => x.label);
+  assert.deepStrictEqual(labels, ['About CaYaDev SoundVisualizer', 'Hide CaYaDev SoundVisualizer', 'Quit CaYaDev SoundVisualizer']);
 });
