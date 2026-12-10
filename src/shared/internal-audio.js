@@ -174,7 +174,8 @@
     const opt = o || {};
     const list = Array.isArray(sources) ? sources.slice() : [];
     const no = { sources: list, applied: false };
-    if (opt.enabled === false || !opt.hasTimelineAudio) return no;
+    // bypass: gecikme testi sürerken geçici olarak hariç tutulmaz (main/latency-bypass.js)
+    if (opt.bypass || opt.enabled === false || !opt.hasTimelineAudio) return no;
     if (opt.platform !== 'win32' || !opt.available || !opt.helper) return no;
     if (!(opt.selfPid > 0) || !opt.selfMatch) return no;
     const at = list.indexOf('default');

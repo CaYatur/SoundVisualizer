@@ -128,6 +128,9 @@ contextBridge.exposeInMainWorld('api', {
   // Canlı önizleme (panel içi): ses karesi akışını aç/kapat
   allSections: process.argv.includes('--sv-all-sections'),
   subscribePreview: (on) => ipcRenderer.send('preview:subscribe', on),
+  // Gecikme testi (main/latency-session.js): yakalama test süresince testin aygıtına alınır, ayar değişmez
+  latencyStreamInfo: () => ipcRenderer.invoke('latency:stream-info'),
+  latencySession: (on, sources) => ipcRenderer.invoke('latency:session', !!on, Array.isArray(sources) ? sources : []),
   sendMomentaryFx: (list) => ipcRenderer.send('momentary-fx', list),
   // Video sarma (#905): anlık, ayara yazılmıyor
   sendMediaScrub: (m) => ipcRenderer.send('media-scrub', m),

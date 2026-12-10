@@ -178,10 +178,93 @@ test('panel kendiliğinden çalışmaz: test yalnız düğmeyle başlar', () => 
   const panel = read('src/admin/latency-panel.js');
   // Kare dinleyicisi test sürmüyorken bir şey biriktirmez
   assert.match(panel, /if \(!running \|\| !f \|\| !f\.freq\) return;/);
-  // Ses bağlamı yalnız run() içinde kuruluyor
-  const runAt = panel.indexOf('async function run(');
+  // Ses bağlamı yalnız openContext içinde kuruluyor, o da run'dan çağrılıyor
   const ctxAt = panel.indexOf('new AC(');
-  assert.ok(runAt > 0 && ctxAt > runAt);
-  assert.strictEqual(panel.split('new AC(').length, 2);
-  assert.match(panel, /startBtn\.addEventListener\('click', \(\) => \{ run\(view\); \}\);/);
+  assert.ok(ctxAt > panel.indexOf('async function openContext('));
+  assert.ok(ctxAt < panel.indexOf('// Tek tık'));
+  assert.match(panel, /startBtn\.addEventListener\('click', \(\) => \{ run\(view, sel, dev\); \}\);/);
+});
+
+test('çıkış eşlemesi: varsayılan ≠ seçilen hoparlör', () => {
+  const outs = [
+    { deviceId: 'default', label: 'Default - Speakers (Realtek(R) Audio)' },
+    { deviceId: 'communications', label: 'Communications - Speakers (Realtek(R) Audio)' },
+    { deviceId: 'idA', label: 'Speakers (Realtek(R) Audio)' },
+    { deviceId: 'idB', label: 'LG ULTRAGEAR (NVIDIA High Definition Audio)' },
+  ];
+  // B seçili, Windows varsayılanı A: tık B'nin kimliğine gider, '' (varsayılan) olmaz
+  assert.strictEqual(L.matchSink('LG ULTRAGEAR (NVIDIA High Definition Audio)', false, outs), 'idB');
+  // Varsayılan olan seçiliyse varsayılan çıkış
+  assert.strictEqual(L.matchSink('Speakers (Realtek(R) Audio)', true, outs), '');
+  // "Default - " ön ekli etiket varsayılan sanal uçla eşleşmez, gerçek ucu bulur
+  assert.strictEqual(L.matchSink('Speakers (Realtek(R) Audio)', false, outs), 'idA');
+  // Eşleşmeyen ad: null (test başlamaz, varsayılana düşülmez)
+  assert.strictEqual(L.matchSink('Bilinmeyen Aygıt', false, outs), null);
+  assert.strictEqual(L.matchSink('', false, outs), null);
+  assert.strictEqual(L.matchSink('Bilinmeyen Aygıt', false, []), null);
+  // Yakalama seçilen adla açılır, 'default' hiç gönderilmez (panel kaynağı)
+  const panel = read('src/admin/latency-panel.js');
+  assert.match(panel, /window\.api\.latencySession\(true, \[name\]\)/);
+  assert.match(panel, /await captureTo\(out\.name\)/);
+  assert.doesNotMatch(panel, /captureTo\('default'\)/);
+  assert.match(panel, /if \(sinkId == null\) throw new Error/);
+});
+
+test('sessiz giriş: tüm kareler sıfırsa algılanır', () => {
+  assert.strictEqual(L.isSilentFrame(new Uint8Array(8), new Uint8Array(8).fill(128)), true);
+  const f = new Uint8Array(8); f[3] = 1;
+  assert.strictEqual(L.isSilentFrame(f, new Uint8Array(8).fill(128)), false);
+  assert.strictEqual(L.isSilentFrame(new Uint8Array(8), new Uint8Array(8).fill(129)), false);
+  const silent = Array.from({ length: 20 }, () => ({ silent: true }));
+  assert.strictEqual(L.isSilentInput(silent), true);
+  assert.strictEqual(L.isSilentInput(silent.slice(0, 5)), false); // az kare: karar yok
+  assert.strictEqual(L.isSilentInput(silent.slice(0, 19).concat([{ silent: false }, { silent: false }, { silent: false }])), false);
+});
+
+test('mikrofon: giriş tarafı toplamdan loopback çıkarılarak', () => {
+  assert.strictEqual(L.estimateInputSide(60, 25), 35);
+  assert.strictEqual(L.estimateInputSide(20, 25), null); // negatif: güvenilmez
+  assert.strictEqual(L.estimateInputSide(null, 25), null);
+  assert.strictEqual(L.estimateInputSide(60, null), null);
+});
+
+test('yalnız yazılım tahmini: tampon ve gecikmenin büyüğü, zaman damgası yok', () => {
+  const e = L.softwareEstimate({ sampleRate: 48000, bufferFrames: 512, latencyFrames: 960, deliveryMs: 3 });
+  const get = (k) => e.items.find((x) => x.key === k);
+  near(get('streamLatency').ms, 960 / 48, 1e-9); // 20 ms: toplanmaz, büyüğü
+  assert.strictEqual(get('streamLatency').estimate, false);
+  near(get('delivery').ms, 3, 1e-9);
+  near(e.total, 20 + 2048 / 48 / 2 + 7 + 3, 1e-6);
+  assert.strictEqual(e.timestamps, false);
+  // Bildirim yoksa tampondan, tahmin diye işaretli
+  const f = L.softwareEstimate({ sampleRate: 48000 });
+  assert.strictEqual(f.items[0].estimate, true);
+  near(f.items[0].ms, 512 / 48, 1e-9);
+  assert.ok(!f.items.some((x) => x.key === 'delivery'));
+  const text = L.formatReport({ source: 'Mic', mic: true, software: e, sampleRate: 48000 });
+  assert.match(text, /Yalnız yazılım tahmini/);
+  assert.match(text, /zaman damgası alınamadı/);
+});
+
+test('rapor: mikrofon toplamı, loopback ve giriş tarafı', () => {
+  const text = L.formatReport({
+    source: 'Mic', mic: true, tries: 10, click: L.summarize([50, 60]), loop: L.summarize([20, 20]), inputEstimate: 35,
+    breakdown: L.breakdown({ sampleRate: 48000 }),
+  });
+  assert.match(text, /Hoparlör → mikrofon toplamı: 55\.0 ms/);
+  assert.match(text, /Hoparlör \(loopback\) ortanca: 20\.0 ms/);
+  assert.match(text, /Giriş tarafı \(tahmin\): 35\.0 ms/);
+});
+
+test('akış bilgisi: yardımcı INFO satırı ayrıştırılır, ana süreç tutar', () => {
+  const NA = require('../src/main/native-audio.js');
+  const r = NA.splitSourceLines('CAPTURE-START A\nINFO {"device":"USB Mic","kind":"input","bufferFrames":512,"latencyFrames":480,"sampleRate":48000}\nINFO {bozuk');
+  assert.deepStrictEqual(r.info, [{ type: 'stream-info', device: 'USB Mic', kind: 'input', bufferFrames: 512, latencyFrames: 480, sampleRate: 48000 }]);
+  assert.strictEqual(r.rest, 'CAPTURE-START A\nINFO {bozuk');
+  const helper = read('src/main/loopback-helper.js');
+  assert.match(helper, /process\.stderr\.write\('INFO '/);
+  assert.match(helper, /inst\.getStreamLatency\(\)/);
+  const main = read('src/main/main.js');
+  assert.match(main, /status\.type === 'stream-info'\) \{ latencyStreamInfo\[status\.device\] = status; return; \}/);
+  assert.match(main, /ipcMain\.handle\('latency:stream-info'/);
 });

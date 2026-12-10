@@ -371,6 +371,7 @@ function startCapture(devices, onFrame, onStatus, opts) {
        düştüğü ayrı bildirilir. Satırlar ayıklanır, geri kalan eski yoldan. */
     const split = splitSourceLines(d.toString());
     if (onStatus && generation === captureGeneration) for (const x of split.sources) onStatus(x);
+    if (onStatus && generation === captureGeneration) for (const x of split.info) onStatus(x);
     const s = split.rest;
     if (!s) return;
     if (s.includes('CAPTURE-START')) {
@@ -422,7 +423,21 @@ function startCapture(devices, onFrame, onStatus, opts) {
 function splitSourceLines(text) {
   const rest = [];
   const sources = [];
+  const info = [];
   for (const ln of String(text || '').split(/\r?\n/)) {
+    /* "INFO {json}": akışın tamponu ve gecikmesi (gecikme testi) */
+    const mi = /^INFO (\{.*\})\s*$/.exec(ln.trim());
+    if (mi) {
+      let j = null;
+      try { j = JSON.parse(mi[1]); } catch { j = null; }
+      if (j && typeof j.device === 'string') {
+        info.push({
+          type: 'stream-info', device: j.device.slice(0, 300), kind: String(j.kind || '').slice(0, 10),
+          bufferFrames: Number(j.bufferFrames) || 0, latencyFrames: Number(j.latencyFrames) || 0, sampleRate: Number(j.sampleRate) || 0,
+        });
+      }
+      continue;
+    }
     const m = /^SRC (\{.*\})\s*$/.exec(ln.trim());
     if (!m) { rest.push(ln); continue; }
     let j = null;
@@ -430,7 +445,7 @@ function splitSourceLines(text) {
     if (!j || typeof j.key !== 'string') continue;
     sources.push({ type: 'source', key: j.key.slice(0, 300), state: String(j.state || '').slice(0, 20), message: String(j.message || '').slice(0, 200) });
   }
-  return { sources, rest: rest.join('\n').trim() };
+  return { sources, info, rest: rest.join('\n').trim() };
 }
 
 function parseFrames(generation) {

@@ -1008,15 +1008,16 @@ function createAdminWindow() {
      durumda bundan sonra gelir, bırakma onu silemez. */
   const dropAppMeters = () => { adminWantsAppMeters = false; syncAppMeters(); };
   adminWin.webContents.on('did-start-navigation', (details) => {
-    if (details && details.isMainFrame && !details.isSameDocument) dropAppMeters();
+    if (details && details.isMainFrame && !details.isSameDocument) { dropAppMeters(); latencySession.release(); }
   });
   // Panel gidince yeniden yüklenir; abonelikler yeni sayfayla yeniden kurulur (#1290)
   adminWin.webContents.on('render-process-gone', dropAppMeters);
-  attachRenderRecovery(adminWin, 'ADMIN', { onReload: () => { previewSubscribed = false; } });
+  attachRenderRecovery(adminWin, 'ADMIN', { onReload: () => { previewSubscribed = false; latencySession.release(); } });
 
   adminWin.on('closed', () => {
     adminWin = null;
     previewSubscribed = false; // panel gitti, önizleme kare akışı da biter
+    latencySession.release(); // yarım kalan gecikme testi hariç tutmayı geri verir
     adminWantsAppMeters = false; // ölçer yardımcısı da kapanır
     syncAppMeters();
     /* Panel gitti: onun için ayakta tutulan medya oturumu okuması da bitsin.
@@ -1576,6 +1577,9 @@ function openVisualizer(displayIds) {
 // Yapılandırmadan seçili ses kaynaklarını çöz (yeni "sources" dizisi veya eski
 // tek "source" alanı desteklenir)
 function configuredSources() {
+  // Gecikme testi: yalnız test süresince, testin seçtiği aygıt (ayar değişmez)
+  const testSources = latencySession.sources();
+  if (testSources) return testSources;
   /* Köprü kesildi, yedek giriş ayrı bir aygıt (#813): mikserin ayrı çıkışı
      (split) ya da başka bir giriş. Boşsa olağan ses girişi. */
   const bc = currentConfig && currentConfig.bridge;
@@ -1657,6 +1661,31 @@ let lastCaptureHold = false;
 const internalFeed = internalAudio.createInternalFeed();
 let lastCaptureSelf = false;
 
+/* Gecikme testi sürerken yakalama testin seçtiği aygıta alınır ve kendi sesini
+   hariç tutma geçici olarak kalkar (tık kendi sürecimizden çalınıyor). Kira
+   bitince ya da panel gidince yakalama ayardaki plana döner; ayarın kendisi
+   hiç değişmez (bkz. latency-session.js). */
+const latencySession = require('./latency-session.js').create({
+  onChange: () => { try { syncCapture(); } catch { /* yakalama kurulamadı: bir sonraki istek yeniden dener */ } },
+});
+/* Yakalama yeniden kurulurken 'started' gelene kadar bekleyenler (test, ilk
+   tıktan önce yakalamanın hazır olduğunu bilsin). */
+/* Yakalama yardımcısının bildirdiği akış tamponu ve gecikmesi, aygıt adına göre */
+let latencyStreamInfo = {};
+let captureStartWaiters = [];
+function waitCaptureStarted(ms) {
+  return new Promise((resolve) => {
+    const w = { resolve, timer: null };
+    w.timer = setTimeout(() => { captureStartWaiters = captureStartWaiters.filter((x) => x !== w); resolve(false); }, ms);
+    captureStartWaiters.push(w);
+  });
+}
+function noteCaptureStarted() {
+  const list = captureStartWaiters;
+  captureStartWaiters = [];
+  for (const w of list) { clearTimeout(w.timer); w.resolve(true); }
+}
+
 /* Varsayılan sistem çıkışını kendi sesimiz olmadan yakalama planı. Yalnız
    Windows'ta, uygulama başına yakalama varken ve gösteride zaman çizelgesi
    sesi varken; ayar audio.excludeSelf (varsayılan açık).
@@ -1680,6 +1709,7 @@ function selfExclusionPlan(real) {
   return internalAudio.planSelfExclusion(real, {
     platform: process.platform,
     enabled: internalAudio.selfExclusionEnabled(currentConfig),
+    bypass: latencySession.active(), // gecikme testi sürerken hariç tutma yok
     hasTimelineAudio: internalAudio.hasTimelineAudio(currentConfig),
     available: helper && appAvailability().available,
     helper,
@@ -1778,6 +1808,7 @@ function startVisualizerCapture() {
   lastCapturePcm = bridgePcmWanted();
   lastCaptureHold = bridgePcmHold();
   repairSignal.reset();
+  latencyStreamInfo = {};
   bridge.sourceStates = {};
   nativeAudio.startCapture(
     sources,
@@ -1808,12 +1839,15 @@ function startVisualizerCapture() {
       if (!Array.isArray(lastCaptureSource) || !lastCaptureSource.some((x) => x !== 'demo')) return;
       /* Kaynak başına durum (#813): biri eksik ya da açılamadıysa ötekiler
          karışımda sürer; durum penceresi o kaynağın satırında söyler. */
+      // Akış bilgisi (gecikme testi): arayüze gitmez, yalnız saklanır
+      if (status && status.type === 'stream-info') { latencyStreamInfo[status.device] = status; return; }
       if (status && status.type === 'source') {
         bridge.sourceStates[status.key] = { state: status.state, message: status.message };
         notifyBridgeWindow();
         return;
       }
       if (status && status.type === 'started') armCaptureStable();
+      if (status && status.type === 'started') noteCaptureStarted(); // gecikme testi: yakalama hazır
       /* Giriş bu arada köprüye geçtiyse yerel yakalamanın geç gelen "başladı"
          bildirimi paneldeki etiketi eski aygıta çevirmesin (#813). */
       if (status && status.type === 'started' && bridge.input && bridge.input.useBridge) return;
@@ -1906,7 +1940,8 @@ function sendAudioFrame(frame) {
       }
       lastAudioFrameAt = Date.now(); // gösteri öncesi denetim (#545)
       sendToVisualizers('native-audio', frame);
-      if (previewSubscribed) notifyAdmin('native-audio', frame);
+      // Gecikme testi: ana süreçten panele kare iletim süresi için damga
+      if (previewSubscribed) notifyAdmin('native-audio', latencySession.active() ? Object.assign({}, frame, { mainAt: Date.now() }) : frame);
       // OBS tarayıcı kaynağı ve diğer web istemcileri
       streamServer.broadcastAudio(frame);
     }
@@ -3069,6 +3104,25 @@ ipcMain.handle('about:reveal', (e, key) => {
   if (t.file) shell.showItemInFolder(t.path);
   else shell.openPath(t.path);
   return true;
+});
+/* Gecikme testi oturumu. on=true: yakalama `sources` aygıtına alınır (zaten
+   açıksa kaynak değişir) ve kendi sesini hariç tutma kalkar; on=false: her
+   şey ayardaki haline döner. Yakalama gerçekten yeniden kurulduysa `ready`
+   yenisinin 'started' dediğini söyler: test ilk tıktan önce bunu bekler,
+   yeniden kurma süresi ölçüme karışmaz. */
+ipcMain.handle('latency:stream-info', (e) => (fromAdmin(e) ? Object.values(latencyStreamInfo) : []));
+ipcMain.handle('latency:session', async (e, on, sources) => {
+  if (!fromAdmin(e)) return { ok: false, restarted: false, ready: false };
+  if (!on) {
+    latencySession.release();
+    return { ok: true, restarted: false, ready: true };
+  }
+  const beforeSrc = JSON.stringify(lastCaptureSource);
+  const beforeSelf = lastCaptureSelf;
+  if (!latencySession.acquire(sources)) return { ok: false, restarted: false, ready: false };
+  const restarted = JSON.stringify(lastCaptureSource) !== beforeSrc || lastCaptureSelf !== beforeSelf;
+  const ready = restarted ? await waitCaptureStarted(8000) : true;
+  return { ok: true, restarted, ready };
 });
 /* Pano ana süreçte. Kum havuzundaki preload'da clipboard modülü yok; Electron 44
    writeText söz döndürür, bitmeden başarı sayılmaz. Yalnız panel. Sınır, hata
