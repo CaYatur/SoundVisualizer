@@ -64,6 +64,12 @@ import AVFAudio
 let SAMPLE_RATE = 48000
 let CHANNELS = 2
 
+/* TANI: SV_MAC_FORCE_TAP_FALLBACK=1 iken ScreenCaptureKit'in ses tamponları
+   yok sayılır; yardımcı "ses gelmiyor" kararını verip Core Audio Tap'a geçer.
+   Yalnız sınama içindir (mac-check): CI'da yedeğe geçiş zinciri, gerçek Mac'te
+   yedek yolun sesi ScreenCaptureKit sağlamken de ölçülebilsin. */
+let FORCE_TAP_FALLBACK = ProcessInfo.processInfo.environment["SV_MAC_FORCE_TAP_FALLBACK"] == "1"
+
 // MARK: - çıktı
 
 func err(_ s: String) {
@@ -276,7 +282,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         // Görüntü yalnızca ScreenCaptureKit bir görüntü filtresi istediği için var; atılıyor
-        guard type == .audio, CMSampleBufferIsValid(sampleBuffer), !tapActive else { return }
+        guard type == .audio, CMSampleBufferIsValid(sampleBuffer), !tapActive, !FORCE_TAP_FALLBACK else { return }
         // İlk gerçek tampon: mac-check ölçüme bu satırdan sonra başlıyor
         if lastAudio.uptimeNanoseconds == 0 { err("AUDIO-FLOWING backend=screencapturekit") }
         lastAudio = DispatchTime.now()
@@ -626,6 +632,8 @@ final class SystemTap: @unchecked Sendable {
     private let lock = NSLock()
     private var lastCallback = DispatchTime(uptimeNanoseconds: 0)
     private(set) var rate: Double = 0
+    // Kurulum başlarken izin (sessizlikte "pencerede yeni verildi" ayrımı için)
+    var permissionAtStart: TapPermission = .unknown
     // Günlük için (yalnız `queue` üzerinde): ilk IOProc verisi, ilk sessiz olmayan blok
     private var sawData = false
     private var sawSound = false
@@ -692,6 +700,20 @@ final class SystemTap: @unchecked Sendable {
         err("TAP-STEP create-aggregate-device status=\(st)")
         guard st == noErr else { teardown(); return "AudioHardwareCreateAggregateDevice \(st)" }
 
+        /* Chromium (catap_audio_input_stream.mm): macOS 15+'da birleşik aygıt
+           istenen hıza ayarlanıyor, dinleme gerekirse kendisi dönüştürüyor.
+           macOS 14'te dinleme dönüştürmüyor; orada aygıtın kendi hızı kalır ve
+           aşağıda okunan hızdan biz dönüştürürüz (zorla 48 kHz yanlış hızda ses
+           verirdi). */
+        if #available(macOS 15, *) {
+            var want = Float64(SAMPLE_RATE)
+            var rateAddr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+                                                      mScope: kAudioObjectPropertyScopeGlobal,
+                                                      mElement: kAudioObjectPropertyElementMain)
+            let setRate = AudioObjectSetPropertyData(agg, &rateAddr, 0, nil, UInt32(MemoryLayout<Float64>.size), &want)
+            err("TAP-STEP set-rate \(SAMPLE_RATE) status=\(setRate)")
+        }
+
         /* Biçim dinlemeden, hız birleşik aygıttan: dinleme 48 kHz derken aygıt
            44.1 kHz çalışabiliyor (dwm8/audiotap'in notu) — yanlış hız sesi hızlandırır. */
         var asbd = AudioStreamBasicDescription()
@@ -715,6 +737,28 @@ final class SystemTap: @unchecked Sendable {
         }
         err("TAP-STEP create-ioproc status=\(st) converter=\(direct ? "none" : "yes")")
         guard st == noErr, proc != nil else { teardown(); return "AudioDeviceCreateIOProcIDWithBlock \(st)" }
+        /* İzin sınaması (Chromium'un ProbeAudioTapPermissions'ı): izin yoksa
+           dinleme tanımı geri yazılamıyor. İzin penceresi IOProc oluşturulurken
+           yanıtlandı; bu, iznin gerçekten bu uygulamaya (sorumlu süreç) verilip
+           verilmediğini söylüyor. Yalnız özel TCC sorgusu da "reddedildi"
+           diyorsa ret sayılır; sorgu "bilinmiyor" derse (gerçek Mac'te henüz
+           görülmedi) devam edilir, sessizliği TAP-SILENT söyler. */
+        var descAddr = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyDescription,
+                                                  mScope: kAudioObjectPropertyScopeGlobal,
+                                                  mElement: kAudioObjectPropertyElementMain)
+        /* Chromium gibi: tanımı oku, aynısını geri yaz. Okunan nesne bırakılmıyor
+           (sahipliği belgelenmemiş; tek seferlik küçük sızıntı, çifte bırakmadan iyi). */
+        var probeRef: Unmanaged<CATapDescription>? = nil
+        var probeSize = UInt32(MemoryLayout<Unmanaged<CATapDescription>?>.size)
+        var probe = AudioObjectGetPropertyData(tap, &descAddr, 0, nil, &probeSize, &probeRef)
+        if probe == noErr, probeRef != nil {
+            probe = AudioObjectSetPropertyData(tap, &descAddr, 0, nil, probeSize, &probeRef)
+        }
+        err("TAP-STEP permission-probe status=\(probe)")
+        if probe != noErr && tapPermission() == .denied {
+            teardown()
+            return "PERMISSION the tap description could not be written back (\(probe)): System Audio Recording is not granted"
+        }
         st = AudioDeviceStart(agg, proc)
         err("TAP-STEP device-start status=\(st)")
         guard st == noErr else { teardown(); return "AudioDeviceStart \(st)" }
@@ -967,11 +1011,15 @@ func startTapNow(target: TapTarget, cap: Capture, why: String) -> TapStart {
         err("TAP-PERMISSION-DENIED System Audio Recording is off for this app (\(why))")
         return .denied
     }
-    err("TAP-STARTING \(why) \(target.label) permission=\(perm.rawValue)")
+    /* İzin "sorumlu uygulamaya" yazılır: terminalden başlatılırsa terminale.
+       Fiziksel raporda kimin izni sorulduğu buradan okunur. */
+    let resp = responsiblePid(getpid())
+    err("TAP-STARTING \(why) \(target.label) permission=\(perm.rawValue) responsible=\(resp) \(bundleIdOfPid(resp))")
     let t = SystemTap(target: target, queue: cap.audioQueue) { p, n in cap.writeTapFrames(p, frames: n) }
+    t.permissionAtStart = perm
     if let e = t.start() {
         err("TAP-FAIL " + e)
-        return tapPermission() == .denied ? .denied : .failed
+        return e.hasPrefix("PERMISSION") || tapPermission() == .denied ? .denied : .failed
     }
     let after = tapPermission()
     if after == .denied {
@@ -1082,6 +1130,16 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
            bekleyebilir). Başlamazsa: izin reddi 5, öteki hata 1 ile çıkılır. */
         func launchTap(_ t: TapTarget, why: String, onFail: String) {
             DispatchQueue.global().async {
+                /* Chromium'un notu: izin penceresi ~60 sn yanıtlanmazsa Core Audio
+                   bu süreçte süreç yeniden başlayana dek çalışmıyor. 59 sn'de çık;
+                   ana süreç yenisini açar (pencere yeniden gelir). Kilitli bir
+                   kapanışta takılmamak için _exit. */
+                let limit = DispatchWorkItem {
+                    err("TAP-FAIL the System Audio Recording prompt was not answered in 59 s")
+                    _exit(1)
+                }
+                DispatchQueue.global().asyncAfter(deadline: .now() + 59, execute: limit)
+                defer { limit.cancel() }
                 switch startTapNow(target: t, cap: cap, why: why) {
                 case .started(let obj):
                     tapBox.set(obj)
@@ -1233,7 +1291,15 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
                            süreç gerçekten sessizlik çalıyor olabilir). */
                         if !silentReported, tapBox.msSinceStart() > 4000, !t.heardSound(), t.somethingAudibleToTap() {
                             silentReported = true
-                            err("TAP-SILENT the tap delivers only zeros while another process plays audio: System Audio Recording may be off, or granted to a different app (\(target.label), permission=\(tapPermission().rawValue))")
+                            let now = tapPermission()
+                            err("TAP-SILENT the tap delivers only zeros while another process plays audio: System Audio Recording may be off, or granted to a different app (\(target.label), permission=\(now.rawValue), at start \(t.permissionAtStart.rawValue))")
+                            /* İzin bu süreç çalışırken (pencerede) verildiyse geçerli
+                               olması için yeni bir süreç gerekebilir: çık, ana süreç
+                               ~2 sn sonra yenisini açar; o izni baştan "verilmiş" görür,
+                               bu yüzden döngüye girmez. */
+                            if t.permissionAtStart != .authorized && now == .authorized {
+                                finish("STREAM-STOPPED the permission was granted while this helper ran; a new helper starts with it")
+                            }
                         }
                     }
                     return
@@ -1261,6 +1327,9 @@ func runStream(filter: SCContentFilter?, startLine: String, watchPid: pid_t, exi
             }
             wd.resume()
             cap.wd = wd
+        }
+        if FORCE_TAP_FALLBACK && tapTarget != nil {
+            err("FORCED-FALLBACK screencapturekit audio is ignored (SV_MAC_FORCE_TAP_FALLBACK=1)")
         }
         if let why = tapAtStart, let t = tapTarget {
             launchTap(t, why: why, onFail: why)
