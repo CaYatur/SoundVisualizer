@@ -274,6 +274,8 @@ body[data-page='setup'] .work-head h2 { font-size: 21px; font-weight: 650; lette
 body[data-page='setup'] .wh-desc { max-width: 70ch; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 body[data-page='setup'][data-roomy] .work-head { max-width: 1180px; }
 body[data-page='setup'][data-single] .sv-form > .card { width: 100%; max-width: 860px; }
+/* Hakkında: galeri ve iki sütunlu kartlar geniş alanı kullanır */
+body[data-page='setup'][data-single] .sv-form > .card[data-card='settings-about'] { max-width: 1180px; }
 body[data-page='setup'][data-single][data-roomy] .sv-form > .card { max-width: 1180px; display: block; columns: 2 420px; column-gap: 10px; }
 body[data-page='setup'][data-single][data-roomy] .sv-form > .card > .group { break-inside: avoid; }
 label.adv-toggle { border: 0; background: none; padding: 0 4px; height: 32px; }

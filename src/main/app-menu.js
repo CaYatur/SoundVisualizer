@@ -18,7 +18,9 @@
 
 const { APP_NAME } = require('../shared/brand');
 
-function template(platform, dev) {
+/* `hooks.onAbout`: "About" panelin kendi Hakkında sayfasını açar (Ayarlar › Hakkında);
+   verilmezse macOS'un hazır Hakkında penceresi kalır. */
+function template(platform, dev, hooks) {
   const out = [];
   if (platform === 'darwin') {
     /* Electron'un hazır uygulama menüsü "Hakkında/Gizle/Çık" yazılarını app.name'den
@@ -28,7 +30,9 @@ function template(platform, dev) {
       role: 'appMenu',
       label: APP_NAME,
       submenu: [
-        { role: 'about', label: 'About ' + APP_NAME },
+        hooks && typeof hooks.onAbout === 'function'
+          ? { label: 'About ' + APP_NAME, click: () => hooks.onAbout() }
+          : { role: 'about', label: 'About ' + APP_NAME },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -52,8 +56,8 @@ function template(platform, dev) {
   return out.length ? out : null;
 }
 
-function install(Menu, platform, dev) {
-  const t = template(platform, dev);
+function install(Menu, platform, dev, hooks) {
+  const t = template(platform, dev, hooks);
   Menu.setApplicationMenu(t ? Menu.buildFromTemplate(t) : null);
   return t;
 }

@@ -27,6 +27,9 @@
   const PAGE = /\/visualizer\//.test(location.pathname) ? 'visualizer' : 'admin';
   const NS = 'sv-web:';
   const VERSION = 'web-1';
+  /* Uygulama sürümü: scripts/build-web.js derlerken package.json'daki sürümü yazar. Derlenmeden
+     sunulan kopyada yer tutucu kalır; Hakkında sayfası o zaman sürüm göstermez. */
+  const APP_VERSION = '__SV_APP_VERSION__';
 
   // ---------------------------------------------------------------- platform
   const ua = (navigator && navigator.userAgent) || '';
@@ -1396,7 +1399,7 @@
 
   /* Masaüstündeki yüzeyin anahtarları (preload-admin.js / preload-visualizer.js).
      tests/web-host.test.js yenisi eklenince burayı da güncellemeyi zorunlu kılar. */
-  const ADMIN_KEYS = ('reportRendererError onRenderGaveUp copyToClipboard getDisplays importMilk pickMilkdropTextures milkdropTextures milkdropTexture pickMilkdropSprites milkdropSprites milkdropSprite milkdropSpriteImage onMdSprite logoLibList logoLibRead logoLibRemove logoLibImport fontLibList fontLibImport fontLibRemove fontLibUsage fontSysList pathForFile onFontsChanged mediaLibList mediaLibRemove mediaLibImport lyricsLibList lyricsLibSnapshot lyricsCacheClear lyricsLibRead lyricsLibRemove lyricsLibUpdate lyricsLibImport onLyricsLib toggleFloating floatingIsOpen floatingSnap floatingSize saveRecording saveSnapshot getOutputDevices diagnoseAudio audioRepairAssess audioRepairRun audioRepairNote audioRepairUndo audioRepairLog getSettings visualizerIsOpen getVisualizerStatus scanLighting getLightingAvailability openrgbStatus openrgbSync openrgbRescan textureStatus textureSync textureSenders onTextureStatus onOpenRgbStatus applyLighting getLightingIdentityStatus openDynamicLightingSettings allSections subscribePreview sendMomentaryFx sendMediaScrub sendTbar sendOutputSafety programSnapshot programMonitor onProgramFrame sendMdLive onNativeAudio openVisualizer closeVisualizer updateConfig patchConfig setUiLanguage exportJson importJson backupPlan backupExport backupOpen backupRestore onBackupProgress gpuAvailable pickExportAudio pickTimelineAudio timelineAudioPeaks timelineAudioHasAudio timelineVideoStrip mediaReport mediaFindInFolder mediaCollect mediaCollectCancel onMediaCollectProgress mediaProxyStatus mediaProxyAnalyze mediaProxyBuild mediaProxyCancel mediaProxyRemove mediaProxyUsage mediaProxyClear onMediaProxy mediaProxyMap onMediaProxies timelineAudioNow timelineAudioFrame timelineAudioPcm pickExportOutput exportCapabilities exportQueueState exportQueueAdd exportQueueStart exportQueueStop exportQueueRemove exportQueueRetry exportQueueClear onExportQueue pickExportAudioMulti pickExportFolder startExport pickAnalysisOutput startAnalysisExport cancelExport onExportProgress onExportDone listPresets milkdropPresetSource getPowerSource onPowerSource savePreset deletePreset savePresets openPresetsFolder importShaderText onPresets onPresetsDelta presetsHead presetsSince onPresetsProgress pickMilkdropLibrary discoverMilkdropLibraries rescanMilkdropLibrary importMilkdropLibrary onMilkdropLibraryProgress milkdropThumbs onMilkdropThumb modeThumbs onModeThumb streamStatus streamSync streamNewToken streamLanAddress streamOpen onStreamStatus onStreamClients phoneLinkStatus phoneLinkNewCode phoneLinkConfirm phoneLinkForget phoneLinkForgetAll phoneLinkSetLevel phoneLinkDisconnect onPhoneLinkState onPhoneLinkSas onPhoneLinkFile redundancyStatus redundancyTakeover redundancyRelease redundancyRearm redundancyHandback redundancyCtl redundancyMonitor reportRedTempo onRedundancyTempo redundancyRemoveVideos onRedundancyCtl onRedundancyMonitor redundancyRestoreArchive redundancyNewSecret redundancyCompare redundancyPush redundancyUseShow redundancyImportScene redundancyUsePrimaryAsset redundancyPkgRequest redundancyPkgConfirm redundancyPkgCancel preshowCheck preshowReveal onRedundancyStatus bridgeStatus bridgeNewSecret bridgeRelaunch bridgeOpenSeparate onBridgeStatus onBridgeLive onGoto onShowClockFollow artnetStatus artnetSync onArtnetStatus ledNetStatus ledNetSync onLedNetStatus wledDiscover wledInfo oscStatus oscSync tempoSyncStatus onTempoSync recoveryStatus remotePeersStatus onOscMessage onOscStatus oscOutStatus oscOutSync onOscOutStatus artnetInStatus artnetInSync artnetInResync onArtnetIn onArtnetInStatus reportTempoBeat reportTempoClock updatesState updatesCheck updatesSkip updatesDownload updatesInstall updatesOpen onUpdatesStatus pickVideo screenSources sourcesStatus sourcesAvailable sourcesSenders onSourcesStatus webLayerReload webLayerInteract webLayerClear claimCamRelay releaseCamRelay sendCamFrame sendCamStatus reportVideoDevices onProtectionBlocked onProtectionRecovered onProtectionGaveUp sendShowClock sendLyricsClock onLyricsClock listAudioApps appAudioStatus appAudioMeters onAppAudioLevels requestAppAudioPermission nowPlayingSubscribe nowPlayingStatus nowPlayingCurrent mcpStatus mqttStatus onMqttStatus mcpReportLive onNowPlaying onExternalConfig thumbnailFromOutput onVisualizerStatus onDisplaysChanged onRemoteAction onHotkey onMainFault onAudioMeter onAudioSourceStatus onVisualizerMessage onRequestConfirmClose confirmCloseApproved instanceStatus onInstanceStatus resolveSettingsConflict onboardingInfo').split(' ');
+  const ADMIN_KEYS = ('reportRendererError onRenderGaveUp copyToClipboard getDisplays importMilk pickMilkdropTextures milkdropTextures milkdropTexture pickMilkdropSprites milkdropSprites milkdropSprite milkdropSpriteImage onMdSprite logoLibList logoLibRead logoLibRemove logoLibImport fontLibList fontLibImport fontLibRemove fontLibUsage fontSysList pathForFile onFontsChanged mediaLibList mediaLibRemove mediaLibImport lyricsLibList lyricsLibSnapshot lyricsCacheClear lyricsLibRead lyricsLibRemove lyricsLibUpdate lyricsLibImport onLyricsLib toggleFloating floatingIsOpen floatingSnap floatingSize saveRecording saveSnapshot getOutputDevices diagnoseAudio audioRepairAssess audioRepairRun audioRepairNote audioRepairUndo audioRepairLog getSettings visualizerIsOpen getVisualizerStatus scanLighting getLightingAvailability openrgbStatus openrgbSync openrgbRescan textureStatus textureSync textureSenders onTextureStatus onOpenRgbStatus applyLighting getLightingIdentityStatus openDynamicLightingSettings allSections subscribePreview sendMomentaryFx sendMediaScrub sendTbar sendOutputSafety programSnapshot programMonitor onProgramFrame sendMdLive onNativeAudio openVisualizer closeVisualizer updateConfig patchConfig setUiLanguage exportJson importJson backupPlan backupExport backupOpen backupRestore onBackupProgress gpuAvailable pickExportAudio pickTimelineAudio timelineAudioPeaks timelineAudioHasAudio timelineVideoStrip mediaReport mediaFindInFolder mediaCollect mediaCollectCancel onMediaCollectProgress mediaProxyStatus mediaProxyAnalyze mediaProxyBuild mediaProxyCancel mediaProxyRemove mediaProxyUsage mediaProxyClear onMediaProxy mediaProxyMap onMediaProxies timelineAudioNow timelineAudioFrame timelineAudioPcm pickExportOutput exportCapabilities exportQueueState exportQueueAdd exportQueueStart exportQueueStop exportQueueRemove exportQueueRetry exportQueueClear onExportQueue pickExportAudioMulti pickExportFolder startExport pickAnalysisOutput startAnalysisExport cancelExport onExportProgress onExportDone listPresets milkdropPresetSource getPowerSource onPowerSource savePreset deletePreset savePresets openPresetsFolder importShaderText onPresets onPresetsDelta presetsHead presetsSince onPresetsProgress pickMilkdropLibrary discoverMilkdropLibraries rescanMilkdropLibrary importMilkdropLibrary onMilkdropLibraryProgress milkdropThumbs onMilkdropThumb modeThumbs onModeThumb streamStatus streamSync streamNewToken streamLanAddress streamOpen onStreamStatus onStreamClients phoneLinkStatus phoneLinkNewCode phoneLinkConfirm phoneLinkForget phoneLinkForgetAll phoneLinkSetLevel phoneLinkDisconnect onPhoneLinkState onPhoneLinkSas onPhoneLinkFile redundancyStatus redundancyTakeover redundancyRelease redundancyRearm redundancyHandback redundancyCtl redundancyMonitor reportRedTempo onRedundancyTempo redundancyRemoveVideos onRedundancyCtl onRedundancyMonitor redundancyRestoreArchive redundancyNewSecret redundancyCompare redundancyPush redundancyUseShow redundancyImportScene redundancyUsePrimaryAsset redundancyPkgRequest redundancyPkgConfirm redundancyPkgCancel preshowCheck preshowReveal onRedundancyStatus bridgeStatus bridgeNewSecret bridgeRelaunch bridgeOpenSeparate onBridgeStatus onBridgeLive onGoto onShowClockFollow artnetStatus artnetSync onArtnetStatus ledNetStatus ledNetSync onLedNetStatus wledDiscover wledInfo oscStatus oscSync tempoSyncStatus onTempoSync recoveryStatus remotePeersStatus onOscMessage onOscStatus oscOutStatus oscOutSync onOscOutStatus artnetInStatus artnetInSync artnetInResync onArtnetIn onArtnetInStatus reportTempoBeat reportTempoClock updatesState updatesCheck updatesSkip updatesDownload updatesInstall updatesOpen onUpdatesStatus pickVideo screenSources sourcesStatus sourcesAvailable sourcesSenders onSourcesStatus webLayerReload webLayerInteract webLayerClear claimCamRelay releaseCamRelay sendCamFrame sendCamStatus reportVideoDevices onProtectionBlocked onProtectionRecovered onProtectionGaveUp sendShowClock sendLyricsClock onLyricsClock listAudioApps appAudioStatus appAudioMeters onAppAudioLevels requestAppAudioPermission nowPlayingSubscribe nowPlayingStatus nowPlayingCurrent mcpStatus mqttStatus onMqttStatus mcpReportLive onNowPlaying onExternalConfig thumbnailFromOutput onVisualizerStatus onDisplaysChanged onRemoteAction onHotkey onMainFault onAudioMeter onAudioSourceStatus onVisualizerMessage onRequestConfirmClose confirmCloseApproved instanceStatus onInstanceStatus resolveSettingsConflict onboardingInfo aboutInfo aboutReveal onOpenAbout').split(' ');
   const VISUALIZER_KEYS = ('reportRendererError requestConfig onConfig onConfigPatch mediaProxyMap onMediaProxies onShowClock onMomentaryFx onMediaScrub onTbar onOutputSafety onSharedClock getSharedClock onLyricsClock onNowPlaying nowPlayingCurrent onNativeAudio sendAudioMeter sendOscHit sendMessage claimCamRelay releaseCamRelay sendCamFrame sendCamStatus screenSources getPresets milkdropPresetSource getPowerSource onPowerSource onPresets onPresetsDelta presetsHead presetsSince milkdropTextures milkdropTexture onMilkdropTexturesChanged logoLibRead onFontsChanged lyricsLibSnapshot lyricsLibRead onLyricsLib floatingClose floatingSnap floatingSize onWindowChrome onExitHint setGeometryLock getGeometryLock onMdFollow onMdSprite milkdropSpriteImage milkdropSprite').split(' ');
 
   // ---------------------------------------------------------------- ortak gerçek yöntemler
@@ -1436,6 +1439,22 @@
   };
 
   // ================================================================ PANEL
+  /* Hakkında sayfası için tarayıcı adı ve sürümü (yalnız bilgi). */
+  function browserName() {
+    const ua = navigator.userAgent || '';
+    const m = /Edg\/([\d.]+)/.exec(ua) || /OPR\/([\d.]+)/.exec(ua) || /Firefox\/([\d.]+)/.exec(ua)
+      || /Chrome\/([\d.]+)/.exec(ua) || /Version\/([\d.]+).*Safari/.exec(ua);
+    if (!m) return '';
+    const name = /Edg\//.test(m[0]) ? 'Edge' : /OPR\//.test(m[0]) ? 'Opera' : /Firefox/.test(m[0]) ? 'Firefox' : /Chrome/.test(m[0]) ? 'Chrome' : 'Safari';
+    return name + ' ' + m[1].split('.')[0];
+  }
+  /* Derleme eki: build-web.js stillere ve betiklere ?v=<özet> ekler. */
+  function webBuildId() {
+    const n = document.querySelector('link[href*="?v="], script[src*="?v="]');
+    const m = n && /[?&]v=([0-9a-f]+)/.exec(n.getAttribute('href') || n.getAttribute('src') || '');
+    return m ? m[1] : '';
+  }
+
   function buildAdmin() {
     let outWin = null;
     /* Çıkış penceresi panel yeniden yüklenince de sesi alsın: pencere başvurusu (outWin)
@@ -1735,6 +1754,24 @@
     /* İlk açılış (src/admin/onboarding.js): bu tarayıcıda daha önce ayar kaydedildiyse ya da eski
        sürümün ses penceresi görüldüyse kullanıcı yeni değil, karşılama kendiliğinden açılmaz. */
     onboardingInfo: () => Promise.resolve({ existing: ONB_EXISTING, automation: false }),
+    /* Hakkında sayfası: tarayıcıda dosya yolu yok; yerine bu sitenin tarayıcıdaki depolaması
+       (ayarlar, kitaplık, presetler) ve derleme eki gösterilir. */
+    aboutInfo: async () => {
+      const out = {
+        version: /^\d/.test(APP_VERSION) ? APP_VERSION : '', kind: 'web', packaged: true, platform: 'web',
+        browserOs, browser: browserName(), paths: [], storage: null, build: webBuildId(),
+      };
+      try {
+        const st = navigator.storage;
+        if (st && st.estimate) {
+          const e = await st.estimate();
+          out.storage = { usage: e.usage || 0, quota: e.quota || 0, persisted: st.persisted ? await st.persisted() : false };
+        }
+      } catch (e) { /* tarayıcı vermedi */ }
+      return out;
+    },
+    aboutReveal: () => Promise.resolve(false),
+    onOpenAbout: () => {},
     /* Görsel / Zemin küçük resimleri: uygulamayla gelen assets/mode-thumbs (anahtarlar
        derlemede, masaüstündeki hesapla: src/main/mode-thumbs.js → web-mode-thumbs.js). */
     modeThumbs: (items) => {
