@@ -398,7 +398,8 @@
     ]);
     const outSel = el('select', { class: 'p-in wide' });
     const micSel = el('select', { class: 'p-in wide' });
-    const row = (label, ctl) => el('div', { class: 'ctrl' }, [el('label', { class: 'p-lbl', text: label }), ctl]);
+    // Etiket seçiciye bağlı değil; ekran okuyucu ve öz testin erişilebilirlik taraması adı buradan alır
+    const row = (label, ctl) => { ctl.setAttribute('aria-label', label); return el('div', { class: 'ctrl' }, [el('label', { class: 'p-lbl', text: label }), ctl]); };
     const outRow = row(tr('Hoparlör (çıkış aygıtı)'), outSel);
     const micRow = row(tr('Mikrofon (giriş aygıtı)'), micSel);
     const modeRow = row(tr('Ölçüm türü'), modeSel);

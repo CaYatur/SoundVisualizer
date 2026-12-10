@@ -165,3 +165,12 @@ test('Hakkında sayfasındaki her Türkçe metnin İngilizcesi var', () => {
   const left = [...strings].filter((s) => TR.test(I.t(s)));
   assert.deepStrictEqual(left, []);
 });
+
+test('paketli öz testin taramaları: telif satırı kullanıcı metni, gecikme seçicilerinin adı var', () => {
+  // Öz test İngilizce arayüzde Türkçe harf arar ve adsız denetim sayar (v4.0.1 paketinde ikisi de düştü)
+  const about = read('src/admin/about-panel.js');
+  assert.match(about, /el\('span', \{ 'data-user-text': '', text: ' · Copyright \(c\) 2026 Çağan Turgut/);
+  assert.doesNotMatch(about, /createTextNode\(' · Copyright/);
+  const lat = read('src/admin/latency-panel.js');
+  assert.match(lat, /const row = \(label, ctl\) => \{ ctl\.setAttribute\('aria-label', label\);/);
+});
