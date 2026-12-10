@@ -91,7 +91,7 @@ changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 | Offline render | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Frame-exact and deterministic — the regression net. v3.1.6: twelve formats including alpha, 10-bit and PNG/EXR sequences, about 3× faster, profiles, a queue, chapters, and BT.709 colours that match the screen |
 | Windows Dynamic Lighting | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unusual in this class. Windows only — elsewhere the card explains why and OpenRGB takes over |
 | Mobile remote | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Scenes, templates, Studio presets. v4: rebuilt in the panel's design, five pages, on the fixed control tree, protocol documented in `docs/REMOTE-PROTOCOL.md`. v4.0.1: see "Phone link and Android app" |
-| Automated tests | ❌ | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **5121** unit tests at v4.0.1 (4549 at v4.0.0) + a GPU self-test over every engine (3785 at v3.1.7, 3666 at v3.1.6, 2999 at v3.1.5, 1597 at v3.1.4, 1128 at v3.1.3, 971 at v3.1.2, 808 at v3.1.1, 703 at v3.1.0) |
+| Automated tests | ❌ | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **5128** unit tests at v4.0.1 (4549 at v4.0.0) + a GPU self-test over every engine (3785 at v3.1.7, 3666 at v3.1.6, 2999 at v3.1.5, 1597 at v3.1.4, 1128 at v3.1.3, 971 at v3.1.2, 808 at v3.1.1, 703 at v3.1.0) |
 | Timeline | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Shipped in v3.1.0: tracks, clips, automation lanes, markers, one transport. v3.1.5 (#636): a DAW-style editor with undo, split, multi-select, loop brace, fades and tempo changes. v3.1.6: YouTube chapters from markers. v4: several timelines, cue markers with GO, MTC chase. v4.0.1: audio lanes (fades, crossfades, ducking, LUFS), video clip sound and editing, export from the timeline's audio |
 | Clip deck | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0: sparse grid, beat-quantised launch, follow actions, performance view. v3.1.5 (#637): several decks, trigger/toggle/gate launch modes, keyboard play, drag and drop, video, image and shader slots on a chosen layer, and action slots |
 | Accidental-close protection | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0. Recovery and an Esc lock, both off by default |
@@ -216,12 +216,12 @@ npm test
 npm start -- --smoke
 ```
 
-- **5121 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5128 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
   more with v3.1.6 — 3666 at that tag — and 119
-  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag — and 572 more with v4.0.1 — 5121 at that tag.
+  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag — and 579 more with v4.0.1 — 5128 at that tag.
   Formulas are checked against values derived
   by hand from their definitions — Viviani's curve staying on its sphere, the
   torus tube radius, Chladni's m↔n antisymmetry, every attractor staying
@@ -4211,7 +4211,7 @@ change with its pull request; this section keeps what was measured and what is s
   when no sound arrives (#1320); the runners (macOS 26 and 27) pass every row, including a forced
   switch to the tap, but cannot start a tap, so its sound still needs a physical Mac. Open in
   #1283; BlackHole is the workaround until then.
-- **Tests:** 5121 unit tests and the self-test pass; the Windows packages pass the
+- **Tests:** 5128 unit tests and the self-test pass; the Windows packages pass the
   packaged self-test.
 
 ### Not run against real devices yet

@@ -20,7 +20,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5121%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5128%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -311,7 +311,7 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
 | **Display over other apps** | Only for the floating window. |
 | **Notification access** | Only to read the playing track (name, cover, position). Your notifications are not read. |
 | **Camera** | Only for a camera layer, if you add one. |
-| **Quality** | 5,120 automated tests on every change; tested on real phones and the Android emulator. |
+| **Quality** | 5,128 automated tests on every change; tested on real phones and the Android emulator. |
 | **Downloads** | APKs on GitHub Releases with their SHA-256 checksum. The app never installs anything by itself. |
 
 ### Status
@@ -2612,7 +2612,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5121 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5128 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
