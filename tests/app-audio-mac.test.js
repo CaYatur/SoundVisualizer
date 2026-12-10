@@ -131,7 +131,9 @@ test('dinleme kurulumu Chromium ile aynı korumaları taşıyor, yedek zorlanabi
   const mc = read('scripts/mac-check.js');
   assert.match(mc, /startHelper\(\['--system'\], 'app', \['SV_MAC_FORCE_TAP_FALLBACK=1'\]\)/);
   // Terminal kimliğiyle çalışan yedeğin sessizliği uygulamaya FAIL olarak yazılmıyor
-  assert.match(mc, /if \(status === 'FAIL' && terminalTap\)/);
+  // ...ama yalnız yedek yol bu Mac'te uygulama kimliğiyle kanıtlandıysa; gerçek Mac'te karar satırı FAIL verebiliyor
+  assert.match(mc, /if \(status === 'FAIL' && terminalTap && \(opts\.ci \|\| tapProven\)\)/);
+  assert.match(mc, /\(opts\.ci \? 'INFO' : 'FAIL'\), 'Core Audio Tap \(uygulama kimliğiyle\): 440 Hz ton duyuldu'/);
   assert.match(mc, /viaElectron !== 'app' && !terminalTap/);
 });
 

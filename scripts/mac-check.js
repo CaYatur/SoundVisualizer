@@ -156,8 +156,12 @@ async function main() {
      satırları INFO'ya iniyor; yedek yolun kararı "uygulama kimliğiyle"
      satırlarında (Electron.app kimliği, açıklaması var) ve onlar FAIL veriyor. */
   let terminalTap = null;
+  let seenTerminalTap = null; // bu Mac'te terminal kimliğiyle yedeğe geçildi mi
+  let tapProven = false; // uygulama kimliğiyle dinleme bu Mac'te tonu duydu mu
   const rec = (status, title, detail) => {
-    if (status === 'FAIL' && terminalTap) {
+    /* Gevşetme yalnız yedek yol bu Mac'te uygulama kimliğiyle KANITLANDIYSA:
+       yoksa her yerde sessiz kalan bir dinleme "ALL PASS" gösterirdi. */
+    if (status === 'FAIL' && terminalTap && (opts.ci || tapProven)) {
       status = 'INFO';
       detail = `${detail || ''} [yedek yol terminal kimliğiyle (${terminalTap}); karar "uygulama kimliğiyle" satırlarında]`;
     }
@@ -166,7 +170,10 @@ async function main() {
     console.log(`[${mark}] ${title}${detail ? ' — ' + redact(detail) : ''}`);
   };
   const run = (cmd, args, o = {}) => cp.spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...o });
-  const section = (s) => { terminalTap = null; console.log('\n\x1b[1m' + s + '\x1b[0m'); };
+  /* "Uygulama" bölümünde uygulama terminalden açılıyor: yardımcısı yedeğe
+     geçerse o da terminal kimliğiyle çalışır; önceki bölümlerde görüldüyse
+     orada da aynı açıklama geçerli. */
+  const section = (s) => { terminalTap = s === 'Uygulama' ? seenTerminalTap : null; console.log('\n\x1b[1m' + s + '\x1b[0m'); };
 
   /* Önceki (yarıda kesilmiş) turlardan kalan yardımcılar ScreenCaptureKit
      bağlantısını tutup yeni akışları sessiz bırakabiliyor; ölçümden önce
@@ -344,7 +351,7 @@ async function main() {
       const n = (h.err.match(/AUDIO-FLOWING/g) || []).length;
       if (n > h.flows) { h.flows = n; h.started = Date.now(); }
       const who = /TAP-STARTING[^\n]*responsible=-?\d+ ?(\S*)/.exec(h.err);
-      if (who && viaElectron !== 'app' && !terminalTap && !/Electron|cayadev/i.test(who[1])) terminalTap = who[1] || 'terminal';
+      if (who && viaElectron !== 'app' && !terminalTap && !/Electron|cayadev/i.test(who[1])) seenTerminalTap = terminalTap = who[1] || 'terminal';
     });
     child.on('exit', (code, sig) => { h.exit = code == null ? sig : code; });
     h.waitStart = async (ms = 12000) => {
@@ -514,7 +521,7 @@ async function main() {
             /* Pencere 59 sn'de yanıtlanmadıysa yardımcı çıkıyor; ikinci deneme
                pencereyi yeniden getirir. */
             regrant = /not answered in 59 s/.test(h.err);
-            if (!(regrant && attempt === 1)) rec('INFO', 'Core Audio Tap başladı', `hayır: ${errLine(h)}`);
+            if (!(regrant && attempt === 1)) rec(opts.ci ? 'INFO' : 'FAIL', 'Core Audio Tap (uygulama kimliğiyle) başladı', `hayır: ${errLine(h)}`);
           }
           else {
             await sleep(5000);
@@ -522,8 +529,10 @@ async function main() {
             if (!(regrant && attempt === 1)) {
               const m = toMono(h.since(h.started + 300).map((c) => c.data));
               const v = toneVerdict(m.mono, 440, 1000);
-              if (v.pa > 1e-4 && v.diffDb > 10) tapHeard = true;
-              rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'INFO', 'Core Audio Tap (uygulama kimliğiyle): 440 Hz ton duyuldu',
+              if (v.pa > 1e-4 && v.diffDb > 10) tapHeard = tapProven = true;
+              /* Gerçek Mac'te bu satır yedek yolun kararı: başladı ama duymadıysa FAIL
+                 (CI'da dinleme başlamıyor, orada INFO). */
+              rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : (opts.ci ? 'INFO' : 'FAIL'), 'Core Audio Tap (uygulama kimliğiyle): 440 Hz ton duyuldu',
                 `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~4.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]}`);
             }
           }
@@ -538,6 +547,12 @@ async function main() {
            yardımcı 2.5 sn'de NO-AUDIO deyip dinlemeye geçmeli. CI dinlemeyi
            başlatamıyor (0x10004003), orada geçiş kararı ve kurulum adımları
            sınanır; gerçek Mac'te izin verildiyse ton da duyulmalı. */
+        /* Yalnız CI'da: --system önce ScreenCaptureKit'i açıyor, onun izni
+           (Ekran Kaydı) de sorumlu uygulamaya yazılıyor. Gerçek Mac'te
+           Electron.app'in bu izni yok; satır yeni bir izin penceresi açar ve
+           yanlış FAIL verirdi. Orada kararı yukarıdaki satır veriyor. */
+        if (!opts.ci) note('zorlanmış yedek satırı yalnız CI\'da koşuyor (Electron.app\'in burada Ekran Kaydı izni yok); yedek yolun kararı "Core Audio Tap (uygulama kimliğiyle)" satırı');
+        else {
         stopTones();
         await startTone('a', 440, 30);
         await sleep(500);
@@ -560,6 +575,7 @@ async function main() {
           }
           await h.stop();
           noteBackends('zorlanmış yedek (uygulama kimliğiyle)', h.err);
+        }
         }
         const after = (run(HELPER, ['--tap-check']).stdout || '').trim();
         if (after !== tcOut) note('Sistem Sesi Kaydı izni sonra: ' + after);
