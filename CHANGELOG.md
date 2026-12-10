@@ -181,6 +181,9 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **The timeline no longer draws a blue frame when you click it** (#1323); the frame still shows when you
   reach it with Tab. Deleting an audio lane that has clips asks first from every menu, and a DMX
   channel outside 1-512 keeps the previous value and says so.
+- **Overwriting is asked first on the phone too** (#1324). The phone's Update Scene asks before it
+  replaces a saved scene, removing a mapping that has a target asks first, phone info messages have
+  a single button, and the Live page's Save says whether it saves the preview draft.
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
