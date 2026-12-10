@@ -1327,6 +1327,8 @@ input.num:focus { border-color: var(--accent); }
    bu satırdan sonra gelmeli. :focus-within da kendisini kapsar ve halkayı silerdi. */
 .tl-editor:focus, .tl-editor:focus-within { outline: none; box-shadow: none; }
 .tl-editor:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
+/* Fareyle tıklanınca çerçeve yok (timeline-panel editorByMouse); Tab ile gelince görünür */
+.tl-editor.tl-mouse:focus-visible { outline: none; }
 .tl-ctx button, .tl-target-menu button { display: flex; justify-content: space-between; gap: 18px; }
 .tl-ctx kbd { opacity: .6; font: 500 11px ui-monospace, monospace; }
 .tl-ctx .sv-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }

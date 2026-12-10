@@ -23,7 +23,7 @@ test('Boşluk: fareyle tıklanmış düğmede karartır, klavye odağında düğ
   assert.strictEqual(HK.panelAllows('blackout', { tagName: 'INPUT', type: 'text' }, { pointerFocus: true }), false);
   // Panel odağın fareyle geldiğini izliyor ve kısayola veriyor
   const admin = read('src/admin/admin.js');
-  assert.match(admin, /HK\.panelAllows\(action, t, \{ pointerFocus: !!pointerFocusEl && t === pointerFocusEl \}\)/);
+  assert.match(admin, /HK\.panelAllows\(action, t, \{ pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl \}\)/);
   assert.match(admin, /if \(e\.key === 'Tab'\) pointerFocusEl = null;/);
 });
 
@@ -71,7 +71,7 @@ test('önizleme kipi: Canlı monitörü Program, klip destesi Program sürer, T-
   assert.match(admin, /if \(draftOn\(\)\) previewConfig\(true\);/);
   assert.match(admin, /if \(!tbar && H && H\.base && H\.base\(\) === 'draft'\) \{ H\.dropBase\('draft'\); H\.reset\(\); \}/);
   const deck = read('src/admin/clipdeck-panel.js');
-  assert.match(deck, /p\.draftOn\(\) && p\.onProgram \? p\.onProgram\(run\) : run\(\)/);
+  assert.match(deck, /return !inPlaceDepth && p && p\.draftOn && p\.draftOn\(\) && p\.onProgram \? p\.onProgram\(run\) : run\(\);/);
   const pm = read('src/admin/preview-mode.js');
   assert.match(pm, /if \(P\(\)\.saveScene\(\)\) P\(\)\.toast\(tr\('Taslak sahne olarak kaydedildi\.'\), 'ok'\);/);
   assert.match(admin, /asıl sahne değiştirilmedi\.'\), 'ok'\); return null;/);
@@ -216,4 +216,50 @@ test('çizelge: kafaya sahne eklemek tek geri al adımı, klip hedefi geçmişi 
   H.stack[H.idx] = 'b+local';
   assert.strictEqual(H.undo(), 'a');
   assert.strictEqual(H.redo(), 'b+local');
+});
+
+test('Ayarlar: Boşluğun fareyle tıklanan düğmeye basması seçilebilir, varsayılan kapalı', () => {
+  const admin = read('src/admin/admin.js');
+  assert.match(admin, /let spacePressesButton = localStorage\.getItem\('sv-space-presses-button'\) === '1';/);
+  assert.match(admin, /\{ pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl \}/);
+  assert.match(admin, /\{ type: 'spacekey', group: 'Panel'/);
+  assert.match(admin, /case 'spacekey':\s*return spaceKeyCtrl\(\);/);
+  // Seçenek açıkken panel pointerFocus vermez: eski davranış, düğmeye basar
+  const HK = require('../src/shared/hotkeys.js');
+  assert.strictEqual(HK.panelAllows('blackout', { tagName: 'BUTTON', getAttribute: () => null }, { pointerFocus: false }), false);
+  const i18n = read('src/shared/i18n.js');
+  assert.ok(i18n.includes("'Boşluk Tıklanan Düğmeye Bassın':"));
+});
+
+test('çizelgenin eylem klipleri önizleme kipinde taslakta kalır; deste Program sürer', () => {
+  const tl = read('src/admin/timeline-panel.js');
+  assert.match(tl, /if \(dp && dp\.inPlace\) return dp\.inPlace\(\(\) => fireClipNow\(clip, under, cut\)\);/);
+  const deck = read('src/admin/clipdeck-panel.js');
+  assert.match(deck, /function inPlace\(fn\) \{\n\s*inPlaceDepth\+\+;\n\s*try \{ return fn\(\); \} finally \{ inPlaceDepth--; \}/);
+});
+
+test('ses şeridini silmek her yoldan sorar (Del, sağ tık, denetçi)', () => {
+  const src = read('src/admin/timeline-audio.js');
+  assert.match(src, /\['Şeridi Sil', \(\) => removeTrackAsk\(t\.id\), t\.locked\]/);
+  assert.match(src, /btn\('Şeridi Sil', 'Ses şeridini ve kliplerini sil', \(\) => removeTrackAsk\(trk\.id\), 'danger'\)/);
+  assert.match(src, /if \(askRemoveTrack\(selTrack\)\) return true;/);
+  // removeTrack'i doğrudan çağıran kullanıcı yolu kalmadı (askRemoveTrack ve removeTrackAsk dışında)
+  const direct = src.split('\n').filter((l) => /removeTrack\(/.test(l) && !/function removeTrack|removeTrackAsk|askRemoveTrack|if \(ok\) removeTrack|return removeTrack\(selTrack\)|if \(!askRemoveTrack\(id\)\) removeTrack/.test(l));
+  assert.deepStrictEqual(direct, []);
+});
+
+test('DMX kanalı: 1–512 dışı sayı eski değeri geri getirir ve söyler', () => {
+  const src = read('src/admin/control.js');
+  assert.match(src, /else if \(n >= 1 && n <= 512 && String\(n\) === raw\) m\.channel = n;/);
+  assert.match(src, /P\(\)\.toast\(T\('DMX kanalı 1 ile 512 arasında bir tam sayı olmalı\.'\), 'warn'\);/);
+  assert.ok(read('src/shared/i18n.js').includes("'DMX kanalı 1 ile 512 arasında bir tam sayı olmalı.':"));
+});
+
+test('çizelge: fareyle tıklayınca odak çerçevesi yok, Tab ile gelince var', () => {
+  const css = read('src/admin/admin.css');
+  assert.match(css, /\.tl-editor:focus-visible \{ outline: 2px solid var\(--accent2\);/);
+  assert.match(css, /\.tl-editor\.tl-mouse:focus-visible \{ outline: none; \}/);
+  const tl = read('src/admin/timeline-panel.js');
+  assert.match(tl, /editor\.addEventListener\('pointerdown', \(\) => \{ editorByMouse = true; editor\.classList\.add\('tl-mouse'\); \}, true\);/);
+  assert.match(tl, /if \(e\.key === 'Tab'\) \{ editorByMouse = false; editor\.classList\.remove\('tl-mouse'\); \}/);
 });
