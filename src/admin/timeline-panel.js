@@ -91,6 +91,9 @@
      yeniden çiziliyor ve odak BODY'ye düşüyordu — ölçüldü: bir klip
      sınırından sonra Boşluk artık duraklatmıyordu. */
   let editorFocus = false;
+  /* Odak fareyle mi geldi: tıklayınca düzenleyici kendine odak veriyor, Chromium bunu
+     :focus-visible sayıp mavi çerçeve çiziyordu. Çerçeve yalnız klavyeyle (Tab) gelinince. */
+  let editorByMouse = false;
   let hostEl = null;
   /* Zaman çizelgesi klipleri sahne uygular; aynı klibi her karede yeniden
      uygulamak paneli kilitlerdi. Sütun başına en son uygulanan klip tutulur. */
@@ -317,6 +320,12 @@
      klip genel geçiş ayarıyla değişiyordu. 0 = genel ayar (Geçiş kartı),
      > 0 = bu klibin süresi, destenin yuvalarıyla aynı yoldan. */
   function fireClip(clip, under, cut) {
+    const dp = window.SVClipDeckPanel;
+    // Önizleme kipinde çizelge taslakta çalışır; destenin "Program'a yaz" kuralı burada geçmez
+    if (dp && dp.inPlace) return dp.inPlace(() => fireClipNow(clip, under, cut));
+    return fireClipNow(clip, under, cut);
+  }
+  function fireClipNow(clip, under, cut) {
     if (!clip.ref) return;
     const extra = under && (under.length || under.topOpacity != null) ? { under } : {};
     const dp = window.SVClipDeckPanel;
@@ -3159,11 +3168,14 @@
     const editor = el('div', { class: 'tl-editor', tabindex: '0', 'aria-label': 'Zaman çizelgesi düzenleyicisi' }, [body]);
     editorEl = editor;
     editor.addEventListener('keydown', onEditorKey);
-    editor.addEventListener('focus', () => { editorFocus = true; });
+    editor.classList.toggle('tl-mouse', editorByMouse);
+    editor.addEventListener('pointerdown', () => { editorByMouse = true; editor.classList.add('tl-mouse'); }, true);
+    editor.addEventListener('keyup', (e) => { if (e.key === 'Tab') { editorByMouse = false; editor.classList.remove('tl-mouse'); } });
+    editor.addEventListener('focus', () => { editorFocus = true; editor.classList.toggle('tl-mouse', editorByMouse); });
     // Yeniden çizimde sökülen düzenleyicinin kaybı odak kaybı sayılmıyor
     editor.addEventListener('blur', () => setTimeout(() => {
       // Yerinde yenilemede düğüm çıkıp geri giriyor; odak geri verildiyse kayıp sayılmaz
-      if (editor.isConnected && document.activeElement !== editor) editorFocus = false;
+      if (editor.isConnected && document.activeElement !== editor) { editorFocus = false; editorByMouse = false; }
     }, 0));
     host.appendChild(editor);
     // Ses parçaları (#1171): kalıcı bölüm, yeniden kurulumda aynı düğüm taşınır

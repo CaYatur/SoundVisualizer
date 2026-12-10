@@ -43,6 +43,9 @@
   let previewReady = false;
   // Genişletilmiş aralıklar: kaydırıcıların üst sınırını 5 katına çıkarır
   let extendedRange = localStorage.getItem('sv-extended-range') === '1';
+  /* Boşluk tuşu fareyle tıklanmış düğmede o düğmeye bassın mı (eski davranış).
+     Varsayılan kapalı: Boşluk her yerde karartır, yalnız klavyeyle gelinen düğmede basar. */
+  let spacePressesButton = localStorage.getItem('sv-space-presses-button') === '1';
 
   // Etkin sahne vurgusunu kaldır (tam yeniden çizim gerektirmez)
   function clearActiveScene() {
@@ -1031,6 +1034,8 @@
         return uiThemeCtrl();
       case 'extendedrange':
         return extendedRangeCtrl();
+      case 'spacekey':
+        return spaceKeyCtrl();
       case 'panelsizes':
         return panelSizesCtrl();
       case 'grouppanel':
@@ -1550,6 +1555,29 @@
       el('div', {
         class: 'studio-note dim-hint',
         text: tr('Kaydırıcıların üst sınırını 5 katına çıkarır; normalin çok üstünde değerler girebilirsiniz. Aşırı değerler performansı düşürebilir.'),
+        style: 'margin-top:4px;',
+      }),
+    ]);
+  }
+
+  // --- Boşluk tuşu ve fareyle tıklanan düğme (localStorage; cfg yolu yok) ---
+  function spaceKeyCtrl() {
+    const input = el('input', {
+      type: 'checkbox',
+      onchange: (e) => {
+        spacePressesButton = e.target.checked;
+        localStorage.setItem('sv-space-presses-button', spacePressesButton ? '1' : '0');
+      },
+    });
+    input.checked = !!spacePressesButton;
+    return el('div', { class: 'ctrl' }, [
+      el('div', { class: 'row' }, [
+        el('label', { class: 'lbl', text: tr('Boşluk Tıklanan Düğmeye Bassın') }),
+        el('label', { class: 'switch' }, [input, el('span', { class: 'track' })]),
+      ]),
+      el('div', {
+        class: 'studio-note dim-hint',
+        text: tr('Kapalıyken Boşluk, fareyle bir düğmeye tıkladıktan sonra da sahneyi karartır. Açıkken o düğmeye yeniden basar (eski davranış). Klavyeyle (Tab) gelinen düğmede Boşluk her zaman düğmeye basar.'),
         style: 'margin-top:4px;',
       }),
     ]);
@@ -3765,6 +3793,7 @@
             hint: 'Görselleştirici açıkken uygulamanın yanlışlıkla kapatılmasını engeller; çıkışta onay ister.',
           },
           { type: 'extendedrange', group: 'Panel' },
+          { type: 'spacekey', group: 'Panel', keywords: ['boşluk', 'karart', 'kısayol', 'düğme', 'space', 'blackout', 'shortcut', 'button'] },
           // Ayraçla değişen raf yüksekliği ve yan panel genişlikleri (panel-splits.js)
           { type: 'panelsizes', group: 'Panel' },
           // Karşılamayı yeniden göster ve turu oynat (#1118, src/admin/onboarding.js)
@@ -8587,7 +8616,7 @@
         return;
       }
       const action = HK.match(HK.fromEvent(e));
-      if (!action || !HK.panelAllows(action, t, { pointerFocus: !!pointerFocusEl && t === pointerFocusEl })) return;
+      if (!action || !HK.panelAllows(action, t, { pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl })) return;
       if (action === 'blackout' && (activeCategory === 'time' || activeCategory === 'studio')) return;
       e.preventDefault();
       if (!e.repeat) runHotkey(action);

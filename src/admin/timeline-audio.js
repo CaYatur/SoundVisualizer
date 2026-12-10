@@ -783,21 +783,28 @@
     return true;
   }
 
+  /* İçinde klip olan şerit silinmeden önce sorulur: Del, sağ tık menüsü ve denetçi aynı yol.
+     Soru açıldıysa true (silme onaya bağlı), boş şeritte false (çağıran hemen siler). */
+  function askRemoveTrack(id) {
+    const t = clone().find((x) => x.id === id);
+    const n = t && Array.isArray(t.clips) ? t.clips.length : 0;
+    const SP = window.SVPanel;
+    if (!n || !SP || !SP.confirm) return false;
+    SP.confirm(tr('Seçili ses şeridi ve içindeki bütün klipler silinecek.') + ' (' + n + ')', { danger: true, okText: tr('Sil') })
+      .then((ok) => { if (ok) removeTrack(id); });
+    return true;
+  }
+  function removeTrackAsk(id) {
+    if (!askRemoveTrack(id)) removeTrack(id);
+  }
+
   function removeSel(ripple) {
     const ids = picked();
     if (!ids.length) {
       /* Seçili klip yoksa seçili şerit silinir. İçinde klip varsa önce sorulur: Del'in
          klip yerine bütün şeridi götürmesi beklenmiyor (görüntü parçası da soruyor). */
       if (selTrack) {
-        const t = clone().find((x) => x.id === selTrack);
-        const n = t && Array.isArray(t.clips) ? t.clips.length : 0;
-        const SP = window.SVPanel;
-        if (n && SP && SP.confirm) {
-          const id = selTrack;
-          SP.confirm(tr('Seçili ses şeridi ve içindeki bütün klipler silinecek.') + ' (' + n + ')', { danger: true, okText: tr('Sil') })
-            .then((ok) => { if (ok) removeTrack(id); });
-          return true;
-        }
+        if (askRemoveTrack(selTrack)) return true;
         return removeTrack(selTrack);
       }
       return false;
@@ -936,7 +943,7 @@
       ['Ses Dosyası Ekle', () => addAudio(at, t ? t.id : ''), t && t.locked],
       ['Ses Şeridi Ekle', () => addTrack()],
       t ? [t.locked ? 'Kilidi Aç' : 'Kilitle', () => toggleLock(t.id)] : null,
-      t ? ['Şeridi Sil', () => removeTrack(t.id), t.locked] : null,
+      t ? ['Şeridi Sil', () => removeTrackAsk(t.id), t.locked] : null,
     ], x, y);
   }
 
@@ -1118,7 +1125,7 @@
       box.appendChild(el('div', { class: 'tl-actions' }, [
         btn('Ses Dosyası Ekle', 'Oynatma kafasına ses dosyası (MP3, WAV, FLAC, OGG, M4A, Opus)', () => addAudio()),
         trk.duck ? btn('Otomasyona İşle', 'Kısma eğrisini bu şeridin ses otomasyonuna yaz ve kısmayı kaldır (sonra elle düzeltilebilir)', () => bakeDuckOf(trk.id)) : null,
-        btn('Şeridi Sil', 'Ses şeridini ve kliplerini sil', () => removeTrack(trk.id), 'danger'),
+        btn('Şeridi Sil', 'Ses şeridini ve kliplerini sil', () => removeTrackAsk(trk.id), 'danger'),
       ]));
       sideShown = 'track:' + trk.id;
     }

@@ -128,7 +128,7 @@
   async function applyMd(p, ctx) {
     let src = typeof p.source === 'string' && p.source ? p.source : '';
     if (!src && window.api && window.api.milkdropPresetSource) src = await window.api.milkdropPresetSource(p.id);
-    if (!src) { S.confirm(tr('Preset okunamadı.'), 'Tamam'); return; }
+    if (!src) { (S.alert || S.confirm)(tr('Preset okunamadı.'), 'Tamam'); return; }
     const c = cfg();
     const layers = Array.isArray(c.layers) ? c.layers.slice() : [];
     const patch = {};

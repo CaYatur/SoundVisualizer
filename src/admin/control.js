@@ -1203,7 +1203,20 @@
         ? el('input', {
             class: 'p-in p-num', type: 'number', min: '1', max: '512', value: m.channel > 0 ? m.channel : '', placeholder: 'DMX',
             'aria-label': T('DMX kanalı'),
-            onchange: (e) => { const n = parseInt(e.target.value, 10); m.channel = n >= 1 && n <= 512 ? n : 0; P().push(true); },
+            /* Boş: kanal ataması kalkar. 1–512 dışı: eskiden sessizce 0 (atanmamış) oluyor,
+               kutuda yazılan sayı kalıyordu. Şimdi eski değer geri gelir ve söylenir. */
+            onchange: (e) => {
+              const raw = String(e.target.value || '').trim();
+              const n = parseInt(raw, 10);
+              if (raw === '') m.channel = 0;
+              else if (n >= 1 && n <= 512 && String(n) === raw) m.channel = n;
+              else {
+                e.target.value = m.channel > 0 ? m.channel : '';
+                P().toast(T('DMX kanalı 1 ile 512 arasında bir tam sayı olmalı.'), 'warn');
+                return;
+              }
+              P().push(true);
+            },
           })
         : surface === 'osc'
         ? el('input', {
@@ -1258,7 +1271,14 @@
           ...extras,
           el('button', {
             class: 'btn ghost small', type: 'button', icon: 'x', title: 'Eşlemeyi kaldır',
-            onclick: () => { list.splice(i, 1); P().push(true); P().rerender(); },
+            /* Hedefi seçilmiş eşleme (öğrenilmiş ya da elle kurulmuş) geri alınamıyor: önce sorulur.
+               Boş yeni satır sormadan gider. */
+            onclick: async () => {
+              if (m.target && P().confirm && !(await P().confirm(T('Bu eşleme kaldırılsın mı? Geri alınamaz.'), { danger: true, okText: T('Kaldır') }))) return;
+              const at = list.indexOf(m);
+              if (at < 0) return;
+              list.splice(at, 1); P().push(true); P().rerender();
+            },
           }),
         ])
       );
