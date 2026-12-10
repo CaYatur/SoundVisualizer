@@ -188,6 +188,11 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   the disk window; the app menu says About, Hide and Quit CaYaDev SoundVisualizer. Settings and
   libraries stay where they were. Coming from 4.0.0, move the old CAYADEV Visualizer from
   Applications to the Trash.
+- **About page** (#1326): *Settings > About*, the logo, or About in the macOS app menu shows the
+  version and build with a copy button for bug reports, where this copy keeps its data with Open
+  and Copy, which connections and outputs are on, the web version and the Android app with a
+  download QR code, and the license. In the browser it lists what the browser supports and the
+  site's storage.
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
