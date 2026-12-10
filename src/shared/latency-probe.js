@@ -148,6 +148,76 @@
     return { items, capture: sum('capture'), analysis: sum('analysis'), render: sum('render'), total: sum() };
   }
 
+  /* Çıkış aygıtının tarayıcıdaki karşılığı (AudioContext sinkId). Yakalama
+     yardımcısı WASAPI/Pulse adını, tarayıcı kendi etiketini verir: aynı
+     aygıt, biraz farklı yazılmış olabilir ("Default - " ön eki, parantez).
+     Varsayılan aygıt '' (varsayılan çıkış). Dönen: deviceId, '' ya da null
+     (eşleşmedi: tık yanlış aygıttan çıkardı, test başlamamalı). */
+  function normLabel(x) {
+    return String(x || '').toLowerCase().replace(/^(default|varsayılan|communications|iletişim)\s*[-–]\s*/, '').replace(/\s+/g, ' ').trim();
+  }
+  function matchSink(name, isDefault, outputs) {
+    if (isDefault) return '';
+    const want = normLabel(name);
+    if (!want) return null;
+    const list = (outputs || []).filter((d) => d && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+    const hit = list.find((d) => normLabel(d.label) === want)
+      || list.find((d) => normLabel(d.label).includes(want) || want.includes(normLabel(d.label)) && normLabel(d.label).length > 3);
+    return hit ? hit.deviceId : null;
+  }
+
+  /* Karenin tamamen sıfır olup olmadığı: tayf baytları 0 ve zaman baytları
+     128 (sessizlik). Gerçek bir mikrofon en kötü ihtimalle dip gürültüsü
+     verir; hepsi sıfırsa mikrofon kapalı ya da gizlilik ayarıyla engelli. */
+  function isSilentFrame(freq, time) {
+    if (!freq || !time) return false;
+    for (let i = 0; i < freq.length; i++) if (freq[i] !== 0) return false;
+    for (let i = 0; i < time.length; i++) if (time[i] !== 128) return false;
+    return true;
+  }
+  // Kare listesinde (silent bayraklı) yeterince kare var ve neredeyse hepsi sessiz mi
+  function isSilentInput(frames, minFrames) {
+    const list = frames || [];
+    const need = num(minFrames) != null ? minFrames : 10;
+    if (list.length < need) return false;
+    const silent = list.filter((f) => f && f.silent).length;
+    return silent / list.length >= 0.98;
+  }
+
+  /* Mikrofon turunda giriş tarafı: hoparlör-mikrofon toplamından, aynı
+     hoparlörün loopback ile ölçülen çıkış kısmı çıkarılır. Kalan giriş
+     aygıtı + havadaki yol (yaklaşık 3 ms/m). Negatifse (ölçüm gürültüsü)
+     güvenilir değil: null. */
+  function estimateInputSide(micMs, loopMs) {
+    if (num(micMs) == null || num(loopMs) == null) return null;
+    const d = micMs - loopMs;
+    return d >= 0 ? d : null;
+  }
+
+  /* Yalnız yazılım tahmini (ses çalmadan). RtAudio'nun bildirdiği akış
+     gecikmesi ve tampon boyutundan; yakalama zaman damgası (QPC) audify'dan
+     çıkmıyor, o yüzden ölçülmez, bildirimden hesaplanır. Mikrofon donanımı
+     (ADC) ve sürücünün gizli tamponu İÇERMEZ: tahmin alt sınırdır.
+       bufferFrames    yardımcının açtığı akışın gerçek tampon boyutu
+       latencyFrames   RtAudio getStreamLatency (örnek)
+       deliveryMs      ana süreç → panel kare iletim süresi (ölçülen ortanca)
+     Tampon ve akış gecikmesi aynı tamponu anlatabilir: ikisinin BÜYÜĞÜ
+     alınır, toplanmaz. */
+  function softwareEstimate(i) {
+    const o = i || {};
+    const sr = num(o.sampleRate) && o.sampleRate > 0 ? o.sampleRate : 48000;
+    const buf = num(o.bufferFrames) && o.bufferFrames > 0 ? o.bufferFrames : DESKTOP_BUFFER_FRAMES;
+    const lat = num(o.latencyFrames) && o.latencyFrames > 0 ? o.latencyFrames : 0;
+    const items = [
+      { key: 'streamLatency', group: 'capture', ms: Math.max(buf, lat) / sr * 1000, estimate: lat === 0 },
+      { key: 'fftWindow', group: 'analysis', ms: (num(o.fftSize) || FFT_SIZE) / sr * 1000 / 2, estimate: false },
+      { key: 'hop', group: 'analysis', ms: (num(o.hopMs) || DESKTOP_HOP_MS) / 2, estimate: false },
+    ];
+    if (num(o.deliveryMs) != null) items.push({ key: 'delivery', group: 'analysis', ms: Math.max(0, o.deliveryMs), estimate: false });
+    const total = items.reduce((a, x) => a + x.ms, 0);
+    return { items, total, bufferFrames: buf, latencyFrames: lat, sampleRate: sr, timestamps: false };
+  }
+
   function summarize(values) {
     const a = (values || []).filter((v) => num(v) != null).slice().sort((x, y) => x - y);
     if (!a.length) return { n: 0, min: null, median: null, max: null, mean: null };
@@ -182,6 +252,16 @@
       lines.push('  ' + tr('Toplam (döküm)') + ': ' + fmt(r.breakdown.total));
     }
     if (r.output != null) lines.push('  ' + tr('Çıkış gecikmesi (tık)') + ': ' + fmt(r.output));
+    if (r.software) {
+      lines.push('');
+      lines.push(tr('Yalnız yazılım tahmini (ses çalmadan)') + ' — ' + tr('mikrofon donanımı (ADC) hariç'));
+      for (const it of r.software.items) lines.push('  ' + tr(LABELS[it.key] || it.key) + ': ' + fmt(it.ms) + (it.estimate ? ' (' + tr('tahmin') + ')' : ''));
+      lines.push('  ' + tr('Toplam (tahmin)') + ': ' + fmt(r.software.total));
+      lines.push('  ' + tr('Tampon') + ': ' + r.software.bufferFrames + ' ' + tr('örnek') + (r.software.latencyFrames ? ', ' + tr('akış gecikmesi') + ' ' + r.software.latencyFrames + ' ' + tr('örnek') : ''));
+      lines.push('  ' + tr('Yakalama zaman damgası alınamadı; süre bildirilen gecikme ve tampon boyutundan hesaplandı.'));
+    }
+    if (r.loop && r.loop.n) lines.push('  ' + tr('Hoparlör (loopback) ortanca') + ': ' + fmt(r.loop.median));
+    if (r.inputEstimate != null) lines.push('  ' + tr('Giriş tarafı (tahmin)') + ': ' + fmt(r.inputEstimate));
     if (r.click) {
       lines.push('');
       const c = r.click;
@@ -189,6 +269,7 @@
       if (c.n) lines.push('  min ' + fmt(c.min) + ' · ' + tr('ortanca') + ' ' + fmt(c.median) + ' · max ' + fmt(c.max));
       if (c.n && r.breakdown) lines.push('  ' + tr('Görüntüye kadar (tahmin)') + ': ' + fmt(c.median + r.breakdown.items.filter((x) => x.key === 'smoothing' || x.key === 'render').reduce((a, x) => a + x.ms, 0)));
       if (r.mic) lines.push('  ' + tr('Mikrofonla ölçüldü: hoparlörden mikrofona sesin yolu da içinde.'));
+      if (r.mic && r.click && r.click.n) lines.push('  ' + tr('Hoparlör → mikrofon toplamı') + ': ' + fmt(r.click.median));
     }
     return lines.join('\n');
   }
@@ -202,12 +283,15 @@
     hop: 'Kare aralığı',
     smoothing: 'Yumuşatma',
     render: 'Çizim ve ekran',
+    streamLatency: 'Akış gecikmesi (RtAudio)',
+    delivery: 'Kare iletimi (ana süreç → panel)',
   };
 
   const api = {
     DESKTOP_BUFFER_FRAMES, DESKTOP_HOP_MS, WEB_HOP_MS, FFT_SIZE, BYTES_PER_DB, LABELS,
     makeClick, bandEnergy, median, onsetThreshold, detectOnset, outputTime,
     smoothingDelayMs, breakdown, summarize, frameStats, formatReport,
+    matchSink, isSilentFrame, isSilentInput, estimateInputSide, softwareEstimate,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined' && window) window.SVLatencyProbe = api;

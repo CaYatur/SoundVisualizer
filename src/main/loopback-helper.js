@@ -267,7 +267,7 @@ for (const d of resolved) {
     // Pulse çıkışı monitörüyle açılır: giriş kanallarına göre
     const nCh = Math.min(2, devices.isPulseOutputMonitor(d) ? d.inputChannels : d.channels) || 2;
     const src = new frameFormat.SourceRings();
-    inst.openStream(
+    const actualFrames = inst.openStream(
       null,
       { deviceId: d.id, nChannels: nCh, firstChannel: 0 },
       RtAudioFormat.RTAUDIO_FLOAT32,
@@ -278,6 +278,17 @@ for (const d of resolved) {
       null
     );
     inst.start();
+    /* Akışın gerçek tamponu ve RtAudio'nun bildirdiği gecikme (gecikme testi,
+       yalnız yazılım tahmini). Okunamazsa sessizce atlanır. */
+    try {
+      process.stderr.write('INFO ' + JSON.stringify({
+        device: d.name,
+        kind: d.kind,
+        bufferFrames: Number(actualFrames) > 0 ? Number(actualFrames) : FRAME,
+        latencyFrames: Number(inst.getStreamLatency()) || 0,
+        sampleRate: Number(inst.getStreamSampleRate()) || d.sampleRate || 0,
+      }) + '\n');
+    } catch {}
     instances.push(inst);
     sources.push(src);
     started.push(d.name);
