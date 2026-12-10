@@ -61,7 +61,7 @@
      `mac: true` satırında Ctrl yerine Cmd gösterilir. */
   const GROUPS = [
     { title: 'Her Yerde', keys: [
-      { keys: ['Boşluk Tuşu'], text: 'Sahneyi karart; tekrar basınca geri gelir. Zaman ve Stüdyo sayfalarında çalışmaz; klavyeyle odaklanılmış düğmede o düğmeye basar.' },
+      { keys: ['Boşluk Tuşu'], text: 'Sahneyi karart; tekrar basınca geri gelir. Zaman ve Stüdyo sayfalarında çalışmaz; klavyeyle odaklanılmış düğmede o düğmeye basar. Fareyle tıklanan düğmeye basması Ayarlar, Panel bölümünden açılabilir.' },
       { keys: ['Ctrl', 'S'], text: 'Anlık görüntü (PNG) kaydet', mac: true },
       { keys: ['Ctrl', 'R'], text: 'Kaydı başlat ya da durdur', mac: true },
     ] },

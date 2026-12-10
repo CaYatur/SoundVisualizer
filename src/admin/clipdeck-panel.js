@@ -111,13 +111,20 @@
      değil. Video, görsel ve shader ise BİR HEDEFE uygulanır (#637 CD-3):
      yuvanın `target` alanı ya da yoksa ilk uygun hedef. Hedef söylenmeden
      rastgele bir katmanın üzerine yazılmıyor. */
+  /* Zaman çizelgesi eylem klipleri de bu yoldan ateşleniyor (timeline-panel fireClip).
+     Çizelge önizleme kipinde taslakta çalışır: onun eylemleri Program'a gitmez. */
+  let inPlaceDepth = 0;
+  function inPlace(fn) {
+    inPlaceDepth++;
+    try { return fn(); } finally { inPlaceDepth--; }
+  }
   function applyRef(type, ref, target, opts) {
     const editor = window.SVTimelineTarget;
     const run = () => (editor ? editor.withManual(() => applyRefManual(type, ref, target, opts)) : applyRefManual(type, ref, target, opts));
     /* Klip destesi Canlı sayfasının ve Perform görünümünün yüzeyi: önizleme kipinde de seyirciyi
        sürer (Canlı sayfasının faderleri ve AL'i gibi). Eskiden yuvalar sessizce taslağa yazıyordu. */
     const p = P();
-    return p && p.draftOn && p.draftOn() && p.onProgram ? p.onProgram(run) : run();
+    return !inPlaceDepth && p && p.draftOn && p.draftOn() && p.onProgram ? p.onProgram(run) : run();
   }
   function applyRefManual(type, ref, target, opts) {
     if (!ref) return false;
@@ -763,6 +770,7 @@
     mediaPicker,
     /* Zaman çizelgesi klibi kendi geçiş süresiyle: yuvalarla aynı yol
        (kullanıcının geçiş ayarı saklanıyor, geçiş bitince geri konuyor). */
+    inPlace,
     applyFaded: (type, ref, fade, target, opts) => applySlot({ slot: { type, ref, target }, fade: Number(fade) || 0, light: !!(opts && opts.light), transition: (opts && opts.transType) || '', ease: (opts && opts.transEase) || '', under: (opts && opts.under) || null }),
     /* Öz testin kaynak listelerini doğrulayabilmesi için. */
     refOptions: (t) => refOptions(t),
