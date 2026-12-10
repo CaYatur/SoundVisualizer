@@ -1090,7 +1090,7 @@
      daha kısa). Kaynak seçimi formlardaki aynı listeden. */
   function addClipFlow(trk0, at) {
     const trk = trk0 || targetClipTrack();
-    if (trk.locked) { S.confirm(tr('Parça kilitli.'), tr('Tamam')); return; }
+    if (trk.locked) { (S.alert || S.confirm)(tr('Parça kilitli.'), tr('Tamam')); return; }
     const types = ['scene', 'preset', 'palette', 'visualizer', 'background', 'video', 'image', 'shader', 'logo', 'action'];
     S.choose(tr('Klip türü'), types.map((t) => [t, typeLabel(t)]), '').then((type) => {
       if (!type) return;

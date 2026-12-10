@@ -226,6 +226,13 @@
     }));
 
     const applyPar = (v) => { out.par = v; rerender(); };
+    /* İki kutu da sıfırdan büyük bir sayı olmalı. Boş kutu Number('') = 0 oluyor ve
+       hesap sessizce 1 (düzeltme yok) dönüyordu: kalibrasyon bildirimsiz sıfırlanırdı. */
+    const both = (a, b) => {
+      const ok = Number(a) > 0 && Number(b) > 0 && Number.isFinite(Number(a)) && Number.isFinite(Number(b));
+      if (!ok) P().toast(tr('Önce iki kutuya da sıfırdan büyük birer sayı girin.'), 'warn');
+      return ok;
+    };
 
     // 1) Panelin fiziksel ölçüsü
     nodes.push(el('div', { class: 'map-num' }, [
@@ -234,7 +241,7 @@
       numBox('physH', 'yükseklik', () => {}),
       el('button', {
         class: 'btn ghost tiny', type: 'button', text: 'Uygula',
-        onclick: () => applyPar(A().parFromPhysical(fr.w, fr.h, scratch.physW, scratch.physH)),
+        onclick: () => { if (both(scratch.physW, scratch.physH)) applyPar(A().parFromPhysical(fr.w, fr.h, scratch.physW, scratch.physH)); },
       }),
     ]));
 
@@ -245,7 +252,7 @@
       numBox('arH', '9', () => {}),
       el('button', {
         class: 'btn ghost tiny', type: 'button', text: 'Uygula',
-        onclick: () => applyPar(A().parFromAspect(fr.w, fr.h, scratch.arW, scratch.arH)),
+        onclick: () => { if (both(scratch.arW, scratch.arH)) applyPar(A().parFromAspect(fr.w, fr.h, scratch.arW, scratch.arH)); },
       }),
     ]));
 

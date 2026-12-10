@@ -90,7 +90,7 @@ test('panelde Boşluk odak bir denetimdeyken karartmaz; Ctrl+S yalnız yazı ala
 
 test('kısayol listesi dolu ve her metin çevrilmiş', () => {
   const i18n = read('src/shared/i18n.js');
-  const same = new Set(['Panel', 'Ctrl', 'Alt', 'Shift', 'Enter', 'Esc', 'F11', 'S', 'R', 'K', 'Z', 'Y', 'Q', '?', '1…5', 'F1…F12', '0…9', '+ / −']);
+  const same = new Set(['Panel', 'Ctrl', 'Alt', 'Shift', 'Enter', 'Esc', 'F11', 'S', 'R', 'K', 'F', 'Z', 'Y', 'Q', '?', '1…5', 'F1…F12', '0…9', '+ / −']);
   assert.ok(HK.GROUPS.length >= 4);
   let rows = 0;
   for (const g of HK.GROUPS) {

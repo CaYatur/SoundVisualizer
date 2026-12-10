@@ -305,11 +305,16 @@
   async function init() {
     if (started) return;
     started = true;
-    window.api.onStreamStatus((s) => { status = s; });
+    /* Yayın kartı ekrandaysa durum ve istemci değişince yenilenir. Eskiden durum saklanıp
+       çizilmiyordu; istemci listesi de yalnız zaten varsa yenileniyordu, ilk istemci hiç
+       görünmüyordu. */
+    const sig = (s) => JSON.stringify([s && s.running, s && s.port, s && s.error, ((s && s.clients) || []).map((c) => [c.kind, c.address])]);
+    const refresh = (before) => { if (sig(status) !== before && document.querySelector('.stream-panel')) P().rerender(); };
+    window.api.onStreamStatus((s) => { const before = sig(status); status = s || status; refresh(before); });
     window.api.onStreamClients((clients) => {
+      const before = sig(status);
       status.clients = clients;
-      const host = document.querySelector('.client-list');
-      if (host) P().rerender();
+      refresh(before);
     });
     try { status = await window.api.streamStatus(); } catch { /* sunucu kapalı */ }
   }

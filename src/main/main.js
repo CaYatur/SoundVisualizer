@@ -8856,7 +8856,11 @@ ipcMain.handle('sources:senders', () => {
 });
 ipcMain.handle('sources:web-reload', (e, layerId) => !!(layerSources && layerSources.reloadWeb(String(layerId || ''))));
 ipcMain.handle('sources:web-interact', (e, layerId) => !!(layerSources && layerSources.interactWeb(String(layerId || ''))));
-ipcMain.handle('sources:web-clear', () => (layerSources ? layerSources.clearWebData() : false));
+// Henüz web katmanı açılmamış olsa da önceki oturumların verisi kalıcı bölümde durur: kaynak kurulur
+ipcMain.handle('sources:web-clear', () => {
+  const hub = ensureLayerSources();
+  return hub ? hub.clearWebData() : false;
+});
 
 function syncTextureShare() {
   const t = (currentConfig && currentConfig.textureShare) || {};

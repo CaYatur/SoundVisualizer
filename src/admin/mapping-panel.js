@@ -472,7 +472,7 @@
       el('button', {
         class: 'btn ghost', type: 'button', text: 'Bu Çıkışı Sıfırla',
         onclick: async () => {
-          if (!(await P().confirm('Bu çıkışın tüm haritalama ayarları sıfırlansın mı?'))) return;
+          if (!(await P().confirm('Bu çıkışın tüm haritalama ayarları sıfırlansın mı?', { danger: true }))) return;
           const outs = outputsOf(cfg);
           outs[editTarget] = window.SVWarp.defaultOutput();
           outs[editTarget].enabled = true;

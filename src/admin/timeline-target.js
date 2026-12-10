@@ -168,6 +168,11 @@
     if (p && p.rerender) p.rerender();
     paintBanner();
   }
+  /* Yerel kopya yazımı çizelgenin geri al yığınını sıfırlamasın (timeline-panel absorb). */
+  function keepHistory(fn) {
+    const tp = window.SVTimelinePanel;
+    return tp && tp.absorb ? tp.absorb(fn) : fn();
+  }
   function invalidateTimeline() {
     const tp = window.SVTimelinePanel;
     if (tp && tp.invalidate) tp.invalidate();
@@ -213,8 +218,7 @@
     const settle = () => { if (ended) { rerender(); p.push(true); } else paintBanner(); };
     const hit = findClip(cfg, { trackId, clipId });
     if (!hit || hit.trk.locked || !EDITABLE[hit.clip.type]) { settle(); return false; }
-    C.dropStaleLocal(hit.clip);
-    const loc = C.ensureLocal(cfg, hit.clip);
+    const loc = keepHistory(() => { C.dropStaleLocal(hit.clip); return C.ensureLocal(cfg, hit.clip); });
     if (!loc) {
       // Kaynak sahne silinmiş / bulunamıyor: düzenlenecek bir şey yok. Uyarı aynı klip için bir kez.
       const key = trackId + ':' + clipId;
@@ -264,11 +268,11 @@
     }
     if (hit.trk.locked) { end(); return; }
     const C = TC();
-    const stale = C.dropStaleLocal(hit.clip);
+    const stale = keepHistory(() => C.dropStaleLocal(hit.clip));
     if (!force && !stale && !(EDITABLE[hit.clip.type])) { end(); return; }
     if (!force && !stale) return;
     if (!EDITABLE[hit.clip.type]) { end(); return; }
-    const loc = C.ensureLocal(cfg, hit.clip);
+    const loc = keepHistory(() => C.ensureLocal(cfg, hit.clip));
     if (!loc) { end(); return; }
     generation++;
     loadScene(cfg, loc.data);

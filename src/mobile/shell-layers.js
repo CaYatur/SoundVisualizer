@@ -602,7 +602,7 @@
     let f = null;
     try { f = await A().media.pick(kind === 'video' ? 'video' : 'image'); } catch (e) {
       const code = String((e && e.message) || e);
-      if (code !== 'cancelled') S.confirm(tr('Dosya açılamadı.') + ' (' + code + ')', 'Tamam');
+      if (code !== 'cancelled') (S.alert || S.confirm)(tr('Dosya açılamadı.') + ' (' + code + ')', 'Tamam');
       return null;
     }
     if (!f) return null;
@@ -685,7 +685,7 @@
   function filePick(kind, onFile) {
     return A().media.pick(kind).then(onFile, (e) => {
       const code = String((e && e.message) || e);
-      if (code !== 'cancelled') S.confirm(tr('Dosya açılamadı.') + ' (' + code + ')', 'Tamam');
+      if (code !== 'cancelled') (S.alert || S.confirm)(tr('Dosya açılamadı.') + ' (' + code + ')', 'Tamam');
     });
   }
   function fileRow(label, name, preview, onChange) {
@@ -721,7 +721,7 @@
     if (!md || !md.enumerateDevices) return null;
     const all = (await md.enumerateDevices()).filter((d) => d.kind === 'videoinput');
     const list = all.filter((d) => d.deviceId);
-    if (!list.length) { S.confirm(tr(all.length ? 'Önce kamera izni verilmeli.' : 'Kamera bulunamadı.'), 'Tamam'); return null; }
+    if (!list.length) { (S.alert || S.confirm)(tr(all.length ? 'Önce kamera izni verilmeli.' : 'Kamera bulunamadı.'), 'Tamam'); return null; }
     const i = list.findIndex((d) => d.deviceId === cur);
     const d = list[(i + 1) % list.length];
     return { deviceId: d.deviceId, label: d.label || '' };

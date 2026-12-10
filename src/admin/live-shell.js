@@ -16,6 +16,10 @@
   const PER_BANK = 24;
   const BANKS = ['A', 'B', 'C', 'D'];
   let cue = '';
+  /* Kullanıcı sırayı elle boşalttıysa (sıradaki hücreye yeniden tıklama, telefondan boş sıra)
+     otomatik sıra o canlı sahne değişene dek yeniden dolmaz. Değer: boşaltıldığı andaki canlı
+     sahnenin kimliği. Eskiden paint() boşaltılan sırayı hemen yeniden dolduruyordu. */
+  let cueHold = null;
   let bank = 0;
   let lower = 'scenes';
   /* Rail / alt gövde kaydırması: Otomatik VJ veya sahne değişiminde paint
@@ -31,6 +35,7 @@
     if (!cue || !sceneById(cue)) return;
     const id = cue;
     cue = '';
+    cueHold = null;
     P().applyScene(id);
   }
 
@@ -64,6 +69,10 @@
   function ensureCue() {
     const all = scenes();
     if (sceneById(cue) || !all.length) return;
+    if (cueHold !== null) {
+      if (cueHold === P().activeSceneId()) return;
+      cueHold = null;
+    }
     const live = sceneById(P().activeSceneId());
     const at = live ? all.indexOf(live) : -1;
     cue = all[(at + 1) % all.length].id;
@@ -189,7 +198,11 @@
     const knob = el('b');
     const lever = el('div', {
       class: 'sv-tlever' + (tb.live ? ' live' : ''), role: 'slider', tabindex: '0', 'aria-label': tr('T-bar'),
-      'aria-valuemin': '0', 'aria-valuemax': '100', title: tr('Sürükle: sıradaki sahneyi elle karıştır. Uca varınca canlıya geçer, başa dönünce geri alınır.'),
+      'aria-valuemin': '0', 'aria-valuemax': '100',
+      /* Önizleme kipinde çubuk sıradaki sahneyi değil, önizleme taslağını karıştırır (#1168) */
+      title: previewOn()
+        ? tr('Sürükle: önizleme taslağını yayına elle karıştır. Uca varınca taslak yayına geçer, başa dönünce geri alınır.')
+        : tr('Sürükle: sıradaki sahneyi elle karıştır. Uca varınca canlıya geçer, başa dönünce geri alınır.'),
     }, [fill, knob]);
     const pct = el('small', { class: 'sv-tbar-pct' });
     const show = () => {
@@ -310,11 +323,16 @@
     const mixing = tb.live && tb.snap && tb.snap.active;
     const live = sc.id === (mixing ? tb.snap.active : P().activeSceneId());
     const armed = mixing ? sc.id === tb.id : sc.id === cue;
+    /* Çift tıklama tıklama sayısından okunur: ilk tıklama ızgarayı yeniden kurduğu için ikinci
+       tıklama yeni bir düğmeye düşüyor ve dblclick hiç oluşmuyordu. */
     const box = el('button', {
       class: 'sv-scell' + (live ? ' pgm' : '') + (armed ? ' pvw' : ''), type: 'button',
-      title: tr('Tıkla: sıraya al. Çift tıkla: hemen al.'),
-      onclick: () => { cue = sc.id === cue ? '' : sc.id; paint(); },
-      ondblclick: () => { cue = sc.id; takeCue(); },
+      title: tr('Tıkla: sıraya al; sıradaki sahneye yeniden tıklamak sırayı boşaltır. Çift tıkla: hemen al.'),
+      onclick: (e) => {
+        if (e && e.detail >= 2) { cue = sc.id; cueHold = null; takeCue(); return; }
+        if (sc.id === cue) { cue = ''; cueHold = P().activeSceneId(); } else { cue = sc.id; cueHold = null; }
+        paint();
+      },
     });
     const th = el('span', { class: 'sv-th' });
     th.style.background = P().sceneGradient(sc);
@@ -326,9 +344,12 @@
     // MilkDrop'suz ve hiç canlıya çıkmamış sahne: zemin + görsel mod resimleri
     else if (!(shot && shot.id)) fillModes(th, sc, 'sv-mode-img');
     box.appendChild(th);
-    if (live) box.appendChild(el('span', { class: 'sv-st', text: tr('Canlı') }));
+    /* Karartma açıkken seyirci siyah görüyor: canlı sahne rozeti bunu söylesin */
+    if (live) box.appendChild(el('span', { class: 'sv-st', text: P().isBlackedOut() ? tr('Canlı (karartıldı)') : tr('Canlı') }));
     else if (armed) box.appendChild(el('span', { class: 'sv-st', text: tr('Sırada') }));
-    if (i < 12) box.appendChild(el('em', { text: 'F' + (i + 1) }));
+    // F1–F12 görünen bankanın ilk 12 hücresi (bkz. sayfa tuşları)
+    const inBank = i - bank * PER_BANK;
+    if (inBank >= 0 && inBank < 12) box.appendChild(el('em', { text: 'F' + (inBank + 1) }));
     box.appendChild(el('span', { class: 'sv-sname', text: tr(sc.name || 'Sahne') }));
     return box;
   }
@@ -594,13 +615,14 @@
     const pgmSub = tb.live && live
       ? (from ? tr(from.name || 'Sahne') + ' → ' : '→ ') + tr(live.name || 'Sahne') + ' · ' + Math.round(tb.p * 100) + '%'
       : (live ? tr(live.name || 'Sahne') : '');
+    const blackNote = P().isBlackedOut() ? tr('Karartıldı') : '';
     const mons = el('div', { class: 'sv-mons' }, [
       monitor('pvw', 'Sırada', cued ? tr(cued.name || 'Sahne') : '', pvwFrame),
       el('div', { class: 'sv-tbar' }, [
         tbarLever(),
         el('button', { class: 'sv-take', type: 'button', text: tr('AL'), title: tr(tb.live ? 'Karışımı tamamla' : 'Sıradaki sahneyi canlıya al'), disabled: !cued && !tb.live, onclick: takeCue }),
       ]),
-      monitor('pgm', 'Canlı', pgmSub, pgmFrame),
+      monitor('pgm', 'Canlı', blackNote ? (pgmSub ? blackNote + ' · ' + pgmSub : blackNote) : pgmSub, pgmFrame),
     ]);
 
     const tabs = el('div', { class: 'sv-tabs', role: 'tablist' }, [
@@ -642,10 +664,16 @@
     if (!document.body || document.body.getAttribute('data-page') !== 'live') return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    /* Başka bir dinleyici tuşu kullandıysa (klip destesi ızgarası Enter'da satırı başlatır)
+       ya da değiştirici basılıysa (Ctrl+Shift+Enter önizlemenin Sahneye Gönder'i) dokunulmaz.
+       Eskiden Ctrl+Shift+Enter hem sıradaki sahneyi alıyor hem taslağı gönderiyordu. */
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     const m = /^F(\d+)$/.exec(e.key);
     if (m) {
-      const sc = scenes()[Number(m[1]) - 1];
-      if (sc) { e.preventDefault(); cue = sc.id; paint(); }
+      // Görünen bankanın sahneleri: B bankasında F1 o bankanın ilk sahnesi
+      const n = Number(m[1]);
+      const sc = n >= 1 && n <= 12 ? scenes()[bank * PER_BANK + n - 1] : null;
+      if (sc) { e.preventDefault(); cue = sc.id; cueHold = null; paint(); }
       return;
     }
     if (e.key === 'Enter' && cue) { e.preventDefault(); takeCue(); }
@@ -655,8 +683,13 @@
     paint, tbarTo, setLower: (v) => { lower = v === 'deck' ? 'deck' : 'scenes'; paint(); },
     // Telefon bağlantısı (src/admin/link-live.js): sıra, AL, T-bar durumu, telefonun anlık efektleri
     cue: () => (sceneById(cue) ? cue : ''),
-    setCue: (id) => { cue = id && sceneById(id) ? id : ''; paint(); },
-    take: () => { ensureCue(); takeCue(); },
+    setCue: (id) => {
+      cue = id && sceneById(id) ? id : '';
+      cueHold = cue ? null : P().activeSceneId();
+      paint();
+    },
+    // Telefonun AL'i sıra boşsa bir sonraki sahneyi alır (elle boşaltılmış sıra dahil)
+    take: () => { cueHold = null; ensureCue(); takeCue(); },
     tbarState: () => ({ rest: tb.rest, v: Math.round(tb.v * 1000) / 1000, p: Math.round(tb.p * 1000) / 1000, live: tb.live, id: tb.id }),
     setRemoteHeld,
     heldList: () => MOMENTARY.filter((m) => held.has(m[0]) || remoteHeld.has(m[0])).map((m) => m[0]),

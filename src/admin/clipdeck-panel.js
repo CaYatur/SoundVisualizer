@@ -113,7 +113,11 @@
      rastgele bir katmanın üzerine yazılmıyor. */
   function applyRef(type, ref, target, opts) {
     const editor = window.SVTimelineTarget;
-    return editor ? editor.withManual(() => applyRefManual(type, ref, target, opts)) : applyRefManual(type, ref, target, opts);
+    const run = () => (editor ? editor.withManual(() => applyRefManual(type, ref, target, opts)) : applyRefManual(type, ref, target, opts));
+    /* Klip destesi Canlı sayfasının ve Perform görünümünün yüzeyi: önizleme kipinde de seyirciyi
+       sürer (Canlı sayfasının faderleri ve AL'i gibi). Eskiden yuvalar sessizce taslağa yazıyordu. */
+    const p = P();
+    return p && p.draftOn && p.draftOn() && p.onProgram ? p.onProgram(run) : run();
   }
   function applyRefManual(type, ref, target, opts) {
     if (!ref) return false;
@@ -710,6 +714,8 @@
     }
     if (!done) return;
     if (e.preventDefault) e.preventDefault();
+    // Canlı sayfasının Enter'ı (sıradaki sahneyi al) aynı tuşla ikinci bir iş yapmasın
+    if (down && e.stopPropagation) e.stopPropagation();
     paintGrid();
   }
 
@@ -865,7 +871,8 @@
       const rn = deck.rowNames[row] || String(row + 1);
       const rowBtn = el('button', { class: 'cd-rowlaunch' + (row === cursorRow ? ' cursor' : ''), type: 'button', id: 'cdr-' + row, title: 'Satırın tamamını sahne gibi başlat', icon: 'play', text: rn });
       const rr = row;
-      rowBtn.addEventListener('click', () => launchRow(rr));
+      // Fareyle başlatılan satır klavye imlecini de taşır: sonraki A–P tuşları bu satırı ateşler
+      rowBtn.addEventListener('click', () => { cursorRow = rr; launchRow(rr); });
       grid.appendChild(rowBtn);
 
       for (let col = 0; col < deck.cols; col++) {
@@ -1402,7 +1409,7 @@
     if (c.decks.length > 1) {
       acts.push(deckAct(['trash', 'Desteyi Sil'], 'Bu desteyi ve yuvalarını sil', () => {
         const d = deckSpec();
-        p.confirm(tt('Deste silinsin mi?') + ' ' + (d.name || d.id)).then((ok) => {
+        p.confirm(tt('Deste silinsin mi?') + ' ' + (d.name || d.id), { danger: true }).then((ok) => {
           if (!ok) return;
           // Çalan yuvaları durdur ki silinmiş bir desteden ateşleme kalmasın
           const deckEng = ensureEngine();

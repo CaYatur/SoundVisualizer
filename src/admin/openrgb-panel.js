@@ -118,7 +118,8 @@
     // --- Görünüm: cfg.lighting ile ORTAK ---
     nodes.push(el('div', {
       class: 'settings-io-note',
-      text: 'Aşağıdaki görünüm ayarları Windows Dynamic Lighting ile ortaktır: iki çıkış da aynı rengi üretir.',
+      // Yalnız Işık Modu ortak (cfg.lighting.mode); parlaklık ve hız OpenRGB'nin kendi ayarı
+      text: 'Işık Modu Windows Dynamic Lighting ile ortaktır: iki çıkış da aynı rengi üretir. Parlaklık ve hız yalnız OpenRGB içindir.',
     }));
     const modeSel = el('select', {
       onchange: (e) => {
@@ -149,7 +150,8 @@
     // --- Aygıtlar ---
     const rescan = el('button', { class: 'btn small', type: 'button', text: 'Aygıtları Yenile' });
     rescan.addEventListener('click', async () => {
-      try { state = await window.api.openrgbRescan(); } catch {}
+      // Başarısız tarama eski listeyi "güncel" gibi bırakmasın: kullanıcıya söylenir
+      try { state = await window.api.openrgbRescan(); } catch { P().toast('Aygıtlar yenilenemedi. OpenRGB açık ve SDK sunucusu etkin mi?', 'warn'); }
       P().rerender();
     });
     nodes.push(P().row('Aygıtlar', rescan));

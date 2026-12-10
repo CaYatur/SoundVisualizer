@@ -179,7 +179,7 @@
         class: 'btn',
         onclick: () => A().media.pick('image').then((f) => { b.setManual('artwork', f.dataUrl); redo(); }, (e) => {
           const code = String((e && e.message) || e);
-          if (code !== 'cancelled') S.confirm(tr('Dosya açılamadı.') + ' (' + code + ')', 'Tamam');
+          if (code !== 'cancelled') (S.alert || S.confirm)(tr('Dosya açılamadı.') + ' (' + code + ')', 'Tamam');
         }),
       }, [icon('image'), h('span', { text: art ? 'Kapağı Değiştir' : 'Kapak Seç' })]),
     ].filter(Boolean)));
