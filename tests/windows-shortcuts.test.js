@@ -118,11 +118,16 @@ test('Linux display name and keywords preserve launcher identity, installation p
   }
 });
 
-test('macOS changes only the display label, not the bundle or executable name', () => {
+/* 10.12 fiziksel Mac: CFBundleDisplayName Finder, Dock ve menü çubuğunda yetmedi; .app adı
+   yalnız Mac derlemesinde değişiyor (dist:mac:arm64 -c.productName). Paket kimliği ve sürüm
+   dosyası adları aynı kalır: güncelleme algılaması ve izinler bozulmaz. */
+test('macOS renames the bundle; bundle ID and update asset names stay', () => {
   assert.equal(build.mac.extendInfo.CFBundleDisplayName, 'CaYaDev SoundVisualizer');
   for (const key of ['CFBundleIdentifier', 'CFBundleExecutable', 'CFBundleName']) {
     assert.equal(build.mac.extendInfo[key], undefined);
   }
+  assert.equal(build.appId, 'com.cayadev.visualizer');
   assert.equal(build.mac.artifactName, 'CAYADEV-Visualizer-${version}-macos-${arch}.${ext}');
-  assert.equal(build.dmg.title, 'CAYADEV Visualizer');
+  assert.equal(build.dmg.title, 'CaYaDev SoundVisualizer');
+  assert.match(pkg.scripts['dist:mac:arm64'], /-c\.productName="CaYaDev SoundVisualizer"$/);
 });
