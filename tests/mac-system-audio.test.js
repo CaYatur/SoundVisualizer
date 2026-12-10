@@ -154,7 +154,7 @@ test('Info.plist sistem sesi kaydı açıklamasını da taşır; mikrofon metni 
 test('Swift yardımcısı --system kipini taşır ve kendini/uygulamayı dışarıda bırakır', () => {
   const sw = read('native/app-audio-helper-mac/AppAudioHelper.swift');
   assert.match(sw, /args\[1\] == "--system"/);
-  assert.match(sw, /func captureSystem\(selfPid: pid_t\)/);
+  assert.match(sw, /func captureSystem\(selfPid: pid_t[,)]/);
   assert.match(sw, /SYSTEM-CAPTURE-START/);
   assert.match(sw, /excludingApplications: excluded/);
   assert.match(sw, /cfg\.excludesCurrentProcessAudio = true/);

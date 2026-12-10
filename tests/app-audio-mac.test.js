@@ -43,9 +43,31 @@ test('Windows yardımcısıyla aynı kipler ve biçim', () => {
    uygulama kendi sistem sesi yakalamasını keserdi. İzin de sorulmamalı. */
 test("liste ScreenCaptureKit'e sormuyor ve izin penceresi açmıyor", () => {
   const body = SWIFT.slice(SWIFT.indexOf('func listApps()'), SWIFT.indexOf('// MARK: - yakalama'));
-  assert.ok(body.includes('NSWorkspace.shared.runningApplications'), "liste NSWorkspace'ten");
+  assert.ok(body.includes('proc_listallpids'), "liste libproc'tan");
   assert.ok(!/SCShareableContent\.\w/.test(body), 'liste SCShareableContent çağırmamalı');
   assert.ok(!/CGRequestScreenCaptureAccess/.test(body), 'liste izin istememeli');
+});
+
+/* AppKit bağlanan iki derlemede gerçek Mac'te (macOS 27.2.1) hiçbir yakalama
+   satırı ses duymadı; AppKit'siz derleme duymuştu (#1283). */
+test('yardımcı AppKit bağlamıyor', () => {
+  assert.ok(!/^import AppKit/m.test(SWIFT), 'AppKit içe aktarılmamalı');
+  assert.ok(!/NSWorkspace|NSApplication|NSRunningApplication/.test(SWIFT.replace(/\/\*[\s\S]*?\*\//g, '')), 'AppKit türleri kullanılmamalı');
+});
+
+/* Gerçek Mac'te (macOS 27.2.1) ScreenCaptureKit hiç ses tamponu vermedi:
+   sistem sesinde Core Audio Tap yedeği, Chromium'un kurulum sırasıyla (#1283). */
+test('sistem sesinde Core Audio Tap yedeği var ve ölçülen arızada devreye giriyor', () => {
+  assert.ok(SWIFT.includes('CATapDescription(stereoGlobalTapButExcludeProcesses:'), 'genel dinleme, hariç listesiyle');
+  assert.ok(SWIFT.includes('d.isPrivate = true'), 'özel dinleme');
+  assert.ok(SWIFT.includes('kAudioAggregateDeviceTapAutoStartKey: false'), 'otomatik başlatma kapalı');
+  assert.ok(SWIFT.includes('kAudioSubTapDriftCompensationKey: true'), 'kayma düzeltmesi açık');
+  assert.ok(!/isExclusive\s*=\s*false/.test(SWIFT), 'isExclusive=false dinlemeyi boşaltır');
+  assert.ok(SWIFT.includes('kAudioDevicePropertyNominalSampleRate'), 'hız birleşik aygıttan');
+  assert.ok(SWIFT.includes('TCCAccessPreflight'), 'izin reddedilmişse dinlemeye geçilmez');
+  assert.ok(SWIFT.includes('NO-AUDIO'), 'ses tamponu gelmezse');
+  assert.ok(SWIFT.includes('isSelfOrDescendant'), 'uygulamanın alt süreçleri de hariç');
+  assert.ok(SWIFT.includes('"--system-tap"') && SWIFT.includes('"--tap-check"'), 'ayırıcı kipler');
 });
 
 test('izin reddi ayrı bir koddan çıkıyor', () => {

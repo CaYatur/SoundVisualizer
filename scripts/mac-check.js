@@ -446,6 +446,36 @@ async function main() {
         stopTones();
       }
       await h.stop();
+      noteBackends('--system', h.err);
+    }
+
+    /* 7a. Core Audio Tap (#1283): ScreenCaptureKit ses vermezse yardımcı sistem
+       sesini macOS 14.2+ Core Audio Tap ile alıyor. Burada yalnız dinleme
+       (--system-tap) denenir: hangi yolun bu Mac'te çalıştığı ayrı ayrı
+       görünsün. GitHub'ın barındırılan koşucularında dinleme başlamıyor
+       (AudioDeviceStart 0x10004003), bu yüzden duyulmaması FAIL değil INFO. */
+    section('Core Audio Tap (--system-tap)');
+    {
+      const tc = run(HELPER, ['--tap-check']);
+      rec('INFO', 'Sistem Sesi Kaydı izni (Core Audio Tap)', (tc.stdout || tc.stderr || '').trim());
+      try {
+        await startTone('a', 440, 6);
+        await sleep(500);
+        const h = startHelper(['--system-tap', '1']);
+        const ok = await h.waitStart(15000);
+        if (!ok) rec('INFO', 'Core Audio Tap başladı', `hayır: ${errLine(h)}`);
+        else {
+          await sleep(3000);
+          const m = toMono(h.since(h.started + 300).map((c) => c.data));
+          const v = toneVerdict(m.mono, 440, 1000);
+          rec(v.pa > 1e-4 && v.diffDb > 10 ? 'PASS' : 'INFO', 'Core Audio Tap: 440 Hz ton duyuldu',
+            `seviye ${v.level.toFixed(4)}, 440/1000 farkı ${v.diffDb.toFixed(1)} dB, ${(m.frames / SR).toFixed(2)} sn veri / ~2.7 sn; ${(h.err.match(/SYSTEM-CAPTURE-START[^\n]*/) || [''])[0]}`);
+        }
+        await h.stop();
+        noteBackends('--system-tap', h.err);
+      } catch (e) { rec('INFO', 'Core Audio Tap', e.message); }
+      stopTones();
+      await sleep(500);
     }
 
     /* 7b. uygulamanın kendi kullanımı: --system <pid> o uygulamayı hariç tutar
@@ -633,7 +663,9 @@ async function main() {
         await sleep(3000);
         const stopped = !ok || /STREAM-STOPPED/.test(h.err) || h.exit != null;
         const m = toMono(h.since((h.started || Date.now()) + 300).map((c) => c.data));
-        rec(stopped ? 'FAIL' : 'PASS', 'dışarıdan yardımcı, açık uygulama hariç: akış sürüyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : `seviye ${rms(m.mono).toFixed(4)}`);
+        const lvl = rms(m.mono);
+        // Ton çalıyor: yalnız sessizlik saatinin sıfırları geliyorsa geçmemeli (gerçek Mac, 10.12)
+        rec(stopped || lvl < 0.01 ? 'FAIL' : 'PASS', 'dışarıdan yardımcı, açık uygulama hariç: akış sürüyor ve tonu duyuyor', stopped ? `çıkış=${h.exit} ${errLine(h)}` : `seviye ${lvl.toFixed(4)}`);
         await h.stop();
         stopTones();
       } else note('uygulamanın ana süreci bulunamadı (ps)');
@@ -690,7 +722,10 @@ async function main() {
       let r = null;
       try { r = JSON.parse(out); } catch { r = { bytes: 0, err: String(out) }; }
       const stopped = /STREAM-STOPPED|START-FAIL|PERMISSION/.test(r.err);
-      rec(stopped || r.bytes < 48000 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`, `${r.bytes} bayt / 4 sn; ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 220)}`);
+      /* Yalnız sessizlik saati ~480000 bayt / 4 sn yazar (gerçek Mac, 10.12);
+         gerçek tamponlarla ~1.4 MB (CI). Ses dinlemeye geçtiyse ilk 2.5 sn
+         boşluk olabilir: eşik 0.8 MB. */
+      rec(stopped || r.bytes < 800000 ? 'FAIL' : 'PASS', `ana süreçten yardımcı (${label})`, `${r.bytes} bayt / 4 sn; ${redact(r.err.replace(/\n/g, ' | ')).slice(0, 220)}`);
       await sleep(500);
     }
     ws.close();
@@ -698,6 +733,13 @@ async function main() {
 
   /* Uygulama içinde yardımcının akışı kesiliyorsa (STREAM-STOPPED) kaç kez ve
      ilk nedeni: tek başına yardımcı çalışırken uygulamada kopma ayrı bir bulgu. */
+  /* Hangi yoldan ses geldi, ScreenCaptureKit ses vermedi mi, dinleme neden
+     başlamadı: ayırt edici satırlar rapora. */
+  function noteBackends(where, out) {
+    const lines2 = String(out || '').split('\n').filter((l) => /backend=|NO-AUDIO|TAP-|START-FAIL/.test(l));
+    if (lines2.length) note(`${where}: ` + lines2.map((l) => l.trim().slice(0, 140)).join(' | ').slice(0, 600));
+  }
+
   function noteStreamStops(where, out) {
     const lines = out.split('\n');
     const stops = lines.filter((l) => /STREAM-STOPPED|PERMISSION-DENIED|START-FAIL|CONTENT-FAIL/.test(l));
