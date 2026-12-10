@@ -5,7 +5,7 @@
 > multi-pass Studio shaders, adaptive resolution and golden-frame tests. The GitHub issues named in each
 > task carry their current state.
 >
-> **Where things stand today:** the latest release is **v4.0.1** (2026-12-09). See the README's
+> **Where things stand today:** the latest release is **v4.0.1** (2026-12-11). See the README's
 > "New in v4" section and [ROADMAP.md](../../ROADMAP.md).
 
 > At the time this plan was closed: **131 / 227** tasks complete; the timeline and clip deck work moved to

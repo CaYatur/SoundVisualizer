@@ -21,7 +21,7 @@ kontrolü**.
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5168%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5205%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -465,7 +465,7 @@ olarak saklanır.
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Önerilen. Işıklar arka planda da çalışsın diye Dynamic Lighting kimliğini kaydeder ve kendini güncelleyebilir. |
 | Windows, taşınabilir | `…-windows-portable.exe` | Kurulum yok. Dynamic Lighting yalnız uygulama odaktayken çalışır. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. **Yerleşik yakalama sessiz kalırsa (bir kez macOS 27.2.1'de görüldü, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)) uygulama Core Audio dinlemesine geçer ve Sistem Sesi Kaydı izni ister; bu henüz fiziksel bir Mac'te doğrulanmadı, BlackHole yedek olarak kalır.** |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. **Yerleşik yakalama sessiz kalırsa (macOS 27.2.1 olan bir Mac'te görüldü, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)) uygulama Core Audio dinlemesine geçer ve bir kez Sistem Sesi Kaydı izni ister; bu geçiş o fiziksel Mac'te denendi ve çalıştı.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
 
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.
@@ -619,7 +619,8 @@ PipeWire — FFT'yi hesaplıyor ve kareleri her çiziciye gönderiyor.
   Sesi Kaydı); uygulama yalnız sistem ya da uygulama sesini seçtiğinizde sorar, **Ses Sorununu Çöz**
   izni isteyebilir ya da ayar sayfasını açabilir. **BlackHole** gibi sanal bir aygıt yalnız yerleşik yol
   kullanılamadığında yedektir. Mikrofonlar doğrudan çalışır. Gerçek bir Mac'te (M2 Pro, macOS 27.2)
-  denendi: deneme tonu sistem karışımında ve uygulamada duyuldu.
+  denendi: deneme tonu sistem karışımında ve uygulamada duyuldu. O Mac'te ScreenCaptureKit ses
+  vermediğinde uygulama Core Audio dinlemesine geçti ve denetimin bütün satırları geçti.
 - **Linux**'ta sistem sesi, çıkış aygıtınızın PulseAudio ya da PipeWire **monitor** kaynağıdır. Bu bir
   *giriş* aygıtıdır; uygulama onu loopback olarak işaretler ve varsayılan olarak tercih eder.
 
@@ -2635,7 +2636,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5168 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5205 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

@@ -3,7 +3,7 @@
 What changed in each release, grouped by area. Numbers in brackets are pull requests or issues on
 GitHub. The full reasoning and the measurements behind each change are in [ROADMAP.md](ROADMAP.md).
 
-## v4.0.1 — 2026-12-09
+## v4.0.1 — 2026-12-11
 
 ### Visuals
 
@@ -70,15 +70,19 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   Fix Sound Problems can ask for it again. Checked on a real Mac (M2 Pro, macOS 27.2.1) with
   `scripts/mac-check.sh`: the system mix, excluding and including one app, and the helper exiting
   with its target and its parent all passed, and the app heard a test tone.
-- **macOS system audio: Core Audio fallback, not yet confirmed on a physical Mac** (#1283). The app
-  no longer interrupts its own capture when it reads the app list, and an interrupted stream
-  restarts in place (#1319). On one physical Mac (macOS 27.2.1) ScreenCaptureKit opened the stream
-  but delivered no sound, for the system mix and for single apps. When no sound arrives for 2.5 s,
-  the helper now switches to a Core Audio process tap (macOS 14.2+), set up the way Chromium does
-  it, which asks once for System Audio Recording (#1320). On GitHub's macOS 26 and 27 runners every
-  mac-check row passes, including a forced switch to the tap; the runners cannot start a tap, so
-  whether it delivers sound is first seen on a physical Mac. If there is still no sound, use
-  [BlackHole](https://github.com/ExistentialAudio/BlackHole) as the input.
+- **macOS system audio: Core Audio fallback** (#1283). The app no longer interrupts its own
+  capture when it reads the app list, and an interrupted stream restarts in place (#1319). On one
+  physical Mac (M2 Pro, macOS 27.2.1) ScreenCaptureKit opens the stream but delivers no sound, for
+  the system mix and for single apps. When no sound arrives for 2.5 s, the helper switches to a
+  Core Audio process tap (macOS 14.2+), set up the way Chromium does it, which asks once for System
+  Audio Recording (#1320). On that Mac every `scripts/mac-check.sh` row passed with the tap: the
+  system mix, excluding and including one app, the app list and the self-test. GitHub's macOS 26
+  and 27 runners pass with ScreenCaptureKit itself.
+- **Latency Test** (#1331, #1332). A card in Audio shows how many milliseconds pass between the
+  sound and the picture for the active input, split into capture, analysis, smoothing and drawing.
+  An optional click test plays a short click and measures when the analysis sees it; it works with
+  Exclude Own Sound on, plays on the device being captured, and has its own output and microphone
+  pickers. Nothing runs until Start Test is pressed.
 
 ### Live use
 
@@ -193,6 +197,12 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   and Copy, which connections and outputs are on, the web version and the Android app with a
   download QR code, and the license. In the browser it lists what the browser supports and the
   site's storage.
+- **Copy Details on the About page copies** (#1327). The panel asks the main process to write the
+  clipboard and says "Could not copy" if every path fails. The stream address, MCP, chapter, bridge
+  and sound-repair copy buttons now report success only after the text is written.
+- **A MilkDrop rating can be removed** (#1329, #1330). Clicking the current star again clears it,
+  so random order uses the preset file's own rating again. Rate Down still stops at 0.
+- **The phone permission menu lines up with Forget** in Phone Link (#1328).
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
