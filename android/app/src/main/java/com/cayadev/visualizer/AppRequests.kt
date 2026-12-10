@@ -161,6 +161,7 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             }
             "nowPlayingAccess" -> {
                 if (live == null) { reply.fail("no-activity"); return }
+                com.cayadev.visualizer.media.NowPlaying.ensureComponent(live)
                 try {
                     live.startActivity(com.cayadev.visualizer.media.NowPlaying.accessIntent(live))
                     reply.ok()

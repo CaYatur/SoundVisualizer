@@ -9,6 +9,7 @@ package com.cayadev.visualizer.media
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -81,6 +82,20 @@ object NowPlaying {
         }
     }
 
+    /** Dinleyici hizmeti manifestte kapalı başlar (AndroidManifest.xml'deki nota bakın).
+        Erişim ekranı yalnız açık hizmetleri listeler: ekrana gitmeden önce açılır. */
+    fun ensureComponent(ctx: Context) {
+        val pm = ctx.packageManager
+        val c = ComponentName(ctx, NowPlayingService::class.java)
+        try {
+            if (pm.getComponentEnabledSetting(c) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                pm.setComponentEnabledSetting(c, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "dinleyici hizmeti açılamadı", e)
+        }
+    }
+
     fun enabled(ctx: Context): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
@@ -111,6 +126,8 @@ object NowPlaying {
         val app = ctx.applicationContext
         ownPackage = app.packageName
         if (!enabled(app)) { stop(); return }
+        // Erişim verilmiş ama hizmet kapalıysa (eski sürümden geçiş) sistem bağlanamaz
+        ensureComponent(app)
         if (msm == null) {
             try {
                 val m = app.getSystemService(MediaSessionManager::class.java) ?: return

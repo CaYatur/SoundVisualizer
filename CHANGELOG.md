@@ -113,6 +113,11 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   outputs, send its own audio to the computer, and see the picture.
 - **The Android app ships with this release** (#1273). It has the same version number as the desktop
   app and is an optional file in the same release, not a separate line.
+- **The APK installs from a browser or file manager** (#1334). Google Play Protect blocked the first
+  4.0.1 APK without a scan, because it declared a notification listener (used to show the track
+  playing in other apps). The listener now starts switched off and is switched on when you tap
+  Allow Access, so the install shows the usual scan and goes through. The APK in the v4.0.1 release
+  was replaced on 2026-12-11 with this build; the desktop files did not change.
 - **The phone edits this release's timeline and layer features** (#1261, #1267, #1271): speed ramps,
   fader recording, ducking, shapes, video clip sound in the phone mix, and fonts installed on the
   computer.

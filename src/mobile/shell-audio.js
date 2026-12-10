@@ -155,6 +155,8 @@
         h('div', { class: 'row-text' }, [
           h('div', { class: 'row-title small', text: 'Başka uygulamalarda çalan parça' }),
           h('div', { class: 'row-sub', text: 'Parçanın adı, kapağı ve söz zamanlaması için bildirim erişimi gerekir. Uygulama bildirimlerinizi okumaz; yalnız çalan parçayı görür.' }),
+          // Android 13+ dosyadan kurulan uygulamada bu anahtarı kilitliyor (kısıtlı ayar)
+          h('div', { class: 'row-sub', text: 'Anahtar gri ve açılmıyorsa: Ayarlar › Uygulamalar › SoundVisualizer › sağ üstteki menü › Kısıtlı ayarlara izin ver.' }),
         ]),
         h('button', { class: 'btn', onclick: () => N.openAccess().catch(() => {}) }, [icon('gear'), 'Erişim ver']),
       ]));

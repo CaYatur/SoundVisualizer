@@ -93,9 +93,14 @@
             android:foregroundServiceType="camera" />
 
         <!-- Çalan parça (media/NowPlaying.kt): başka uygulamaların medya oturumlarını okumak
-             için bildirim erişimi. Hizmet bildirimleri okumuyor; yalnız sistem bağlanabilir. -->
+             için bildirim erişimi. Hizmet bildirimleri okumuyor; yalnız sistem bağlanabilir.
+             KAPALI başlar: Play Protect'in sahtekârlık koruması internetten (tarayıcı, bazı
+             dosya yöneticileri) açılan ve bildirim dinleyicisi bildiren APK'yı taramadan
+             engelliyor; kapalı bildirilince tarama çıkıyor ve kurulum geçiyor (11.12, Redmi
+             Note 9 Pro). Kullanıcı erişim isteyince NowPlaying.ensureComponent açar. -->
         <service
             android:name=".media.NowPlayingService"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

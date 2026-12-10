@@ -315,6 +315,7 @@
     'Çalan parça': 'Now playing',
     'Başka uygulamalarda çalan parça': 'Playing in other apps',
     'Parçanın adı, kapağı ve söz zamanlaması için bildirim erişimi gerekir. Uygulama bildirimlerinizi okumaz; yalnız çalan parçayı görür.': 'The track name, cover and lyric timing need notification access. The app does not read your notifications; it only sees the playing track.',
+    'Anahtar gri ve açılmıyorsa: Ayarlar › Uygulamalar › SoundVisualizer › sağ üstteki menü › Kısıtlı ayarlara izin ver.': 'If the switch is grey and will not turn on: Settings › Apps › SoundVisualizer › the menu at the top right › Allow restricted settings.',
     'Erişim ver': 'Grant access',
     'Şu an hiçbir uygulama çalmıyor.': 'Nothing is playing right now.',
     'Çalıyor': 'Playing',
