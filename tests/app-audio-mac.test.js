@@ -130,6 +130,9 @@ test('dinleme kurulumu Chromium ile aynı korumaları taşıyor, yedek zorlanabi
   assert.match(SWIFT, /!tapActive, !FORCE_TAP_FALLBACK/);
   const mc = read('scripts/mac-check.js');
   assert.match(mc, /startHelper\(\['--system'\], 'app', \['SV_MAC_FORCE_TAP_FALLBACK=1'\]\)/);
+  // Terminal kimliğiyle çalışan yedeğin sessizliği uygulamaya FAIL olarak yazılmıyor
+  assert.match(mc, /if \(status === 'FAIL' && terminalTap\)/);
+  assert.match(mc, /viaElectron !== 'app' && !terminalTap/);
 });
 
 test('mac-check ölçümü ilk gerçek ses verisinden sayıyor', () => {
