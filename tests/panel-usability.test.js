@@ -130,7 +130,7 @@ test('uygulama menüsü: Windows ve Linux\'ta yok, macOS\'ta Görünüm menüsü
 
 test('ana süreç menüyü kurar ve çıkış penceresindeki kısayolu panele yollar', () => {
   const main = read('src/main/main.js');
-  assert.match(main, /appMenu\.install\(require\('electron'\)\.Menu, process\.platform, process\.argv\.includes\('--dev'\)\)/);
+  assert.match(main, /appMenu\.install\(require\('electron'\)\.Menu, process\.platform, process\.argv\.includes\('--dev'\), \{/);
   assert.match(main, /const hot = hotkeys\.match\(input\);\s*if \(hot\) \{\s*event\.preventDefault\(\);\s*if \(!input\.isAutoRepeat\) notifyAdmin\('hotkey', hot\);/);
   // Kurtarma kısayolu gösteri kısayolundan ÖNCE denetlenir
   assert.ok(main.indexOf('if (isRescue) {') < main.indexOf('const hot = hotkeys.match(input);'));

@@ -73,6 +73,7 @@
     backup: ['yedek', 'backup', 'ayarları dışa aktar', 'export settings', 'ayarları içe aktar', 'import settings', 'taşı', 'move', 'yeni bilgisayar', 'new computer', 'sıfırla', 'reset'],
     'settings-main': ['dil', 'language', 'ingilizce', 'english', 'türkçe', 'turkish', 'tema', 'theme', 'karanlık', 'dark', 'aydınlık', 'light', 'görünüm', 'appearance', 'yazı boyutu', 'font size'],
     'settings-updates': ['sürüm', 'version', 'güncelle', 'update', 'yeni sürüm', 'new version'],
+    'settings-about': ['hakkında', 'about', 'lisans', 'license', 'mit', 'github', 'derleme', 'build', 'veri klasörü', 'data folder', 'ayar dosyası', 'settings file', 'hata kaydı', 'error log', 'android', 'web sürümü', 'web version'],
     export: ['export', 'render', 'mp4', 'mov', 'gif', 'webm', 'prores', 'youtube', 'instagram', 'tiktok', 'reels', '4k', '1080p', 'video kaydet', 'save video', 'müzik videosu', 'music video'],
   };
 

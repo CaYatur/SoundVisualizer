@@ -304,6 +304,13 @@ function build(outDir) {
   fs.rmSync(OUT, { recursive: true, force: true });
   const app = path.join(OUT, 'app');
   for (const d of DIRS) copyDir(path.join(ROOT, 'src', d), path.join(app, d));
+  // Hakkında sayfasının sürümü (src/web-app/web-host.js APP_VERSION)
+  const hostFile = path.join(app, 'web-app', 'web-host.js');
+  if (fs.existsSync(hostFile)) {
+    fs.writeFileSync(hostFile, fs.readFileSync(hostFile, 'utf8').split("'__SV_APP_VERSION__'").join(JSON.stringify(require('../package.json').version).replace(/"/g, "'")));
+  }
+  // Hakkında sayfasının tanıtım görselleri (src/admin/about-panel.js, ../../assets/about/)
+  if (fs.existsSync(path.join(ROOT, 'assets', 'about'))) copyDir(path.join(ROOT, 'assets', 'about'), path.join(OUT, 'assets', 'about'));
   copyDir(path.join(ROOT, 'assets', 'mode-thumbs'), path.join(OUT, 'assets', 'mode-thumbs'));
   // Sekme simgesi: sayfalar gösteriyor, tarayıcı sitenin kökündeki /favicon.ico'yu sormuyor
   fs.copyFileSync(path.join(ROOT, 'assets', 'icon.svg'), path.join(OUT, 'assets', 'icon.svg'));

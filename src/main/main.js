@@ -56,6 +56,7 @@ const lyricsSync = require('../shared/lyrics-sync');
 const uiThemes = require('../shared/ui-themes');
 const uiScale = require('../shared/ui-scale');
 const appMenu = require('./app-menu');
+const aboutInfo = require('./about-info');
 const hotkeys = require('../shared/hotkeys');
 const mcpServer = require('./mcp-server');
 const mqttLite = require('./mqtt-lite');
@@ -796,7 +797,18 @@ installSignalHandlers();
 app.whenReady().then(() => { installSignalHandlers(); setTimeout(installSignalHandlers, 1000); });
 /* Electron'un varsayılan menüsü kaldırılır: Ctrl+R paneli ve çıkışı yeniden yüklüyor, Alt panelde
    genel bir menü çubuğu gösteriyordu (bkz. app-menu.js). */
-app.whenReady().then(() => { appMenu.install(require('electron').Menu, process.platform, process.argv.includes('--dev')); });
+app.whenReady().then(() => {
+  appMenu.install(require('electron').Menu, process.platform, process.argv.includes('--dev'), {
+    // macOS "About": panelin kendi Hakkında sayfası (Ayarlar › Hakkında)
+    onAbout: () => {
+      if (!adminWin || adminWin.isDestroyed()) return;
+      if (adminWin.isMinimized()) adminWin.restore();
+      adminWin.show();
+      adminWin.focus();
+      adminWin.webContents.send('open-about');
+    },
+  });
+});
 // "Cihaz varsayılanı" teması: sistem açık/koyu değişince pencere zemini de (#770)
 app.whenReady().then(() => { nativeTheme.on('updated', syncAdminBackground); });
 // Linux: varsayılan çıkış ilk yakalamadan önce çözülmüş olsun (#1284)
@@ -3042,6 +3054,18 @@ function scheduleUpdateChecks() {
   updateTimer = setInterval(tick, UPDATE_EVERY);
 }
 
+/* Hakkında sayfası (src/main/about-info.js): sürüm, derleme, bu makinedeki veri yolları.
+   Klasör açma yalnız listedeki anahtarlarla; panel yol göndermez. */
+const aboutOpts = () => ({ kind: UPDATE_KIND, presetsDir: presetsStore.dir(), osRelease: require('os').release() });
+ipcMain.handle('about:info', (e) => (fromAdmin(e) ? aboutInfo.info(app, aboutOpts()) : null));
+ipcMain.handle('about:reveal', (e, key) => {
+  if (!fromAdmin(e)) return false;
+  const t = aboutInfo.revealTarget(aboutInfo.paths(app, aboutOpts()), String(key || ''), (p) => fs.existsSync(p));
+  if (!t) return false;
+  if (t.file) shell.showItemInFolder(t.path);
+  else shell.openPath(t.path);
+  return true;
+});
 ipcMain.handle('updates:state', () => Object.assign({}, updateState, { auto: UPDATE_AUTO, mode: updateMode() }));
 ipcMain.handle('updates:check', () => runUpdateCheck(true));
 ipcMain.handle('updates:skip', () => {
