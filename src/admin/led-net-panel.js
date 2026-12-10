@@ -112,10 +112,17 @@
       value: Number.isFinite(cur) ? String(Math.round(cur)) : '',
       style: width ? 'width:' + width : undefined,
       onchange: (e) => {
-        const v = Math.round(Number(e.target.value));
-        if (!Number.isInteger(v)) { e.target.value = Number.isFinite(cur) ? String(Math.round(cur)) : ''; return; }
+        const raw = String(e.target.value).trim();
+        const v = Math.round(Number(raw));
+        // Boş kutu Number('') = 0 sayılıp alta çekiliyordu: boş ya da sayı değilse eski değer döner
+        if (raw === '' || !Number.isInteger(v)) {
+          e.target.value = Number.isFinite(cur) ? String(Math.round(cur)) : '';
+          P().toast(T('Geçerli bir tam sayı girin') + ' (' + min + '–' + max + ').', 'warn');
+          return;
+        }
         const next = Math.max(min, Math.min(max, v));
         e.target.value = String(next);
+        if (next !== v) P().toast(T('Değer izin verilen aralığa çekildi') + ': ' + next + ' (' + min + '–' + max + ').', 'warn');
         P().set(path, next);
         P().push(true);
         P().rerender();

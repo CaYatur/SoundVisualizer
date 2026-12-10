@@ -942,8 +942,10 @@ kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 5p
 /* ================= UYGULAMA İÇİ ONAY + BİLDİRİM =================
    Sistem confirm/alert pencereleri renderer'ı kilitliyor ve çok ekranlı
    kurulumda başka ekranda açılabiliyordu; bunlar panelin içinde kalır. */
+/* z-index: tam ekran çizelgenin (950) ve Perform görünümünün (900) üstünde. Onay ve eşleştirme
+   pencereleri onların altında kalıp görünmeden Enter ile onaylanabiliyordu. */
 .ask-backdrop {
-  position: fixed; inset: 0; z-index: 400; display: grid; place-items: center;
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
   background: var(--scrim); backdrop-filter: blur(3px);
   animation: askIn .12s ease-out;
 }
@@ -1104,7 +1106,7 @@ kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 5p
 
 .toast {
   position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%);
-  z-index: 420; max-width: min(620px, calc(100vw - 40px));
+  z-index: 1010; max-width: min(620px, calc(100vw - 40px));
   padding: 11px 16px; border-radius: var(--radius-sm);
   background: var(--card2); border: 1px solid var(--line2); color: var(--text);
   font-size: 12.5px; line-height: 1.5; box-shadow: 0 14px 40px rgb(var(--shadow-rgb) / .5);
@@ -1557,6 +1559,8 @@ input.tl-tab-rename {
 }
 .perf-btn:hover { border-color: var(--muted2); }
 .perf-btn.danger { border-color: rgb(var(--danger-rgb) / .45); color: var(--danger-text); }
+/* Karartma açık: düğme basılı görünür (Perform görünümünde seyirci monitörü yok) */
+.perf-btn.danger.on { background: rgb(var(--danger-rgb) / .2); border-color: rgb(var(--danger-rgb)); color: var(--danger-text); box-shadow: inset 0 0 0 1px rgb(var(--danger-rgb)); }
 .perf-grid { flex: 1; display: grid; gap: 8px; min-height: 0; }
 
 .perf-stopcol, .perf-row {

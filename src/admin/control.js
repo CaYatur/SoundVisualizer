@@ -353,6 +353,8 @@
       if (feedbackPairsInput(output, input, cfg)) sender.noteIncoming(isCC ? 'cc' : 'note', channel, num, isNote ? (value01 ? raw : 0) : raw);
     }
     if (learning && learning.surface === 'midi') {
+      // Nota bırakma (0x80 ya da hızı 0 olan 0x90) öğrenmeyi bitirmez: basış ya da CC beklenir
+      if (isNote && !(status === 0x90 && raw > 0)) return;
       const m = (cfg.control.midi.mappings || []).find((x) => x.id === learning.id);
       if (m) {
         m.channel = channel;
@@ -393,11 +395,14 @@
     const clockWant = ts.source === 'midi' ? ts.midiDevice || 'all' : null;
     const mt = cfg.control.mtc || {};
     const mtcWant = mt.enabled ? mt.deviceId || 'all' : null;
+    /* Öğrenme sürerken MIDI eşlemesi kapalı olsa da girişler dinlenir: "Öğren"e basıp
+       denetleyiciyi oynatan kullanıcı eşlemeyi henüz açmamış olabilir. */
+    const learnMidi = !!(learning && learning.surface === 'midi');
     for (const input of midiInputs) {
       const map = !!cfg.control.midi.enabled && (want === 'all' || want === input.id);
       const clk = clockWant != null && (clockWant === 'all' || clockWant === input.id);
       const tc = mtcWant != null && (mtcWant === 'all' || mtcWant === input.id);
-      input.onmidimessage = map || clk || tc
+      input.onmidimessage = map || clk || tc || learnMidi
         ? (ev) => { if (tc) onMtc(ev); if (clk) onMidiClock(ev); if (map || learning) onMidi(ev, input); }
         : null;
     }
@@ -858,18 +863,23 @@
   // Art-Net (DMX) girişi: ana süreç yalnız değişen kanalları iletir
   // --------------------------------------------------------------------------
   let artnetInState = { listening: false, error: '', packets: 0 };
+  // Kanalların son görülen değeri: öğrenme seviyeye değil değişim miktarına bakar
+  const artnetLast = new Map();
   function onArtnetIn(msg) {
     const cfg = P() && P().cfg();
     const a = cfg && cfg.control && cfg.control.artnet;
     if (!a || !msg || !Array.isArray(msg.changes) || !msg.changes.length) return;
+    const moved = msg.changes.map(([ch, v]) => [ch, Math.abs(v - (artnetLast.has(ch) ? artnetLast.get(ch) : 0))]);
+    for (const [ch, v] of msg.changes) artnetLast.set(ch, v);
     const lastCh = msg.changes[msg.changes.length - 1];
     lastSignal.artnet = 'DMX ' + lastCh[0] + ' → ' + lastCh[1];
     const chip = document.getElementById('artnetInSignal');
     if (chip) chip.textContent = lastSignal.artnet;
     if (learning && learning.surface === 'artnet') {
-      // Öğrenme: en çok oynayan kanal (aynı anda birkaç kanal değişebilir)
+      /* Öğrenme: en çok oynayan kanal (aynı anda birkaç kanal değişebilir). Eskiden en yüksek
+         DMX DEĞERİ seçiliyordu: tam açık duran bir kanal, oynatılan fader'ı geçiyordu. */
       const m = (a.mappings || []).find((x) => x.id === learning.id);
-      const pick = msg.changes.slice().sort((x, y) => y[1] - x[1])[0];
+      const pick = moved.slice().sort((x, y) => y[1] - x[1])[0];
       if (m && pick) {
         m.channel = pick[0];
         learning = null;
@@ -1183,6 +1193,8 @@
         onclick: () => {
           learning = isLearning ? null : { surface, id: m.id };
           if (surface === 'gamepad') syncGamepad();
+          // MIDI girişleri yalnız eşleme / saat / MTC açıkken bağlıydı: öğrenme de bağlasın
+          if (surface === 'midi') { if (midiAccess) bindMidiInputs(); else if (learning) initMidi(); }
           P().rerender();
         },
       });

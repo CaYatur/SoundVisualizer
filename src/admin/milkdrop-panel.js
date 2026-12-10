@@ -1917,7 +1917,7 @@
       if (box) listScroll = box.scrollTop;
     };
     const removePreset = async (p) => {
-      if (!(await P().confirm('"' + (p.name || p.id) + '" silinsin mi?'))) return;
+      if (!(await P().confirm('"' + (p.name || p.id) + '" silinsin mi?', { danger: true }))) return;
       if (window.api.deletePreset) await window.api.deletePreset(p.id);
       adoptDelta({ remove: [p.id] });
       if (md.presetId === p.id) load(cfg, null);

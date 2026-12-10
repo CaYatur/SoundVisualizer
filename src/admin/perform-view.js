@@ -77,8 +77,8 @@
       DP().engine().stopAll();
       paint();
     });
-    const black = el('button', { class: 'perf-btn danger', type: 'button', text: 'Karart' });
-    black.addEventListener('click', () => P().toggleBlackout());
+    const black = el('button', { class: 'perf-btn danger perf-black', type: 'button', text: 'Karart', 'aria-pressed': 'false' });
+    black.addEventListener('click', () => { P().toggleBlackout(); paint(); });
     const close = el('button', { class: 'perf-btn', type: 'button', text: 'Kapat' });
     close.addEventListener('click', hide);
     host.appendChild(el('div', { class: 'perf-head' }, [clock, stop, black, close]));
@@ -220,6 +220,14 @@
     const deck = CD().makeDeck(deckSpec());
     const engine = DP().engine();
     const now = clockNow();
+
+    // Karartma durumu düğmede görünsün: bu görünümde seyirci monitörü yok
+    const black = host.querySelector('.perf-black');
+    if (black && P().isBlackedOut) {
+      const on = !!P().isBlackedOut();
+      black.classList.toggle('on', on);
+      black.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
 
     const tr = transport();
     const clock = host.querySelector('.perf-clock');

@@ -124,7 +124,8 @@ test('admin: çıkış yapılandırması taslak kapalıyken eski yol', () => {
   assert.match(admin, /function draftOn\(\) \{ return !!\(draft && draft\.active\(\)\); \}/);
   // Önizleme her yerde aynı hedefi kullanıyor; kapalıyken previewTarget() === outputConfig()
   assert.ok(!/SVPreview\.setConfig\(outputConfig\(\)\)/.test(admin));
-  assert.match(admin, /function previewTarget\(\) \{ return draftOn\(\) \? draftView\(\) : outputConfig\(\); \}/);
+  assert.match(admin, /function previewShowsDraft\(\) \{ return draftOn\(\) && activeCategory !== 'live'; \}/);
+  assert.match(admin, /function previewTarget\(\) \{ return previewShowsDraft\(\) \? draftView\(\) : outputConfig\(\); \}/);
 });
 
 test('admin: yeni yollar yalnız mod açıkken', () => {
@@ -190,6 +191,7 @@ test('önizleme modu: Program değişmese de taslak değişimi önizlemeyi hemen
     function draftView() { return cfg; }
     function outputConfig() { return draft.persistent(cfg); }
     function previewTarget() { return cfg; }
+    function previewShowsDraft() { return draftOn(); }
     ${code}
     return { push, cfg: () => cfg };
   `);

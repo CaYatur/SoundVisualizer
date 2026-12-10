@@ -69,7 +69,8 @@
   function label(m, en) {
     if (!m || !(m.index >= 0)) return '—';
     const b = m.kind === 'axis' ? (en ? 'Axis ' : 'Eksen ') : (en ? 'Button ' : 'Düğme ');
-    return b + m.index + (m.pad >= 0 ? ' · #' + (m.pad + 1) : '');
+    // Öğrenilen eşleme her kola uyar (pad -1): bunu etikette söyle, ikinci kol da tetikler
+    return b + m.index + (m.pad >= 0 ? ' · #' + (m.pad + 1) : (en ? ' · any pad' : ' · tüm kollar'));
   }
 
   /* Analog seçenekleri: eksik ya da bozuk alanlar güvenli varsayılana döner. */

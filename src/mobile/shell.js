@@ -234,7 +234,8 @@
 
   /* Onay penceresi. WebView'in yerel confirm'ü sayfayı (motoru da) bekletiyordu;
      bu, kabuğun içinde. Promise<boolean>. */
-  function confirmBox(text, okText, danger) {
+  /* alertOnly: yalnız bilgi (hata, sonuç). Vazgeç düğmesi çizilmez; tek Tamam. */
+  function confirmBox(text, okText, danger, alertOnly) {
     return new Promise((resolve) => {
       const cancel = () => done(false);
       const done = (v) => {
@@ -247,7 +248,7 @@
       const box = h('div', { class: 'dialog-scrim live', role: 'presentation', onclick: (e) => { if (e.target === box) done(false); } }, [
         h('div', { class: 'dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': text }, [
           h('div', { class: 'dialog-text', text }),
-          h('div', { class: 'btn-row' }, [h('button', { class: 'btn ghost', text: 'Vazgeç', onclick: () => done(false) }), ok]),
+          h('div', { class: 'btn-row' }, alertOnly ? [ok] : [h('button', { class: 'btn ghost', text: 'Vazgeç', onclick: () => done(false) }), ok]),
         ]),
       ]);
       dialogs.push(cancel);
@@ -991,6 +992,8 @@
     icon,
     A,
     confirm: confirmBox,
+    // Bilgi kutusu: hata ve sonuç iletileri için tek düğme
+    alert: (text, okText) => confirmBox(text, okText, false, true),
     choose: chooseBox,
     prompt: promptBox,
     /** Sahnenin küçük resmi: sahneden alınan kare; yoksa en üstteki görselleştiricinin mod resmi. */

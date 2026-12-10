@@ -31,11 +31,26 @@
   let senders = [];
 
   /* Durum geldiğinde, kart henüz bilinmeyen durumdayken çizildiyse yeniden çiz. */
+  /* Kartın biçimini değiştiren alanlar: değişince kart (ekrandaysa) yeniden çizilir. Kare ve
+     düşen sayısı sık değişiyor: onlar yerinde yazılır. Eskiden yalnız ilk `supported`
+     yanıtı kartı yeniliyordu; çalışma, hata ve kare bilgisi son çizimde donuyordu. */
+  const shapeOf = (x) => [x.supported, !!x.running, x.error || '', x.reason || '', x.protocol || '', x.width, x.height, !!x.dropped].join('|');
   function setState(s) {
     const was = state.supported;
+    const before = shapeOf(state);
     state = s || state;
-    if (was == null && state.supported != null && typeof window !== 'undefined' && window.SVPanel && typeof window.SVPanel.rerender === 'function') {
+    if (typeof window === 'undefined') return;
+    const onScreen = typeof document !== 'undefined' && document && typeof document.querySelector === 'function' && document.querySelector('.texture-panel');
+    const firstAnswer = was == null && state.supported != null;
+    if ((firstAnswer || (onScreen && shapeOf(state) !== before)) && window.SVPanel && typeof window.SVPanel.rerender === 'function') {
       try { window.SVPanel.rerender(); } catch { /* panel kapalı */ }
+      return;
+    }
+    if (onScreen) {
+      const f = document.querySelector('.texture-panel [data-tex="frames"]');
+      if (f) f.textContent = String(state.frames || 0) + ' ';
+      const d = document.querySelector('.texture-panel [data-tex="dropped"]');
+      if (d) d.textContent = String(state.dropped || 0) + ' ';
     }
   }
 
@@ -81,11 +96,11 @@
       st.appendChild(el('span', { class: 'st-sep', 'aria-hidden': 'true', text: ' · ' }));
       st.appendChild(el('span', { class: 'st-num', text: state.width + '×' + state.height }));
       st.appendChild(el('span', { class: 'st-sep', 'aria-hidden': 'true', text: ' · ' }));
-      st.appendChild(el('span', { class: 'st-num', text: String(state.frames || 0) + ' ' }));
+      st.appendChild(el('span', { class: 'st-num', 'data-tex': 'frames', text: String(state.frames || 0) + ' ' }));
       st.appendChild(el('span', { text: 'kare' }));
       if (state.dropped) {
         st.appendChild(el('span', { class: 'st-sep', 'aria-hidden': 'true', text: ' · ' }));
-        st.appendChild(el('span', { class: 'st-num', text: String(state.dropped) + ' ' }));
+        st.appendChild(el('span', { class: 'st-num', 'data-tex': 'dropped', text: String(state.dropped) + ' ' }));
         st.appendChild(el('span', { text: 'düşen' }));
       }
     } else if (state.error) {

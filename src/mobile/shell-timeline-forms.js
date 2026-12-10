@@ -616,11 +616,11 @@
       const LY = window.SVLyrics;
       if (it && LY && LY.parse) cues = (LY.parse(it.text).lines || []).map((l) => ({ t: l.start, text: l.text }));
     }
-    if (!cues.length) { S.confirm(t('Önce bir söz katmanında LRC ya da SRT sözleri açın ya da sözleri Kitaplık → Sözler bölümüne ekleyin.'), t('Tamam')); return; }
+    if (!cues.length) { (S.alert || S.confirm)(t('Önce bir söz katmanında LRC ya da SRT sözleri açın ya da sözleri Kitaplık → Sözler bölümüne ekleyin.'), t('Tamam')); return; }
     const tl = core.model();
     tl.markers = TL().markersFromCues(cues);
     core.commit();
-    S.confirm(tl.markers.length + ' ' + t('işaret üretildi.'), t('Tamam'));
+    (S.alert || S.confirm)(tl.markers.length + ' ' + t('işaret üretildi.'), t('Tamam'));
     if (ctx) ctx.refresh();
   }
   async function copyChapters(core) {
@@ -632,9 +632,9 @@
     let ok = false;
     try { await navigator.clipboard.writeText(r.text); ok = true; } catch (e) { ok = false; }
     if (!ok) { await S.prompt(t('Pano kullanılamadı; listeyi buradan kopyalayın.'), r.text); return; }
-    if (r.problems.indexOf('FEW') >= 0) S.confirm(t('Kopyalandı; YouTube en az üç bölüm istiyor.'), t('Tamam'));
-    else if (r.problems.indexOf('SHORT') >= 0) S.confirm(t('Kopyalandı; YouTube her bölümün en az 10 saniye sürmesini istiyor.'), t('Tamam'));
-    else S.confirm(r.rows.length + ' ' + t('bölüm kopyalandı.'), t('Tamam'));
+    if (r.problems.indexOf('FEW') >= 0) (S.alert || S.confirm)(t('Kopyalandı; YouTube en az üç bölüm istiyor.'), t('Tamam'));
+    else if (r.problems.indexOf('SHORT') >= 0) (S.alert || S.confirm)(t('Kopyalandı; YouTube her bölümün en az 10 saniye sürmesini istiyor.'), t('Tamam'));
+    else (S.alert || S.confirm)(r.rows.length + ' ' + t('bölüm kopyalandı.'), t('Tamam'));
   }
 
   function render(box, core, kind, opts) {
