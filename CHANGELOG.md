@@ -184,6 +184,10 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Overwriting is asked first on the phone too** (#1324). The phone's Update Scene asks before it
   replaces a saved scene, removing a mapping that has a target asks first, phone info messages have
   a single button, and the Live page's Save says whether it saves the preview draft.
+- **The Mac app is called CaYaDev SoundVisualizer** (#1325) in Finder, the Dock, the menu bar and
+  the disk window; the app menu says About, Hide and Quit CaYaDev SoundVisualizer. Settings and
+  libraries stay where they were. Coming from 4.0.0, move the old CAYADEV Visualizer from
+  Applications to the Trash.
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
