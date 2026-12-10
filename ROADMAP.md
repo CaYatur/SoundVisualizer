@@ -4216,8 +4216,8 @@ change with its pull request; this section keeps what was measured and what is s
 
 ### Not run against real devices yet
 
-- **macOS:** the installed `.dmg` (Gatekeeper, the packaged helper's permission) and the BlackHole
-  fallback. The real-Mac run was from source. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
+- **macOS:** the BlackHole fallback. The mac-check run on the real Mac was from source; a 4.0.1
+  `.dmg` from CI was then installed there and ran. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
   runs the checks and writes a report to the Desktop.
 - **Linux with a physical sound card under PipeWire:** how a real microphone appears in the audio
   module's list next to the outputs was not measured.
