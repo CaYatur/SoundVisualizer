@@ -3,7 +3,7 @@
 What changed in each release, grouped by area. Numbers in brackets are pull requests or issues on
 GitHub. The full reasoning and the measurements behind each change are in [ROADMAP.md](ROADMAP.md).
 
-## v4.0.1 — release date set on release day (not yet released)
+## v4.0.1 — 2026-12-11
 
 ### Visuals
 
@@ -67,7 +67,22 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   helper (macOS 13 or later) records the whole system mix without this app's own output, after you
   allow Screen Recording. A virtual device such as BlackHole is only a fallback: it is used when the
   permission is off and the device is installed. A denied permission is shown on the source row and
-  Fix Sound Problems can ask for it again. Not yet tested on a real Mac.
+  Fix Sound Problems can ask for it again. Checked on a real Mac (M2 Pro, macOS 27.2.1) with
+  `scripts/mac-check.sh`: the system mix, excluding and including one app, and the helper exiting
+  with its target and its parent all passed, and the app heard a test tone.
+- **macOS system audio: Core Audio fallback** (#1283). The app no longer interrupts its own
+  capture when it reads the app list, and an interrupted stream restarts in place (#1319). On one
+  physical Mac (M2 Pro, macOS 27.2.1) ScreenCaptureKit opens the stream but delivers no sound, for
+  the system mix and for single apps. When no sound arrives for 2.5 s, the helper switches to a
+  Core Audio process tap (macOS 14.2+), set up the way Chromium does it, which asks once for System
+  Audio Recording (#1320). On that Mac every `scripts/mac-check.sh` row passed with the tap: the
+  system mix, excluding and including one app, the app list and the self-test. GitHub's macOS 26
+  and 27 runners pass with ScreenCaptureKit itself.
+- **Latency Test** (#1331, #1332). A card in Audio shows how many milliseconds pass between the
+  sound and the picture for the active input, split into capture, analysis, smoothing and drawing.
+  An optional click test plays a short click and measures when the analysis sees it; it works with
+  Exclude Own Sound on, plays on the device being captured, and has its own output and microphone
+  pickers. Nothing runs until Start Test is pressed.
 
 ### Live use
 
@@ -80,6 +95,15 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **No capture source, or a sample source** (#1151). Audio capture can be empty, and a built-in clip can
   stand in when nothing is playing.
 - **MIDI note velocity** as a value, and a Recently used order in the MilkDrop library (#1140).
+- **Safer live keys and clearer state on the Live page** (#1322). Enter with a modifier no longer takes
+  the cue, clicking the armed scene clears the cue and it stays clear, F1-F12 follow the visible bank,
+  and blackout shows on the live badge and the Program monitor. Space blacks out on a button clicked
+  with the mouse; a button reached with the keyboard still gets Space. In preview mode the Live page
+  monitor and the clip deck show and drive the program, and a T-bar take keeps the draft history.
+  Delete and reset questions focus Cancel, and they and the notices stay above the full-screen
+  timeline.
+  Settings, Panel has a switch that makes Space press a button you clicked with the mouse again,
+  as before; it is off by default (#1323).
 
 ### Phone link
 
@@ -151,6 +175,34 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Fixes
 
+- **Undo reaches more places** (#1322). Ctrl+Z works while a slider or checkbox has focus, every
+  timeline tab keeps its own history, and adding a scene at the playhead is one step that selecting
+  the clip no longer wipes. Blackout no longer drops the active scene marker.
+- **Quiet failures now say so** (#1322): clearing web layer data, a video that will not preview, empty
+  size or LED fields, an OpenRGB rescan, a saved audio device that is not connected. The recording
+  card says it records no sound, MIDI and Art-Net learning pick the control you actually moved, locked
+  layers stay put from the menu too, and the library's Update button asks first.
+- **The timeline no longer draws a blue frame when you click it** (#1323); the frame still shows when you
+  reach it with Tab. Deleting an audio lane that has clips asks first from every menu, and a DMX
+  channel outside 1-512 keeps the previous value and says so.
+- **Overwriting is asked first on the phone too** (#1324). The phone's Update Scene asks before it
+  replaces a saved scene, removing a mapping that has a target asks first, phone info messages have
+  a single button, and the Live page's Save says whether it saves the preview draft.
+- **The Mac app is called CaYaDev SoundVisualizer** (#1325) in Finder, the Dock, the menu bar and
+  the disk window; the app menu says About, Hide and Quit CaYaDev SoundVisualizer. Settings and
+  libraries stay where they were. Coming from 4.0.0, move the old CAYADEV Visualizer from
+  Applications to the Trash.
+- **About page** (#1326): *Settings > About*, the logo, or About in the macOS app menu shows the
+  version and build with a copy button for bug reports, where this copy keeps its data with Open
+  and Copy, which connections and outputs are on, the web version and the Android app with a
+  download QR code, and the license. In the browser it lists what the browser supports and the
+  site's storage.
+- **Copy Details on the About page copies** (#1327). The panel asks the main process to write the
+  clipboard and says "Could not copy" if every path fails. The stream address, MCP, chapter, bridge
+  and sound-repair copy buttons now report success only after the text is written.
+- **A MilkDrop rating can be removed** (#1329, #1330). Clicking the current star again clears it,
+  so random order uses the preset file's own rating again. Rate Down still stops at 0.
+- **The phone permission menu lines up with Forget** in Phone Link (#1328).
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour

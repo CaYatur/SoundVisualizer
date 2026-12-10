@@ -13,8 +13,8 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
 
-**Windows** · **macOS** · **Linux** — no account, no telemetry, MIT licensed.
-**Android** app in final testing — [see it on a phone](#on-your-phone-android).
+**Windows** · **macOS** · **Linux** · **Android** · **[Web](https://app.cayadev.com/soundvisualizer/)** — no account, no telemetry, MIT licensed.
+New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-android).
 
 [![Latest release](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=release&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
@@ -311,14 +311,15 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
 | **Display over other apps** | Only for the floating window. |
 | **Notification access** | Only to read the playing track (name, cover, position). Your notifications are not read. |
 | **Camera** | Only for a camera layer, if you add one. |
-| **Quality** | 4,948 automated tests on every change; tested on real phones and the Android emulator. |
+| **Quality** | 5,128 automated tests on every change; tested on real phones and the Android emulator. |
 | **Downloads** | APKs on GitHub Releases with their SHA-256 checksum. The app never installs anything by itself. |
 
 ### Status
 
-The Android app is in final testing on real phones. The first release (`android-v1.0.0`) will be an
-APK on the [Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest) page; the app tells you
-when a new version is out.
+The Android app is released with the desktop app and carries the same version number: from v4.0.1 the
+APK is on the [Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest) page next to the
+desktop files, with its SHA-256 checksum. It needs Android 10 or later and an up-to-date Android System
+WebView; the app tells you when a new version is out.
 
 ---
 
@@ -453,7 +454,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
 ### Download
 
 Get the latest build from **[Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest)**.
-The newest release is v4.0.0. Coming from v3.1.7 or older, download it by hand: the old updater cannot
+The newest release is v4.0.1. Coming from v3.1.7 or older, download it by hand: the old updater cannot
 start the installer. Settings convert once to the v4 format and the old file is kept as
 `settings.v3-backup.json`.
 
@@ -461,8 +462,9 @@ start the installer. Settings convert once to the v4 format and the old file is 
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Recommended. Registers the Dynamic Lighting identity so lights keep running in the background, and can update itself. |
 | Windows, portable | `…-windows-portable.exe` | No installation. Dynamic Lighting works only while the app is focused. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio is captured natively (macOS 13+, Screen Recording permission); a virtual device such as BlackHole is only a fallback. |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio is captured natively (macOS 13+, Screen Recording permission); a virtual device such as BlackHole is only a fallback. **If the native capture stays silent (seen on one Mac with macOS 27.2.1, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)), the app switches to a Core Audio tap and asks once for System Audio Recording; that switch passed on the physical Mac.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | Needs PulseAudio or PipeWire. The AppImage can update itself. |
+| **Android** 10+ | `…-android.apk` | Phones and tablets, [see below](#on-your-phone-android). Install it from the file; the app tells you when a new version is out. |
 
 Nothing else needs to be installed: the audio helper runs on the application's own binary.
 
@@ -577,7 +579,8 @@ The sections above are the short version. Everything below is the full list, by 
   itself, and an app that is not running yet is picked up when it starts. Needs Windows build
   20348 or newer. On Linux it uses PulseAudio's per-stream monitors (`pactl`
   and `parec` from pulseaudio-utils). On macOS 13+ it uses ScreenCaptureKit and needs the Screen
-  Recording permission; the macOS path has not yet been run on a real Mac.
+  Recording permission; on a real Mac (M2 Pro, macOS 27.2) excluding one app
+  left its tone out of the mix while the other app's tone was heard.
   Each application in the picker shows a live level meter, so you can see which
   one is making sound before you choose it.
 - **Several sources at once**, mixed before analysis — "Spotify + microphone" is one selection.
@@ -613,8 +616,8 @@ reads the device — WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio 
   out. It needs the Screen Recording permission (System Settings › Privacy & Security › Screen &
   System Audio Recording); the app asks only when you choose system or per-app audio, and
   **Fix Sound Problems** can request it or open the pane. A virtual device such as **BlackHole** is
-  only a fallback, used when the native path is unavailable. Microphones work directly. Not yet
-  verified on real Mac hardware.
+  only a fallback, used when the native path is unavailable. Microphones work directly. Checked
+  on a real Mac (M2 Pro, macOS 27.2): a test tone was heard in the system mix and in the app.
 - On **Linux**, system audio is the PulseAudio or PipeWire **monitor** of your output device. It is
   an *input* device; the application marks it as loopback and prefers it by default.
 
@@ -1978,7 +1981,7 @@ and checks takeover, output authority, hand-back, a network cut, a hung primary 
 
 ### Phone link (Android)
 
-The SoundVisualizer Android app (in development, not released yet) can run this computer over the
+The SoundVisualizer Android app (from v4.0.1, on the Releases page) can run this computer over the
 local network. Turn it on in
 **Settings → Control → Phone Link** and pair with the QR code, or with the address and code; both
 screens show the same six digits, and every new phone is approved on the computer. Then pick the
@@ -2125,9 +2128,11 @@ There is a Screensaver template group, and the display is kept awake while the v
 application does not register itself as an operating-system screen saver.
 
 **How well are macOS and Linux supported?**
-Both are built on CI runners and the audio engine loads there, but neither build has yet been run on
-real hardware by the project. Windows is where everything is measured. Reports from Mac and Linux
-users are very welcome.
+Both are built on CI runners and the audio engine loads there. For v4.0.1 the macOS version ran on a
+real Mac (M2 Pro, macOS 27.2.1, from source) and its system and per-app audio were measured there; the
+installed `.dmg` was not. The Linux `.deb` ran on Ubuntu 24.04 in a virtual machine, not yet on a
+physical PC. Windows is where everything is measured. Reports from Mac and Linux users are very
+welcome.
 
 **My video freezes in full screen or in Spout, or an iPhone video will not play.**
 Videos are decoded on the CPU by default, which keeps them smooth in full screen and in the

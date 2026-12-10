@@ -94,9 +94,18 @@ function gh(cmdArgs) {
   return r;
 }
 
+/* Sürümün API yolu. releases/tags/<etiket> TASLAĞI göstermiyor (etiket henüz
+   yok); yayından önce varlıklar taslağa yükleniyor, o yüzden liste taranıyor. */
+function releasePath() {
+  const r = gh(['api', '--paginate', 'repos/{owner}/{repo}/releases',
+    '--jq', '.[] | select(.tag_name == "' + tag + '") | .id']);
+  const id = (r.stdout || '').trim().split(/\s+/)[0];
+  return id ? 'repos/{owner}/{repo}/releases/' + id : 'repos/{owner}/{repo}/releases/tags/' + tag;
+}
+
 /* Yayımdaki varlıkları okur: ad -> etiket. */
 function published() {
-  const r = gh(['api', 'repos/{owner}/{repo}/releases/tags/' + tag,
+  const r = gh(['api', releasePath(),
     '--jq', '.assets[] | .name + "\\t" + (.label // "")']);
   if (r.status !== 0) {
     console.error('Sürüm okunamadı (' + tag + '):\n' + (r.stderr || '').trim());
@@ -152,7 +161,7 @@ if (CHECK) {
   const known = ASSETS.concat(ANDROID_ASSETS);
   const extra = Array.from(live.keys()).filter((n) => !known.some((a) => a.file === n));
   for (const n of extra) console.log('FAZLA   ' + n);
-  const body = gh(['api', 'repos/{owner}/{repo}/releases/tags/' + tag, '--jq', '.body']);
+  const body = gh(['api', releasePath(), '--jq', '.body']);
   for (const p of notesProblems(body.stdout, ASSETS.map((a) => a.file))) {
     console.log('NOTLAR  ' + p);
     bad++;

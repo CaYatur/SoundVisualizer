@@ -160,15 +160,15 @@ test('kullanım alanları iki dilde aynı sayıda ve README v4 bölümüne bağl
   assert.ok(read('ROADMAP.md').includes('## Use cases'));
 });
 
-test('ROADMAP durum tablosu: her satırda başlık kadar hücre, son yayın sütunu v4.0.0', () => {
+test('ROADMAP durum tablosu: her satırda başlık kadar hücre, son yayın sütunu v4.0.1', () => {
   const lines = read('ROADMAP.md').split(/\r?\n/);
   const start = lines.findIndex((l) => l.startsWith('| Feature | v1.3.1 |'));
   assert.ok(start > 0);
   const cells = (l) => l.slice(1, -1).split('|').map((c) => c.trim());
   const head = cells(lines[start]);
-  // Yayın hazırlığında yayındaki sürümden sonra tek bir "(beta)" sütunu olabilir (v4.0.1)
-  const prep = head[head.length - 2] === 'v4.0.1 (beta)';
-  assert.strictEqual(head[head.length - (prep ? 3 : 2)], '**v4.0.0**');
+  // Yayın hazırlığında yayındaki sürümden sonra tek bir "(beta)" sütunu olabilir (v4.0.2)
+  const prep = head[head.length - 2] === 'v4.0.2 (beta)';
+  assert.strictEqual(head[head.length - (prep ? 3 : 2)], '**v4.0.1**');
   let rows = 0;
   for (let i = start + 1; lines[i].startsWith('|'); i++) {
     assert.strictEqual(cells(lines[i]).length, head.length, 'satır ' + (i + 1));

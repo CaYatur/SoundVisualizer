@@ -4,14 +4,14 @@ This document records, honestly, what has actually shipped and what is planned.
 A row is only marked done when the feature works in the application and is
 covered by a test or by the GPU self-test.
 
-**Current release: v4.0.0** (2026-11-13) · **Ready, not yet released: v4.0.1** · **Next: the music video studio**
+**Current release: v4.0.1** (2026-12-11) · **Next: the music video studio**
 
 **Where things stand (13 November 2026):** v4.0.0 is released. Every change since v3.1.7 is listed in
 [What changed since v3.1.7](#what-changed-since-v317), the status table has a v4.0.0 column, and
 the README's "Use cases" and "New in v4" sum it up for users.
 
-**v4.0.1 (9 December 2026):** built and checked, waiting for the owner's release. Everything merged
-after v4.0.0 is in it; [v4.0.1](#v401--audio-setup-timeline-editing-phone-link-and-the-web-version--ready-not-released)
+**v4.0.1 (9 December 2026):** released. Everything merged after v4.0.0 is in it;
+[v4.0.1](#v401--audio-setup-timeline-editing-phone-link-and-the-web-version--shipped)
 below sums it up by area, the status table's last column shows what it changes, and
 [CHANGELOG.md](CHANGELOG.md) lists every pull request.
 
@@ -27,11 +27,11 @@ decision, moves after that.
 
 | Release | Theme | Released | State |
 |---|---|:--:|:--:|
-| v1.3.1 | Modes, backgrounds, recording | 2026-08-06 | Shipped |
+| v1.3.1 | Modes, backgrounds, recording | 2026-08-07 | Shipped |
 | v2.0.0 | Shader editor, MIDI, OSC, OBS source, offline render | 2026-08-30 | Shipped |
-| v2.1.0 | Layers, post-FX, 3D geometry, Art-Net, Auto VJ | 2026-09-01 | Shipped |
+| v2.1.0 | Layers, post-FX, 3D geometry, Art-Net, Auto VJ | 2026-09-02 | Shipped |
 | v3.0.0 | Modulation, deep analysis, MilkDrop language, mapping, transitions | 2026-09-02 | Shipped |
-| v3.1.0 | Timeline, Clip Deck, accidental-close protection, Electron 43 | 2026-09-02 | Shipped |
+| v3.1.0 | Timeline, Clip Deck, accidental-close protection, Electron 43 | 2026-09-03 | Shipped |
 | v3.1.1 | Cross-platform builds, OpenRGB, Spout and Syphon | 2026-09-04 | Shipped |
 | v3.1.2 | MilkDrop shader engine, Now Playing overlay, transparent visualizer | 2026-09-05 | Shipped |
 | v3.1.3 | Per-application audio capture, aspect correction, Auto VJ rebuild | 2026-09-08 | Shipped |
@@ -39,8 +39,8 @@ decision, moves after that.
 | v3.1.5 | MilkDrop library and editor, MCP, OSC in and out, updates | 2026-10-13 | Shipped |
 | v3.1.6 | Video export, music video tools, broadcast layout editor, redundancy, CaYaDev presets | 2026-10-29 | Shipped |
 | v3.1.7 | Fixes and performance: half the memory, background shader compiles, low-power mode, a preset per MilkDrop layer, GPU export on Linux | 2026-11-03 | Shipped |
-| **v4.0.0** | **New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup** | **2026-11-13** | **Current** |
-| v4.0.1 | Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version | — | Ready, not released |
+| v4.0.0 | New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup | 2026-11-13 | Shipped |
+| **v4.0.1** | **Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version** | **2026-12-11** | **Current** |
 | After v4.0.0 | Music video studio: video project, guided setup, music structure, lyrics, 3D and particles | — | Planned |
 | Later | NDI output (first planned as v3.1.8, then v3.1.7) | — | Waiting for a licence decision |
 
@@ -48,17 +48,16 @@ decision, moves after that.
 
 ## Status table
 
-Each column is a released version, except the last one marked (beta): v4.0.1 is built and checked
-but not released yet. Rows added for v4 show ❌ in the earlier columns; [What changed since
+Each column is a released version. Rows added for v4 show ❌ in the earlier columns; [What changed since
 v3.1.7](#what-changed-since-v317) has the full list for v4.0.0. Notes marked "v4.0.1" describe what
 changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 
-| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | **v4.0.0** | v4.0.1 (beta) | Note |
+| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | v4.0.0 | **v4.0.1** | Note |
 | --- | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | --- |
 | Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays |
 | System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
 | Multi-source mixing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Mixed before the FFT |
-| Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit, never run on a Mac), and a live level meter per application |
+| Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit; v4.0.1: run on a real Mac, include and exclude isolate audio), and a live level meter per application |
 | Layer compositing | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unlimited layers, 17 blend modes, groups, solo/mute/lock. v4: every scene, template and saved look is a layer list |
 | Layer masks | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Alpha from another layer, plus shape and gradient masks |
 | Post-FX | ❌ | ❌ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | 40 GPU effects, orderable, audio-bindable, per-layer chains. v4.0.0: 44 effects, with Flash, Strobe, Tonemap (ACES / AgX) and 3D LUT (.cube). v4.0.1: 46, adding Audio Accent (hits on raw-band jumps, does not hold black) and Instant Black (follows the hit, opens when it ends); layer effects can be bound to audio. |
@@ -132,7 +131,7 @@ changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 | Guided sound repair | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1294): Fix Sound Problems checks the device, the system-audio source, silence, restarts, permissions and tools on Windows, macOS and Linux, offers fixes in order and can undo a source change; `sv_repair_audio` for automation |
 | Shape layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1246, #1253, #1265): rectangles, circles, lines, arrows, polygons and stars with fills, strokes, shadows and audio reaction; multi-select, align, groups and a rotate handle in the Layout Editor |
 | Preview mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1188 onward): edits go to a draft while the outputs keep the program; Take with a cut, crossfade or the scene's transition, freeze, mute and blackout on the program. Off by default |
-| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.1 (#1122 to #1159; #1054): QR or six-digit pairing approved on the computer, an encrypted session, per-phone access; the phone runs scenes, the T-bar, the timeline and outputs and can send its audio. Checked with an emulator and the two-phone probe; the release APK waits for the release signing key |
+| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.1 (#1122 to #1159; #1054): QR or six-digit pairing approved on the computer, an encrypted session, per-phone access; the phone runs scenes, the T-bar, the timeline and outputs and can send its audio. Checked with emulators and the two-phone probe; the signed release APK ships in the same release |
 | Web version | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1306, #1308): the same panel and engine in the browser at app.cayadev.com/soundvisualizer; features a browser cannot do are hidden |
 | First-run welcome | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1307, #1311): asks where the sound comes from, a short tour of real controls and an optional phone step; existing installs see nothing |
 Legend: ✅ present · ✅✅ best-in-class · ◐ partial · ❌ absent
@@ -161,8 +160,8 @@ shipped" — but calling them proven would be a lie.
 
 | What | Verified | Not verified |
 |---|---|---|
-| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present | Never launched on a Mac. Gatekeeper behaviour, native system audio capture, the BlackHole fallback and CoreAudio enumeration are all unobserved |
-| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never launched on a desktop. Monitor-source enumeration is untested against a real PulseAudio or PipeWire server |
+| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present. v4.0.1: run from source on a real Mac (M2 Pro, macOS 27.2.1): the app opens and hears the system mix through ScreenCaptureKit | The `.dmg` itself was not installed on a Mac, so Gatekeeper behaviour is unobserved, and so are the BlackHole fallback and CoreAudio device enumeration |
+| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never run on a physical Linux machine. The virtual machine used null sinks, so a real sound card under PipeWire (and how its microphone appears next to the outputs) is untested |
 | OpenRGB | Protocol encoded and decoded against a server implementing the wire format, 38 tests | Never driven a physical LED. Vendor quirks and per-device direct-mode support are unknown |
 | Syphon | Shares the whole code path with Spout, which was measured end to end on Windows. The macOS handle conversion is unit-tested | Never run on a Mac. The IOSurface path has never touched a real GPU |
 | Per-app audio capture on Linux | Implemented with `pactl`/`parec` and measured in WSLg (PulseAudio 17): include, exclude, exclude while the target is silent, and reattach by name after a restart. `pactl` parsing runs against real output as fixtures | Not run on a Linux desktop or under PipeWire's pipewire-pulse. The full Electron app was not run in WSL; the capture module was |
@@ -170,7 +169,7 @@ shipped" — but calling them proven would be a lie.
 | Redundancy across two computers | `npm run failover` runs five scenarios with two instances on one Windows machine. The owner ran the v3.1.6 release build on two computers, and it worked | No measured takeover time, clock offset or phase error with live audio between two physical machines, and no run between Windows and macOS |
 | Quick Sync and VA-API on Linux | Argument paths run in WSL with the real app and FFmpeg 6.1, through a wrapper that records them. The system ffmpeg route ran for real with NVENC. FFmpeg's own help confirms the options | Never encoded on an Intel or VA-API GPU: WSL has no `/dev/dri`. A reporter on Tiger Lake offered to test (#904) |
 | Web page layers on Linux | Frames go as bitmaps at the layer's frame rate there, not as GPU textures. Checked on Windows by forcing that path, and in a virtual Linux display | Not run on a Linux desktop |
-| Per-app audio capture on macOS | A ScreenCaptureKit helper (`native/app-audio-helper-mac`) compiles with `--strict` on CI's macOS runner, is signed ad hoc, starts, and rejects bad arguments with exit 2 | Never run on a Mac. Unobserved: whether the permission attaches to the app or the helper, whether include and exclude isolate audio, whether a browser's audio process counts as the browser, the real buffer format, buffers during silence, menu-bar-only players, a grant without restart, and re-granting after an update |
+| Per-app audio capture on macOS | A ScreenCaptureKit helper (`native/app-audio-helper-mac`) compiles with `--strict` on CI's macOS runner, is signed ad hoc, starts, and rejects bad arguments with exit 2. v4.0.1, on a real Mac (M2 Pro, macOS 27.2.1): include and exclude isolate audio (the excluded tone 71–82 dB down), buffers are float32 stereo and keep coming in silence, and the helper exits with its target and its parent | Unobserved: whether the permission attaches to the app or the helper, whether a browser's audio process counts as the browser, menu-bar-only players, a grant without restart, and re-granting after an update |
 
 This table shrinks as the hardware becomes available; nothing is moved out of
 it on the strength of an argument.
@@ -222,7 +221,7 @@ npm start -- --smoke
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
   more with v3.1.6 — 3666 at that tag — and 119
-  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag.
+  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag — and 579 more with v4.0.1 — 5128 at that tag.
   Formulas are checked against values derived
   by hand from their definitions — Viviani's curve staying on its sphere, the
   torus tube radius, Chladni's m↔n antisymmetry, every attractor staying
@@ -4159,9 +4158,9 @@ Afterwards comes the native output decision, then other requests from users.
 What must not break: the translation keys, settings search, the dots that mark changed settings, live
 preview, colours coming only from the theme tokens, and export producing the same video for the same job.
 
-## v4.0.1 — Audio setup, timeline editing, phone link and the web version · ready, not released
+## v4.0.1 — Audio setup, timeline editing, phone link and the web version · shipped
 
-Everything merged after v4.0.0 (13 November) up to 9 December. [CHANGELOG.md](CHANGELOG.md) lists each
+Everything merged after v4.0.0 (13 November) up to the release on 9 December 2026. [CHANGELOG.md](CHANGELOG.md) lists each
 change with its pull request; this section keeps what was measured and what is still unproven.
 
 ### What it adds
@@ -4198,20 +4197,34 @@ change with its pull request; this section keeps what was measured and what is s
 - **macOS, CI's macOS runner (macOS 26, arm64).** `scripts/mac-check.js` builds the helper, plays
   tones from two small apps and checks the capture: the system mix, excluding one app, including
   one app, and the helper exiting with its target and its parent. In the app the Default source
-  heard the tone (0 → 0.05–0.07). On the runner the helper's stream also stops and restarts a few
-  times ("application connection interrupted") and some runs are refused Screen Recording; whether
-  this happens on a real Mac is not known yet.
-- **Tests:** 5120 unit tests (one skipped) and the self-test pass; the Windows packages pass the
+  heard the tone (0 → 0.05–0.07).
+- **macOS, a real Mac (M2 Pro, macOS 27.2.1, from source).** The same script passed the helper
+  build, the permission, the app list, the system mix with a 440 Hz tone, excluding and including
+  one app, and the helper exiting with its target and its parent; the app heard the tone
+  (0 → 0.05). It also showed the stream stopping ("application connection interrupted", -3805)
+  every time something read the app list, so the app's sound came in short bursts. Measured on
+  the CI runner: any ScreenCaptureKit request for shareable content stops every open stream. The
+  app list no longer asks ScreenCaptureKit, the helper restarts an interrupted stream in place
+  (#1319), and mac-check has a row for it. That passed every row on the CI runner (macOS 26), but a
+  later run on the physical Mac (macOS 27.2.1) heard no system audio at all: ScreenCaptureKit
+  opened the stream and delivered no sound. The helper now falls back to a Core Audio process tap
+  when no sound arrives (#1320); the runners (macOS 26 and 27) pass every row, including a forced
+  switch to the tap. On the physical Mac the tap took over and every mac-check row passed: the
+  system mix, excluding and including one app, the app list and the self-test.
+- **Tests:** 5128 unit tests and the self-test pass; the Windows packages pass the
   packaged self-test.
 
 ### Not run against real devices yet
 
-- **macOS:** still not launched on a real Mac. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
-  runs the same checks there and writes a report to the Desktop.
+- **macOS:** the BlackHole fallback. The mac-check run on the real Mac was from source; a 4.0.1
+  `.dmg` from CI was then installed there and ran. `curl -fsSL https://raw.githubusercontent.com/CaYatur/SoundVisualizer/main/scripts/mac-check.sh | bash`
+  runs the checks and writes a report to the Desktop.
 - **Linux with a physical sound card under PipeWire:** how a real microphone appears in the audio
   module's list next to the outputs was not measured.
-- **The Android app on a physical phone** for every phone-link feature, and the release APK, which
-  needs the release signing key.
+- **The Android app on more phones.** It was tried on one physical phone (Redmi Note 9 Pro,
+  Android 12). The signed release APK was also installed and opened on Android 16 and Android 14
+  emulators; on Android 14 the emulator's WebView 113 is too old and the app asks for a WebView
+  update, as designed.
 
 ## After v4.0.0 — Music video studio · planned
 

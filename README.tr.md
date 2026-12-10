@@ -14,8 +14,8 @@ canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde vid
 **yayın düzeni editörü**, **sıcak yedek** ikinci bir makine ve **MCP üzerinden yapay zekâ
 kontrolü**.
 
-**Windows** · **macOS** · **Linux** — hesap yok, telemetri yok, MIT lisanslı.
-**Android** uygulaması son denemelerde — [telefonda görün](#telefonunuzda-android).
+**Windows** · **macOS** · **Linux** · **Android** · **[Web](https://app.cayadev.com/soundvisualizer/)** — hesap yok, telemetri yok, MIT lisanslı.
+v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-android).
 
 [![Son sürüm](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=s%C3%BCr%C3%BCm&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
@@ -309,13 +309,14 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
 | **Diğer uygulamaların üzerinde göster** | Yalnız yüzen pencere için. |
 | **Bildirim erişimi** | Yalnız çalan parçayı (ad, kapak, konum) okumak için. Bildirimleriniz okunmaz. |
 | **Kamera** | Yalnız kamera katmanı eklerseniz. |
-| **Kalite** | Her değişiklikte 4.948 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
+| **Kalite** | Her değişiklikte 5.128 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
 | **İndirme** | APK'lar GitHub Sürümler sayfasında SHA-256 sağlamasıyla. Uygulama kendi kendine hiçbir şey kurmaz. |
 
 ### Durum
 
-Android uygulaması gerçek telefonlarda son denemelerde. İlk sürüm (`android-v1.0.0`)
-[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest) sayfasında APK olarak yayınlanacak;
+Android uygulaması masaüstüyle birlikte ve aynı sürüm numarasıyla yayınlanır: v4.0.1'den itibaren APK,
+[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest) sayfasında masaüstü dosyalarının
+yanında, SHA-256 sağlamasıyla durur. Android 10 ya da üstü ve güncel bir Android System WebView gerekir;
 uygulama yeni sürüm çıkınca haber verir.
 
 ---
@@ -456,7 +457,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 ### İndir
 
 Son derlemeyi **[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest)** sayfasından alın.
-En yeni sürüm v4.0.0. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
+En yeni sürüm v4.0.1. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
 dosyasını başlatamıyor. Ayarlar bir kez v4 biçimine dönüşür, eski dosya `settings.v3-backup.json`
 olarak saklanır.
 
@@ -464,8 +465,9 @@ olarak saklanır.
 |---|---|---|
 | **Windows 10 / 11** | `…-windows-setup.exe` | Önerilen. Işıklar arka planda da çalışsın diye Dynamic Lighting kimliğini kaydeder ve kendini güncelleyebilir. |
 | Windows, taşınabilir | `…-windows-portable.exe` | Kurulum yok. Dynamic Lighting yalnız uygulama odaktayken çalışır. |
-| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. |
+| **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. **Yerleşik yakalama sessiz kalırsa (macOS 27.2.1 olan bir Mac'te görüldü, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)) uygulama Core Audio dinlemesine geçer ve bir kez Sistem Sesi Kaydı izni ister; bu geçiş o fiziksel Mac'te denendi ve çalıştı.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
+| **Android** 10+ | `…-android.apk` | Telefon ve tablet, [aşağıda](#telefonunuzda-android). Dosyadan kurulur; yeni sürüm çıkınca uygulama haber verir. |
 
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.
 
@@ -581,7 +583,8 @@ Yukarısı kısa sürümdü. Aşağısı, kategori kategori tam liste.
   başlayan bir uygulama kendiliğinden yeniden bağlanır, henüz açılmamış bir uygulama açılınca
   yakalanır. Windows 20348 ya da üstü gerekir. Linux'ta PulseAudio'nun akış başına
   izleyicileri kullanılıyor (pulseaudio-utils'ten `pactl` ve `parec`). macOS 13+'da ScreenCaptureKit
-  kullanılıyor ve Ekran Kaydı izni gerekiyor; macOS yolu henüz gerçek bir Mac'te çalıştırılmadı.
+  kullanılıyor ve Ekran Kaydı izni gerekiyor; gerçek bir Mac'te (M2 Pro, macOS 27.2) bir uygulama
+  hariç tutulunca onun tonu karışımdan çıktı, öteki uygulamanınki duyuldu.
   Seçicideki her uygulamanın yanında canlı bir seviye göstergesi var; seçmeden önce
   hangisinin ses çıkardığını görürsünüz.
 - **Aynı anda birkaç kaynak**, çözümlemeden önce karıştırılır — "Spotify + mikrofon" tek bir seçimdir.
@@ -616,7 +619,9 @@ PipeWire — FFT'yi hesaplıyor ve kareleri her çiziciye gönderiyor.
   dışarıda kalır. Ekran Kaydı izni gerekir (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem
   Sesi Kaydı); uygulama yalnız sistem ya da uygulama sesini seçtiğinizde sorar, **Ses Sorununu Çöz**
   izni isteyebilir ya da ayar sayfasını açabilir. **BlackHole** gibi sanal bir aygıt yalnız yerleşik yol
-  kullanılamadığında yedektir. Mikrofonlar doğrudan çalışır. Henüz gerçek bir Mac'te doğrulanmadı.
+  kullanılamadığında yedektir. Mikrofonlar doğrudan çalışır. Gerçek bir Mac'te (M2 Pro, macOS 27.2)
+  denendi: deneme tonu sistem karışımında ve uygulamada duyuldu. O Mac'te ScreenCaptureKit ses
+  vermediğinde uygulama Core Audio dinlemesine geçti ve denetimin bütün satırları geçti.
 - **Linux**'ta sistem sesi, çıkış aygıtınızın PulseAudio ya da PipeWire **monitor** kaynağıdır. Bu bir
   *giriş* aygıtıdır; uygulama onu loopback olarak işaretler ve varsayılan olarak tercih eder.
 
@@ -1992,7 +1997,7 @@ birincili ve iki makinenin yeniden açılışını denetler.
 
 ### Telefon bağlantısı (Android)
 
-SoundVisualizer Android uygulaması (geliştiriliyor, henüz yayınlanmadı) bu bilgisayarı yerel ağdan
+SoundVisualizer Android uygulaması (v4.0.1'den itibaren Sürümler sayfasında) bu bilgisayarı yerel ağdan
 yönetebilir. **Ayarlar → Kontrol →
 Telefon Bağlantısı**'ndan açın, QR kodla ya da adres ve kodla eşleşin; iki ekranda aynı altı rakam
 görünür ve her yeni telefon bilgisayarda onaylanır. Sonra telefonda hedef olarak bilgisayarı seçin:
@@ -2137,9 +2142,11 @@ Bir Ekran Koruyucu şablon grubu var ve görseller çalışırken ekran uyanık 
 kendini işletim sistemi ekran koruyucusu olarak kaydetmiyor.
 
 **macOS ve Linux ne kadar destekleniyor?**
-İkisi de CI makinelerinde derleniyor ve ses motoru orada yükleniyor, ama ikisi de henüz proje
-tarafından gerçek donanımda çalıştırılmadı. Her şey Windows'ta ölçülüyor. Mac ve Linux
-kullanıcılarından gelecek raporlar çok değerli.
+İkisi de CI makinelerinde derleniyor ve ses motoru orada yükleniyor. v4.0.1 için macOS sürümü gerçek
+bir Mac'te (M2 Pro, macOS 27.2.1, kaynaktan) çalıştırıldı, sistem ve uygulama sesi orada ölçüldü;
+kurulu `.dmg` denenmedi. Linux `.deb` paketi Ubuntu 24.04'te sanal makinede çalıştı, fiziksel bir
+bilgisayarda henüz değil. Her şey Windows'ta ölçülüyor. Mac ve Linux kullanıcılarından gelecek
+raporlar çok değerli.
 
 **Videom tam ekranda ya da Spout'ta donuyor, ya da iPhone videosu oynamıyor.**
 Videolar varsayılan olarak işlemciyle çözülüyor; bu, tam ekranda ve Spout/Syphon akışında akıcı
