@@ -113,10 +113,11 @@ function redact(s, home = os.homedir(), user = (() => { try { return os.userInfo
 }
 
 function parseArgs(argv) {
-  const o = { skipTests: false, skipApp: false, ci: false };
+  const o = { skipTests: false, skipApp: false, skipSmoke: false, ci: false };
   for (const a of argv) {
     if (a === '--skip-tests') o.skipTests = true;
     else if (a === '--skip-app') o.skipApp = true;
+    else if (a === '--skip-smoke') o.skipSmoke = true;
     else if (a === '--ci') o.ci = true;
   }
   return o;
@@ -154,6 +155,21 @@ async function main() {
   };
   const run = (cmd, args, o = {}) => cp.spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...o });
   const section = (s) => console.log('\n\x1b[1m' + s + '\x1b[0m');
+
+  /* Önceki (yarıda kesilmiş) turlardan kalan yardımcılar ScreenCaptureKit
+     bağlantısını tutup yeni akışları sessiz bırakabiliyor; ölçümden önce
+     temizlenir ve kaç tane bulunduğu rapora yazılır. Yalnız bu klasörün
+     derlediği yardımcı ve sınama tonları; kurulu uygulamaya dokunulmaz. */
+  {
+    const stale = (run('pgrep', ['-f', 'app-audio-helper-mac/build/app-audio-helper']).stdout || '').trim();
+    const tones = (run('pgrep', ['-f', 'SVTone-[ab].app/Contents/MacOS/SVTone']).stdout || '').trim();
+    if (stale) run('pkill', ['-9', '-f', 'app-audio-helper-mac/build/app-audio-helper']);
+    if (tones) run('pkill', ['-9', '-f', 'SVTone-[ab].app/Contents/MacOS/SVTone']);
+    const count = (s) => (s ? s.split('\n').length : 0);
+    lines.push(`başlangıçta kalan yardımcı: ${count(stale)}, kalan ton: ${count(tones)}${stale || tones ? ' (sonlandırıldı)' : ''}`);
+    const others = (run('pgrep', ['-f', 'app-audio-helper']).stdout || '').trim();
+    if (others) lines.push('başka app-audio-helper süreçleri (dokunulmadı): ' + others.split('\n').length);
+  }
 
   function writeReport(extra) {
     const head = [
@@ -290,10 +306,23 @@ async function main() {
     const out = (r.stdout || '') + (r.stderr || '');
     const pick = (k) => ((out.match(new RegExp('^[#ℹ] ' + k + ' (\\d+)', 'm')) || [])[1]);
     const summary = `tests ${pick('tests') || '?'}, pass ${pick('pass') || '?'}, fail ${pick('fail') || '?'}, skipped ${pick('skipped') || '?'}`;
-    rec(r.status === 0 ? 'PASS' : 'FAIL', 'npm test', summary);
+    /* Node 24'ün eski sürümleri macOS'ta saf JS bir test dosyasını ara sıra
+       SIGSEGV ile düşürüyor: CI'da layer-mode-sections 10 koşuda 24.11.1'de 4,
+       24.12.0'da 2 kez çöktü; 24.22.3 ve 22'de hiç (10.12.2026). Bu bir test
+       hatası değil; düşen her dosya çökmeyse ayrıca söylenir. */
+    const segv = (out.match(/signal: 'SIGSEGV'/g) || []).length;
+    const failed = Number(pick('fail') || 0);
+    const onlyCrash = r.status !== 0 && segv > 0 && segv >= failed;
+    rec(r.status === 0 ? 'PASS' : onlyCrash ? 'INFO' : 'FAIL', 'npm test', summary
+      + (onlyCrash ? ` — ${segv} dosyada Node çöktü (SIGSEGV), test hatası değil; Node ${process.version} yerine güncel bir 22 ya da 24 sürümü önerilir` : ''));
     if (r.status !== 0) {
       const fails = out.split('\n').filter((l) => /^not ok|✖/.test(l)).slice(0, 15);
       fails.forEach((l) => note('test fail: ' + l.trim()));
+      /* Satır başlığı nedeni söylemiyor (dosya bütün olarak düşebiliyor: çökme, süre
+         aşımı). Çıktının tamamı günlüklere, hata satırları rapora. */
+      keepLog('npm-test.log', out);
+      out.split('\n').filter((l) => /^\s+(error|code|failureType|message):|Error:|ERR_/.test(l))
+        .slice(0, 12).forEach((l) => note('test detail: ' + redact(l.trim()).slice(0, 220)));
     }
   }
 
@@ -374,6 +403,46 @@ async function main() {
           const rate = m.frames / Math.max(0.001, (seg.length ? seg[seg.length - 1].t - seg[0].t : 1) / 1000);
           note(`--system örnek hızı (kaba): ${Math.round(rate)} /sn (beklenen ~48000)`);
         } catch (e) { rec('FAIL', 'ton sistem sesinde', e.message); }
+        stopTones();
+        /* Başka bir süreç uygulama listesini (--list, SCShareableContent)
+           isteyince açık akış -3805 ile duruyor (#1283; gerçek Mac'te ve CI'da
+           ölçüldü). Yardımcı aynı süzgeçle yeniden başlamalı ve çıkmamalı;
+           ton boyunca ses kesintisiz gelmeli. */
+        try {
+          const t = await startTone('a', 440, 7);
+          await sleep(800);
+          /* --list engellemeden: spawnSync Node'u durdurur, yardımcının borusu
+             okunmaz ve dolunca ses kendiliğinden düşer; ölçülen şey kesinti olmalı. */
+          const listAsync = () => new Promise((res) => { const c = cp.spawn(HELPER, ['--list'], { stdio: 'ignore' }); c.on('exit', res); c.on('error', res); });
+          for (let i = 0; i < 3; i++) { await listAsync(); await sleep(700); }
+          // Art arda iki kesinti: ikincisi yeniden başlatma sürerken gelir (uygulamada görüldü)
+          cp.spawn(HELPER, ['--list'], { stdio: 'ignore' });
+          await sleep(200);
+          cp.spawn(HELPER, ['--list'], { stdio: 'ignore' });
+          await sleep(1500);
+          await sleep(1000);
+          const seg = h.chunks.filter((c) => c.t >= t.start + 500);
+          const span = seg.length ? (seg[seg.length - 1].t - seg[0].t) / 1000 : 0;
+          const m = toMono(seg.map((c) => c.data));
+          const v = toneVerdict(m.mono, 440, 1000);
+          const restarts = (h.err.match(/STREAM-RESTART/g) || []).length;
+          const resumed = (h.err.match(/STREAM-RESUMED/g) || []).length;
+          const alive = h.exit == null;
+          // Boşluk nerede: parçalar arası en uzun süre ve yeniden başlatma süreleri
+          let maxGap = 0;
+          for (let i = 1; i < seg.length; i++) maxGap = Math.max(maxGap, seg[i].t - seg[i - 1].t);
+          const took = (h.err.match(/STREAM-RESUMED after (\d+) ms/g) || []).map((x) => x.replace(/\D+/g, ''));
+          note(`--list satırı: en uzun veri boşluğu ${maxGap} ms; yeniden başlatma süreleri ${took.join(', ') || '-'} ms`);
+          // Yarım saniyelik dilimlerde veri: eksik nerede (her dilim 0.5 sn = 24000 kare beklenir)
+          const bins = [];
+          for (const c of seg) { const k = Math.floor((c.t - seg[0].t) / 500); bins[k] = (bins[k] || 0) + c.data.length / 8; }
+          note('--list satırı: 0.5 sn dilimlerde kare (beklenen 24000): ' + Array.from(bins, (x) => Math.round((x || 0) / 1000) + 'k').join(' '));
+          /* --list artık ScreenCaptureKit'e sormuyor (NSWorkspace): akış hiç
+             kesilmemeli. Yeniden başlatma olduysa tetikleyici hâlâ duruyor. */
+          rec(alive && restarts === 0 && v.pa > 1e-4 && m.frames > SR * span * 0.85 ? 'PASS' : 'FAIL',
+            '--list sırasında akış sürüyor (yeniden başlatma)',
+            `çıkış=${alive ? 'yok' : h.exit}, ${(m.frames / SR).toFixed(2)} sn veri / ${span.toFixed(2)} sn, yeniden başlatma ${restarts}, sürdü ${resumed}, 440 Hz ${v.diffDb.toFixed(1)} dB`);
+        } catch (e) { rec('FAIL', '--list sırasında akış', e.message); }
         stopTones();
       }
       await h.stop();
@@ -460,7 +529,11 @@ async function main() {
   // 10. uygulama
   section('Uygulama');
   if (opts.skipApp) rec('SKIP', 'uygulama sınamaları', '--skip-app');
-  else {
+  else if (opts.skipSmoke) {
+    // Hızlı tur: öz test atlanır, uygulamanın ses satırları kalır
+    rec('SKIP', 'öz test', '--skip-smoke');
+    if (canCapture) await appAudio();
+  } else {
     const smokeUd = path.join(WORK, 'smoke-profile');
     fs.rmSync(smokeUd, { recursive: true, force: true });
     console.log('  öz test (5–12 dakika, pencereler açılıp kapanır)');
@@ -631,6 +704,12 @@ async function main() {
     if (stops.length) note(`${where}: yardımcı akışı ${stops.length} kez durdu; ilki: ${stops[0].trim().slice(0, 200)}`);
     const starts = lines.filter((l) => /SYSTEM-CAPTURE-START/.test(l));
     if (starts.length) note(`${where}: ${starts.length} kez başladı; ilki: ${starts[0].trim().slice(0, 160)}`);
+    const restarts = lines.filter((l) => /STREAM-RESTART/.test(l));
+    if (restarts.length) note(`${where}: akış ${restarts.length} kez kendi içinde yeniden başladı (yardımcı çıkmadan)`);
+    const early = lines.filter((l) => /STREAM-EARLY-STOP/.test(l));
+    const openStops = lines.filter((l) => /STREAM-OPEN-STOP/.test(l));
+    if (openStops.length) note(`${where}: akış ${openStops.length} kez açılırken kesildi, yenisi açıldı`);
+    if (early.length) note(`${where}: akış ${early.length} kez açılırken durdu (işleyiciler kurulunca işlendi)`);
   }
   // Ayrıntılı günlük: CI'da artefakta girer, Mac'te geçici klasörde kalır
   function keepLog(name, text) {

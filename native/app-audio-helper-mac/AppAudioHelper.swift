@@ -6,12 +6,14 @@
  */
 // Uygulama başına ses yakalama — macOS yardımcısı (ScreenCaptureKit).
 //
-// !!! GERÇEK DONANIMDA DOĞRULANMADI !!!
-// Bu dosya Windows'ta yazıldı ve yalnızca CI'daki macOS koşucusunda
-// derlendiği biliniyor. Hiçbir Mac'te çalıştırılıp ses yakaladığı
-// ölçülmedi. Aşağıdaki davranış Apple'ın belgelerine göre beklenen
-// davranıştır; ölçülmüş değildir. İlk gerçek denemede bakılacaklar en
-// altta (DOĞRULANACAKLAR).
+// GERÇEK MAC'TE DENENDİ, HEPSİ DEĞİL. Windows'ta yazıldı; 09.12.2026'da
+// gerçek bir Mac'te (M2 Pro, macOS 27.2.1, kaynaktan) scripts/mac-check.js
+// ile ölçüldü. Geçenler: izin okuma (--check), --list, --system ile tüm
+// sistem sesi (440 Hz ton), --system <pid> ile bir uygulamayı hariç tutma,
+// include/exclude, 48 kHz float32 stereo biçim, TARGET-EXITED ve
+// PARENT-EXITED, uygulamanın Varsayılan kaynaktan sesi duyması. Aynı
+// deneme -3805 kesintisini buldu (runStream'deki yeniden başlatma). Henüz
+// ölçülmeyenler en altta (DOĞRULANACAKLAR).
 //
 // NEDEN AYRI BİR SÜREÇ: ScreenCaptureKit bir Objective-C/Swift çerçevesi ve
 // Node'dan çağrılamıyor. Windows yardımcısıyla (native/app-audio-helper) aynı
@@ -41,6 +43,7 @@
 // Çıkış kodları: 0 normal, 1 hata, 2 hatalı argüman, 3 izin yok, 4 hedef yok.
 
 import Foundation
+import AppKit
 import ScreenCaptureKit
 import CoreMedia
 import CoreGraphics
@@ -156,23 +159,26 @@ func listApps() async -> Int32 {
         print("[]")
         return 0
     }
-    let content: SCShareableContent
-    do {
-        content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-    } catch {
-        err((isPermissionError(error) ? "PERMISSION-DENIED " : "LIST-FAIL ") + error.localizedDescription)
-        print("[]")
-        return 0
-    }
+    /* LİSTE SCREENCAPTUREKIT'TEN ALINMIYOR (#1283). Bir süreç SCShareableContent
+       istediğinde makinedeki AÇIK BÜTÜN yakalama akışları -3805 ile duruyor
+       (gerçek Mac ve CI'da ölçüldü: --list 700 ms'de bir çağrılınca akış 1 sn
+       içinde düştü; --check, ikinci bir akış, desktopCapturer düşürmedi). Panel
+       bu listeyi açılışta ve ses durumu değiştikçe istiyor, yani uygulama kendi
+       sistem sesi yakalamasını kesiyordu. Çalışan uygulamalar NSWorkspace'ten
+       geliyor; ScreenCaptureKit yalnız yakalama süzgeci için, yardımcının kendi
+       akışını açmadan önce bir kez soruluyor. Liste Dock'ta ya da menü
+       çubuğunda görünen uygulamalar (regular + accessory); arka plan
+       servisleri listelenmiyor. */
     let audible = audiblePids()
     let me = getpid()
     var seen = Set<pid_t>()
     var rows: [String] = []
-    for app in content.applications {
-        let pid = app.processID
+    for app in NSWorkspace.shared.runningApplications {
+        if app.activationPolicy == .prohibited || app.isTerminated { continue }
+        let pid = app.processIdentifier
         if pid <= 0 || pid == me || !seen.insert(pid).inserted { continue }
-        let bundle = app.bundleIdentifier
-        let label = app.applicationName
+        let bundle = app.bundleIdentifier ?? ""
+        let label = app.localizedName ?? ""
         if bundle.isEmpty && label.isEmpty { continue }
         let name = bundle.isEmpty ? label : bundle
         let isAudible = audible?.contains(pid) ?? false
@@ -221,8 +227,52 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         writePCM(sampleBuffer)
     }
 
+    /* Bağlantı kesintisi (SCStreamError -3805) runStream'e ayrı bildiriliyor:
+       orada aynı süzgeçle yeniden başlatılıyor. */
+    var onInterrupted: ((SCStream, String) -> Void)?
+
+    /* İŞLEYİCİLER KURULMADAN GELEN DURMA (#1283). Akış açılırken ya da açılıp
+       işleyiciler kurulmadan hemen önce gelen bir kesinti eskiden hiçbir yere
+       gitmiyordu: akış ölü kalıyor, yardımcı yalnız sessizlik saatinin
+       sıfırlarını yazıyor, günlükte de hiçbir şey görünmüyordu (gerçek Mac,
+       10.12: panel 34 uygulamayı listelerken uygulama 0 duydu). Artık saklanıp
+       hooksReady() ile işleniyor. */
+    private let hookLock = NSLock()
+    private var ready = false
+    private var missed: [(SCStream, Error)] = []
+
+    func hooksReady() {
+        hookLock.lock()
+        ready = true
+        let m = missed
+        missed = []
+        hookLock.unlock()
+        for (s, e) in m { handleStop(s, e) }
+    }
+
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + error.localizedDescription)
+        hookLock.lock()
+        if !ready {
+            missed.append((stream, error))
+            hookLock.unlock()
+            err("STREAM-EARLY-STOP " + error.localizedDescription + " [\((error as NSError).code)] (handled once the stream is up)")
+            return
+        }
+        hookLock.unlock()
+        handleStop(stream, error)
+    }
+
+    private func handleStop(_ stream: SCStream, _ error: Error) {
+        let ns = error as NSError
+        // Alan ve kod da yazılıyor: aynı metin farklı nedenlerden gelebiliyor (#1283)
+        let text = error.localizedDescription + " [\(ns.domain) \(ns.code)]"
+        // -3805 = SCStreamError failedApplicationConnectionInterrupted (gerçek Mac'te ve CI'da ölçülen kod)
+        if ns.domain == SCStreamErrorDomain && ns.code == -3805,
+           let restart = onInterrupted {
+            restart(stream, text)
+            return
+        }
+        onStop?((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED ") + text)
     }
 
     /* Ses tamponu genelde "planar" float32 geliyor (her kanal ayrı tampon).
@@ -400,13 +450,31 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
     cfg.excludesCurrentProcessAudio = true
 
     let cap = Capture()
-    let stream = SCStream(filter: filter, configuration: cfg, delegate: cap)
-    do {
+    /* Akış nesnesi kesintiden sonra yenisiyle değişiyor; son hâli kapanışta durduruluyor. */
+    let current = StreamBox()
+    func openStream() async throws -> SCStream {
+        let s = SCStream(filter: filter, configuration: cfg, delegate: cap)
         // Görüntü çıkışı da ekleniyor: eklenmezse çerçeve her kareyi "çıkış yok" diye günlüğe yazıyor
-        try stream.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
-        try stream.addStreamOutput(cap, type: .audio, sampleHandlerQueue: cap.audioQueue)
-        try await stream.startCapture()
+        try s.addStreamOutput(cap, type: .screen, sampleHandlerQueue: cap.videoQueue)
+        try s.addStreamOutput(cap, type: .audio, sampleHandlerQueue: cap.audioQueue)
+        try await s.startCapture()
+        return s
+    }
+    /* İlk açılış da takılabiliyor (açılırken gelen kesintide startCapture
+       dönmüyor; yeniden başlatmada CI'da görüldü). 4 sn'de açılmazsa çık:
+       ana süreç 2 sn sonra yeni bir yardımcı açıyor. */
+    let openGuard = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+    openGuard.schedule(deadline: .now() + 4)
+    openGuard.setEventHandler {
+        err("STREAM-STOPPED the stream did not start in 4 s")
+        _exit(0) // exit() kapanışta kilit bekleyip takılabiliyor
+    }
+    openGuard.resume()
+    do {
+        current.set(try await openStream())
+        openGuard.cancel()
     } catch {
+        openGuard.cancel()
         if isPermissionError(error) { err("PERMISSION-DENIED " + error.localizedDescription); return 3 }
         err("START-FAIL " + error.localizedDescription)
         return 1
@@ -428,6 +496,84 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
             cont.resume(returning: why)
         }
         cap.onStop = finish
+        /* KESİNTİDE YENİDEN BAŞLAT (#1283). Başka bir süreç ScreenCaptureKit'ten
+           paylaşılabilir içerik listesi isteyince (SCShareableContent, örneğin
+           uygulama listesi için `--list`) o an açık olan her akış -3805 ile
+           duruyor; süzgeçte hiçbir şey hariç tutulmasa da. Gerçek bir Mac'te
+           (M2 Pro, macOS 27.2) ve CI'da ölçüldü: liste her yenilendiğinde akış
+           düşüyor, yardımcı çıkıyor, ana süreç 2 sn sonra yeniden bağlanıyordu.
+           Artık aynı süzgeçle yeni bir akış açılıyor (yeni içerik listesi
+           İSTENMİYOR: o da başka yardımcıların akışını keserdi). Aradaki kısa
+           boşluğu sessizlik saati sıfırla dolduruyor. Kesinti art arda
+           geliyorsa (dakikada 30'dan fazla) eskisi gibi çıkılır. */
+        var restarts: [Date] = []
+        /* Yeniden başlatmalar TEK TEK: açılış sürerken gelen ikinci kesinti
+           (çoğu zaman yeni akışın kendisi) ayrı bir görev açmıyor, bitince bir
+           tur daha deneniyor. CI'da iki görev üst üste binince ikisinin de
+           startCapture'ı dönmedi ve uygulama yalnız sessizlik aldı. */
+        var restarting = false
+        var again = false
+        func restartLoop() {
+            Task {
+                var attempt = 0
+                let began = DispatchTime.now()
+                while true {
+                    attempt += 1
+                    try? await Task.sleep(nanoseconds: UInt64(min(attempt, 4)) * 100_000_000)
+                    lock.lock(); again = false; let over = done; lock.unlock()
+                    if over { return }
+                    /* Açılış dönmezse (gözlendi) süreç çıkar: ana süreç 2 sn
+                       sonra yardımcıyı baştan açıyor, o yol her zaman çalıştı. */
+                    let guardTimer = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+                    guardTimer.schedule(deadline: .now() + 3)
+                    guardTimer.setEventHandler {
+                        err("STREAM-STOPPED restart did not finish in 3 s")
+                        _exit(0) // exit() kapanışta kilit bekleyip takılabiliyor
+                    }
+                    guardTimer.resume()
+                    do {
+                        let s = try await openStream()
+                        guardTimer.cancel()
+                        current.set(s)
+                    } catch {
+                        guardTimer.cancel()
+                        finish((isPermissionError(error) ? "PERMISSION-DENIED " : "STREAM-STOPPED restart failed: ")
+                            + error.localizedDescription)
+                        return
+                    }
+                    lock.lock()
+                    let more = again
+                    if !more { restarting = false }
+                    lock.unlock()
+                    if !more {
+                        let ms = (DispatchTime.now().uptimeNanoseconds - began.uptimeNanoseconds) / 1_000_000
+                        err("STREAM-RESUMED after \(ms) ms")
+                        return
+                    }
+                    err("STREAM-RESTART again: interrupted while opening")
+                }
+            }
+        }
+        cap.onInterrupted = { stream, why in
+            lock.lock()
+            let now = Date()
+            restarts = restarts.filter { now.timeIntervalSince($0) < 60 } + [now]
+            let tooMany = restarts.count > 30
+            let over = done
+            let busy = restarting
+            let live = current.get()
+            /* Kesinti hangi akıştan: açık olandan (yeniden başlat), açılmakta
+               olandan (bir tur daha) ya da çoktan bırakılmış eskisinden (yok say;
+               yoksa iki akış aynı anda yazar). */
+            let stale = !busy && live != nil && stream !== live
+            if busy { if stream !== live { again = true } } else if !stale { restarting = true }
+            lock.unlock()
+            if over || stale { return }
+            if tooMany { finish("STREAM-STOPPED " + why + " (30 restarts in a minute)"); return }
+            if busy { return }
+            err("STREAM-RESTART " + why)
+            restartLoop()
+        }
         /* Doğrudan ebeveyn yakalama sürecidir (loopback-helper); kaynak her
            değiştiğinde yeniden kuruluyor. Ebeveyn değişirse (öldürüldü,
            launchd'ye devredildik) akış açık kalmasın: kayıt göstergesi
@@ -443,10 +589,21 @@ func runStream(filter: SCContentFilter, startLine: String, watchPid: pid_t, exit
         }
         watch.resume()
         cap.watch = watch // kapanana dek saat yaşasın
+        // İşleyiciler hazır: bu ana dek gelen durma bildirimleri şimdi işlenir
+        cap.hooksReady()
     }
     err(reason)
-    try? await stream.stopCapture()
+    if let s = current.get() { try? await s.stopCapture() }
     return reason.hasPrefix("PERMISSION-DENIED") ? 3 : 0
+}
+
+/* Kesintiden sonra değişen akış nesnesi; kilitli, çünkü yeniden başlatma
+   ayrı bir görevde, kapanış ana akışta. */
+final class StreamBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stream: SCStream?
+    func set(_ s: SCStream) { lock.lock(); stream = s; lock.unlock() }
+    func get() -> SCStream? { lock.lock(); defer { lock.unlock() }; return stream }
 }
 
 // MARK: - giriş
@@ -485,17 +642,15 @@ enum AppAudioHelper {
     }
 }
 
-// DOĞRULANACAKLAR (ilk gerçek Mac denemesinde):
-//  1. --check izin yokken false, verildikten sonra true dönüyor mu; izin
-//     Electron uygulamasına mı (sorumlu süreç) yoksa yardımcıya mı yazılıyor?
-//  2. include: yalnız hedefin sesi geliyor mu (iki ayrı uygulamada iki ton).
-//     Tarayıcının ayrı ses süreci hedef uygulamaya sayılıyor mu?
-//  3. exclude: hedef dışındaki her şey geliyor, hedef gelmiyor mu?
-//  4. Ses tamponu biçimi gerçekten 48 kHz planar float32 mi?
-//  5. Sessizlikte ScreenCaptureKit tampon gönderiyor mu (sessizlik saati
-//     gereksiz mi)?
-//  6. Penceresi olmayan (yalnız menü çubuğunda duran) bir oynatıcı
+// DOĞRULANACAKLAR (09.12 gerçek Mac denemesinden sonra kalanlar):
+//  1. --check izin verilmişken true döndü. Açık: izin yokken false mı, ve
+//     izin Electron uygulamasına mı (sorumlu süreç) yoksa yardımcıya mı yazılıyor?
+//  2. include ve exclude ölçüldü (iki uygulamada iki ton, 70 dB'den fazla ayrım).
+//     Açık: tarayıcının ayrı ses süreci hedef uygulamaya sayılıyor mu?
+//  3. Sessizlikte ScreenCaptureKit'in kendisi tampon gönderiyor mu? Ölçülen
+//     akış sessizlik saatinin sıfırlarını da içeriyor, bu yüzden belli değil.
+//  4. Penceresi olmayan (yalnız menü çubuğunda duran) bir oynatıcı
 //     SCShareableContent.applications içinde görünüyor mu?
-//  7. --system: tüm uygulamaların sesi geliyor, görselleştiricinin kendi
-//     sesi (zaman çizelgesi, demo) gelmiyor mu? Ana süreç kapanınca
-//     yardımcı birkaç saniyede çıkıyor mu (PARENT-EXITED)?
+//  5. --system başka bir uygulamayı hariç tuttu ve PARENT-EXITED çalıştı.
+//     Açık: görselleştiricinin KENDİ sesi (zaman çizelgesi, demo) gelmiyor mu?
+//  6. Kurulu .dmg ile (geliştirme kopyası değil) izin ve güncelleme sonrası.

@@ -104,6 +104,16 @@ test('ekran taraması: 11 px altı yazıyı ayrı listede veriyor', () => {
   assert.strictEqual(A.audit(doc, win, { pageBg: 'rgb(255, 255, 255)', minPx: 13 }).tiny.length, 3);
 });
 
+/* Dar ekranda Kapat/Karart yalnız simge: ad font-size 0 ile gizli, ipucunda
+   (admin.css). Görünmeyen yazı ne küçük ne de karşıtlık hatası sayılır;
+   CI'ın dar macOS ekranında öz test bunu "0 px" diye düşürüyordu. */
+test('ekran taraması: font-size 0 ile gizlenen yazıyı saymıyor', () => {
+  const { doc, win } = fakeDoc([{ text: 'Kapat', px: 0 }, { text: 'görünen', px: 12 }]);
+  const r = A.audit(doc, win, { pageBg: 'rgb(255, 255, 255)' });
+  assert.strictEqual(r.checked, 1);
+  assert.deepStrictEqual(r.tiny, []);
+});
+
 test('öz test küçük yazıyı hata sayıyor', () => {
   const m = read('src/main/main.js');
   const i = m.indexOf('Arayüz temaları: ekrandaki yazıların karşıtlığı (#770)');
