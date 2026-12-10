@@ -13,8 +13,8 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
 
-**Windows** · **macOS** · **Linux** — no account, no telemetry, MIT licensed.
-**Android** app in final testing — [see it on a phone](#on-your-phone-android).
+**Windows** · **macOS** · **Linux** · **Android** · **[Web](https://app.cayadev.com/soundvisualizer/)** — no account, no telemetry, MIT licensed.
+New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-android).
 
 [![Latest release](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=release&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
@@ -464,6 +464,7 @@ start the installer. Settings convert once to the v4 format and the old file is 
 | Windows, portable | `…-windows-portable.exe` | No installation. Dynamic Lighting works only while the app is focused. |
 | **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | Unsigned — see [macOS first launch](#macos-first-launch). System audio is captured natively (macOS 13+, Screen Recording permission); a virtual device such as BlackHole is only a fallback. **If the native capture stays silent (seen on one Mac with macOS 27.2.1, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)), the app switches to a Core Audio tap and asks once for System Audio Recording; that switch passed on the physical Mac.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | Needs PulseAudio or PipeWire. The AppImage can update itself. |
+| **Android** 10+ | `…-android.apk` | Phones and tablets, [see below](#on-your-phone-android). Install it from the file; the app tells you when a new version is out. |
 
 Nothing else needs to be installed: the audio helper runs on the application's own binary.
 

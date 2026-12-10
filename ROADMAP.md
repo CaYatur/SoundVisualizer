@@ -4221,9 +4221,10 @@ change with its pull request; this section keeps what was measured and what is s
   runs the checks and writes a report to the Desktop.
 - **Linux with a physical sound card under PipeWire:** how a real microphone appears in the audio
   module's list next to the outputs was not measured.
-- **The Android app on a physical phone** for every phone-link feature. The signed release APK was
-  installed and opened on Android 16 and Android 14 emulators; on Android 14 the emulator's WebView 113
-  is too old and the app asks for a WebView update, as designed.
+- **The Android app on more phones.** It was tried on one physical phone (Redmi Note 9 Pro,
+  Android 12). The signed release APK was also installed and opened on Android 16 and Android 14
+  emulators; on Android 14 the emulator's WebView 113 is too old and the app asks for a WebView
+  update, as designed.
 
 ## After v4.0.0 — Music video studio · planned
 

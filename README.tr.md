@@ -14,8 +14,8 @@ canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde vid
 **yayın düzeni editörü**, **sıcak yedek** ikinci bir makine ve **MCP üzerinden yapay zekâ
 kontrolü**.
 
-**Windows** · **macOS** · **Linux** — hesap yok, telemetri yok, MIT lisanslı.
-**Android** uygulaması son denemelerde — [telefonda görün](#telefonunuzda-android).
+**Windows** · **macOS** · **Linux** · **Android** · **[Web](https://app.cayadev.com/soundvisualizer/)** — hesap yok, telemetri yok, MIT lisanslı.
+v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-android).
 
 [![Son sürüm](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=s%C3%BCr%C3%BCm&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
@@ -467,6 +467,7 @@ olarak saklanır.
 | Windows, taşınabilir | `…-windows-portable.exe` | Kurulum yok. Dynamic Lighting yalnız uygulama odaktayken çalışır. |
 | **macOS** (Apple Silicon) | `…-macos-arm64.dmg` / `.zip` | İmzasız — bkz. [macOS'ta ilk açılış](#macosta-ilk-açılış). Sistem sesi yerleşik olarak yakalanır (macOS 13+, Ekran Kaydı izni); BlackHole gibi sanal bir aygıt yalnız yedektir. **Yerleşik yakalama sessiz kalırsa (macOS 27.2.1 olan bir Mac'te görüldü, [#1283](https://github.com/CaYatur/SoundVisualizer/issues/1283)) uygulama Core Audio dinlemesine geçer ve bir kez Sistem Sesi Kaydı izni ister; bu geçiş o fiziksel Mac'te denendi ve çalıştı.** |
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
+| **Android** 10+ | `…-android.apk` | Telefon ve tablet, [aşağıda](#telefonunuzda-android). Dosyadan kurulur; yeni sürüm çıkınca uygulama haber verir. |
 
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.
 
