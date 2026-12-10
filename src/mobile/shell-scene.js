@@ -75,6 +75,13 @@
     if (name) rename(sc.id, name);
     return name;
   }
+  /* Güncelleme sahnenin kayıtlı görünümünü ezer ve geri alınamaz: masaüstündeki gibi sorulur
+     (src/admin/admin.js confirmUpdateScene). Eskiden telefonda tek dokunuşla yazılıyordu. */
+  function askUpdate(sc) {
+    if (!sc) return Promise.resolve(false);
+    const text = tr('Bu sahnenin kayıtlı görünümü şu anki görünümle değiştirilecek. Bu işlem geri alınamaz.') + ' (' + tr(sc.name || 'Sahne') + ')';
+    return S.confirm(text, tr('Güncelle'), true).then((ok) => { if (ok) update(sc.id); return ok; });
+  }
   function askRemove(sc) {
     if (!sc) return Promise.resolve(false);
     return S.confirm(tr('Sahne silinsin mi?'), 'Sil', true).then((ok) => { if (ok) remove(sc.id); return ok; });
@@ -281,7 +288,7 @@
           sc ? h('button', { class: 'iconbtn plain', 'aria-label': 'Yeniden Adlandır', title: 'Yeniden Adlandır', onclick: () => askRename(sc).then((n) => { if (n) ctx.refresh(); }) }, [icon('pencil')]) : null,
         ]));
         const btns = [];
-        if (sc) btns.push(h('button', { class: 'btn primary', onclick: () => { update(sc.id); ctx.refresh(); } }, [icon('save'), 'Sahneyi Güncelle']));
+        if (sc) btns.push(h('button', { class: 'btn primary', onclick: () => askUpdate(sc).then((ok) => { if (ok) ctx.refresh(); }) }, [icon('save'), 'Sahneyi Güncelle']));
         btns.push(h('button', { class: 'btn' + (sc ? '' : ' primary'), onclick: () => askSaveNew().then((n) => { if (n) ctx.refresh(); }) }, [icon('plus'), 'Yeni Sahne Olarak Kaydet']));
         body.appendChild(h('div', { class: 'btn-row' }, btns));
         const pane = h('div', { class: 'edit-pane' });

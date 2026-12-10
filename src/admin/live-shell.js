@@ -637,7 +637,11 @@
           class: i === bank ? 'on' : '', type: 'button', text: tr('Banka') + ' ' + b, onclick: () => { bank = i; paint(); },
         }))));
       }
-      headKids.push(el('button', { class: 'btn small', type: 'button', icon: 'plus', text: tr('Kaydet'), onclick: () => { P().saveScene(); paint(); } }));
+      /* Ne kaydedildiği yazılı: önizleme kipinde Program değil, taslak yeni sahne olur. */
+      const saveTip = P().draftOn && P().draftOn()
+        ? tr('Önizleme taslağını yeni sahne olarak kaydet (yayındaki görünüm değil)')
+        : tr('Mevcut görünümü yeni sahne olarak kaydet');
+      headKids.push(el('button', { class: 'btn small', type: 'button', icon: 'plus', text: tr('Kaydet'), title: saveTip, onclick: () => { P().saveScene(); paint(); } }));
     }
     const lowerBody = el('div', { class: 'sv-cbody' }, lower === 'scenes' ? [scenesBody()] : [P().sectionCard('clipdeck')].filter(Boolean));
     const scenesCard = el('section', { class: 'sv-card sv-scenes-card sv-insp-free' }, [el('div', { class: 'sv-chead' }, headKids), lowerBody]);
