@@ -20,7 +20,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5157%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5166%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1909,6 +1909,13 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
 - **Updates** — *Settings → Updates* checks GitHub Releases, shows the notes, and
   lets you skip a version. The Windows installer and the AppImage download and install in place;
   nothing runs unless the size and the SHA-256 match exactly. Off, notify (default) or automatic.
+- **About** — *Settings → About* (or click the logo; on macOS the app menu's About) shows the
+  version, install type and build (Electron, Chromium, Node, graphics card) with a copy button for
+  bug reports, where this copy keeps its data on this computer (settings file, presets, media
+  library, error log, exported videos, program folder) with Open and Copy, which connections and
+  outputs are on, the web version and the Android app (with a download QR code), and the license.
+  In the web version the same page lists what the browser supports and how much browser storage
+  the site uses.
 - **Session recovery** — the settings are kept as rotating snapshots (every two minutes, five
   kept); after a crash a damaged settings file is restored from the newest healthy snapshot and the
   panel says so.
@@ -2615,7 +2622,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5157 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5166 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

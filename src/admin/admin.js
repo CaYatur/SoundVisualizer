@@ -1028,6 +1028,8 @@
         return window.SVTemplatePanel ? window.SVTemplatePanel.panel() : null;
       case 'updatespanel':
         return window.SVUpdatesPanel ? window.SVUpdatesPanel.panel() : null;
+      case 'aboutpanel':
+        return window.SVAboutPanel ? window.SVAboutPanel.panel() : null;
       case 'language':
         return languageCtrl();
       case 'uitheme':
@@ -3821,6 +3823,18 @@
           },
           { type: 'updatespanel' },
         ],
+      },
+      {
+        /* Hakkında: sürüm, derleme, veri yolları, özellik durumu, diğer uygulamalar,
+           lisans (src/admin/about-panel.js). Sol üstteki logo ve macOS "About" da açar. */
+        id: 'settings-about',
+        category: 'settings',
+        wide: true,
+        icon: 'info',
+        title: 'Hakkında',
+        desc: 'Sürüm ve derleme bilgisi, verilerin bu bilgisayardaki yeri, açık özellikler, diğer uygulamalar ve lisans.',
+        roots: [],
+        controls: [{ type: 'aboutpanel' }],
       },
       {
         id: 'export',

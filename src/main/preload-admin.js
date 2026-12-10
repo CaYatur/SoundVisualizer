@@ -342,6 +342,10 @@ contextBridge.exposeInMainWorld('api', {
   reportTempoClock: (info) => ipcRenderer.send('tempo:clock', info),
 
   // Güncelleme denetimi (#640)
+  // Hakkında sayfası: sürüm, derleme, veri yolları; klasör anahtarla açılır
+  aboutInfo: () => ipcRenderer.invoke('about:info'),
+  aboutReveal: (key) => ipcRenderer.invoke('about:reveal', String(key || '')),
+  onOpenAbout: (cb) => ipcRenderer.on('open-about', () => cb()),
   updatesState: () => ipcRenderer.invoke('updates:state'),
   updatesCheck: () => ipcRenderer.invoke('updates:check'),
   updatesSkip: () => ipcRenderer.invoke('updates:skip'),
