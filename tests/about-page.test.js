@@ -18,7 +18,7 @@ const fakeApp = (over) => Object.assign({
 }, over);
 
 test('veri yolları bu kopyanın klasörlerinden; ayar dosyası ve hata kaydı dosya olarak açılır', () => {
-  const list = A.paths(fakeApp(), { presetsDir: path.join('P', 'presets'), execPath: path.join('X', 'app', 'sv.exe') });
+  const list = A.paths(fakeApp(), { presetsDir: path.join('P', 'presets'), execPath: path.join('X', 'app', 'sv.exe'), env: {} });
   const by = Object.fromEntries(list.map((x) => [x.key, x]));
   assert.deepStrictEqual(list.map((x) => x.key), ['userData', 'settings', 'presets', 'media', 'errors', 'export', 'program']);
   assert.strictEqual(by.userData.path, path.join('U', 'sv'));
@@ -31,6 +31,21 @@ test('veri yolları bu kopyanın klasörlerinden; ayar dosyası ve hata kaydı d
   // Videolar klasörü yoksa satır düşer, sayfa bozulmaz
   const noVideos = A.paths(fakeApp({ getPath: (k) => { if (k === 'videos') throw new Error('x'); return 'U'; } }), {});
   assert.ok(!noVideos.some((x) => x.key === 'export'));
+});
+
+test('program yeri: taşınabilir kopya, AppImage ve macOS paketi geçici ya da iç klasörü göstermez', () => {
+  // Taşınabilir Windows kopyası %TEMP% altına açılır; asıl klasör ortam değişkeninde
+  assert.deepStrictEqual(A.programLocation('C:\\Users\\u\\AppData\\Local\\Temp\\2abc\\sv.exe', { PORTABLE_EXECUTABLE_DIR: 'D:\\Araclar' }, 'win32'),
+    { path: 'D:\\Araclar', kind: 'dir' });
+  // AppImage /tmp/.mount_* altına bağlanır; dosyanın kendisi seçili gösterilir
+  assert.deepStrictEqual(A.programLocation('/tmp/.mount_abc/soundvisualizer', { APPIMAGE: '/home/u/Apps/sv.AppImage' }, 'linux'),
+    { path: '/home/u/Apps/sv.AppImage', kind: 'file' });
+  // macOS: paketin içi değil, .app Finder'da seçili
+  assert.deepStrictEqual(A.programLocation('/Applications/CaYaDev SoundVisualizer.app/Contents/MacOS/CaYaDev SoundVisualizer', {}, 'darwin'),
+    { path: '/Applications/CaYaDev SoundVisualizer.app', kind: 'file' });
+  assert.deepStrictEqual(A.programLocation('C:\\Program Files\\CAYADEV Visualizer\\CAYADEV Visualizer.exe', {}, 'win32'),
+    { path: 'C:\\Program Files\\CAYADEV Visualizer', kind: 'dir' });
+  assert.deepStrictEqual(A.programLocation('/opt/sv/soundvisualizer', {}, 'linux'), { path: '/opt/sv', kind: 'dir' });
 });
 
 test('sürüm ve derleme bilgisi', () => {
@@ -89,6 +104,13 @@ test('panel: Ayarlar bölümü, logo ve sayfa betiği', () => {
   assert.match(panel, /querySelector\('\.topbar \.brand'\)/);
   assert.match(panel, /goToCard\('settings', 'settings-about'\)/);
   assert.ok(read('src/admin/search-aliases.js').includes("'settings-about': ["));
+  /* Fareyle tıklama odağı logoya taşımaz: Boşluk karartmaya devam eder (varsayılan ayar) */
+  assert.match(panel, /brand\.addEventListener\('mousedown', \(e\) => e\.preventDefault\(\)\);/);
+  /* Web: yetenekler bir kez ölçülür; WebGL denemesi GPU yoklamasının bağlamını kullanır ve bırakır */
+  assert.match(panel, /if \(!caps\) \{\s*caps = BROWSER_CAPS\.map/);
+  assert.match(panel, /\['WebGL 2', \(\) => \{ gpuName\(\); return webgl2; \}\]/);
+  assert.equal((panel.match(/getContext\('webgl2'\)/g) || []).length, 1);
+  assert.match(panel, /WEBGL_lose_context/);
   // Görseller uygulamayla gelir (internet yokken de görünür)
   for (const m of panel.matchAll(/\['([a-z]+)', '[^']+'\],/g)) {
     if (m.index > panel.indexOf('const FEATURES')) break;

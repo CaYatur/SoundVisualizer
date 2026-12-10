@@ -65,6 +65,8 @@
   let info = null;
   let loading = null;
   let gpu = null;
+  let webgl2 = false;
+  let caps = null;
 
   const isWeb = () => !!(window.SV_PLATFORM && window.SV_PLATFORM.isWeb);
   const lang = () => (window.SVI18n && window.SVI18n.locale === 'en' ? 'en' : 'tr');
@@ -83,7 +85,9 @@
     gpu = '';
     try {
       const cv = document.createElement('canvas');
-      const gl = cv.getContext('webgl2') || cv.getContext('webgl');
+      const gl2 = cv.getContext('webgl2');
+      webgl2 = !!gl2;
+      const gl = gl2 || cv.getContext('webgl');
       if (gl) {
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
@@ -177,7 +181,8 @@
     const L = links();
     const acts = [];
     if (!web) acts.push(btn('download', 'Güncellemeleri Denetle', '', () => P().goToCard('settings', 'settings-updates')));
-    if (i.version) acts.push(extLink(REPO_URL + '/releases/tag/v' + i.version, [icon('file', 'svi-lead'), document.createTextNode(tt('Sürüm Notları'))], 'btn small'));
+    const notes = i.version && i.packaged && !web ? REPO_URL + '/releases/tag/v' + i.version : REPO_URL + '/releases/latest';
+    if (i.version) acts.push(extLink(notes, [icon('file', 'svi-lead'), document.createTextNode(tt('Sürüm Notları'))], 'btn small'));
     acts.push(extLink(REPO_URL, [icon('code', 'svi-lead'), document.createTextNode('GitHub')], 'btn small'));
     acts.push(extLink(L.product || SITE_URL, [icon('globe', 'svi-lead'), document.createTextNode(tt('Ürün Sayfası'))], 'btn small primary'));
     return el('div', { class: 'about-hero' }, [
@@ -194,12 +199,19 @@
     ]);
   }
 
+  /* Katalogdaki modun adı (mod seçicide aranan ad); katalogda olmayan sahneler kendi adıyla. */
+  function shotName(id, name) {
+    const C = window.SVModeCatalog;
+    const m = C && C.get ? (C.get('visualizer', id) || C.get('background', id)) : null;
+    return m && m.label ? m.label : name;
+  }
+
   function gallery() {
     const el = P().el;
     const L = links();
     return el('div', { class: 'about-gallery', role: 'list' }, GALLERY.map(([id, name]) => el('figure', { class: 'about-shot', role: 'listitem' }, [
       el('img', { src: '../../assets/about/' + id + '.webp', alt: '', width: '480', height: '270', loading: 'lazy', draggable: 'false' }),
-      el('figcaption', { text: name }),
+      el('figcaption', { text: shotName(id, name) }),
     ])).concat([
       extLink(L.product || SITE_URL, [
         el('span', { class: 'about-more-t', text: 'Daha fazlası ürün sayfasında' }),
@@ -233,7 +245,7 @@
   /* Web sürümü: bu tarayıcının sunduğu yetenekler. Ayar satırları yerine bunlar gösterilir;
      tarayıcı bir şeyi vermiyorsa masaüstü uygulamasının farkı burada görünür. */
   const BROWSER_CAPS = [
-    ['WebGL 2', () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } }],
+    ['WebGL 2', () => { gpuName(); return webgl2; }],
     ['Mikrofon ve ses girişi', () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)],
     ['Sekme ya da ekran sesi', () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)],
     ['MIDI denetleyici', () => typeof navigator.requestMIDIAccess === 'function'],
@@ -244,9 +256,14 @@
 
   function browserCard() {
     const el = P().el;
-    const rows = BROWSER_CAPS.map(([name, test]) => {
-      let yes = false;
-      try { yes = !!test(); } catch (e) { yes = false; }
+    if (!caps) {
+      caps = BROWSER_CAPS.map(([name, test]) => {
+        let yes = false;
+        try { yes = !!test(); } catch (e) { yes = false; }
+        return [name, yes];
+      });
+    }
+    const rows = caps.map(([name, yes]) => {
       return el('div', { class: 'about-feat static' + (yes ? ' on' : '') }, [
         el('span', { class: 'about-dot', 'aria-hidden': 'true' }),
         el('span', { class: 'about-feat-name', text: name }),
@@ -443,6 +460,10 @@
       brand.setAttribute('aria-label', tt('Hakkında'));
       brand.setAttribute('title', tt('Hakkında'));
       brand.addEventListener('click', open);
+      /* Fareyle tıklama odağı logoya taşımaz: odak logoda kalsaydı Boşluk karartmak yerine
+         Hakkında sayfasını açardı (Chromium, tabindex taşıyan öğede fare odağını da :focus-visible sayıyor).
+         Klavyeyle (Tab) gelen odakta Enter ve Boşluk açar. */
+      brand.addEventListener('mousedown', (e) => e.preventDefault());
       brand.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
       });

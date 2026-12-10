@@ -12,6 +12,22 @@
    bu liste belirler. Etiketler panelde çevrilir (i18n). */
 const path = require('path');
 
+/* Programın kullanıcıya görünen yeri. process.execPath her kurulumda doğru değil:
+   taşınabilir Windows kopyası %TEMP% altına açılır (PORTABLE_EXECUTABLE_DIR asıl klasör),
+   AppImage /tmp/.mount_* altına bağlanır (APPIMAGE dosyanın kendisi), macOS'ta çalıştırılabilir
+   .app paketinin içinde: paket Finder'da seçili gösterilir. */
+function programLocation(execPath, env, platform) {
+  const e = env || {};
+  if (e.PORTABLE_EXECUTABLE_DIR) return { path: e.PORTABLE_EXECUTABLE_DIR, kind: 'dir' };
+  if (e.APPIMAGE) return { path: e.APPIMAGE, kind: 'file' };
+  const pth = platform === 'win32' ? path.win32 : path.posix;
+  if (platform === 'darwin') {
+    const at = execPath.indexOf('.app/Contents/');
+    if (at > 0) return { path: execPath.slice(0, at + 4), kind: 'file' };
+  }
+  return { path: pth.dirname(execPath), kind: 'dir' };
+}
+
 /* key → { label, kind } sırası sayfadaki sıradır. `kind: 'file'` klasörde seçili gösterilir. */
 function paths(app, opts) {
   const o = opts || {};
@@ -25,8 +41,9 @@ function paths(app, opts) {
     { key: 'media', label: 'Medya Kitaplığı', path: path.join(user, 'media-library'), kind: 'dir' },
     { key: 'errors', label: 'Hata Kaydı', path: path.join(user, 'main-errors.log'), kind: 'file' },
     { key: 'export', label: 'Dışa Aktarılan Videolar', path: videos, kind: 'dir' },
-    { key: 'program', label: 'Program Klasörü', path: path.dirname(o.execPath || process.execPath), kind: 'dir' },
   ];
+  const prog = programLocation(o.execPath || process.execPath, o.env || process.env, o.platform || process.platform);
+  list.push({ key: 'program', label: 'Program Klasörü', path: prog.path, kind: prog.kind });
   return list.filter((x) => x.path);
 }
 
@@ -63,4 +80,4 @@ function revealTarget(list, key, exists) {
   return exists(dir) ? { path: dir, file: false } : null;
 }
 
-module.exports = { paths, info, revealTarget };
+module.exports = { paths, info, revealTarget, programLocation };
