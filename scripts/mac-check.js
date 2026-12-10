@@ -401,6 +401,17 @@ async function main() {
       const tc = run(HELPER, ['--tap-check']);
       const tcOut = (tc.stdout || tc.stderr || '').trim();
       rec('INFO', 'Sistem Sesi Kaydı izni (Core Audio Tap)', tcOut);
+      /* Terminalden çalışırken izin terminal uygulamasına yazılıyor (sorumlu
+         süreç). Onun Info.plist'inde kullanım açıklaması yoksa macOS izni
+         sormadan reddedebilir: o zaman bu Mac'te dinlemenin sonucu
+         uygulamanın kendisini (paketteki anahtar var) temsil etmez. */
+      const termId = process.env.__CFBundleIdentifier || '';
+      if (termId) {
+        let appPath = termId === 'com.apple.Terminal' ? '/System/Applications/Utilities/Terminal.app' : '';
+        if (!appPath) appPath = ((run('mdfind', [`kMDItemCFBundleIdentifier == '${termId}'`]).stdout || '').split('\n')[0] || '').trim();
+        const key = appPath ? run('plutil', ['-extract', 'NSAudioCaptureUsageDescription', 'raw', path.join(appPath, 'Contents', 'Info.plist')]) : null;
+        note(`izin sorumlusu: ${termId} (${appPath || 'yolu bulunamadı'}), NSAudioCaptureUsageDescription ${key && key.status === 0 ? 'var' : 'yok'}`);
+      }
       const asked = !/"tap":"authorized"/.test(tcOut) && !/"tap":"denied"/.test(tcOut);
       if (asked && !opts.ci) {
         console.log('\n\x1b[33mmacOS şimdi bir izin penceresi gösterebilir: bu terminal uygulaması "sistem sesini kaydetmek"');
