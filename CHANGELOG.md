@@ -91,6 +91,13 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **No capture source, or a sample source** (#1151). Audio capture can be empty, and a built-in clip can
   stand in when nothing is playing.
 - **MIDI note velocity** as a value, and a Recently used order in the MilkDrop library (#1140).
+- **Safer live keys and clearer state on the Live page** (#1322). Enter with a modifier no longer takes
+  the cue, clicking the armed scene clears the cue and it stays clear, F1-F12 follow the visible bank,
+  and blackout shows on the live badge and the Program monitor. Space blacks out on a button clicked
+  with the mouse; a button reached with the keyboard still gets Space. In preview mode the Live page
+  monitor and the clip deck show and drive the program, and a T-bar take keeps the draft history.
+  Delete and reset questions focus Cancel, and they and the notices stay above the full-screen
+  timeline.
 
 ### Phone link
 
@@ -162,6 +169,13 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Fixes
 
+- **Undo reaches more places** (#1322). Ctrl+Z works while a slider or checkbox has focus, every
+  timeline tab keeps its own history, and adding a scene at the playhead is one step that selecting
+  the clip no longer wipes. Blackout no longer drops the active scene marker.
+- **Quiet failures now say so** (#1322): clearing web layer data, a video that will not preview, empty
+  size or LED fields, an OpenRGB rescan, a saved audio device that is not connected. The recording
+  card says it records no sound, MIDI and Art-Net learning pick the control you actually moved, locked
+  layers stay put from the menu too, and the library's Update button asks first.
 - **Video export no longer fails with an image from the logo library in the scene** (#1070).
 - **Light theme notes clear the contrast check.** The quieter text colour `#5b6170` measured 4.46:1
   on the display and frame-rate notes (threshold 4.5). It is now `#545a68`. The primary muted colour
