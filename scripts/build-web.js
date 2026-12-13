@@ -69,6 +69,26 @@ function transformThumbsPage(html) {
   return out.slice(0, firstScript) + '<script src="../web-app/web-thumbs-bridge.js"></script>\n    ' + out.slice(firstScript);
 }
 
+/* PRESET MAĞAZASI ÖN İZLEME SAYFASI (src/web-app/store-preview.js). Ayrı bir betik listesi
+   tutulmuyor: sayfa Görsel / Zemin küçük resim çizicisinin (src/thumbs/modes.html) listesinden
+   üretiliyor; yalnız son betik (mode-thumbs.js) Studio'nun uygulama kuralı (src/admin/studio.js)
+   ve ön izleme betiğiyle değişiyor. Motor değişince ön izleme de bir sonraki derlemede onunla gelir. */
+const STORE_PREVIEW_BODY = '<!-- Preset mağazası ön izlemesi: src/web-app/store-preview.js -->\n    <div id="stage" hidden></div>\n    <canvas id="work" hidden></canvas>\n    <canvas id="view" aria-label="Preset preview"></canvas>';
+function storePreviewPage(modesHtml) {
+  let out = modesHtml.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+  if (out === modesHtml) throw new Error('store-preview: CSP satırı bulunamadı');
+  out = out.replace(/<title>[^<]*<\/title>/, '<title>SoundVisualizer Preset Preview</title>');
+  out = out.replace(/<style>[\s\S]*?<\/style>/, '<style>\n      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }\n      #view { display: block; width: 100%; height: 100%; object-fit: contain; }\n    </style>');
+  const body = /(?:<!--(?:(?!-->)[^])*-->\s*)?<div id="stage"><\/div>\s*<canvas id="comp"><\/canvas>/;
+  if (!body.test(out)) throw new Error('store-preview: sahne öğeleri bulunamadı');
+  out = out.replace(body, STORE_PREVIEW_BODY);
+  const last = '<script src="mode-thumbs.js"></script>';
+  if (out.indexOf(last) < 0) throw new Error('store-preview: mode-thumbs.js satırı bulunamadı');
+  out = out.replace(last, '<script src="../admin/studio.js"></script>\n    <script src="../web-app/store-preview.js"></script>');
+  out = out.replace('</head>', '  <meta name="robots" content="noindex" />\n  </head>');
+  return out;
+}
+
 /* Görsel / Zemin küçük resimlerinin anahtarları: masaüstündeki hesapla (src/main/mode-thumbs.js),
    yalnız uygulamayla gelen dosyası olanlar. { 'vis:bars': '<anahtar>' } */
 function modeThumbMap() {
@@ -334,6 +354,17 @@ function build(outDir) {
   const OG_TAGS = INDEX.slice(ogStart, ogEnd);
   const thumbsPage = path.join(app, 'thumbs', 'index.html');
   fs.writeFileSync(thumbsPage, transformThumbsPage(fs.readFileSync(thumbsPage, 'utf8')).replace('</head>', '  ' + ICON_LINK('../../') + '\n  </head>'));
+  // Preset mağazası ön izlemesi (cayadev.com çerçevesinde açılır): app/thumbs/store-preview.html
+  const storePage = path.join(app, 'thumbs', 'store-preview.html');
+  {
+    let html = storePreviewPage(fs.readFileSync(path.join(ROOT, 'src', 'thumbs', 'modes.html'), 'utf8'));
+    if (!args.includes('--no-bundle')) {
+      const r = bundlePage(html, path.join(app, 'thumbs'));
+      html = r.html;
+      report.bundles['store-preview'] = r.bundles;
+    }
+    fs.writeFileSync(storePage, html);
+  }
   const pages = ['admin', 'visualizer'];
   for (const page of pages) {
     const file = path.join(app, page, 'index.html');
@@ -356,7 +387,7 @@ function build(outDir) {
   });
   walk(app);
   report.version = h.digest('hex').slice(0, 10);
-  for (const file of [path.join(app, 'thumbs', 'index.html')].concat(pages.map((p) => path.join(app, p, 'index.html')))) {
+  for (const file of [path.join(app, 'thumbs', 'index.html'), storePage].concat(pages.map((p) => path.join(app, p, 'index.html')))) {
     fs.writeFileSync(file, versionAssets(fs.readFileSync(file, 'utf8'), report.version));
   }
   fs.writeFileSync(path.join(OUT, 'index.html'), INDEX);
@@ -488,4 +519,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { releaseBuild, readCurrent, pruneReleases, transformPage, transformThumbsPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };
+module.exports = { releaseBuild, readCurrent, pruneReleases, transformPage, transformThumbsPage, storePreviewPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };
