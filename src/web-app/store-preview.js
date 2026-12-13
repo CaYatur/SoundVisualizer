@@ -140,7 +140,9 @@
   const view = document.getElementById('view');
   view.width = W;
   view.height = H;
-  const vctx = view.getContext('2d', { willReadFrequently: true });
+  // GPU'da kalan tuval: WebGL karesi her karede buraya kopyalanıyor; willReadFrequently
+  // tuvali işlemciye taşır ve kopyayı yavaşlatır. Okuma yalnız küçük `probe` tuvalinde.
+  const vctx = view.getContext('2d');
   const work = document.getElementById('work');
   const stageEl = document.getElementById('stage');
   const probe = document.createElement('canvas');
@@ -271,12 +273,25 @@
       try { stack.dispose(); } catch (e) { /* */ }
       throw new Error('NO_MODE');
     }
+    /* Modülasyon: uygulamadaki gibi (src/visualizer/visualizer.js) her karede
+       yönlendirmeler ve LFO'lar işletiliyor; vuruşa bağlı LFO'lar örnek sesin
+       temposuyla (bpm) aynı evrede dönüyor. */
+    const M = window.SVModulation;
+    const modulator = M && M.Modulator ? new M.Modulator() : null;
     return {
-      async draw(i, audio) {
+      async draw(i, audio, bpm) {
         const t = i / FPS;
+        const dt = 1 / FPS;
+        let use = cfg;
+        if (modulator) {
+          const beats = (t * bpm) / 60;
+          modulator.update(cfg, audio, t, dt, { bpm, beatPhase: beats - Math.floor(beats), barPhase: beats / 4 - Math.floor(beats / 4) });
+          use = modulator.apply(cfg, dt);
+          if (modulator.touches('postfx')) stack.setPostFX(use.postfx);
+        }
         vctx.fillStyle = '#000';
         vctx.fillRect(0, 0, W, H);
-        stack.composeTo(vctx, audio, cfg, t, 1 / FPS, false);
+        stack.composeTo(vctx, audio, use, t, dt, false);
       },
       ok: () => true,
       dispose() {
@@ -323,7 +338,6 @@
     const bpm = bpmOf(job.bpm);
     // Uygulamanın kendi ses girişi: iki çizici de bu nesneyi okuyor
     const audio = new window.SVAudio();
-    showBadge(bpm);
     const total = live ? Infinity : Math.round(job.seconds * FPS);
     const videoType = !live && job.video ? pickVideoType() : '';
     let recorder = null;
@@ -337,10 +351,21 @@
     const times = [];
     let i = 0;
     let start = 0;
+    let shown = false;
+    /* Canlı oynatmada görünmeyen çerçeve çizilmiyor: sekme gizliyken tarayıcı
+       zaten kare vermiyor, sayfada kaydırılıp ekran dışına çıkınca da duruyor.
+       Kayıt (küçük resim / video) işleri durmuyor, onlar gerçek zamanlı. */
+    let onScreen = true;
+    let io = null;
+    if (live && typeof IntersectionObserver === 'function') {
+      io = new IntersectionObserver((list) => { for (const e of list) onScreen = e.isIntersecting; });
+      io.observe(view);
+    }
     const state = { id: job.id, stop() { stopped = true; } };
     current = state;
 
     const finish = async (error) => {
+      if (io) { io.disconnect(); io = null; }
       if (current === state) { current = null; hideBadge(); }
       const ok = !error && r.ok();
       let video = null;
@@ -365,6 +390,13 @@
     const step = async (now) => {
       if (stopped) { finish('STOPPED'); return; }
       if (!start) { start = now; if (recorder) recorder.start(); }
+      if (live) {
+        /* Canlıda saat geriye yetişmeye çalışmıyor: sekmeye dönünce, ekrana
+           geri gelince ya da yavaş bir kareden sonra kaldığı kareden aynı hızla
+           sürüyor (önceden birikmiş kareler iki katı hızla oynatılıyordu). */
+        if (document.hidden || !onScreen) { start = now - (i * 1000) / FPS; requestAnimationFrame(step); return; }
+        if ((now - start) / 1000 - i / FPS > 2 / FPS) start = now - (i * 1000) / FPS;
+      }
       // Sabit adım: geride kalınırsa kare atlanmıyor, ama bir turda en çok 2 kare
       let n = 0;
       while (i < total && (i + 1) / FPS <= (now - start) / 1000 + 1 / FPS && n < 2) {
@@ -374,8 +406,11 @@
           audio.ingestFrame(TEMPO.frame(t, bpm));
           audio.update(1 / FPS);
           pulseBadge(t, bpm);
-          await r.draw(i, audio);
-          vctx.getImageData(0, 0, 1, 1);
+          await r.draw(i, audio, bpm);
+          // Kayıtta kare süresi ölçülüyor: GPU işi bitene kadar beklenir. Canlıda gerek yok (bekleme takılma yapar).
+          if (!live) vctx.getImageData(0, 0, 1, 1);
+          // İşaret ilk kare çizildikten sonra çıkıyor: motor çalışmıyorsa "120 BPM" yazmıyor
+          if (!shown) { shown = true; showBadge(bpm); }
         } catch (e) {
           finish(String((e && e.message) || e));
           return;

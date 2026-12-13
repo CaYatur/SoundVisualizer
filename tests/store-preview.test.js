@@ -94,38 +94,91 @@ test('ön izleme sesi uygulamanın kendi ses girişinden geçiyor, hoparlöre de
   assert.match(src, /const audio = new window\.SVAudio\(\);/);
   assert.match(src, /audio\.ingestFrame\(TEMPO\.frame\(t, bpm\)\);\s*audio\.update\(1 \/ FPS\);/);
   assert.match(src, /mode\.draw\(audio, cfg, i \/ FPS, 1 \/ FPS\)/);
-  assert.match(src, /stack\.composeTo\(vctx, audio, cfg, t, 1 \/ FPS, false\)/);
+  assert.match(src, /stack\.composeTo\(vctx, audio, use, t, dt, false\)/);
+  // uygulamadaki gibi modülasyon işliyor; vuruş LFO'ları örnek sesin temposuyla
+  assert.match(src, /modulator\.update\(cfg, audio, t, dt, \{ bpm, beatPhase: beats - Math\.floor\(beats\), barPhase: beats \/ 4 - Math\.floor\(beats \/ 4\) \}\)/);
+  assert.match(src, /use = modulator\.apply\(cfg, dt\)/);
   assert.strictEqual((src.match(/new window\.SVAudio\(\)/g) || []).length, 1, 'tek ses girişi');
   // sessiz: ses bağlamı ya da çalan öğe yok
   assert.doesNotMatch(src, /new (window\.)?(Audio|AudioContext|webkitAudioContext)\(|\.play\(\)/);
   assert.doesNotMatch(src, /mdAudioAt|stackFrameAt/);
 });
 
-test('demo-tempo.js: 120 BPM örnek sesle bayt bayt aynı, şarkının kopyası değil', () => {
+test('demo-tempo.js: örnek şarkı ve tayf vuruş vurgusuyla, şarkının kopyası değil', () => {
   const D = require('../src/shared/demo-audio.js');
   const T = require('../src/shared/demo-tempo.js');
-  const bufs = () => [new Uint8Array(2048), new Uint8Array(2048), new Uint8Array(2048)];
-  for (const end of [0, 48000, 492345, -19200]) {
-    const a = bufs();
-    const b = bufs();
-    D.fill(end, ...a);
-    T.fill(end, ...b, 120);
-    for (let k = 0; k < 3; k++) assert.deepStrictEqual(Array.from(b[k]), Array.from(a[k]), 'pencere ' + end);
+  // dalga biçimi: şarkının örneği × vurgu; 120 BPM'de aynı indis
+  for (const end of [48000, 492345, -19200]) {
+    const t = new Uint8Array(2048), l = new Uint8Array(2048), r = new Uint8Array(2048);
+    T.fill(end, t, l, r, 120);
+    for (const k of [0, 777, 2047]) {
+      const j = end - 2047 + k;
+      const g = T.accent(j);
+      assert.strictEqual(t[k], D.toByte(D.sampleAt(j) * g), 'pencere ' + end + ' / ' + k);
+      assert.strictEqual(l[k], D.toByte((D.sampleAt(j) + D.sideAt(j)) * g));
+      assert.strictEqual(r[k], D.toByte((D.sampleAt(j) - D.sideAt(j)) * g));
+    }
   }
+  // vurgu: vuruş anında 1, vuruş sonunda tabana yakın
+  assert.strictEqual(T.accent(0), 1);
+  assert.strictEqual(T.accent(D.SR * D.BEAT), 1);
+  assert.ok(T.accent(Math.round(D.SR * D.BEAT * 0.98)) < T.ACCENT_FLOOR + 0.02);
+  // tayf: vuruş anında bas yükseltilmiş, vuruş sonunda tabana yakın
   for (const t of [0, 0.26, 1.01, 7.9]) {
     const a = new Uint8Array(1024);
     D.spectrum(t, a);
-    assert.deepStrictEqual(Array.from(T.frame(t, 120).freq), Array.from(a), t + ' sn');
+    const b = T.frame(t, 120).freq;
+    const g = T.accent(Math.round(t * D.SR));
+    const w = 1 - 2 / (1024 * 0.12);
+    const k = 1.9 * g * w + (0.6 + 0.4 * g) * (1 - w);
+    assert.ok(Math.abs(b[2] - Math.min(255, a[2] * k)) <= 1, t + ' sn bas');
+    assert.ok(b[900] <= a[900], t + ' sn tiz kısılır ya da aynı kalır');
   }
   // 90 BPM'de j. örnek, 120 BPM kaydının j × 0,75. örneği
   const m = new Uint8Array(4);
   T.fill(4800, m, null, null, 90);
-  assert.strictEqual(m[3], D.toByte(D.sampleAt(3600)));
+  assert.strictEqual(m[3], D.toByte(D.sampleAt(3600) * T.accent(3600)));
   assert.strictEqual(T.beatOf(90), 60 / 90);
   assert.strictEqual(T.beatOf('x'), D.BEAT);
   assert.ok(Math.abs(T.phase(2 * 60 / 90 + 0.01, 90) - 0.015) < 1e-9);
   // şarkının tarifi burada yok
   assert.doesNotMatch(read('src/shared/demo-tempo.js'), /Math\.sin\(2 \* Math\.PI/);
+});
+
+test('MilkDrop bantları demo ritmi seçilen BPM ile görüyor (vuruş başına tek tepe)', () => {
+  /* MilkDrop, bantları hazır tayftan değil dalga biçiminden kendi FFT'siyle çıkarıyor
+     (milkdrop.js: MilkdropWaves → MilkdropBands). Ön izlemenin verdiği sol/sağ kanalla
+     bas oranının öz ilintisi vuruş aralığında güçlü, yarım vuruşta zayıf olmalı. */
+  const vm = require('node:vm');
+  const T = require('../src/shared/demo-tempo.js');
+  const win = {};
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(read('src/shared/milkdrop-audio.js'), ctx, { filename: 'milkdrop-audio.js' });
+  const M = win.SVMilkdropAudio;
+  const corr = (x, lag) => {
+    const m = x.reduce((a, b) => a + b, 0) / x.length;
+    let v = 0, c = 0;
+    for (let i = 0; i < x.length; i++) v += (x[i] - m) ** 2;
+    for (let i = 0; i + lag < x.length; i++) c += (x[i] - m) * (x[i + lag] - m);
+    return (c / (x.length - lag)) / (v / x.length);
+  };
+  for (const bpm of [90, 120, 150]) {
+    const w = new M.MilkdropWaves();
+    const b = new M.MilkdropBands();
+    const bass = [];
+    for (let i = 0; i < SP.FPS * 16; i++) {
+      const f = T.frame(i / SP.FPS, bpm);
+      w.update(f.left, f.right);
+      bass.push(b.update(1 / SP.FPS, w.left).bass);
+    }
+    const s = bass.slice(SP.FPS * 3);
+    const lag = Math.round(T.beatOf(bpm) * SP.FPS);
+    const onBeat = corr(s, lag);
+    const half = corr(s, Math.round(lag / 2));
+    assert.ok(onBeat > 0.7, `${bpm} BPM: vuruş aralığında öz ilinti ${onBeat.toFixed(2)}`);
+    assert.ok(half < 0.1, `${bpm} BPM: yarım vuruşta öz ilinti ${half.toFixed(2)}`);
+  }
 });
 
 test('uygulamanın ses motoru demo ritmi seçilen BPM ile görüyor', () => {
@@ -154,6 +207,22 @@ test('uygulamanın ses motoru demo ritmi seçilen BPM ile görüyor', () => {
     assert.ok(Math.abs(gap - beat) < 0.05 * beat, `${bpm} BPM: tepe aralığı ${gap.toFixed(3)} sn, beklenen ${beat.toFixed(3)}`);
     const low = Math.min(...bass.slice(SP.FPS));
     const high = Math.max(...bass.slice(SP.FPS));
-    assert.ok(high - low > 0.2, `${bpm} BPM: bas kıpırdamıyor (${low.toFixed(2)}-${high.toFixed(2)})`);
+    assert.ok(high - low > 0.25, `${bpm} BPM: bas kıpırdamıyor (${low.toFixed(2)}-${high.toFixed(2)})`);
+    assert.ok(low < 0.5, `${bpm} BPM: bas vuruş arasında inmiyor (${low.toFixed(2)})`);
   }
+});
+
+test('canlı ön izleme geriye yetişmiyor, görünmezken durmuş sayılıyor', () => {
+  const src = read('src/web-app/store-preview.js');
+  // sekme gizli ya da çerçeve ekran dışındayken çizilmiyor, saat kaldığı kareye taşınıyor
+  assert.match(src, /if \(document\.hidden \|\| !onScreen\) \{ start = now - \(i \* 1000\) \/ FPS;/);
+  // iki kareden fazla geride kalınca birikmiş kareler hızlı oynatılmıyor
+  assert.match(src, /if \(\(now - start\) \/ 1000 - i \/ FPS > 2 \/ FPS\) start = now - \(i \* 1000\) \/ FPS;/);
+  assert.match(src, /new IntersectionObserver\(/);
+  // canlıda her karede GPU'dan okuma yok; okuma tuvali ayrı
+  assert.match(src, /if \(!live\) vctx\.getImageData\(0, 0, 1, 1\);/);
+  assert.match(src, /const vctx = view\.getContext\('2d'\);/);
+  // "♪ BPM" işareti ilk kare çizilince çıkıyor
+  assert.match(src, /if \(!shown\) \{ shown = true; showBadge\(bpm\); \}/);
+  assert.strictEqual((src.match(/showBadge\(bpm\);/g) || []).length, 1);
 });
