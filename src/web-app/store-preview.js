@@ -14,20 +14,32 @@
    değişince bir sonraki web derlemesinde ön izleme de onunla değişiyor.
 
    Çizim yolları masaüstündekilerle aynı:
-     MilkDrop  → SVModes.milkdrop (src/thumbs/thumbs.js gibi, örnek sesle);
+     MilkDrop  → SVModes.milkdrop;
      Studio    → SVStudio.applyPresetToCfg ile kurulan tek katmanlı sahne,
                  SVLayers.LayerStack.composeTo (src/thumbs/mode-thumbs.js gibi).
 
+   SESSİZ DEMO RİTİM: ses çalınmıyor (AudioContext yok), ama iki yol da müzik
+   çalıyormuş gibi tepki veriyor. Sinyal src/shared/demo-audio.js'in örnek şarkısı
+   (kick, trampet, sekizlik hi-hat, bas hattı, ped; zaman verisi, iki kanal ve tayf
+   aynı ızgaradan), src/shared/demo-tempo.js ile istenen BPM'de. Her karede uygulamanın KENDİ ses
+   girişine veriliyor: SVAudio.ingestFrame + update (src/visualizer/audio.js), yani
+   bas/orta/tiz bantları, vuruş ve yumuşatma uygulamadakiyle aynı hesaplanıyor.
+   MilkDrop da Studio da bu SVAudio nesnesini okuyor. Küçük resim, video ve canlı
+   ön izleme aynı sinyali görüyor (t = i / 30, deterministik). Tempo `bpm` ile
+   seçiliyor (60-180, varsayılan 120); çerçevenin köşesinde vuruşla yanıp sönen
+   küçük bir "♪ 120 BPM" işareti var — DOM'da, tuvale çizilmiyor, yani küçük resme
+   ve videoya girmiyor.
+
    Mesajlar (postMessage, yalnız izinli kökenlerden):
-     → { sv: 'store-preview', type: 'render', id, preset, want }
+     → { sv: 'store-preview', type: 'render', id, preset, want, bpm? }
          preset: { kind: 'milkdrop', source, textures: [{ name, bytes, type }] }
                | { kind: 'studio', data, index }
          want:   { thumb: true, video: true, seconds: 6 }
-     → { sv: 'store-preview', type: 'play', id, preset }   canlı (moderatör / izleyici)
+     → { sv: 'store-preview', type: 'play', id, preset, bpm? }   canlı (moderatör / izleyici)
      → { sv: 'store-preview', type: 'stop' }
      ← { sv: 'store-preview', type: 'ready', v: 1, engine }
      ← { sv: 'store-preview', type: 'progress', id, p }
-     ← { sv: 'store-preview', type: 'result', id, ok, thumb, video, videoType, frameMs, error }
+     ← { sv: 'store-preview', type: 'result', id, ok, thumb, video, videoType, frameMs, bpm, error }
 
    Preset JavaScript çalıştırmıyor: MilkDrop denklemleri kapanışa derleniyor
    (eval yok), Studio shader'ı GPU'da, varyasyon yalnız ayar. Sayfanın CSP'si
@@ -41,6 +53,11 @@
   const MAX_TEXTURES = 32;
   const MAX_TEXTURE_BYTES = 8 * 1024 * 1024;
   const VERSION = 1;
+  // Sessiz demo ritmin temposu: src/shared/demo-tempo.js (tarayıcıda window.SVDemoTempo)
+  const TEMPO = typeof module !== 'undefined' && module.exports
+    ? require('../shared/demo-tempo.js')
+    : window.SVDemoTempo;
+  const bpmOf = TEMPO.bpmOf;
 
   /* İzinli ana sayfalar. Ön izlemeyi isteyen sayfa sonucu alıyor; başka bir site bu
      sayfayı çerçeveye koysa da iş vermesi kabul edilmiyor. Yerel geliştirme için
@@ -68,7 +85,7 @@
     if (!p || typeof p !== 'object') return { ok: false, error: 'NO_PRESET' };
     const want = msg.want && typeof msg.want === 'object' ? msg.want : {};
     const seconds = Math.max(2, Math.min(MAX_SECONDS, Number(want.seconds) || 6));
-    const job = { type: msg.type, id, seconds, thumb: want.thumb !== false, video: want.video !== false };
+    const job = { type: msg.type, id, seconds, thumb: want.thumb !== false, video: want.video !== false, bpm: bpmOf(msg.bpm != null ? msg.bpm : want.bpm) };
     if (p.kind === 'milkdrop') {
       if (typeof p.source !== 'string' || !p.source.trim()) return { ok: false, error: 'NO_SOURCE' };
       if (p.source.length > MAX_SOURCE) return { ok: false, error: 'TOO_BIG' };
@@ -113,14 +130,13 @@
     return s[Math.min(s.length - 1, Math.floor(q * s.length))];
   }
 
-  const pure = { allowedOrigin, checkJob, fullnessOf, percentile, textureName, W, H, FPS, VERSION };
+  const pure = { allowedOrigin, checkJob, bpmOf, fullnessOf, percentile, textureName, W, H, FPS, VERSION };
   if (typeof document === 'undefined' || !document.getElementById) {
     if (typeof module !== 'undefined') module.exports = pure;
     return;
   }
 
   // ------------------------------------------------------------------ tarayıcı
-  const DEMO = window.SVDemoAudio;
   const view = document.getElementById('view');
   view.width = W;
   view.height = H;
@@ -151,33 +167,32 @@
     return h;
   }
 
-  // src/thumbs/thumbs.js audioAt ile aynı (MilkDrop'un beklediği biçim)
-  function mdAudioAt(i) {
-    const t = i / FPS;
-    const beat = Math.pow(Math.max(0, 1 - ((t * 2) % 1) * 2.2), 2);
-    const end = Math.floor((1 + t) * DEMO.SR);
-    const time = new Uint8Array(2048);
-    const timeL = new Uint8Array(2048);
-    const timeR = new Uint8Array(2048);
-    DEMO.fill(end, time, timeL, timeR);
-    const freq = new Float32Array(512);
-    for (let q = 0; q < 512; q++) {
-      const fu = q / 512;
-      freq[q] = Math.max(0, Math.min(1, (1 - fu) * (0.35 + 0.5 * beat) + 0.15 * Math.abs(Math.sin(fu * 22 + t * 2.1))));
-    }
-    return { bass: 0.45 + 0.45 * beat, mid: 0.35 + 0.25 * Math.abs(Math.sin(t * 0.7)), treble: 0.25 + 0.2 * Math.abs(Math.sin(t * 1.3)), timeBytes: time, timeL, timeR, stereo: true, freq };
+  /* Vuruş işareti: çerçevenin köşesinde "♪ 120 BPM", nokta her vuruşta yanıyor.
+     Yalnız DOM; tuvale çizilmediği için küçük resme ve videoya girmiyor. */
+  const badge = document.createElement('div');
+  badge.setAttribute('aria-hidden', 'true');
+  Object.assign(badge.style, {
+    position: 'fixed', left: '10px', bottom: '10px', zIndex: '2', display: 'none',
+    alignItems: 'center', gap: '6px', padding: '3px 9px 3px 7px', borderRadius: '999px',
+    background: 'rgba(0,0,0,0.55)', color: '#fff', font: '600 11px/1.4 system-ui, sans-serif',
+    letterSpacing: '0.02em', pointerEvents: 'none', userSelect: 'none',
+  });
+  const dot = document.createElement('span');
+  Object.assign(dot.style, { width: '7px', height: '7px', borderRadius: '50%', background: '#ff5ca8', display: 'inline-block' });
+  const badgeText = document.createElement('span');
+  badge.append(dot, badgeText);
+  (document.body || document.documentElement).appendChild(badge);
+  function showBadge(bpm) {
+    badgeText.textContent = '\u266A ' + bpm + ' BPM';
+    badge.style.display = 'flex';
   }
-
-  // src/thumbs/mode-thumbs.js frameAt ile aynı (katman yığınının ses karesi)
-  function stackFrameAt(t) {
-    const freq = new Uint8Array(1024);
-    const time = new Uint8Array(2048);
-    const left = new Uint8Array(2048);
-    const right = new Uint8Array(2048);
-    DEMO.spectrum(t, freq);
-    DEMO.fill(Math.floor(t * DEMO.SR), time, left, right);
-    return { freq, time, left, right, sampleRate: 48000 };
+  function pulseBadge(t, bpm) {
+    const ph = TEMPO.phase(t, bpm);
+    const v = Math.pow(1 - ph, 3);
+    dot.style.opacity = String(0.35 + 0.65 * v);
+    dot.style.transform = 'scale(' + (0.8 + 0.5 * v).toFixed(3) + ')';
   }
+  function hideBadge() { badge.style.display = 'none'; }
 
   function dropTextures() {
     for (const u of textureUrls) { try { URL.revokeObjectURL(u.url); } catch (e) { /* */ } }
@@ -212,8 +227,8 @@
       visualizer: { sensitivity: 1 },
     };
     return {
-      async draw(i) {
-        mode.draw(mdAudioAt(i), cfg, i / FPS, 1 / FPS);
+      async draw(i, audio) {
+        mode.draw(audio, cfg, i / FPS, 1 / FPS);
         // Doku istendiyse gelene kadar bekleniyor (en çok 3 sn), yoksa gürültüyle kalır
         if (mode.texturesPending()) {
           let timer = null;
@@ -249,7 +264,6 @@
     if (cfg.timeline) cfg.timeline.enabled = false;
     // Uygulamanın kendi kuralı: Studio'nun "sahneye uygula"sı (src/admin/studio.js)
     window.SVStudio.applyPresetToCfg(cfg, p);
-    const audio = new window.SVAudio();
     const stack = new window.SVLayers.LayerStack(stageEl, {});
     stack.resize(W, H);
     stack.setConfig(cfg);
@@ -258,10 +272,8 @@
       throw new Error('NO_MODE');
     }
     return {
-      async draw(i) {
+      async draw(i, audio) {
         const t = i / FPS;
-        audio.ingestFrame(stackFrameAt(t));
-        audio.update(1 / FPS);
         vctx.fillStyle = '#000';
         vctx.fillRect(0, 0, W, H);
         stack.composeTo(vctx, audio, cfg, t, 1 / FPS, false);
@@ -308,6 +320,10 @@
       return;
     }
     const live = job.type === 'play';
+    const bpm = bpmOf(job.bpm);
+    // Uygulamanın kendi ses girişi: iki çizici de bu nesneyi okuyor
+    const audio = new window.SVAudio();
+    showBadge(bpm);
     const total = live ? Infinity : Math.round(job.seconds * FPS);
     const videoType = !live && job.video ? pickVideoType() : '';
     let recorder = null;
@@ -325,7 +341,7 @@
     current = state;
 
     const finish = async (error) => {
-      if (current === state) current = null;
+      if (current === state) { current = null; hideBadge(); }
       const ok = !error && r.ok();
       let video = null;
       if (recorder && recorder.state !== 'inactive') {
@@ -340,7 +356,7 @@
         thumb = blob ? await blob.arrayBuffer() : null;
       }
       const frameMs = { avg: times.length ? +(times.reduce((a, b) => a + b, 0) / times.length).toFixed(2) : 0, p95: +percentile(times, 0.95).toFixed(2), frames: times.length };
-      const out = { type: 'result', id: job.id, ok: ok && (!job.thumb || !!thumb), frameMs, videoType: video ? videoType.split(';')[0] : '', error: error || (ok ? '' : 'NO_CONTEXT') };
+      const out = { type: 'result', id: job.id, ok: ok && (!job.thumb || !!thumb), frameMs, bpm, videoType: video ? videoType.split(';')[0] : '', error: error || (ok ? '' : 'NO_CONTEXT') };
       if (thumb) out.thumb = thumb;
       if (video) out.video = video;
       reply(out, [thumb, video].filter(Boolean));
@@ -354,7 +370,11 @@
       while (i < total && (i + 1) / FPS <= (now - start) / 1000 + 1 / FPS && n < 2) {
         const t0 = performance.now();
         try {
-          await r.draw(i);
+          const t = i / FPS;
+          audio.ingestFrame(TEMPO.frame(t, bpm));
+          audio.update(1 / FPS);
+          pulseBadge(t, bpm);
+          await r.draw(i, audio);
           vctx.getImageData(0, 0, 1, 1);
         } catch (e) {
           finish(String((e && e.message) || e));

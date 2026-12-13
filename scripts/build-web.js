@@ -72,7 +72,7 @@ function transformThumbsPage(html) {
 /* PRESET MAĞAZASI ÖN İZLEME SAYFASI (src/web-app/store-preview.js). Ayrı bir betik listesi
    tutulmuyor: sayfa Görsel / Zemin küçük resim çizicisinin (src/thumbs/modes.html) listesinden
    üretiliyor; yalnız son betik (mode-thumbs.js) Studio'nun uygulama kuralı (src/admin/studio.js)
-   ve ön izleme betiğiyle değişiyor. Motor değişince ön izleme de bir sonraki derlemede onunla gelir. */
+   , örnek sesin temposu (src/shared/demo-tempo.js) ve ön izleme betiğiyle değişiyor. Motor değişince ön izleme de bir sonraki derlemede onunla gelir. */
 const STORE_PREVIEW_BODY = '<!-- Preset mağazası ön izlemesi: src/web-app/store-preview.js -->\n    <div id="stage" hidden></div>\n    <canvas id="work" hidden></canvas>\n    <canvas id="view" aria-label="Preset preview"></canvas>';
 function storePreviewPage(modesHtml) {
   let out = modesHtml.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
@@ -84,7 +84,7 @@ function storePreviewPage(modesHtml) {
   out = out.replace(body, STORE_PREVIEW_BODY);
   const last = '<script src="mode-thumbs.js"></script>';
   if (out.indexOf(last) < 0) throw new Error('store-preview: mode-thumbs.js satırı bulunamadı');
-  out = out.replace(last, '<script src="../admin/studio.js"></script>\n    <script src="../web-app/store-preview.js"></script>');
+  out = out.replace(last, '<script src="../admin/studio.js"></script>\n    <script src="../shared/demo-tempo.js"></script>\n    <script src="../web-app/store-preview.js"></script>');
   out = out.replace('</head>', '  <meta name="robots" content="noindex" />\n  </head>');
   return out;
 }
