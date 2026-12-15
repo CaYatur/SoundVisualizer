@@ -69,7 +69,10 @@ test('ana süreç nöbetçiyi uygulama olaylarına bağlıyor ve kutuyu eşzaman
   assert.match(src, /app\.on\('child-process-gone', \(_e, details\) => childLaunchGuard\.noteChild\(details\)\)/);
   assert.match(src, /app\.on\('render-process-gone', \(_e, _wc, details\) => childLaunchGuard\.noteRenderer\(details\)\)/);
   assert.match(src, /dialog\.showMessageBoxSync\(\{ type: 'error'/);
-  assert.match(src, /if \(!AUTOMATION_RUN\) \{\s*const m = childLaunchGuardLib\.blockedMessage/);
+  // otomasyonda kutu yok: kutu dalının içinde başlatıcı yolu ve ileti, başka bir şey değil
+  const box = /if \(!AUTOMATION_RUN\) \{([\s\S]*?)const m = childLaunchGuardLib\.blockedMessage/.exec(src);
+  assert.ok(box, 'kutu otomasyon dalının içinde değil');
+  assert.doesNotMatch(box[1], /showMessageBox|app\.exit/);
   // Çizim süreci gitmiş panele gönderilmez
   assert.match(src, /!adminWin\.webContents\.isCrashed\(\)\) \{\s*adminWin\.webContents\.send\(channel, payload\)/);
 });
@@ -114,7 +117,7 @@ test('whoami açılamazsa bu da kayda geçer; Windows dışında hesap satırı 
 test('uyarı engeli kaldıran adımları ve bildirim adresini iki dilde sayar', () => {
   const tr = G.blockedMessage(true, { code: 18, logPath: 'L', exeName: 'X.exe' }).detail;
   const en = G.blockedMessage(false, { code: 18, logPath: 'L', exeName: 'X.exe' }).detail;
-  for (const want of ['davranış korumasından', 'Exploit protection', '"X.exe"', 'doğrudan açın', 'yönetici olarak değil', G.REPORT_URL, 'web sürümünü kullanabilirsiniz: https://app.cayadev.com']) assert.ok(tr.includes(want), want);
-  for (const want of ['behavior protection', 'Exploit protection', '"X.exe"', 'Start the app directly', 'not as administrator', G.REPORT_URL, 'use the web version: https://app.cayadev.com']) assert.ok(en.includes(want), want);
+  for (const want of ['davranış korumasından', 'Exploit protection', '"X.exe"', 'başka bir programın başlatıcısı', 'yönetici olarak değil', G.REPORT_URL, 'web sürümünü kullanabilirsiniz: https://app.cayadev.com']) assert.ok(tr.includes(want), want);
+  for (const want of ['behavior protection', 'Exploit protection', '"X.exe"', "another program\'s launcher", 'not as administrator', G.REPORT_URL, 'use the web version: https://app.cayadev.com']) assert.ok(en.includes(want), want);
   assert.ok(G.blockedMessage(false, {}).detail.includes('"CAYADEV Visualizer.exe"'));
 });

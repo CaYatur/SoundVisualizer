@@ -125,6 +125,12 @@ function collectDiagnostics(d) {
 const REPORT_URL = 'https://github.com/CaYatur/SoundVisualizer/issues';
 // Tarayıcı kendi süreçlerini açabildiği için web sürümü bu engelden etkilenmez
 const WEB_URL = 'https://app.cayadev.com';
+/* Windows başlatıcısı (native/startup-launcher). Kurulum klasöründe uygulamanın yanında
+   durur; kısayolu yok. Engellenen uygulama yeni süreç açamadığı için başlatıcıyı kendisi
+   başlatamaz: uyarı yolunu yazar ve "göster" düğmesiyle dosyayı klasörde seçili açtırır
+   (klasörü zaten çalışan Gezgin açar). */
+const LAUNCHER_EXE = 'CaYaDev SoundVisualizer Launcher.exe';
+
 function blockedMessage(tr, info) {
   const i = info || {};
   const code = Number.isFinite(i.code) ? String(i.code) : '?';
@@ -136,14 +142,16 @@ function blockedMessage(tr, info) {
       detail: 'Windows ya da bir güvenlik yazılımı, uygulamanın kendi yardımcı süreçlerini açmasını engelledi (kod ' + code + '). '
         + 'Bu süreçler olmadan uygulama çalışamaz ve şimdi kapanacak.\n\n'
         + 'Engeli kaldırmak için:\n'
+        + (i.launcherPath ? '- Uygulamanın kurulu olduğu klasördeki "' + LAUNCHER_EXE + '" ile açın: uygulamayı başka yollarla başlatmayı dener, olmazsa ayrıntılı bir rapor hazırlar. "Başlatıcıyı göster" dosyayı klasörde seçili açar:\n  ' + i.launcherPath + '\n' : '')
         + '- Güvenlik yazılımınızda uygulamaya davranış korumasından ya da uygulama denetiminden izin verin. Yalnız dosya taraması istisnası yetmez; denemek için bu korumayı kısa süre kapatabilirsiniz.\n'
         + '- Windows Güvenliği > Uygulama ve tarayıcı denetimi > Exploit protection ayarları > Program ayarları listesinde "' + exe + '" varsa kaldırın.\n'
-        + '- Uygulamayı bir başlatıcı, oyun hızlandırıcı ya da korumalı alan aracı üzerinden değil, doğrudan açın.\n'
+        + '- Uygulamayı başka bir programın başlatıcısı, oyun hızlandırıcı ya da korumalı alan aracı üzerinden açmayın.\n'
         + '- Uygulamayı yönetici olarak değil, normal açın.\n'
         + '- Kurulum klasörünü güvenlik yazılımınızda istisna olarak ekleyin.\n\n'
         + 'Bu sırada web sürümünü kullanabilirsiniz: ' + WEB_URL + '\n\n'
         + 'Sorun sürerse ' + REPORT_URL + ' adresinden bu kayıtla birlikte bildirin:\n' + logPath,
       button: 'Kapat',
+      showLauncher: i.launcherPath ? 'Başlatıcıyı göster' : null,
     };
   }
   return {
@@ -151,15 +159,59 @@ function blockedMessage(tr, info) {
     detail: 'Windows or security software blocked the app from starting its own helper processes (code ' + code + '). '
       + 'The app cannot run without them and will now close.\n\n'
       + 'To remove the block:\n'
+      + (i.launcherPath ? '- Start it with "' + LAUNCHER_EXE + '" in the app\'s installation folder: it tries other ways to start the app and, if none works, prepares a detailed report. "Show the launcher" opens the folder with it selected:\n  ' + i.launcherPath + '\n' : '')
       + '- In your security software, allow the app in its behavior protection or application control. A file-scan exclusion alone is not enough; to test, you can turn that protection off for a moment.\n'
       + '- In Windows Security > App & browser control > Exploit protection settings > Program settings, remove "' + exe + '" if it is listed.\n'
-      + '- Start the app directly, not through a launcher, game booster or sandboxing tool.\n'
+      + '- Do not start the app through another program\'s launcher, a game booster or a sandboxing tool.\n'
       + '- Start the app normally, not as administrator.\n'
       + '- Add the installation folder as an exception in your security software.\n\n'
       + 'Meanwhile you can use the web version: ' + WEB_URL + '\n\n'
       + 'If it keeps happening, report it at ' + REPORT_URL + ' with this log:\n' + logPath,
     button: 'Close',
+    showLauncher: i.launcherPath ? 'Show the launcher' : null,
   };
 }
 
-module.exports = { createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };
+
+/* BAŞLATICI İLE EL SIKIŞMA (Windows, native/startup-launcher).
+   Başlatıcı Electron'u `--sv-supervised=<durum dosyası>` ile açar. Uygulama ilk
+   pencere yüklenince dosyaya {state:'ready'} yazar; nöbetçi tetiklenirse kutu
+   açmadan {state:'blocked', ...} yazar ve SUPERVISED_EXIT ile çıkar. Başlatıcı
+   karara zaman aşımıyla değil bu dosya ve çıkış koduyla varır, sonra sıradaki
+   açılış yolunu dener. */
+const SUPERVISED_EXIT = 87;
+
+function supervisedPath(argv) {
+  for (const a of argv || []) {
+    const m = /^--sv-supervised=(.+)$/.exec(String(a));
+    if (m) return m[1].replace(/^"|"$/g, '');
+  }
+  return null;
+}
+
+function writeStatus(fsMod, file, obj) {
+  if (!file) return false;
+  try {
+    const tmp = file + '.tmp';
+    fsMod.writeFileSync(tmp, JSON.stringify(Object.assign({ t: new Date().toISOString() }, obj)));
+    fsMod.renameSync(tmp, file);
+    return true;
+  } catch { return false; }
+}
+
+/* Yalnız sınama için: SV_TEST_FORCE_LAUNCH_FAIL açılışı engellenmiş gibi yapar.
+   'always' her açılışta; virgüllü anahtar listesi (ör. 'no-sandbox') o anahtarlardan
+   biri yoksa. Böylece başlatıcının merdiveni gerçek bir engel kurmadan sınanır.
+   Dönen kod, gerçek Chromium'daki gibi korumalı alan açıkken 18, kapalıyken 63. */
+function forcedFailure(value, hasSwitch) {
+  const v = String(value || '').trim();
+  if (!v) return null;
+  const has = typeof hasSwitch === 'function' ? hasSwitch : () => false;
+  if (v !== 'always') {
+    const cures = v.split(',').map((x) => x.trim()).filter(Boolean);
+    if (cures.some((sw) => has(sw))) return null;
+  }
+  return { reason: 'launch-failed', exitCode: has('no-sandbox') ? 63 : 18 };
+}
+
+module.exports = { LAUNCHER_EXE, SUPERVISED_EXIT, supervisedPath, writeStatus, forcedFailure, createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };
