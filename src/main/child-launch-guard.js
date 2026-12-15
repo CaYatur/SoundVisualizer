@@ -214,4 +214,43 @@ function forcedFailure(value, hasSwitch) {
   return { reason: 'launch-failed', exitCode: has('no-sandbox') ? 63 : 18 };
 }
 
-module.exports = { LAUNCHER_EXE, SUPERVISED_EXIT, supervisedPath, writeStatus, forcedFailure, createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };
+/* BAŞLATICININ BULDUĞU YOL KISAYOLDAN AÇILIŞTA DA (#1335).
+   Başlatıcı çalışan bir yol bulunca onu `startup/launcher.json`a yazar ama kısayollar
+   uygulamayı doğrudan açar: o yol yalnız başlatıcıdan açılınca uygulanıyordu, kullanıcı her
+   seferinde kurulum klasörüne gidip başlatıcıyı açmak zorundaydı. Burada yalnız anahtarla
+   kurulabilen basamaklar var; iş sınırı dışı ve kabuk üzerinden açılış başka bir süreç ister,
+   onlar başlatıcıda kalır. Liste Program.cs'teki Ladder ile aynı (sınamada karşılaştırılıyor). */
+const REMEMBERED_SWITCHES = {
+  'gpu-sandbox-off': ['disable-gpu-sandbox'],
+  'in-process-gpu': ['in-process-gpu'],
+  'software-gpu': ['in-process-gpu', 'disable-gpu', 'disable-gpu-compositing'],
+  'no-sandbox': ['no-sandbox'],
+  'no-sandbox-minimal': ['no-sandbox', 'in-process-gpu', 'disable-gpu', 'disable-gpu-compositing'],
+};
+// .NET DateTime.Ticks: 0001-01-01'den beri 100 ns; Unix başlangıcı bu sayıda tik
+const DOTNET_EPOCH_TICKS = 621355968000000000n;
+
+/* Başlatıcının hatırladığı yol bu exe için hâlâ geçerliyse anahtarlarını verir, yoksa null.
+     stateText  launcher.json'un metni (okunamadıysa null)
+     exeStat    fs.statSync(execPath, { bigint: true }) sonucu
+   Başlatıcının anahtarı "sürüm|boyut|LastWriteTimeUtc.Ticks". Boyut ve zaman tutmazsa exe
+   değişmiştir (güncelleme): başlatıcı gibi burada da olağan açılış yeniden denenir. */
+function rememberedStart(stateText, exeStat) {
+  if (!stateText || !exeStat) return null;
+  let st;
+  try { st = JSON.parse(String(stateText).replace(/^﻿/, '')); } catch { return null; }
+  if (!st || typeof st.key !== 'string' || typeof st.rung !== 'string') return null;
+  const switches = REMEMBERED_SWITCHES[st.rung];
+  if (!switches) return null;
+  const parts = st.key.split('|');
+  if (parts.length < 3) return null;
+  const size = parts[parts.length - 2];
+  const ticks = parts[parts.length - 1];
+  try {
+    if (BigInt(size) !== BigInt(exeStat.size)) return null;
+    if (BigInt(ticks) !== BigInt(exeStat.mtimeNs) / 100n + DOTNET_EPOCH_TICKS) return null;
+  } catch { return null; }
+  return { rung: st.rung, switches: switches.slice() };
+}
+
+module.exports = { LAUNCHER_EXE, SUPERVISED_EXIT, supervisedPath, writeStatus, forcedFailure, rememberedStart, REMEMBERED_SWITCHES, createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };

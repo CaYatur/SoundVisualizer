@@ -167,3 +167,79 @@ test('rapor güvenlik olay günlüklerini yalnız okur', () => {
   // başlatıcının çalıştığı dakikalarla sınırlı
   assert.match(diag, /EventLogs\.Recent\(Program\.StartedUtc\.AddMinutes\(-2\), opt\.Target\)/);
 });
+
+/* Başlatıcının bulduğu yol kısayoldan açılışta da uygulanır (#1335). */
+const statOf = (size, mtimeNs) => ({ size: BigInt(size), mtimeNs: BigInt(mtimeNs) });
+// .NET LastWriteTimeUtc.Ticks: Unix ns / 100 + 621355968000000000
+const ticksOf = (mtimeNs) => (BigInt(mtimeNs) / 100n + 621355968000000000n).toString();
+
+test('hatırlanan yol yalnız aynı exe için ve yalnız anahtarla kurulabiliyorsa uygulanır', () => {
+  const ns = '1765840513123456700';
+  const exe = statOf(190000000, ns);
+  const state = (rung, size = 190000000, t = ticksOf(ns)) => JSON.stringify({ key: '4.0.2.0|' + size + '|' + t, rung, since: '2026-12-16T01:00:00' });
+
+  assert.deepStrictEqual(G.rememberedStart(state('no-sandbox'), exe), { rung: 'no-sandbox', switches: ['no-sandbox'] });
+  assert.deepStrictEqual(G.rememberedStart(state('gpu-sandbox-off'), exe).switches, ['disable-gpu-sandbox']);
+  assert.deepStrictEqual(G.rememberedStart(state('software-gpu'), exe).switches, ['in-process-gpu', 'disable-gpu', 'disable-gpu-compositing']);
+  // başlatıcı UTF-8 BOM'suz yazıyor; BOM'lu olsa da okunur
+  assert.strictEqual(G.rememberedStart('﻿' + state('no-sandbox'), exe).rung, 'no-sandbox');
+
+  // olağan açılış ve başka süreç isteyen yollar uygulanmaz
+  for (const rung of ['default', 'breakaway', 'breakaway-no-sandbox', 'shell', 'shell-no-sandbox', 'bilinmeyen']) {
+    assert.strictEqual(G.rememberedStart(state(rung), exe), null, rung);
+  }
+  // güncellemeden sonra (boyut ya da zaman farklı) olağan açılış yeniden denenir
+  assert.strictEqual(G.rememberedStart(state('no-sandbox', 190000001), exe), null);
+  assert.strictEqual(G.rememberedStart(state('no-sandbox', 190000000, ticksOf('1765840513123456800')), exe), null);
+  // bozuk ya da eksik dosya
+  for (const bad of [null, '', '{', '[]', '{"rung":"no-sandbox"}', '{"key":"x","rung":"no-sandbox"}', JSON.stringify({ key: 'v|a|b', rung: 'no-sandbox' })]) {
+    assert.strictEqual(G.rememberedStart(bad, exe), null, String(bad));
+  }
+  assert.strictEqual(G.rememberedStart(state('no-sandbox'), null), null);
+  // dönen liste paylaşılan tabloyu değiştirmez
+  G.rememberedStart(state('no-sandbox'), exe).switches.push('x');
+  assert.deepStrictEqual(G.REMEMBERED_SWITCHES['no-sandbox'], ['no-sandbox']);
+});
+
+test('hatırlanan anahtarlar başlatıcının basamaklarıyla aynı', () => {
+  const rungs = {};
+  for (const m of PROGRAM.matchAll(/new\("([\w-]+)", Mode\.(\w+), ([^,]+(?:\.Concat\(\w+\)\.ToArray\(\))?),/g)) rungs[m[1]] = { mode: m[2], args: m[3] };
+  const arrays = {
+    NoSandbox: ['--no-sandbox'],
+    Software: [...PROGRAM.match(/Software = \{ ([^}]+) \}/)[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]),
+  };
+  const argsOf = (src) => {
+    if (src.startsWith('Array.Empty')) return [];
+    const inline = src.match(/^new\[\] \{ (.+) \}$/);
+    if (inline) return [...inline[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    const concat = src.match(/^(\w+)\.Concat\((\w+)\)\.ToArray\(\)$/);
+    if (concat) return arrays[concat[1]].concat(arrays[concat[2]]);
+    return arrays[src];
+  };
+  for (const [rung, sws] of Object.entries(G.REMEMBERED_SWITCHES)) {
+    assert.ok(rungs[rung], rung + ' başlatıcıda yok');
+    assert.strictEqual(rungs[rung].mode, 'Direct', rung);
+    assert.deepStrictEqual(sws.map((s) => '--' + s), argsOf(rungs[rung].args), rung);
+  }
+  // anahtarla kurulabilen her basamak listede
+  for (const [rung, r] of Object.entries(rungs)) {
+    if (r.mode === 'Direct' && rung !== 'default') assert.ok(G.REMEMBERED_SWITCHES[rung], rung + ' listede yok');
+  }
+  // anahtar biçimi başlatıcıyla aynı: sürüm|boyut|LastWriteTimeUtc.Ticks
+  assert.match(PROGRAM, /return ver \+ "\|" \+ fi\.Length \+ "\|" \+ fi\.LastWriteTimeUtc\.Ticks;/);
+  assert.match(PROGRAM, /w\.WriteString\("key", key\);/);
+  assert.match(PROGRAM, /w\.WriteString\("rung", rung\);/);
+});
+
+test('ana süreç hatırlanan yolu ready öncesi, yalnız kısayoldan olağan açılışta uygular', () => {
+  const main = read('src/main/main.js');
+  assert.match(main, /if \(process\.platform === 'win32' && !SUPERVISED_STATUS && !AUTOMATION_RUN && !PORTABLE_BUILD\) \{/);
+  assert.match(main, /path\.join\(app\.getPath\('userData'\), 'startup', 'launcher\.json'\)/);
+  assert.match(main, /fs\.statSync\(process\.execPath, \{ bigint: true \}\)/);
+  assert.match(main, /for \(const sw of remembered\.switches\) app\.commandLine\.appendSwitch\(sw\);/);
+  // yönetici açılışının ayrı dosyası normal açılışa taşınmaz
+  assert.doesNotMatch(main, /launcher-admin\.json/);
+  // pencereler ve whenReady'den önce
+  const at = main.indexOf('remembered.switches) app.commandLine.appendSwitch');
+  assert.ok(at > 0 && at < main.indexOf('app.whenReady('), 'ready öncesi değil');
+});

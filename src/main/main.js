@@ -303,6 +303,20 @@ const AUTOMATION_RUN = SMOKE || SHOTS || process.argv.includes('--diag') || !!pr
    `lightingSet`, `syncArtnet`, `syncOpenRgb`). Tanılama (`--diag`) ışıkları
    gerçekten sınamak için var; ona dokunulmuyor. */
 const HW_OFF = SMOKE || SHOTS;
+/* Başlatıcının bu bilgisayarda bulduğu açılış yolu kısayoldan açılışta da geçerli (#1335,
+   child-launch-guard.js rememberedStart). Başlatıcıdan açılınca kendi bayraklarını veriyor;
+   otomasyon kullanıcının kaydına bakmaz. Anahtarlar `ready`den önce eklenmeli. */
+if (process.platform === 'win32' && !SUPERVISED_STATUS && !AUTOMATION_RUN && !PORTABLE_BUILD) {
+  let remembered = null;
+  try {
+    const stateText = fs.readFileSync(path.join(app.getPath('userData'), 'startup', 'launcher.json'), 'utf8');
+    remembered = childLaunchGuardLib.rememberedStart(stateText, fs.statSync(process.execPath, { bigint: true }));
+  } catch { remembered = null; }
+  if (remembered) {
+    for (const sw of remembered.switches) app.commandLine.appendSwitch(sw);
+    console.log('[main] start path remembered by the launcher: ' + remembered.rung + ' (--' + remembered.switches.join(' --') + ')');
+  }
+}
 /* Electron 35+, console-message: tum alanlar olay nesnesinde; level metin
    ("debug"|"info"|"warning"|"error"). Dinleyici TEK arguman almali — eski
    (e, level, message, ...) imzasi "arguments are deprecated" uyarisi basar.
