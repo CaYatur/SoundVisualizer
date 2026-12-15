@@ -25,6 +25,15 @@ internal static unsafe class Native
     const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public const uint WAIT_OBJECT_0 = 0;
 
+    // Olay günlüğü (wevtapi): yalnız okuma, yönetici gerekmez
+    [DllImport("wevtapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr EvtQuery(IntPtr session, string path, string query, int flags);
+    [DllImport("wevtapi.dll", SetLastError = true)]
+    public static extern bool EvtNext(IntPtr resultSet, int count, IntPtr[] events, int timeout, int flags, out int returned);
+    [DllImport("wevtapi.dll", SetLastError = true)]
+    public static extern bool EvtRender(IntPtr context, IntPtr fragment, int flags, int bufferSize, IntPtr buffer, out int used, out int propertyCount);
+    [DllImport("wevtapi.dll")] public static extern bool EvtClose(IntPtr handle);
+
     [DllImport("kernel32.dll")] public static extern ushort GetUserDefaultUILanguage();
     [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll", SetLastError = true)] public static extern bool CloseHandle(IntPtr h);
