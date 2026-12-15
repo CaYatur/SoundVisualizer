@@ -180,6 +180,43 @@ const faultGuard = faultGuardLib.createFaultGuard({
   fallback: (key, stack) => dialog.showErrorBox(trUi('Ses Görselleştirici', 'Sound Visualizer'), stack),
 });
 process.on('uncaughtException', (err, origin) => faultGuard.handle(err, origin));
+/* Alt süreç açılamıyorsa (#1335, child-launch-guard.js): Chromium'un sessiz düşürmesinden
+   önce nedeni söyleyen bir kutu, kayıt ve temiz çıkış. Kutu eşzamanlı; açıkken Chromium da
+   bekliyor. Otomasyonda kutu açılmaz, yalnız kayıt ve çıkış. */
+const childLaunchGuardLib = require('./child-launch-guard');
+const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
+  onBlocked: (info) => {
+    const logPath = path.join(app.getPath('userData'), 'main-errors.log');
+    const osMod = require('os');
+    const line = childLaunchGuardLib.collectDiagnostics({
+      info,
+      versions: process.versions,
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      osRelease: osMod.release(),
+      osVersion: typeof osMod.version === 'function' ? osMod.version() : '',
+      execPath: process.execPath,
+      argv: process.argv,
+      windowsStore: !!process.windowsStore,
+      noSandbox: app.commandLine.hasSwitch('no-sandbox'),
+      whoami: (args) => require('child_process').execFileSync('whoami', args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }),
+    });
+    console.error('[main] ' + line);
+    if (!SMOKE) {
+      try { faultGuardLib.appendCapped(fs, logPath, new Date().toISOString() + ' ' + line + '\n\n', 256 * 1024); } catch { /* kayıt yazılamadı */ }
+    }
+    if (!AUTOMATION_RUN) {
+      const m = childLaunchGuardLib.blockedMessage(appLocale() === 'tr', { code: info.code, logPath, exeName: path.basename(process.execPath) });
+      try {
+        dialog.showMessageBoxSync({ type: 'error', title: trUi('Ses Görselleştirici', 'Sound Visualizer'), message: m.message, detail: m.detail, buttons: [m.button], noLink: true });
+      } catch { /* kutu yok */ }
+    }
+    forceQuitApp = true;
+    app.exit(1);
+  },
+});
+app.on('child-process-gone', (_e, details) => childLaunchGuard.noteChild(details));
+app.on('render-process-gone', (_e, _wc, details) => childLaunchGuard.noteRenderer(details));
 /* Görselleştirme ve panel sayfasındaki yakalanmamış hata ve reddedilen söz (#1290,
    shared/renderer-errors.js). Ana süreç hatasıyla aynı kayıt ve aynı panel uyarısı; ama
    ileti kutusu hiç açılmaz (çıkış penceresinde gösteri sürüyor olabilir) ve öz testin
@@ -2990,7 +3027,8 @@ function applyAlwaysOnTop() {
 }
 
 function notifyAdmin(channel, payload) {
-  if (adminWin && !adminWin.isDestroyed()) {
+  // Çizim süreci gitmiş panele gönderim Electron'da "Render frame was disposed" kaydı bırakıyor (#1335)
+  if (adminWin && !adminWin.isDestroyed() && !adminWin.webContents.isCrashed()) {
     adminWin.webContents.send(channel, payload);
   }
   // Dışa aktarmanın ilerlemesi telefona da (PC bağlantısı B6; saniyede en çok bir kez, aşama değişince hemen)
