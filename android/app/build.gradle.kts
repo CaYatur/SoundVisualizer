@@ -64,14 +64,23 @@ abstract class ThumbIndex : DefaultTask() {
 
 val repoRoot: File = rootProject.projectDir.parentFile
 
-/* UYGULAMANIN SÜRÜMÜ (PLAN K9, 02.12 kararı): masaüstüyle AYNI numara, kökteki package.json'dan.
-   APK masaüstü dosyalarıyla aynı GitHub Release'inde yayınlanır (android/tools/release-apk.js).
-   Ön sürüm eki (-beta) sürüm adına girmez. versionCode sürümden: büyük*10000 + küçük*100 + yama
-   (4.1.0 → 40100), her yayında artar. */
-val appVersion: String = Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)")
+/* UYGULAMANIN SÜRÜMÜ (PLAN K9; 16.12 kararı): masaüstüyle BİREBİR aynı numara, ön sürüm eki
+   dahil, kökteki package.json'dan ("4.0.2-beta.1"). APK masaüstü dosyalarıyla aynı GitHub
+   Release'inde yayınlanır (android/tools/release-apk.js).
+   versionCode her sürümde artmalı ve beta, aynı çekirdekli asıl sürümden küçük olmalı:
+   (büyük*10000 + küçük*100 + yama) * 100 + sıra; sıra beta.N için N (1–98), asıl sürüm için 99.
+   4.0.2-beta.1 → 4000201, 4.0.2 → 4000299. Eski biçimdeki son kod 40001 (4.0.1); yenisi hep büyük. */
+val appVersion: String = Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.]+)?)\"")
     .find(File(repoRoot, "package.json").readText())?.groupValues?.get(1)
     ?: error("package.json: version X.Y.Z yok")
-val appVersionCode: Int = appVersion.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+val appVersionCode: Int = run {
+    val m = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?$").find(appVersion)
+        ?: error("package.json: sürüm X.Y.Z ya da X.Y.Z-beta.N olmalı: " + appVersion)
+    val (a, b, c) = (1..3).map { m.groupValues[it].toInt() }
+    val pre = m.groupValues[4].takeIf { it.isNotEmpty() }?.toInt()
+    require(pre == null || pre in 1..98) { "beta sırası 1–98 olmalı: " + appVersion }
+    (a * 10000 + b * 100 + c) * 100 + (pre ?: 99)
+}
 
 val thumbIndex = tasks.register<ThumbIndex>("thumbIndex") {
     sources.from(

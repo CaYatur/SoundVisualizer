@@ -28,9 +28,19 @@ class AppUpdateTest {
 
     @Test
     fun parsesVersionsAndIgnoresTheDevSuffix() {
-        assertArrayEquals(intArrayOf(1, 2, 3), AppUpdate.parse("1.2.3"))
-        assertArrayEquals(intArrayOf(1, 0, 0), AppUpdate.parse("1.0.0-dev"))
-        assertArrayEquals(intArrayOf(4, 0, 1), AppUpdate.parse("v4.0.1"))
+        val f = AppUpdate.FINAL
+        assertArrayEquals(intArrayOf(1, 2, 3, f), AppUpdate.parse("1.2.3"))
+        assertArrayEquals(intArrayOf(1, 0, 0, f), AppUpdate.parse("1.0.0-dev"))
+        assertArrayEquals(intArrayOf(4, 0, 1, f), AppUpdate.parse("v4.0.1"))
+        assertArrayEquals(intArrayOf(4, 0, 2, 1), AppUpdate.parse("4.0.2-beta.1"))
+        assertArrayEquals(intArrayOf(4, 0, 2, 3), AppUpdate.parse("4.0.2-beta.3-dev"))
+        assertArrayEquals(intArrayOf(4, 0, 2, 0), AppUpdate.parse("4.0.2-beta"))
+        // beta < asıl sürüm < sonraki sürüm; beta sıraları kendi içinde
+        val beta1 = AppUpdate.parse("4.0.2-beta.1")!!
+        assertTrue(AppUpdate.compare(AppUpdate.parse("v4.0.2")!!, beta1) > 0)
+        assertTrue(AppUpdate.compare(beta1, AppUpdate.parse("v4.0.1")!!) > 0)
+        assertTrue(AppUpdate.compare(AppUpdate.parse("4.0.2-beta.10")!!, AppUpdate.parse("4.0.2-beta.9")!!) > 0)
+        assertEquals(0, AppUpdate.compare(AppUpdate.parse("4.0.2-dev")!!, AppUpdate.parse("v4.0.2")!!))
         assertNull(AppUpdate.parse("abc"))
         assertNull(AppUpdate.parse(""))
         assertTrue(AppUpdate.compare(intArrayOf(1, 10, 0), intArrayOf(1, 9, 9)) > 0)

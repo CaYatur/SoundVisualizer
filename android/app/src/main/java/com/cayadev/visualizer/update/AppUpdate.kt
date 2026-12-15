@@ -39,14 +39,28 @@ object AppUpdate {
     private val TAG = Regex("^v(\\d+)\\.(\\d+)\\.(\\d+)$")
     private val CORE = Regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)")
 
-    /** "1.2.3", "1.2.3-dev", "v1.2.3" → [1,2,3]; tanınmazsa null. Ek (-dev) karşılaştırmaya girmez. */
+    private val BETA = Regex("-beta(?:\\.(\\d+))?")
+    const val FINAL = Int.MAX_VALUE
+
+    /** "1.2.3", "v1.2.3" → [1,2,3,FINAL]; "4.0.2-beta.1" → [4,0,2,1]; tanınmazsa null.
+        Dördüncü sayı ön sürüm sırası: beta asıl sürümden küçük (masaüstündeki updater.js ile aynı
+        kural). Hata ayıklama derlemesinin "-dev" eki karşılaştırmaya girmez. */
     fun parse(v: String?): IntArray? {
-        val m = CORE.find((v ?: "").trim()) ?: return null
-        return try { IntArray(3) { m.groupValues[it + 1].toInt() } } catch (_: NumberFormatException) { null }
+        val t = (v ?: "").trim()
+        val m = CORE.find(t) ?: return null
+        return try {
+            val beta = BETA.find(t.substring(m.range.last + 1))
+            val rank = if (beta == null) FINAL else beta.groupValues[1].takeIf { it.isNotEmpty() }?.toInt() ?: 0
+            intArrayOf(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(), rank)
+        } catch (_: NumberFormatException) { null }
     }
 
     fun compare(a: IntArray, b: IntArray): Int {
-        for (i in 0 until 3) if (a[i] != b[i]) return a[i].compareTo(b[i])
+        for (i in 0 until 4) {
+            val x = a.getOrElse(i) { FINAL }
+            val y = b.getOrElse(i) { FINAL }
+            if (x != y) return x.compareTo(y)
+        }
         return 0
     }
 
