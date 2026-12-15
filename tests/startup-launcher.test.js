@@ -82,6 +82,9 @@ test('merdiven: önce bayraklar, korumalı alan kapatma en sonda, sonra nedeni d
   assert.ok(PROGRAM.includes('if (r.Args.Contains("--no-sandbox"))'));
   // hatırlanan yol güncellemeden sonra sıfırlanır
   assert.match(PROGRAM, /if \(state\.Key == key\)/);
+  // merdiven yalnız gerçek engelde iner: çökmede aynı yol bir kez daha, sonra dur
+  assert.ok(PROGRAM.includes('if (!retried) { retried = true; i--; continue; }'));
+  assert.match(PROGRAM, /crash = a;\s*break;/);
 });
 
 test('başlatıcı güvenlik yazılımını kışkırtan şeyleri yapmaz', () => {

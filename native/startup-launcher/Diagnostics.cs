@@ -257,7 +257,10 @@ internal static class Report
         L("Please attach this file to https://github.com/CaYatur/SoundVisualizer/issues (check it first: paths contain your Windows user name).");
         L();
         L("== Result");
-        L(success == null ? "FAILED: every start path was blocked." : $"STARTED with '{success.Rung}' ({success.Outcome}).");
+        var crashed = success == null && attempts.Count >= 2 && attempts[^1].Outcome == "exited" && attempts[^2].Outcome == "exited" && attempts[^1].Rung == attempts[^2].Rung;
+        L(success != null ? $"STARTED with '{success.Rung}' ({success.Outcome})."
+            : crashed ? "CRASHED: the app closed twice on the same path without a block; no weaker path was tried."
+            : "FAILED: every start path was blocked.");
         L("previous remembered start path: " + (prev.Rung ?? "none") + (prev.Since != null ? " since " + prev.Since : ""));
         L();
         L("== Start attempts");

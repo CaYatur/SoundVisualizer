@@ -178,6 +178,8 @@ internal static class Program
 
         var attempts = new List<Attempt>();
         Attempt? success = null;
+        Attempt? crash = null;
+        bool retried = false;
         for (int i = start; i < Ladder.Length; i++)
         {
             var r = Ladder[i];
@@ -187,6 +189,14 @@ internal static class Program
             attempts.Add(a);
             if (a.Outcome == "ready" || a.Outcome == "timeout") { success = a; break; }
             if (a.Outcome == "exited" && a.ExitCode == 0) { success = a; break; } // kullanıcı kapattı ya da uygulama zaten açıktı
+            if (a.Outcome == "exited")
+            {
+                // Engel değil, çökme: güvenliği gevşetmek çözüm değil ve yanlış ayar hatırlanır.
+                // Aynı yolu bir kez daha dene (geçici olabilir), yine olmazsa dur.
+                if (!retried) { retried = true; i--; continue; }
+                crash = a;
+                break;
+            }
         }
 
         bool anyFailure = attempts.Any(x => x != success && x.Outcome != "skipped");
@@ -223,6 +233,19 @@ internal static class Program
             return 0;
         }
 
+        if (crash != null)
+        {
+            if (reportPath != null) OpenReport(reportPath);
+            Box(T("SoundVisualizer açılırken iki kez kapandı (çıkış kodu 0x" + (crash.ExitCode ?? 0).ToString("X8") + ").\n\n"
+                  + "Bu bir engel değil, uygulamanın kendi hatası görünüyor; bu yüzden başka açılış yolları denenmedi.\n\n"
+                  + (reportPath != null ? "Ayrıntılı rapor açıldı:\n" + reportPath + "\n\n" : "")
+                  + "Lütfen raporla birlikte bildirin: " + ReportUrl,
+                  "SoundVisualizer closed twice while starting (exit code 0x" + (crash.ExitCode ?? 0).ToString("X8") + ").\n\n"
+                  + "This is not a block but an error in the app itself, so no other start paths were tried.\n\n"
+                  + (reportPath != null ? "A detailed report was opened:\n" + reportPath + "\n\n" : "")
+                  + "Please report it with the report: " + ReportUrl), error: true);
+            return 1;
+        }
         if (reportPath != null) OpenReport(reportPath);
         if (Box(FailureMessage(attempts, reportPath) + T("\n\nWeb sürümü şimdi açılsın mı?", "\n\nOpen the web version now?"), error: true, yesNo: true) == 6 /* IDYES */)
         {
