@@ -23,7 +23,7 @@
     "thumbs:modes": "node scripts/gen-mode-thumbs.js",
     "prepare:smtc": "node scripts/prepare-smtc.js",
     "prepare:appaudio": "node scripts/prepare-app-audio.js",
-    "dist:win": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && node scripts/prepare-lighting.js && node scripts/prepare-portable-stub.js && node scripts/prepare-smtc.js && node scripts/prepare-app-audio.js && node scripts/prepare-identity.js && npm run icons && electron-builder --win --x64 --publish never",
+    "dist:win": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && node scripts/prepare-lighting.js && node scripts/prepare-portable-stub.js && node scripts/prepare-smtc.js && node scripts/prepare-app-audio.js && node scripts/prepare-launcher.js && node scripts/prepare-identity.js && npm run icons && electron-builder --win --x64 --publish never",
     "pack:dir": "node scripts/bundle-pages.js && node scripts/gen-mode-thumbs.js && electron-builder --dir",
     "test": "node scripts/test.js",
     "web:build": "node scripts/build-web.js",
@@ -155,6 +155,10 @@
           "filter": [
             "resources*.pri"
           ]
+        },
+        {
+          "from": "native/startup-launcher/bin/Release/net8.0-windows10.0.17763.0/win-x64/publish/CaYaDev SoundVisualizer Launcher.exe",
+          "to": "CaYaDev SoundVisualizer Launcher.exe"
         }
       ]
     },
