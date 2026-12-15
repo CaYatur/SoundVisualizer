@@ -217,9 +217,19 @@ const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
       return;
     }
     if (!AUTOMATION_RUN) {
-      const m = childLaunchGuardLib.blockedMessage(appLocale() === 'tr', { code: info.code, logPath, exeName: path.basename(process.execPath) });
+      // Başlatıcı yalnız kurulumda var, uygulamanın yanında (Windows)
+      let launcherPath = null;
       try {
-        dialog.showMessageBoxSync({ type: 'error', title: trUi('Ses Görselleştirici', 'Sound Visualizer'), message: m.message, detail: m.detail, buttons: [m.button], noLink: true });
+        const lp = path.join(path.dirname(process.execPath), childLaunchGuardLib.LAUNCHER_EXE);
+        // taşınabilir sürüm her açılışta geçici klasöre açılır: orada başlatıcı önerilmez
+        if (process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR && fs.existsSync(lp)) launcherPath = lp;
+      } catch { /* yok say */ }
+      const m = childLaunchGuardLib.blockedMessage(appLocale() === 'tr', { code: info.code, logPath, exeName: path.basename(process.execPath), launcherPath });
+      try {
+        const buttons = m.showLauncher ? [m.showLauncher, m.button] : [m.button];
+        const pick = dialog.showMessageBoxSync({ type: 'error', title: trUi('Ses Görselleştirici', 'Sound Visualizer'), message: m.message, detail: m.detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
+        // Klasörü çalışan Gezgin açar; engelli uygulama süreç başlatmaz
+        if (m.showLauncher && pick === 0) shell.showItemInFolder(launcherPath);
       } catch { /* kutu yok */ }
     }
     forceQuitApp = true;

@@ -108,9 +108,38 @@ test('başlatıcı CaYaDev SoundVisualizer adını taşır; derleme, paket ve k�
   const name = 'CaYaDev SoundVisualizer Launcher';
   assert.match(read('native/startup-launcher/startup-launcher.csproj'), new RegExp('<AssemblyName>' + name + '</AssemblyName>'));
   assert.ok(read('scripts/prepare-launcher.js').includes("'" + name + ".exe'"));
-  assert.ok(read('scripts/windows-shortcuts.nsh').includes('!define SV_LAUNCHER_FILENAME "' + name + '.exe"'));
+  assert.strictEqual(G.LAUNCHER_EXE, name + '.exe');
   const files = JSON.parse(read('package.json')).build.win.extraFiles.filter((f) => /startup-launcher/.test(f.from));
   assert.deepStrictEqual(files.map((f) => [f.from.split('/').pop(), f.to]), [[name + '.exe', name + '.exe']]);
   assert.ok(PROGRAM.includes('"CaYaDev SoundVisualizer", (error'));
   assert.doesNotMatch(LAUNCHER + read('scripts/prepare-launcher.js'), /CAYADEV Visualizer Launcher/);
+});
+
+test('kısayollar uygulamayı doğrudan açar; başlatıcı yalnız kurulum klasöründe durur', () => {
+  // imzasız yeni exe her açılışta güvenlik taramasına takıldığı için olağan yolda değil
+  const nsh = read('scripts/windows-shortcuts.nsh');
+  assert.doesNotMatch(nsh, /Launcher|Safe Start/);
+  for (const link of ['$newStartMenuLink', '$newDesktopLink']) {
+    assert.ok(nsh.includes('CreateShortCut "' + link + '" "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"'), link);
+  }
+  const files = JSON.parse(read('package.json')).build.win.extraFiles.map((f) => f.to);
+  assert.ok(files.includes(G.LAUNCHER_EXE), 'kurulum klasörüne girmiyor');
+});
+
+test('engel uyarısı başlatıcının yolunu yazar ve klasörde gösterir', () => {
+  const p = 'C:\\Program Files\\X\\' + G.LAUNCHER_EXE;
+  const tr = G.blockedMessage(true, { code: 18, launcherPath: p });
+  const en = G.blockedMessage(false, { code: 18, launcherPath: p });
+  assert.ok(tr.detail.includes('kurulu olduğu klasördeki "' + G.LAUNCHER_EXE + '"') && tr.detail.includes(p));
+  assert.ok(en.detail.includes('installation folder') && en.detail.includes(p));
+  assert.strictEqual(tr.showLauncher, 'Başlatıcıyı göster');
+  assert.strictEqual(en.showLauncher, 'Show the launcher');
+  // başlatıcı yoksa (taşınabilir sürüm, macOS, Linux) adım ve düğme yok
+  const none = G.blockedMessage(false, { code: 18 });
+  assert.strictEqual(none.showLauncher, null);
+  assert.ok(!none.detail.includes(G.LAUNCHER_EXE));
+  const main = read('src/main/main.js');
+  assert.match(main, /path\.join\(path\.dirname\(process\.execPath\), childLaunchGuardLib\.LAUNCHER_EXE\)/);
+  assert.match(main, /if \(m\.showLauncher && pick === 0\) shell\.showItemInFolder\(launcherPath\);/);
+  assert.match(main, /process\.platform === 'win32' && !process\.env\.PORTABLE_EXECUTABLE_DIR && fs\.existsSync\(lp\)/);
 });

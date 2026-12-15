@@ -419,8 +419,8 @@ internal static class Program
         sb.Append(T(
             "- Windows Güvenliği > Uygulama ve tarayıcı denetimi > Exploit protection ayarları > Program ayarları listesinde \"" + AppExeName + "\" varsa kaldırın.\n",
             "- In Windows Security > App & browser control > Exploit protection settings > Program settings, remove \"" + AppExeName + "\" if it is listed.\n"));
-        sb.Append(T("- Uygulamayı bir başlatıcı, oyun hızlandırıcı ya da korumalı alan aracı üzerinden değil, doğrudan açın.\n",
-                    "- Start the app directly, not through a launcher, game booster or sandboxing tool.\n"));
+        sb.Append(T("- Uygulamayı başka bir programın başlatıcısı, oyun hızlandırıcı ya da korumalı alan aracı üzerinden açmayın.\n",
+                    "- Do not start the app through another program's launcher, a game booster or a sandboxing tool.\n"));
         sb.Append(T("- Uygulamayı yönetici olarak değil, normal açın.\n\n", "- Start the app normally, not as administrator.\n\n"));
         if (reportPath != null)
             sb.Append(T("Ayrıntılı rapor açıldı:\n", "A detailed report was opened:\n") + reportPath + "\n\n");
