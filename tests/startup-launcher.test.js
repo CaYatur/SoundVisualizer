@@ -94,6 +94,10 @@ test('başlatıcı güvenlik yazılımını kışkırtan şeyleri yapmaz', () =>
     /WriteProcessMemory|VirtualAllocEx|CreateRemoteThread/]) {
     assert.ok(!bad.test(code), String(bad));
   }
+  // olağan açılışta başka sürecin modülleri okunmaz: yalnız bir yol başarısız olduktan sonra
+  assert.match(PROGRAM, /bool probe = opt\.Diagnose \|\| attempts\.Any\(x => x\.Outcome != "skipped"\);/);
+  assert.strictEqual((PROGRAM.match(/= Modules\(pid\)/g) || []).length, 2);
+  assert.strictEqual((PROGRAM.match(/if \(probe && !snap[12] &&/g) || []).length, 2);
   const proj = read('native/startup-launcher/startup-launcher.csproj');
   assert.match(proj, /<PublishAot>true<\/PublishAot>/);
   assert.doesNotMatch(proj, /EnableCompressionInSingleFile|PublishSingleFile/);

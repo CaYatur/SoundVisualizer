@@ -185,7 +185,10 @@ internal static class Program
             var r = Ladder[i];
             var skip = SkipReason(r, attempts, ctx);
             if (skip != null) { attempts.Add(new Attempt { Rung = r.Id, Mode = r.Mode, Outcome = "skipped", StartError = skip }); continue; }
-            var a = Launch(opt, r);
+            // Başka sürecin modül listesini okumak (bellek okuma izni) güvenlik yazılımlarına şüpheli
+            // görünür: yalnız bir yol başarısız olduktan sonra ya da --sv-diagnose ile yapılır.
+            bool probe = opt.Diagnose || attempts.Any(x => x.Outcome != "skipped");
+            var a = Launch(opt, r, probe);
             attempts.Add(a);
             if (a.Outcome == "ready" || a.Outcome == "timeout") { success = a; break; }
             if (a.Outcome == "exited" && a.ExitCode == 0) { success = a; break; } // kullanıcı kapattı ya da uygulama zaten açıktı
@@ -262,7 +265,7 @@ internal static class Program
         return ver + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
     }
 
-    static Attempt Launch(Options opt, Rung rung)
+    static Attempt Launch(Options opt, Rung rung, bool probe)
     {
         var a = new Attempt { Rung = rung.Id, Mode = rung.Mode };
         var status = Path.Combine(opt.StartupDir, "status.json");
@@ -329,8 +332,8 @@ internal static class Program
                     break;
                 }
                 // Ana sürece yüklenen yabancı DLL'ler: güvenlik yazılımı kancaları burada görünür
-                if (!snap1 && sw.ElapsedMilliseconds > 300) { snap1 = true; a.Modules = Modules(pid); }
-                if (!snap2 && sw.ElapsedMilliseconds > 1500) { snap2 = true; var m = Modules(pid); if (m.Count >= a.Modules.Count) a.Modules = m; }
+                if (probe && !snap1 && sw.ElapsedMilliseconds > 300) { snap1 = true; a.Modules = Modules(pid); }
+                if (probe && !snap2 && sw.ElapsedMilliseconds > 1500) { snap2 = true; var m = Modules(pid); if (m.Count >= a.Modules.Count) a.Modules = m; }
                 if (sw.Elapsed > ReadyTimeout) { a.Outcome = "timeout"; break; }
             }
         }
