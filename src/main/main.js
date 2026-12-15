@@ -184,6 +184,10 @@ process.on('uncaughtException', (err, origin) => faultGuard.handle(err, origin))
    önce nedeni söyleyen bir kutu, kayıt ve temiz çıkış. Kutu eşzamanlı; açıkken Chromium da
    bekliyor. Otomasyonda kutu açılmaz, yalnız kayıt ve çıkış. */
 const childLaunchGuardLib = require('./child-launch-guard');
+// Windows başlatıcısı (native/startup-launcher) açtıysa durum dosyası; yoksa null
+const SUPERVISED_STATUS = childLaunchGuardLib.supervisedPath(process.argv);
+// Kabuk üzerinden açılınca başlatıcının süreç tutamacı yok: kimliğimizi hemen bildir
+if (SUPERVISED_STATUS) childLaunchGuardLib.writeStatus(fs, SUPERVISED_STATUS, { state: 'started', pid: process.pid });
 const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
   onBlocked: (info) => {
     const logPath = path.join(app.getPath('userData'), 'main-errors.log');
@@ -205,6 +209,13 @@ const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
     if (!SMOKE) {
       try { faultGuardLib.appendCapped(fs, logPath, new Date().toISOString() + ' ' + line + '\n\n', 256 * 1024); } catch { /* kayıt yazılamadı */ }
     }
+    if (SUPERVISED_STATUS) {
+      // Kutuyu başlatıcı gösterir; o sıradaki açılış yolunu deneyecek
+      childLaunchGuardLib.writeStatus(fs, SUPERVISED_STATUS, { state: 'blocked', kind: info.kind, code: info.code, failures: info.failures, diagnostics: line });
+      forceQuitApp = true;
+      app.exit(childLaunchGuardLib.SUPERVISED_EXIT);
+      return;
+    }
     if (!AUTOMATION_RUN) {
       const m = childLaunchGuardLib.blockedMessage(appLocale() === 'tr', { code: info.code, logPath, exeName: path.basename(process.execPath) });
       try {
@@ -217,6 +228,22 @@ const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
 });
 app.on('child-process-gone', (_e, details) => childLaunchGuard.noteChild(details));
 app.on('render-process-gone', (_e, _wc, details) => childLaunchGuard.noteRenderer(details));
+if (SUPERVISED_STATUS) {
+  // İlk pencere yüklenince başlatıcıya "açıldı" de; bir kez
+  let supervisedReady = false;
+  app.on('browser-window-created', (_e, w) => {
+    w.webContents.once('did-finish-load', () => {
+      if (supervisedReady || childLaunchGuard.fired()) return;
+      supervisedReady = true;
+      childLaunchGuardLib.writeStatus(fs, SUPERVISED_STATUS, { state: 'ready', pid: process.pid, sandbox: !app.commandLine.hasSwitch('no-sandbox') });
+    });
+  });
+}
+{
+  // Yalnız sınama: SV_TEST_FORCE_LAUNCH_FAIL (child-launch-guard.js forcedFailure)
+  const forced = childLaunchGuardLib.forcedFailure(process.env.SV_TEST_FORCE_LAUNCH_FAIL, (sw) => app.commandLine.hasSwitch(sw));
+  if (forced) app.whenReady().then(() => childLaunchGuard.noteRenderer(forced));
+}
 /* Görselleştirme ve panel sayfasındaki yakalanmamış hata ve reddedilen söz (#1290,
    shared/renderer-errors.js). Ana süreç hatasıyla aynı kayıt ve aynı panel uyarısı; ama
    ileti kutusu hiç açılmaz (çıkış penceresinde gösteri sürüyor olabilir) ve öz testin

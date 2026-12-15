@@ -162,4 +162,46 @@ function blockedMessage(tr, info) {
   };
 }
 
-module.exports = { createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };
+
+/* BAŞLATICI İLE EL SIKIŞMA (Windows, native/startup-launcher).
+   Başlatıcı Electron'u `--sv-supervised=<durum dosyası>` ile açar. Uygulama ilk
+   pencere yüklenince dosyaya {state:'ready'} yazar; nöbetçi tetiklenirse kutu
+   açmadan {state:'blocked', ...} yazar ve SUPERVISED_EXIT ile çıkar. Başlatıcı
+   karara zaman aşımıyla değil bu dosya ve çıkış koduyla varır, sonra sıradaki
+   açılış yolunu dener. */
+const SUPERVISED_EXIT = 87;
+
+function supervisedPath(argv) {
+  for (const a of argv || []) {
+    const m = /^--sv-supervised=(.+)$/.exec(String(a));
+    if (m) return m[1].replace(/^"|"$/g, '');
+  }
+  return null;
+}
+
+function writeStatus(fsMod, file, obj) {
+  if (!file) return false;
+  try {
+    const tmp = file + '.tmp';
+    fsMod.writeFileSync(tmp, JSON.stringify(Object.assign({ t: new Date().toISOString() }, obj)));
+    fsMod.renameSync(tmp, file);
+    return true;
+  } catch { return false; }
+}
+
+/* Yalnız sınama için: SV_TEST_FORCE_LAUNCH_FAIL açılışı engellenmiş gibi yapar.
+   'always' her açılışta; virgüllü anahtar listesi (ör. 'no-sandbox') o anahtarlardan
+   biri yoksa. Böylece başlatıcının merdiveni gerçek bir engel kurmadan sınanır.
+   Dönen kod, gerçek Chromium'daki gibi korumalı alan açıkken 18, kapalıyken 63. */
+function forcedFailure(value, hasSwitch) {
+  const v = String(value || '').trim();
+  if (!v) return null;
+  const has = typeof hasSwitch === 'function' ? hasSwitch : () => false;
+  if (v !== 'always') {
+    const cures = v.split(',').map((x) => x.trim()).filter(Boolean);
+    if (cures.some((sw) => has(sw))) return null;
+  }
+  return { reason: 'launch-failed', exitCode: has('no-sandbox') ? 63 : 18 };
+}
+
+module.exports = { SUPERVISED_EXIT, supervisedPath, writeStatus, forcedFailure, createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };

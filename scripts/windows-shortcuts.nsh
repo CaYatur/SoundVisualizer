@@ -9,6 +9,8 @@
 !define SV_BRIDGE_SHORTCUT "CaYaDev Audio Bridge"
 ; Ürün adları çevrilmez. Eski arama adı açıklamada, yeni ad dosya adında kalır.
 !define SV_MAIN_SHORTCUT_DESCRIPTION "CaYaDev Visualizer | CaYaDev SoundVisualizer"
+; Windows başlatıcısı (#1335, native/startup-launcher): açılamazsa başka yollar dener
+!define SV_LAUNCHER_FILENAME "CAYADEV Visualizer Launcher.exe"
 
 !macro svCleanupLegacyWindowsShortcuts
   ; Yalnız bilinen eski adlar silinir; sabitlenen kısayollara dokunulmaz.
@@ -31,18 +33,25 @@
 !macro svInstallWindowsShortcuts
   ; Builder önce mevcut kısayolu yeni adına taşır (sessiz --updated dahil).
   ; Silinen/istenmeyen ana kısayolu geri getirmeden açıklamayı yenile.
+  ; Başlatıcı kuruluysa kısayol ona gider (simge ve kimlik uygulamanınki); yoksa uygulamaya.
+  Push $R7
+  StrCpy $R7 "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+  ${If} ${FileExists} "$INSTDIR\${SV_LAUNCHER_FILENAME}"
+    StrCpy $R7 "$INSTDIR\${SV_LAUNCHER_FILENAME}"
+  ${EndIf}
   !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
     ${If} ${FileExists} "$newStartMenuLink"
-      CreateShortCut "$newStartMenuLink" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 "" "" "${SV_MAIN_SHORTCUT_DESCRIPTION}"
+      CreateShortCut "$newStartMenuLink" "$R7" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 "" "" "${SV_MAIN_SHORTCUT_DESCRIPTION}"
       WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
     ${EndIf}
   !endif
   !ifndef DO_NOT_CREATE_DESKTOP_SHORTCUT
     ${If} ${FileExists} "$newDesktopLink"
-      CreateShortCut "$newDesktopLink" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 "" "" "${SV_MAIN_SHORTCUT_DESCRIPTION}"
+      CreateShortCut "$newDesktopLink" "$R7" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 "" "" "${SV_MAIN_SHORTCUT_DESCRIPTION}"
       WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
     ${EndIf}
   !endif
+  Pop $R7
   !insertmacro svCleanupLegacyWindowsShortcutScopes
   ; Klasörde Visualizer/SoundVisualizer yok: köprü ana uygulamayla aramada yarışmaz.
   !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT

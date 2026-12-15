@@ -16,3 +16,5 @@ src/visualizer/*.gen.*
 packaged-smoke.log
 mac-check-report.txt
 mac-check-logs/
+native/startup-launcher/bin/
+native/startup-launcher/obj/
