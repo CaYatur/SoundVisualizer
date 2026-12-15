@@ -140,6 +140,8 @@ test('engel uyarısı başlatıcının yolunu yazar ve klasörde gösterir', () 
   assert.ok(!none.detail.includes(G.LAUNCHER_EXE));
   const main = read('src/main/main.js');
   assert.match(main, /path\.join\(path\.dirname\(process\.execPath\), childLaunchGuardLib\.LAUNCHER_EXE\)/);
-  assert.match(main, /if \(m\.showLauncher && pick === 0\) shell\.showItemInFolder\(launcherPath\);/);
+  assert.match(main, /if \(m\.showLauncher && pick === 0\) \{ shell\.showItemInFolder\(launcherPath\); revealing = true; \}/);
+  // klasörü Gezgin arka planda açar; hemen çıkılırsa açılmıyordu
+  assert.match(main, /if \(revealing\) setTimeout\(\(\) => app\.exit\(1\), \d+\);/);
   assert.match(main, /process\.platform === 'win32' && !process\.env\.PORTABLE_EXECUTABLE_DIR && fs\.existsSync\(lp\)/);
 });
