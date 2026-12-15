@@ -1,0 +1,165 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
+'use strict';
+/* Alt süreç açılamıyorsa açıkça söyle ve temiz kapan (#1335).
+
+   Windows ya da bir güvenlik yazılımı uygulamanın kendi alt süreçlerini
+   (GPU, çizim) başlatmasını engellerse Chromium her denemede
+   `launch-failed` verir: korumalı alanla kod 18, `--no-sandbox` ile kod 63.
+   GPU dokuz kez açılamayınca Chromium "GPU process isn't usable. Goodbye."
+   diyerek ana süreci 0x80000003 ile düşürür; kullanıcı yalnız bir an boş
+   pencere görür, Görev Yöneticisi'nde süreç "askıya alındı" görünür (Windows
+   hata raporu çöken süreci tutuyor) ve uygulama sessizce kapanır.
+
+   Bu nöbetçi o durumu erken tanır: bir çizim süreci açılamadığında ya da
+   GPU süreci üst üste açılamadığında bir kez `onBlocked` çağırır. Ana süreç
+   orada ileti kutusunu EŞZAMANLI açar; kutu açıkken UI iş parçacığı bekler,
+   Chromium'un düşürmesi de beklediği için kullanıcı nedeni okuyabilir.
+
+   Olağan açılışta hiçbir şey yapmaz: yalnız `launch-failed` sayılır.
+   Çökme, bellek yetmemesi ve öldürülme render-recovery.js'in işi. */
+
+const DEFAULT_GPU_LIMIT = 3;
+
+function createChildLaunchGuard(opts) {
+  const o = opts || {};
+  const gpuLimit = o.gpuLimit > 0 ? o.gpuLimit : DEFAULT_GPU_LIMIT;
+  let gpuFails = 0;
+  let fired = false;
+  let lastCode = null;
+  // Kayıt için: bu açılışta görülen her launch-failed (tip ve kod), en çok 20
+  const failures = [];
+  function remember(type, code) {
+    if (failures.length < 20) failures.push(String(type || '?') + ':' + (Number.isFinite(code) ? code : '?'));
+  }
+
+  function fire(kind, code) {
+    if (fired) return false;
+    fired = true;
+    try { if (typeof o.onBlocked === 'function') o.onBlocked({ kind, code, gpuFails, failures: failures.slice() }); } catch { /* kutu gösterilemedi */ }
+    return true;
+  }
+
+  /* app 'child-process-gone': { type, reason, exitCode } */
+  function noteChild(details) {
+    const d = details || {};
+    if (d.reason !== 'launch-failed') return false;
+    remember(d.type, d.exitCode);
+    /* Ağ, ses gibi yardımcı süreçler tek başına uygulamayı durdurmaz; Chromium onları
+       yeniden açar. Burada yalnız GPU sayılır, çizim süreci noteRenderer'dan gelir. */
+    if (d.type !== 'GPU') return false;
+    lastCode = Number.isFinite(d.exitCode) ? d.exitCode : lastCode;
+    gpuFails++;
+    return gpuFails >= gpuLimit ? fire('gpu', lastCode) : false;
+  }
+
+  /* app 'render-process-gone': { reason, exitCode } */
+  function noteRenderer(details) {
+    const d = details || {};
+    if (d.reason !== 'launch-failed') return false;
+    remember('Renderer', d.exitCode);
+    lastCode = Number.isFinite(d.exitCode) ? d.exitCode : lastCode;
+    return fire('renderer', lastCode);
+  }
+
+  return { noteChild, noteRenderer, fired: () => fired, gpuFails: () => gpuFails, failures: () => failures.slice() };
+}
+
+/* Kod 18 = korumalı alanla süreç oluşturulamadı (SBOX_ERROR_CREATE_PROCESS),
+   63 = korumalı alan kapalıyken de oluşturulamadı. Kayıtta okunur olsun diye. */
+function codeMeaning(code) {
+  if (code === 18) return 'sandboxed process creation failed';
+  if (code === 63) return 'unsandboxed process creation failed';
+  return 'unknown';
+}
+
+/* Windows hesap bilgisi `whoami` çıktısından: bütünlük düzeyi ve RID 500. */
+function parseWhoami(groupsText, userText) {
+  const g = String(groupsText || '');
+  const m = g.match(/S-1-16-(\d+)/);
+  const rid = Number(m && m[1]);
+  const level = rid === 16384 ? 'system' : rid === 12288 ? 'high (elevated)' : rid === 8192 ? 'medium' : rid === 4096 ? 'low' : 'unknown';
+  const u = String(userText || '').match(/S-1-5-21-[\d-]+/);
+  return { integrity: level, builtinAdmin: u ? /-500$/.test(u[0]) : null };
+}
+
+/* Teşhis bloğu. Bağımlılıklar dışarıdan verilir (sınamada sahte):
+     info      onBlocked'a gelen nesne
+     versions  process.versions
+     appVersion, platform, osRelease, osVersion, execPath, argv, windowsStore
+     noSandbox  --no-sandbox ile mi açıldı
+     whoami(args) -> metin; hata fırlatabilir (süreç açılamıyorsa zaten açılamaz) */
+function collectDiagnostics(d) {
+  const x = d || {};
+  const info = x.info || {};
+  const v = x.versions || {};
+  const lines = [
+    'child-launch-blocked kind=' + info.kind + ' code=' + info.code + ' (' + codeMeaning(info.code) + ') gpuFails=' + info.gpuFails,
+    'failures: ' + ((info.failures || []).join(', ') || 'none'),
+    'app ' + (x.appVersion || '?') + ', electron ' + (v.electron || '?') + ', chrome ' + (v.chrome || '?'),
+    'os ' + (x.platform || '?') + ' ' + (x.osRelease || '?') + ' (' + (x.osVersion || '?') + ')',
+    'exe ' + (x.execPath || '?'),
+    'identity package: ' + (x.windowsStore ? 'yes' : 'no') + ', sandbox: ' + (x.noSandbox ? 'off (--no-sandbox)' : 'on'),
+    'args: ' + ((x.argv || []).slice(1).join(' ') || '(none)'),
+  ];
+  if (x.platform === 'win32' && typeof x.whoami === 'function') {
+    try {
+      const w = parseWhoami(x.whoami(['/groups']), x.whoami(['/user']));
+      lines.push('account: integrity ' + w.integrity + ', built-in Administrator ' + (w.builtinAdmin === null ? 'unknown' : (w.builtinAdmin ? 'yes' : 'no')));
+    } catch (err) {
+      lines.push('account: whoami could not start (' + ((err && (err.code || err.message)) || 'error') + '); new processes are blocked for this app');
+    }
+  }
+  return lines.join('\n');
+}
+
+/* İleti kutusunun metni. `tr` true ise Türkçe.
+   Tam engelde uygulamanın içinden çıkış yok: tek süreç kipi Electron 44'te
+   çöküyor, yeniden başlatma ve bağlantı açma da yeni süreç ister. Bu yüzden
+   metin engeli gerçekten kaldıran adımları sayar; bağlantı düğmesi yok,
+   adres metnin içinde (kutudaki metin Ctrl+C ile kopyalanabiliyor). */
+const REPORT_URL = 'https://github.com/CaYatur/SoundVisualizer/issues';
+// Tarayıcı kendi süreçlerini açabildiği için web sürümü bu engelden etkilenmez
+const WEB_URL = 'https://app.cayadev.com';
+function blockedMessage(tr, info) {
+  const i = info || {};
+  const code = Number.isFinite(i.code) ? String(i.code) : '?';
+  const logPath = i.logPath || 'main-errors.log';
+  const exe = i.exeName || 'CAYADEV Visualizer.exe';
+  if (tr) {
+    return {
+      message: 'SoundVisualizer grafik ve pencere süreçlerini başlatamadı.',
+      detail: 'Windows ya da bir güvenlik yazılımı, uygulamanın kendi yardımcı süreçlerini açmasını engelledi (kod ' + code + '). '
+        + 'Bu süreçler olmadan uygulama çalışamaz ve şimdi kapanacak.\n\n'
+        + 'Engeli kaldırmak için:\n'
+        + '- Güvenlik yazılımınızda uygulamaya davranış korumasından ya da uygulama denetiminden izin verin. Yalnız dosya taraması istisnası yetmez; denemek için bu korumayı kısa süre kapatabilirsiniz.\n'
+        + '- Windows Güvenliği > Uygulama ve tarayıcı denetimi > Exploit protection ayarları > Program ayarları listesinde "' + exe + '" varsa kaldırın.\n'
+        + '- Uygulamayı bir başlatıcı, oyun hızlandırıcı ya da korumalı alan aracı üzerinden değil, doğrudan açın.\n'
+        + '- Uygulamayı yönetici olarak değil, normal açın.\n'
+        + '- Kurulum klasörünü güvenlik yazılımınızda istisna olarak ekleyin.\n\n'
+        + 'Bu sırada web sürümünü kullanabilirsiniz: ' + WEB_URL + '\n\n'
+        + 'Sorun sürerse ' + REPORT_URL + ' adresinden bu kayıtla birlikte bildirin:\n' + logPath,
+      button: 'Kapat',
+    };
+  }
+  return {
+    message: 'SoundVisualizer could not start its graphics and window processes.',
+    detail: 'Windows or security software blocked the app from starting its own helper processes (code ' + code + '). '
+      + 'The app cannot run without them and will now close.\n\n'
+      + 'To remove the block:\n'
+      + '- In your security software, allow the app in its behavior protection or application control. A file-scan exclusion alone is not enough; to test, you can turn that protection off for a moment.\n'
+      + '- In Windows Security > App & browser control > Exploit protection settings > Program settings, remove "' + exe + '" if it is listed.\n'
+      + '- Start the app directly, not through a launcher, game booster or sandboxing tool.\n'
+      + '- Start the app normally, not as administrator.\n'
+      + '- Add the installation folder as an exception in your security software.\n\n'
+      + 'Meanwhile you can use the web version: ' + WEB_URL + '\n\n'
+      + 'If it keeps happening, report it at ' + REPORT_URL + ' with this log:\n' + logPath,
+    button: 'Close',
+  };
+}
+
+module.exports = { createChildLaunchGuard, blockedMessage, REPORT_URL, WEB_URL, collectDiagnostics, parseWhoami, codeMeaning, DEFAULT_GPU_LIMIT };
