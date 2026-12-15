@@ -442,7 +442,7 @@ internal static class Program
 
     static int Box(string text, bool error, bool yesNo = false)
     {
-        return Native.MessageBoxW(IntPtr.Zero, text, T("Ses Görselleştirici", "Sound Visualizer"), (error ? 0x10u : 0x40u) | (yesNo ? 0x4u : 0u) | 0x10000u);
+        return Native.MessageBoxW(IntPtr.Zero, text, "CaYaDev SoundVisualizer", (error ? 0x10u : 0x40u) | (yesNo ? 0x4u : 0u) | 0x10000u);
     }
 
     static void TryDelete(string f) { try { if (File.Exists(f)) File.Delete(f); } catch { } }

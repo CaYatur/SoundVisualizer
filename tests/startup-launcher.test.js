@@ -99,3 +99,14 @@ test('başlatıcı güvenlik yazılımını kışkırtan şeyleri yapmaz', () =>
   assert.doesNotMatch(proj, /EnableCompressionInSingleFile|PublishSingleFile/);
   assert.match(read('native/startup-launcher/app.manifest'), /level="asInvoker"/);
 });
+
+test('başlatıcı CaYaDev SoundVisualizer adını taşır; derleme, paket ve kısayol aynı adı kullanır', () => {
+  const name = 'CaYaDev SoundVisualizer Launcher';
+  assert.match(read('native/startup-launcher/startup-launcher.csproj'), new RegExp('<AssemblyName>' + name + '</AssemblyName>'));
+  assert.ok(read('scripts/prepare-launcher.js').includes("'" + name + ".exe'"));
+  assert.ok(read('scripts/windows-shortcuts.nsh').includes('!define SV_LAUNCHER_FILENAME "' + name + '.exe"'));
+  const files = JSON.parse(read('package.json')).build.win.extraFiles.filter((f) => /startup-launcher/.test(f.from));
+  assert.deepStrictEqual(files.map((f) => [f.from.split('/').pop(), f.to]), [[name + '.exe', name + '.exe']]);
+  assert.ok(PROGRAM.includes('"CaYaDev SoundVisualizer", (error'));
+  assert.doesNotMatch(LAUNCHER + read('scripts/prepare-launcher.js'), /CAYADEV Visualizer Launcher/);
+});

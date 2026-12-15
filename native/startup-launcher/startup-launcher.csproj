@@ -14,7 +14,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>CAYADEV Visualizer Launcher</AssemblyName>
+    <AssemblyName>CaYaDev SoundVisualizer Launcher</AssemblyName>
     <RootNamespace>SoundVisualizer.Launcher</RootNamespace>
     <ApplicationIcon>..\..\build\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -10,7 +10,7 @@
 ; Ürün adları çevrilmez. Eski arama adı açıklamada, yeni ad dosya adında kalır.
 !define SV_MAIN_SHORTCUT_DESCRIPTION "CaYaDev Visualizer | CaYaDev SoundVisualizer"
 ; Windows başlatıcısı (#1335, native/startup-launcher): açılamazsa başka yollar dener
-!define SV_LAUNCHER_FILENAME "CAYADEV Visualizer Launcher.exe"
+!define SV_LAUNCHER_FILENAME "CaYaDev SoundVisualizer Launcher.exe"
 
 !macro svCleanupLegacyWindowsShortcuts
   ; Yalnız bilinen eski adlar silinir; sabitlenen kısayollara dokunulmaz.
