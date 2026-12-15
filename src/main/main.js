@@ -242,7 +242,7 @@ if (SUPERVISED_STATUS) {
 {
   // Yalnız sınama: SV_TEST_FORCE_LAUNCH_FAIL (child-launch-guard.js forcedFailure)
   const forced = childLaunchGuardLib.forcedFailure(process.env.SV_TEST_FORCE_LAUNCH_FAIL, (sw) => app.commandLine.hasSwitch(sw));
-  if (forced) app.whenReady().then(() => childLaunchGuard.noteRenderer(forced));
+  if (forced) app.once('ready', () => childLaunchGuard.noteRenderer(forced));
 }
 /* Görselleştirme ve panel sayfasındaki yakalanmamış hata ve reddedilen söz (#1290,
    shared/renderer-errors.js). Ana süreç hatasıyla aynı kayıt ve aynı panel uyarısı; ama
