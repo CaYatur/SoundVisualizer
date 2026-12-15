@@ -188,6 +188,7 @@ const childLaunchGuardLib = require('./child-launch-guard');
 const SUPERVISED_STATUS = childLaunchGuardLib.supervisedPath(process.argv);
 // Kabuk üzerinden açılınca başlatıcının süreç tutamacı yok: kimliğimizi hemen bildir
 if (SUPERVISED_STATUS) childLaunchGuardLib.writeStatus(fs, SUPERVISED_STATUS, { state: 'started', pid: process.pid });
+let revealing = false;
 const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
   onBlocked: (info) => {
     const logPath = path.join(app.getPath('userData'), 'main-errors.log');
@@ -219,6 +220,7 @@ const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
     if (!AUTOMATION_RUN) {
       // Başlatıcı yalnız kurulumda var, uygulamanın yanında (Windows)
       let launcherPath = null;
+      revealing = false;
       try {
         const lp = path.join(path.dirname(process.execPath), childLaunchGuardLib.LAUNCHER_EXE);
         // taşınabilir sürüm her açılışta geçici klasöre açılır: orada başlatıcı önerilmez
@@ -229,11 +231,13 @@ const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
         const buttons = m.showLauncher ? [m.showLauncher, m.button] : [m.button];
         const pick = dialog.showMessageBoxSync({ type: 'error', title: trUi('Ses Görselleştirici', 'Sound Visualizer'), message: m.message, detail: m.detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
         // Klasörü çalışan Gezgin açar; engelli uygulama süreç başlatmaz
-        if (m.showLauncher && pick === 0) shell.showItemInFolder(launcherPath);
+        if (m.showLauncher && pick === 0) { shell.showItemInFolder(launcherPath); revealing = true; }
       } catch { /* kutu yok */ }
     }
     forceQuitApp = true;
-    app.exit(1);
+    // showItemInFolder işini arka planda yapar; hemen çıkılırsa klasör açılmaz
+    if (revealing) setTimeout(() => app.exit(1), 1500);
+    else app.exit(1);
   },
 });
 app.on('child-process-gone', (_e, details) => childLaunchGuard.noteChild(details));
