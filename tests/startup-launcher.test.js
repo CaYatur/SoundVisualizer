@@ -145,3 +145,25 @@ test('engel uyarısı başlatıcının yolunu yazar ve klasörde gösterir', () 
   assert.match(main, /if \(revealing\) setTimeout\(\(\) => app\.exit\(1\), \d+\);/);
   assert.match(main, /process\.platform === 'win32' && !process\.env\.PORTABLE_EXECUTABLE_DIR && fs\.existsSync\(lp\)/);
 });
+
+test('yönetici olarak açılış ayrı dosyalara yazar; normal açılışın hatırlanan yolu değişmez', () => {
+  assert.match(PROGRAM, /var suffix = SystemInfo\.Elevated\(\) \? "-admin" : "";/);
+  assert.match(PROGRAM, /"launcher" \+ suffix \+ "\.json"/);
+  assert.match(PROGRAM, /"startup-report" \+ suffix \+ "\.txt"/);
+  // eski sabit adlar kalmadı
+  assert.doesNotMatch(PROGRAM, /"launcher\.json"|"startup-report\.txt"/);
+  assert.match(PROGRAM, /LauncherState\.Save\(stateFile, key, rung\)/);
+});
+
+test('rapor güvenlik olay günlüklerini yalnız okur', () => {
+  const diag = read('native/startup-launcher/Diagnostics.cs');
+  assert.match(diag, /== Windows security event logs since the launcher started/);
+  for (const log of ['Security-Mitigations/KernelMode', 'Security-Mitigations/UserMode', 'CodeIntegrity/Operational', 'AppLocker/EXE and DLL', 'Windows Defender/Operational']) {
+    assert.ok(diag.includes('"Microsoft-Windows-' + log + '"'), log);
+  }
+  // yalnız sorgu, gezinme, çizim ve kapatma: silme, dışa aktarma, abonelik yok
+  const evt = [...LAUNCHER.matchAll(/extern \w+ (Evt\w+)\(/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(evt, ['EvtClose', 'EvtNext', 'EvtQuery', 'EvtRender']);
+  // başlatıcının çalıştığı dakikalarla sınırlı
+  assert.match(diag, /EventLogs\.Recent\(Program\.StartedUtc\.AddMinutes\(-2\), opt\.Target\)/);
+});

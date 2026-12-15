@@ -151,6 +151,8 @@ internal static class Program
         }
     }
 
+    public static DateTime StartedUtc = DateTime.UtcNow;
+
     static int Run(Options opt)
     {
         if (!File.Exists(opt.Target))
@@ -161,7 +163,11 @@ internal static class Program
         }
         Directory.CreateDirectory(opt.StartupDir);
         var key = TargetKey(opt.Target);
-        var state = LauncherState.Load(Path.Combine(opt.StartupDir, "launcher.json"));
+        // Yönetici olarak açılış ayrı tutulur: orada bulunan (daha zayıf olabilecek) yol normal
+        // açılışa taşınmaz, raporu da normal açılışın raporunun üzerine yazılmaz.
+        var suffix = SystemInfo.Elevated() ? "-admin" : "";
+        var stateFile = Path.Combine(opt.StartupDir, "launcher" + suffix + ".json");
+        var state = LauncherState.Load(stateFile);
         int start = 0;
         if (state.Key == key)
         {
@@ -206,7 +212,7 @@ internal static class Program
         string? reportPath = null;
         if (anyFailure || opt.Diagnose)
         {
-            reportPath = Path.Combine(opt.StartupDir, "startup-report.txt");
+            reportPath = Path.Combine(opt.StartupDir, "startup-report" + suffix + ".txt");
             File.WriteAllText(reportPath, Report.Build(opt, attempts, success, state), new UTF8Encoding(true));
         }
 
@@ -214,7 +220,7 @@ internal static class Program
         {
             var rung = success.Rung;
             var firstTime = state.Key != key || state.Rung != rung;
-            if (success.Outcome != "exited") LauncherState.Save(Path.Combine(opt.StartupDir, "launcher.json"), key, rung);
+            if (success.Outcome != "exited") LauncherState.Save(stateFile, key, rung);
             if (rung != "default" && firstTime && success.Outcome == "ready")
             {
                 var r = Ladder.First(x => x.Id == rung);

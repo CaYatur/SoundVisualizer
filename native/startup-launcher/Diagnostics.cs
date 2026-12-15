@@ -324,6 +324,10 @@ internal static class Report
         L("AppLocker (SrpV2): " + (SystemInfo.KeyExists(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\SrpV2") ? "present" : "none"));
         L("Software Restriction Policies (Safer): " + (SystemInfo.KeyExists(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers") ? "present" : "none"));
         L();
+        L("== Windows security event logs since the launcher started");
+        L("(entries here usually name the protection that blocked the app)");
+        foreach (var line in EventLogs.Recent(Program.StartedUtc.AddMinutes(-2), opt.Target)) L(line);
+        L();
         L("== How to read this");
         L("code 18: the sandboxed process could not be created. code 63: it could not be created even with the sandbox off.");
         L("If every attempt fails with 18 and then 63, Windows or security software blocks this app from starting processes.");
@@ -337,4 +341,107 @@ internal static class Report
         63 => "unsandboxed process creation failed",
         _ => "unknown",
     };
+}
+
+/* Güvenlik olay günlükleri. Engelin asıl nedeni (exploit protection, saldırı yüzeyi azaltma,
+   kod bütünlüğü, AppLocker) çoğu zaman burada yazar ve yönetici olmadan okunur. Yalnız
+   başlatıcının çalıştığı dakikalar okunur; gürültülü günlüklerde uygulamayı anan kayıtlar. */
+internal static class EventLogs
+{
+    const int QueryChannelPath = 0x1, QueryReverse = 0x200, RenderXml = 1, PerLog = 25;
+    static readonly string[] Quiet = {
+        "Microsoft-Windows-Security-Mitigations/KernelMode",
+        "Microsoft-Windows-Security-Mitigations/UserMode",
+        "Microsoft-Windows-CodeIntegrity/Operational",
+        "Microsoft-Windows-AppLocker/EXE and DLL",
+    };
+    static readonly string[] Noisy = {
+        "Microsoft-Windows-Windows Defender/Operational",
+        "Application",
+    };
+    // Defender: tehdit, saldırı yüzeyi azaltma, korumalı klasör, exploit protection olayları
+    static readonly HashSet<int> DefenderIds = new() { 1006, 1007, 1008, 1015, 1116, 1117, 1118, 1119, 1121, 1122, 1123, 1124, 1125, 1126, 1127, 1128 };
+
+    public static IEnumerable<string> Recent(DateTime sinceUtc, string target)
+    {
+        var exe = Path.GetFileName(target);
+        var dir = Path.GetDirectoryName(target) ?? "";
+        var xpath = "*[System[TimeCreated[@SystemTime>='" + sinceUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + "']]]";
+        foreach (var log in Quiet.Concat(Noisy))
+        {
+            bool noisy = Noisy.Contains(log);
+            var (events, error) = Read(log, xpath);
+            if (error != null) { yield return log + ": " + error; continue; }
+            var kept = new List<string>();
+            foreach (var xml in events)
+            {
+                var id = Tag(xml, "EventID");
+                bool mentions = Has(xml, exe) || Has(xml, "electron.exe") || (dir.Length > 0 && Has(xml, dir)) || Has(xml, "Launcher.exe");
+                if (noisy && !mentions && !(log.Contains("Defender") && int.TryParse(id, out var n) && DefenderIds.Contains(n))) continue;
+                // Kod bütünlüğü her açılışta bilgi kaydı yazar (ör. 3010 katalog); yalnız uyarı ve hata
+                if (log.Contains("CodeIntegrity") && !mentions && !(int.TryParse(Tag(xml, "Level"), out var lv) && lv is >= 1 and <= 3)) continue;
+                kept.Add(Line(xml));
+                if (kept.Count >= PerLog) break;
+            }
+            yield return log + ": " + (kept.Count == 0 ? "no entries" : kept.Count + " entr" + (kept.Count == 1 ? "y" : "ies"));
+            foreach (var k in kept) yield return "  " + k;
+        }
+    }
+
+    static bool Has(string s, string part) => s.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+
+    static (List<string>, string?) Read(string log, string xpath)
+    {
+        var list = new List<string>();
+        var q = Native.EvtQuery(IntPtr.Zero, log, xpath, QueryChannelPath | QueryReverse);
+        if (q == IntPtr.Zero)
+        {
+            int e = Marshal.GetLastWin32Error();
+            return (list, e == 15007 ? "not present on this Windows" : e == 5 ? "not readable (access denied)" : "not readable (error " + e + ")");
+        }
+        try
+        {
+            var handles = new IntPtr[16];
+            while (list.Count < 400 && Native.EvtNext(q, handles.Length, handles, 1000, 0, out int got))
+            {
+                for (int i = 0; i < got; i++)
+                {
+                    try { var x = Render(handles[i]); if (x != null) list.Add(x); }
+                    finally { Native.EvtClose(handles[i]); }
+                }
+            }
+        }
+        finally { Native.EvtClose(q); }
+        return (list, null);
+    }
+
+    static string? Render(IntPtr evt)
+    {
+        Native.EvtRender(IntPtr.Zero, evt, RenderXml, 0, IntPtr.Zero, out int used, out _);
+        if (used <= 0) return null;
+        var buf = Marshal.AllocHGlobal(used);
+        try
+        {
+            return Native.EvtRender(IntPtr.Zero, evt, RenderXml, used, buf, out _, out _) ? Marshal.PtrToStringUni(buf) : null;
+        }
+        finally { Marshal.FreeHGlobal(buf); }
+    }
+
+    static string Tag(string xml, string name)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(xml, "<" + name + "(?:\\s[^>]*)?>([^<]*)</" + name + ">");
+        return m.Success ? m.Groups[1].Value : "";
+    }
+
+    static string Line(string xml)
+    {
+        var time = System.Text.RegularExpressions.Regex.Match(xml, "SystemTime=['\"]([^'\"]+)['\"]").Groups[1].Value;
+        if (DateTime.TryParse(time, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t)) time = t.ToLocalTime().ToString("HH:mm:ss");
+        var provider = System.Text.RegularExpressions.Regex.Match(xml, "<Provider Name=['\"]([^'\"]+)['\"]").Groups[1].Value;
+        var data = System.Text.RegularExpressions.Regex.Matches(xml, "<Data(?: Name=['\"]([^'\"]*)['\"])?>([^<]*)</Data>")
+            .Select(m => (m.Groups[1].Value.Length > 0 ? m.Groups[1].Value + "=" : "") + System.Net.WebUtility.HtmlDecode(m.Groups[2].Value).Trim())
+            .Where(d => d.Length > 0 && !d.EndsWith("="));
+        var line = time + " id " + Tag(xml, "EventID") + " " + provider.Replace("Microsoft-Windows-", "") + ": " + string.Join("; ", data);
+        return line.Length > 600 ? line[..600] + " ..." : line;
+    }
 }
