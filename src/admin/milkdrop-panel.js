@@ -20,6 +20,22 @@
   // Raftaki kütüphaneyi de değiştirebilir: raf bu kez yeniden çizilsin
   const applyShelf = () => { if (window.SVSceneShell) window.SVSceneShell.invalidateShelf(); P().apply(); };
   const SP = () => window.SVScenePanels;
+  /* Panelin çizilebildiği kaplar: Ayarlar'daki bölüm alanı, sahne sayfasının
+     rafı ve denetçisi. Arama kutusunun odağı yeniden çizimden sonra aynı kaba
+     geri veriliyor. */
+  const SEARCH_HOSTS = '#sections, #svShelf, #svInspector';
+  function findSearchBox(hostId) {
+    const host = hostId && document.getElementById(hostId);
+    const inHost = host && host.querySelector('.md-search');
+    if (inHost) return inHost;
+    // Kap bilinmiyorsa (ya da artık yoksa) panelin çizildiği ilk kap
+    for (const id of ['svShelf', 'svInspector', 'sections']) {
+      const box = document.getElementById(id);
+      const found = box && box.querySelector('.md-search');
+      if (found) return found;
+    }
+    return null;
+  }
 
   let loaded = false;
   let loading = false;
@@ -1831,11 +1847,13 @@
         oninput: (e) => {
           filter = e.target.value;
           const caret = e.target.selectionStart;
+          /* Kutu hangi kapta çizilmişse yenisini orada ara. Sahne sayfasında
+             panel rafta ya da denetçide; #sections orada boş kalıyor ve eski
+             arama yeni kutuyu hiç bulamıyordu (odak her harfte gidiyordu). */
+          const host = e.target.closest ? e.target.closest(SEARCH_HOSTS) : null;
+          const hostId = host && host.id;
           P().rerender();
-          // Yalnızca panellerin çizildiği kökte ara: belge geneli, ileride
-          // ikinci bir örnek çizilirse yanlış kutuya odaklanırdı
-          const root = document.getElementById('sections') || document;
-          const again = root.querySelector('.md-search');
+          const again = findSearchBox(hostId);
           if (!again) return;
           again.focus();
           try { again.setSelectionRange(caret, caret); } catch (_) { /* desteklemeyen tarayıcı */ }
