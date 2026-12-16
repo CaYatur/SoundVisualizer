@@ -4181,6 +4181,8 @@
     'MilkDrop\'taki gibi aynalı': 'Mirrored, as in MilkDrop',
     'MilkDrop Uyumu kapalıyken geçerli değil: motorun eski yaklaşımı kendi vektörlerini çizer.': 'Has no effect while MilkDrop Fidelity is off: the engine\'s older approach draws its own vectors.',
     'MilkDrop 2 vektörlerin yönünü ekranın dikey aynasından okur: bir presetin üst yarıda istediği hareketi alt yarıda gösterir. Düzeltilmiş hâl presetin yazdığını çizer; aynalı hâl MilkDrop\'un kendisinde görülen görüntüyü verir.': 'MilkDrop 2 reads each vector\'s direction from the vertically mirrored row, so motion a preset asks for in the top half shows in the bottom half. Corrected draws what the preset says; Mirrored gives the picture MilkDrop itself shows.',
+    // ---- Gölgelendiricisi dosyada olmayan MilkDrop 3 presetleri (#1342) ----
+    'Bu presetin gölgelendiricisi dosyada yok: dosya yalnız bir yer tutucu taşıyor, notuna göre asıl görüntü yalnız MilkDrop 3\'ün içinde çalışıyor. Burada dosyanın tarif ettiği kısım (dalgalar, şekiller, kare kodu) çizilir; boş, donmuş ya da düz görünmesi bundan.': 'This preset’s shader is not in the file: the file carries only a placeholder, and its note says the real picture works only inside MilkDrop 3. Here the parts the file describes (waves, shapes, per-frame code) are drawn, which is why it can look empty, frozen or flat.',
     // ---- Preset sprite'ları (#1342) ----
     'Preset Sprite\'ları': 'Preset Sprites',
     'Açık (presetin istediği)': 'On (as the preset asks)',

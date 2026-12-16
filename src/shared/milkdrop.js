@@ -1980,6 +1980,38 @@
      okunmuyor; kip `% 8`) — yazarlarının gördüğü o. 9–15 arası kip yazan
      MilkDrop 2 dosyası yok; MilkDrop 3 korpusunda 98 preset (#1342). */
   const MD3_AUTO = ['slots', 'q64', 'wavemode', 'fft', 'mouse'];
+
+  /* GÖLGELENDİRİCİSİ DOSYADA OLMAYAN MILKDROP 3 PRESETLERİ (#1342).
+
+     MilkDrop 3 paketinin 390 .milk dosyasından 70'inde warp gölgelendiricisi
+     yalnız bir yer tutucu — önceki kare × sönme, ya da boş gövde — ve dosyanın
+     kendi notu gölgelendiricinin yalnız MilkDrop 3'te çalıştığını söylüyor.
+     Kare kodu asıl gölgelendirici için q değerleri hesaplamayı sürdürüyor; o
+     gölgelendirici dosyada yok, programın içinde. Burada dosyanın tarif ettiği
+     kısım (dalgalar, şekiller, kodu) çiziliyor; 22'si bu yüzden boş, donmuş ya
+     da düz görünüyor. Atlatılmıyor, yalnız söyleniyor.
+
+     İki koşul birlikte: notun kendisi ve warp gövdesinin yer tutucu olması
+     (yorumlar atılıp boşluklar sıkıştırılınca). Not tek başına yetmiyor:
+     aynı notu taşıyıp gölgelendiricisi dosyada olan presetler var. .milk2'de
+     iki preset ayrı ayrı bakılıyor. Dönüş: yer tutucu preset sayısı. */
+  const PLACEHOLDER_NOTE = /works only with MD3/i;
+  const PLACEHOLDER_WARP = /^shader_body \{ (ret = tex2D\(sampler_main, uv\)\.xyz; ret \*= [0-9.]+; )?\}$/;
+  function md3Placeholder(text) {
+    const s = String(text == null ? '' : text);
+    if (!PLACEHOLDER_NOTE.test(s)) return 0;
+    const dbl = parseMilk2(s);
+    let n = 0;
+    for (const one of dbl ? dbl.presets : [s]) {
+      if (!PLACEHOLDER_NOTE.test(one)) continue;
+      const warp = (one.match(/^[ \t]*warp_\d+[ \t]*=.*$/gm) || [])
+        .map((l) => l.replace(/^[ \t]*warp_\d+[ \t]*=`?/, '').replace(/\/\/.*$/, ''))
+        .join(' ').replace(/\s+/g, ' ').trim();
+      if (PLACEHOLDER_WARP.test(warp)) n++;
+    }
+    return n;
+  }
+
   function md3Features(text) {
     const out = new Set();
     for (const raw of String(text == null ? '' : text).split('\n')) {
@@ -3565,6 +3597,7 @@
   const api = { tokenize, parse, compile, Pool, FUNCS, parseMilk, Preset, parseMilk2, sourceTag, md3BlendPattern,
     channelDecay, decayIsScalar, wrapAxis, blockWrites,
     clampColor, colorNorm, borderRings, md2Versions, stagePlan, genWarpText, genCompText, md3Features, md3Auto, isMd3,
+    md3Placeholder,
     echoFlipBits, fixedCompWeights, parseMilkMd2, readMilk, readVersions, readingsDiffer,
     resetGlobals, extInputs, EXT_IN, setSound, soundSum,
     /* Çağrılabilen işlev adları (küçük harf): uyum açıkken ns-eel2'nin

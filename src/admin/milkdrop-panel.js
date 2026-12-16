@@ -1560,6 +1560,20 @@
         text: tr('Seçili preset MilkDrop 3 uzantısı kullanıyor') + ': ' + liveFmt.map((f) => tr(FMT_LABELS[f] || f)).join(', '),
       }));
     }
+    /* Gölgelendiricisi dosyada olmayan MilkDrop 3 presetleri (#1342):
+       boş görünmesinin nedeni söyleniyor, atlatılmıyor. */
+    const placeholder = (() => {
+      try {
+        const M = window.SVMilkdrop;
+        return M && M.md3Placeholder && md.source ? M.md3Placeholder(md.source) : 0;
+      } catch (e) { return 0; }
+    })();
+    if (placeholder) {
+      nodes.push(el('div', {
+        class: 'studio-note',
+        text: 'Bu presetin gölgelendiricisi dosyada yok: dosya yalnız bir yer tutucu taşıyor, notuna göre asıl görüntü yalnız MilkDrop 3\'ün içinde çalışıyor. Burada dosyanın tarif ettiği kısım (dalgalar, şekiller, kare kodu) çizilir; boş, donmuş ya da düz görünmesi bundan.',
+      }));
+    }
 
     nodes.push(el('div', {
       class: 'studio-note dim-hint',
