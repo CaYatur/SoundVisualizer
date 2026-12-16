@@ -3154,6 +3154,195 @@
     };
   }
 
+  /* MILKDROP 3'ÜN KARIŞIM DESENLERİ (.milk2 `blending_pattern`, #1342).
+
+     Hiçbir yerde tarif edilmiyorlar; her biri gerçek MilkDrop 3'ün ekranından
+     ölçüldü: bir yarısı siyah, öbürü beyaz iki preset, desen başına üç
+     ilerleme (0,25 / 0,5 / 0,75), iki rastgele sayı takımı, 16:9 ve "in"
+     yönü. Toplam 97 kayıt, düğüm başına karşılaştırma.
+
+     ÖLÇÜLEN ÇERÇEVE MilkDrop 2'nin geçişiyle aynı: her ağ düğümüne bir `t`
+     (0..1) ve desene bir bant genişliği `b` düşüyor, düğümün karışımı
+     `(ilerleme*(1+b) - 1 + t) / b` (0..1'e kenetli). Merdivenli kenarlar da
+     bunu doğruluyor: karışım piksel başına değil, 64x48 ağın düğümlerinde
+     ve aradaki üçgenlerde doğrusal. Yeni olan yalnız `t`'nin biçimi ve
+     beş rastgele sayının kullanımı.
+
+     Koordinatlar ölçüldüğü gibi: `dx`, `dy` ekran ortasından, y YUKARI,
+     motorun en-boy çiftiyle (geniş ekranda dx -0,5..0,5, dy daha kısa);
+     `u`, `v` ham 0..1 (v aşağıdan). Açı +x'ten saat tersine.
+
+     Bant çoğu desende dairesel geçişinki: CB = 0,02 + 0,14*r1 + 0,34*r2.
+     Sinüslü desenlerde t 1/3..1 aralığında ((2 + dalga) / 3) ve bant CB/3;
+     sarmallarda CB/2. Dosyadaki r1..r5 bu sırayla.
+
+     Yön (`blending_direction` -1) yalnız ölçülen dört desende `t`'yi
+     çeviriyor (cercle, triangle, corner, patches); side, square ve snail'de
+     etkisiz ölçüldü, ölçülmeyenlerde de uygulanmıyor.
+
+     ÖLÇÜLEMEYENLER (düz renk iki presetle görünmüyor):
+     - zoom her yerde ilerlemenin kendisi (düz geçiş); görüntüyü ayrıca
+       büyütüp büyütmediği bu yöntemle ölçülemiyor.
+     - plasma MilkDrop 2'nin elmas-kare plazması, rastgele sayıları dosyanın
+       beşinden sırayla ve dönerek alıyor; büyük biçim tutuyor, ince ayrıntı
+       tam değil. plasma2 onun karekökü. plasma3 YAYILMAMIŞ ham alanın
+       dördüncü kökü, daha pürüzlü (beş sayı eşitken alan düz 0,5 ve t
+       0,84: ekran tek parça döner; kayıttaki gibi). Üçü de yaklaşık:
+       büyük biçim tutuyor, bulutların ince ayrıntısı tutmuyor.
+
+     Bilinmeyen bir ad null döndürüyor; motor kendi plazmasına düşüyor. */
+  const MD3_SQ2 = Math.SQRT2;
+  const MD3_PH = 2.0356;
+  const md3S3 = (g) => (2 + g) / 3;
+  const MD3_BLEND = {
+    side: { band: (r) => 0.1 + 0.2 * r[1], dir: false,
+      t: (p, r) => (p.dx * Math.cos(r[0] * 6.28) + p.dy * Math.sin(r[0] * 6.28)) / MD3_SQ2 + 0.5 },
+    cercle: { band: 'cb', dir: true, t: (p) => Math.hypot(p.dx, p.dy) * MD3_SQ2 },
+    square: { band: 'cb', dir: false, t: (p) => Math.max(Math.abs(p.dx), Math.abs(p.dy)) * MD3_SQ2 },
+    triangle: { band: 'cb', dir: true, t: (p) => Math.abs(p.dx) + Math.abs(p.dy) },
+    corner: { band: 'cb', dir: true, t: (p) => Math.hypot(p.dx + 0.25 * p.ax, p.dy + 0.35 * p.ay) * MD3_SQ2 },
+    cross: { band: 'cb', dir: false, t: (p) => 2 * Math.min(Math.abs(p.dx), Math.abs(p.dy)) },
+    cross2: { band: 'cb', dir: false, t: (p) => {
+      const d = Math.min(Math.abs(p.dx), Math.abs(p.dy));
+      return d < 0.15 ? 2 * d : 0;
+    } },
+    vertical: { band: () => 0.2, dir: false, t: (p) => (p.u - 0.5) / MD3_SQ2 + 0.5 },
+    horizontal: { band: () => 0.2, dir: false, t: (p) => (p.v - 0.5) / MD3_SQ2 + 0.5 },
+    curtain: { band: (r, cb) => 1.1842 * cb, dir: false,
+      t: (p) => 1.0565 - 0.5132 * Math.abs(p.dx) - 1.2077 * p.dx * p.dx },
+    arrow: { band: (r, cb) => 0.9637 * cb, dir: false,
+      t: (p) => 0.9687 + 0.4813 * p.dx - 2.534 * Math.pow(Math.abs(p.dy), 1.7132) },
+    clock: { band: 'cb3', dir: false, t: (p) => md3S3(Math.sin(p.ang)) },
+    nuclear: { band: 'cb3', dir: false, t: (p) => md3S3(Math.sin(3 * p.ang)) },
+    stars: { band: 'cb3', dir: false, t: (p) => md3S3(Math.sin(5 * p.ang + MD3_PH)) },
+    stars2: { band: 'cb3', dir: false, t: (p) => md3S3(Math.sin(10 * p.ang + MD3_PH)) },
+    cisor: { band: 'cb3', dir: false,
+      t: (p) => md3S3(Math.sin(4.9924 * Math.atan2(p.dy + 0.5 * p.ay, p.dx - 0.5 * p.ax) + 2.0483)) },
+    wave: { band: 'cb3', dir: false,
+      t: (p) => md3S3(Math.sin(10.0209 * Math.hypot(p.dx - 0.5 * p.ax, p.dy + 0.5 * p.ay) + MD3_PH)) },
+    donuts: { band: 'cb3', dir: false, t: (p) => md3S3(Math.sin(10.0213 * p.r + MD3_PH)) },
+    checkerboard: { band: 'cb3', dir: false,
+      t: (p) => md3S3(Math.sin(10.0271 * p.dx + 3.3161) * Math.sin(10.0271 * p.v * p.ay - 2.662)) },
+    bubbles: { band: () => 1 / 6, dir: false,
+      t: (p, r) => md3S3(Math.sin(10.0214 * p.dx + 5.122 - 5.5 * r[0]) * Math.sin(10.0214 * p.dy + 10 * r[0] - 0.036)) },
+    linesvertical: { band: () => 1 / 6, dir: false, t: (p, r) => md3S3(Math.sin(60 * r[0] * p.dx)) },
+    lineshorizontal: { band: () => 1 / 6, dir: false, t: (p, r) => md3S3(Math.sin(60 * r[0] * p.dy)) },
+    snail: { band: 'cb2', dir: false, t: (p) => 0.5 + 0.5 * p.r * Math.sin(p.ang + 10.0053 * p.r + 1.3742) },
+    snail2: { band: 'cb2', dir: false, t: (p) => 0.5 + 0.5 * p.r * Math.sin(p.ang + 25.0679 * p.r + 1.3607) },
+    snail3: { band: 'cb2', dir: false, t: (p) => 0.5 + 0.5 * p.r * Math.sin(p.ang + 50.1296 * p.r + 0.4824) },
+    patches: { band: 'cb', dir: true,
+      t: (p) => 0.5 + 0.25 * (Math.sin(10.0271 * p.dx) + Math.cos(10.0271 * p.dy)) },
+  };
+
+  /* Elmas-kare plazma, MilkDrop 2'nin sırasıyla: önce bant, sonra dört köşe,
+     sonra her bölmede kenar ve orta noktalar azalan genlikte sarsılarak.
+     `R` sayıları veriyor; MilkDrop 3'te dosyanın beş sayısı dönerek. Sonuç
+     0..1'e yayılıyor; hepsi eşitse (beşi de aynı sayı) düz 0. `rough`
+     (plasma3): daha büyük sarsıntı ve yayılmamış ham alan. */
+  function md3Plasma(gx, gy, ax, ay, R, rough) {
+    const n = gx + 1;
+    const C = new Float64Array(n * (gy + 1));
+    const band = 0.12 + 0.13 * R();
+    C[0] = R();
+    C[gx] = R();
+    C[gy * n] = R();
+    C[gy * n + gx] = R();
+    const gen = (x0, x1, y0, y1, dt) => {
+      const midx = (x0 + x1) >> 1, midy = (y0 + y1) >> 1;
+      let t00 = C[y0 * n + x0], t01 = C[y0 * n + x1];
+      let t10 = C[y1 * n + x0], t11 = C[y1 * n + x1];
+      const jit = (m) => (R() * 2 - 1) * dt * m;
+      if (y1 - y0 >= 2) {
+        if (x0 === 0) C[midy * n + x0] = 0.5 * (t00 + t10) + jit(ay);
+        C[midy * n + x1] = 0.5 * (t01 + t11) + jit(ay);
+      }
+      if (x1 - x0 >= 2) {
+        if (y0 === 0) C[y0 * n + midx] = 0.5 * (t00 + t01) + jit(ax);
+        C[y1 * n + midx] = 0.5 * (t10 + t11) + jit(ax);
+      }
+      if (y1 - y0 >= 2 && x1 - x0 >= 2) {
+        t00 = C[midy * n + x0];
+        t01 = C[midy * n + x1];
+        t10 = C[y0 * n + midx];
+        t11 = C[y1 * n + midx];
+        C[midy * n + midx] = 0.25 * (t00 + t01 + t10 + t11) + jit(1);
+        const d = dt * 0.5;
+        gen(x0, midx, y0, midy, d);
+        gen(midx, x1, y0, midy, d);
+        gen(x0, midx, midy, y1, d);
+        gen(midx, x1, midy, y1, d);
+      }
+    };
+    gen(0, gx, 0, gy, rough ? 1 : 0.25);
+    if (rough) return { t: Float32Array.from(C, (x) => (x < 0 ? 0 : x > 1 ? 1 : x)), band };
+    let mn = C[0], mx = C[0];
+    for (let i = 1; i < C.length; i++) { if (C[i] < mn) mn = C[i]; if (C[i] > mx) mx = C[i]; }
+    const mul = mx > mn ? 1 / (mx - mn) : 1;
+    const t = new Float32Array(C.length);
+    for (let i = 0; i < C.length; i++) t[i] = (C[i] - mn) * mul;
+    return { t, band };
+  }
+
+  /* Desenin düğüm başına eğim (`a`) ve kaymasını yazar: karışım
+     `a * ilerleme + c`. Satır 0 ekranın ALTI (motorun ağı gibi).
+     `info`: parseMilk2'nin sonucu (pattern, direction, random).
+     Desen tanınmazsa false; diziler dokunulmadan kalıyor. */
+  function md3BlendPattern(info, gx, gy, ax, ay, A, C) {
+    if (!info) return false;
+    const name = String(info.pattern || '').toLowerCase();
+    const r = [];
+    for (let i = 0; i < 5; i++) {
+      const x = info.random && +info.random[i];
+      r.push(isFinite(x) ? x : 0.5);
+    }
+    const n = (gx + 1) * (gy + 1);
+    if (name === 'zoom') {
+      for (let k = 0; k < n; k++) { A[k] = 1; C[k] = 0; }
+      return true;
+    }
+    let t, band;
+    if (name === 'plasma' || name === 'plasma2' || name === 'plasma3') {
+      let i = 0;
+      const pl = md3Plasma(gx, gy, ax, ay, () => r[i++ % 5], name === 'plasma3');
+      t = pl.t;
+      band = pl.band;
+      if (name !== 'plasma') {
+        const e = name === 'plasma2' ? 0.5 : 0.25;
+        for (let k = 0; k < n; k++) t[k] = Math.pow(t[k], e);
+      }
+    } else {
+      const P = MD3_BLEND[name];
+      if (!P) return false;
+      const cb = 0.02 + 0.14 * r[0] + 0.34 * r[1];
+      band = P.band === 'cb' ? cb : P.band === 'cb3' ? cb / 3 : P.band === 'cb2' ? cb / 2 : P.band(r, cb);
+      const flip = P.dir && info.direction < 0;
+      t = new Float32Array(n);
+      const p = { ax, ay, u: 0, v: 0, dx: 0, dy: 0, r: 0, ang: 0 };
+      let k = 0;
+      for (let y = 0; y <= gy; y++) {
+        p.v = y / gy;
+        p.dy = (p.v - 0.5) * ay;
+        for (let x = 0; x <= gx; x++) {
+          p.u = x / gx;
+          p.dx = (p.u - 0.5) * ax;
+          p.r = Math.hypot(p.dx, p.dy);
+          p.ang = Math.atan2(p.dy, p.dx);
+          /* t 0..1'e kenetli: köşede 1'i aşan bir t ilerleme 0'da bile
+             yeni presetten bir leke açardı. Ölçülen kayıtları değiştirmiyor
+             (0,25'te o düğümler zaten tam dönmüş). */
+          const v = Math.max(0, Math.min(1, P.t(p, r)));
+          t[k++] = flip ? 1 - v : v;
+        }
+      }
+    }
+    const inv = 1 / band;
+    for (let k = 0; k < n; k++) {
+      A[k] = inv * (1 + band);
+      C[k] = -inv + inv * t[k];
+    }
+    return true;
+  }
+
   /* Aynı uzunluktaki iki kaynak da farklıdır. Motor anahtarı yalnız
      uzunluğa bakınca MCP'nin yerine yazdığı preset ekranda kalıyordu.
      Aynı dizgi referansı her karede yeniden özetlenmesin diye motor
@@ -3165,7 +3354,7 @@
     return (h >>> 0).toString(36) + ':' + s.length;
   }
 
-  const api = { tokenize, parse, compile, Pool, FUNCS, parseMilk, Preset, parseMilk2, sourceTag,
+  const api = { tokenize, parse, compile, Pool, FUNCS, parseMilk, Preset, parseMilk2, sourceTag, md3BlendPattern,
     clampColor, colorNorm, borderRings, md2Versions, stagePlan, genWarpText, genCompText, md3Features, md3Auto, isMd3,
     echoFlipBits, fixedCompWeights, parseMilkMd2, readMilk, readVersions, readingsDiffer,
     resetGlobals,
