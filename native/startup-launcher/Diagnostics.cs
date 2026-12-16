@@ -7,6 +7,8 @@
 
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32;
 
@@ -258,9 +260,16 @@ internal static class Report
         L();
         L("== Result");
         var crashed = success == null && attempts.Count >= 2 && attempts[^1].Outcome == "exited" && attempts[^2].Outcome == "exited" && attempts[^1].Rung == attempts[^2].Rung;
+        var unreadable = attempts.Any(a => a.ChromiumErrors.Any(e => e.Contains("install_dir_access")));
         L(success != null ? $"STARTED with '{success.Rung}' ({success.Outcome})."
+            : unreadable ? "INSTALL FOLDER NOT READABLE: the app's sandboxed processes cannot read its install folder (see '== App package entries in folder permissions')."
             : crashed ? "CRASHED: the app closed twice on the same path without a block; no weaker path was tried."
             : "FAILED: every start path was blocked.");
+        if (unreadable && success == null)
+        {
+            L("fix: open Command Prompt as administrator and run:");
+            L("  icacls \"" + Path.GetDirectoryName(opt.Target) + "\" /grant *S-1-15-2-1:(OI)(CI)(RX)");
+        }
         L("previous remembered start path: " + (prev.Rung ?? "none") + (prev.Since != null ? " since " + prev.Since : ""));
         L();
         L("== Start attempts");
@@ -295,6 +304,10 @@ internal static class Report
         L("launcher job: " + SystemInfo.Job());
         var shell = Native.ShellElevated();
         L("windows shell (explorer) elevated: " + (shell == null ? "not found" : shell.Value ? "yes" : "no"));
+        L();
+        L("== App package entries in folder permissions");
+        L("(an S-1-15-2 entry without ALL APPLICATION PACKAGES stops the app's sandboxed processes from reading its files)");
+        foreach (var line in FolderAcl.Report(opt.Target)) L(line);
         L();
         L("== Security and system software");
         var products = SystemInfo.SecurityProducts();
@@ -443,5 +456,51 @@ internal static class EventLogs
             .Where(d => d.Length > 0 && !d.EndsWith("="));
         var line = time + " id " + Tag(xml, "EventID") + " " + provider.Replace("Microsoft-Windows-", "") + ": " + string.Join("; ", data);
         return line.Length > 600 ? line[..600] + " ..." : line;
+    }
+}
+
+/* #1335: kurulum klasörü ve üstleri ile %TEMP% için uygulama paketi
+   (S-1-15-2-…) izin satırları. Yalnız okur. Bizim kimlik paketimizin SID'i
+   ayrıca işaretlenir: satırı kimin bıraktığı (biz mi, başka program mı)
+   ilk raporda görünsün. */
+internal static class FolderAcl
+{
+    const string Ours = "S-1-15-2-2241375920-59977569-2036863800-1373678111-1581434484-3687213614-419963609";
+
+    public static List<string> Report(string target)
+    {
+        var lines = new List<string>();
+        var dirs = new List<string>();
+        try
+        {
+            for (var d = new DirectoryInfo(Path.GetDirectoryName(target)!); d != null; d = d.Parent) dirs.Add(d.FullName);
+        }
+        catch { }
+        try { dirs.Add(Path.GetTempPath().TrimEnd('\\')); } catch { }
+        var icu = Path.Combine(Path.GetDirectoryName(target) ?? "", "icudtl.dat");
+        foreach (var d in dirs) lines.Add(Describe(d, false));
+        if (File.Exists(icu)) lines.Add(Describe(icu, true));
+        return lines;
+    }
+
+    static string Describe(string path, bool file)
+    {
+        try
+        {
+            FileSystemSecurity sec = file ? new FileInfo(path).GetAccessControl() : new DirectoryInfo(path).GetAccessControl();
+            var parts = new List<string>();
+            bool aap = false, arap = false;
+            foreach (FileSystemAccessRule r in sec.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                var sid = r.IdentityReference.Value;
+                if (!sid.StartsWith("S-1-15-2-")) continue;
+                if (sid == "S-1-15-2-1") { if (r.AccessControlType == AccessControlType.Allow) aap = true; continue; }
+                if (sid == "S-1-15-2-2") { if (r.AccessControlType == AccessControlType.Allow) arap = true; continue; }
+                parts.Add(sid + (sid == Ours ? " (this app's identity)" : " (another package)") + (r.IsInherited ? " inherited" : " explicit") + (r.AccessControlType == AccessControlType.Deny ? " DENY" : ""));
+            }
+            var head = path + ": ALL APPLICATION PACKAGES " + (aap ? "yes" : "no") + ", ALL RESTRICTED APPLICATION PACKAGES " + (arap ? "yes" : "no");
+            return parts.Count == 0 ? head + ", package entries: none" : head + ", package entries: " + string.Join("; ", parts);
+        }
+        catch (Exception e) { return path + ": not readable (" + e.Message + ")"; }
     }
 }

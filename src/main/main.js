@@ -165,6 +165,15 @@ if (BRIDGE_OWN_PROFILE) {
   try { app.setPath('userData', path.join(app.getPath('userData'), 'bridge')); } catch { /* yol değişmedi */ }
 }
 
+/* Korumalı alt süreçler kurulum klasörünü okuyabilsin (#1335): Electron
+   bunu ilk alt süreçten önce denetler; bu satır o denetimden önce çalışır.
+   Bkz. install-dir-access.js. */
+const installDirAccess = require('./install-dir-access').prepareInstallDirAccess({
+  packaged: app.isPackaged,
+  stateFile: path.join(app.getPath('userData'), 'startup', 'install-dir-access.json'),
+});
+app.once('ready', () => installDirAccess.markReady());
+
 /* Yakalanmamış hata uygulamayı modal kutuda dondurmasın (bkz.
    fault-guard.js). Panel varsa kısa bir uyarı, yoksa eski kutu. Kayıt
    yalnız hata olunca yazılır; öz testte dosyaya hiç yazılmaz. */
