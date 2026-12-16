@@ -723,7 +723,7 @@
   const FFT_DECAY_DEFAULT = 0.7;
   /* TEPE TUTMA (`get_fft_peak`, BeatDrop 1.5 eklentisi). Göz başına:
      değer tepeye ulaşınca tepe onu alıyor ve (0,25 + 0,75 x FFTDecay)
-     saniye bekliyor; sonra üstel iniyor, 0'ın altına düşmüyor. BeatDrop
+     saniye bekliyor; sonra üstel iniyor, değerin ve 0'ın altına düşmüyor. BeatDrop
      inişi GÜÇ üzerinde 0,3 sn'lik zaman sabitiyle yapıp karekökünü
      veriyor, yani genlikte 0,6 sn. Bizim değerimiz desibel eşlemeli; aynı
      0,6 sn'yi bu değer üzerinde kullanmak BİZİM seçimimiz, ölçüm değil.
@@ -805,7 +805,11 @@
         const nv = t[i] + (cur - t[i]) * (t[i] > cur ? keepUp : keepDown);
         v[i] = nv;
         b[i] = Math.round(nv * 255);
-        if (nv >= pk[i]) { pk[i] = nv; hd[i] = hold; } else if (hd[i] > 0) hd[i] -= sec; else pk[i] *= fall;
+        if (nv >= pk[i]) { pk[i] = nv; hd[i] = hold; } else if (hd[i] > 0) hd[i] -= sec;
+        /* İnerken üstel adım tepeyi o anki değerin az altına indirebiliyor
+           (yavaş sönen, neredeyse sessiz düzeylerde). Tepe değerin altına
+           ve 0'ın altına düşmez; üstündeyken iniş aynı kalıyor. */
+        else { const inen = pk[i] * fall; pk[i] = inen > nv ? inen : (nv > 0 ? nv : 0); }
         pb[i] = Math.round(pk[i] * 255);
       }
       return v;
