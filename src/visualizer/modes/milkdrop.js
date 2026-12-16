@@ -894,9 +894,16 @@ out vec4 outColor;
 uniform sampler2D uTex;
 uniform vec4 uCol;
 uniform float uTexAlpha;
+// MilkDrop 3'ün gömülü sprite kipleri (#1342): 1 bire karışan, 2 alfayla çarpılmış, 3 kesme
+uniform int uShape;
 void main(){
   vec4 t = texture(uTex, vUV);
-  outColor = vec4(t.rgb * uCol.rgb, mix(1.0, t.a, uTexAlpha) * uCol.a);
+  vec3 k = t.rgb * uCol.rgb;
+  float f = mix(1.0, t.a, uTexAlpha) * uCol.a;
+  if (uShape == 1) outColor = vec4(mix(vec3(1.0), k, f), 1.0);
+  else if (uShape == 2) outColor = vec4(k * f, f);
+  else if (uShape == 3) { if (f < 0.5) discard; outColor = vec4(k, 1.0); }
+  else outColor = vec4(k, f);
 }`;
 
   /* Presetin shader'ına verilen değişkenler. Tek yerde duruyor çünkü hem
@@ -2540,6 +2547,7 @@ void main(){
         this._pending = null;
       }
       this._dropOld();
+      this._embSwitch(baseKey, rawSrc, bt);
       if (this.presetKey && this.preset && bt > 0) {
         this.oldPreset = this.preset;
         this.oldWarpPreset = this.warpPreset;
@@ -3762,6 +3770,8 @@ void main(){
          Hareket azaltılırken (#581) kapatılamıyor. */
       this._reduced = this._reducedMotion(cfg);
       this._flashLimit = this._reduced || !(cfg.milkdrop && cfg.milkdrop.flashLimit === false);
+      // Presetlerin gömülü sprite'ları (#1342) varsayılan açık
+      this._embOff = !!(cfg.milkdrop && cfg.milkdrop.presetSprites === false);
       /* Bağlam kaybı (#572): geri gelmesini beklerken çizilmiyor, görünür
          tuvalde son kare kalıyor. Hiç bağlam alınamadıysa (GPU süreci daha
          kalkmadıysa) deneme aralıklarla, her karede değil. */
@@ -4097,6 +4107,11 @@ void main(){
          sürücüye göre değişen çöp verir. MilkDrop da şekli sampler_main
          üzerinden, yani warp'a girdi olan kareden besliyor. */
       this._shapeSrcTex = src.tex;
+      /* MilkDrop 3'ün gömülü sprite'ları (#1342): kod karede bir kez, sonra
+         katmanına göre — 0 şekillerden önce, 1 şekillerden, 2 özel
+         dalgalardan, 3 ana dalgadan sonra; 4 en üstte (_drawSprites). */
+      this._embStep();
+      this._drawEmbLayer(gl, 0, dst, GW, GH);
       /* ŞEKİLLER ve DALGALAR geçişte İKİ presetten de çiziliyor, alfaları
          ilerlemeyle ölçeklenerek: yeni preset `ilerleme`, eski preset
          `1 - ilerleme`. MilkDrop'ta da `alpha_mult` tam olarak bu ve HAM
@@ -4109,7 +4124,9 @@ void main(){
         this._drawCustomWaves(gl, audio, this.oldPreset, 1 - this.blendProg);
       }
       this._drawShapes(gl, GW, GH, this.preset, oldCtx ? this.blendProg : 1);
+      this._drawEmbLayer(gl, 1, dst, GW, GH);
       this._drawCustomWaves(gl, audio, this.preset, oldCtx ? this.blendProg : 1);
+      this._drawEmbLayer(gl, 2, dst, GW, GH);
       /* VARSAYILAN DALGA geçişte de TEK kez çiziliyor ve bu MilkDrop'un
          kendi davranışı: rengi, alfası, konumu ve gizemi zaten
          karıştırılmış değerler, `wave_mode` ise karışmıyor.
@@ -4122,6 +4139,7 @@ void main(){
          yalnız geçiş süresince. */
       this._frameAudio = audio;
       this._drawWaveModes(gl, GW, GH);
+      this._drawEmbLayer(gl, 3, dst, GW, GH);
       // Uyum kapalıyken eski sıra: çizimlerden sonra, birleştirmeden önce.
       if (this._wantAcc === false) this._drawMotionVectors(gl, GW, GH);
       /* Merkez karartma ve kenarlıklar EN SON: MilkDrop'ta da sıra bu.
@@ -6877,6 +6895,31 @@ void main(){
       t = { tex: null, w: 0, h: 0, failed: false };
       this._spriteTex.set(key, t);
       const api = typeof window !== 'undefined' ? window.api : null;
+      /* Gömülü sprite (#1342): `emb:<klasör>/<ad>`. Resim doku klasöründe
+         aranıyor — önce `sprites` alt klasörü (MilkDrop 3'ün düzeni), sonra
+         klasörün kendisi; bulunmazsa sprite sessizce çizilmiyor. */
+      if (key.startsWith('emb:')) {
+        const body = key.slice(4);
+        const cut = body.indexOf('/');
+        const img = body.slice(cut + 1);
+        const tries = body.slice(0, cut) === 'sprites' ? [[img, 'sprites'], [img, '']] : [[img, ''], [img, 'sprites']];
+        if (!api || !api.milkdropTexture) { t.failed = true; return null; }
+        let i = 0;
+        const next = () => {
+          if (i >= tries.length || this._spriteTex.get(key) !== t || !this.gl) { t.failed = true; return; }
+          const [name, sub] = tries[i++];
+          Promise.resolve(sub ? api.milkdropTexture(name, sub) : api.milkdropTexture(name)).then((r) => {
+            const src = r && (r.url || r.dataUrl);
+            if (!src) { next(); return; }
+            const im = new Image();
+            im.onload = () => this._placeSpriteTexture(key, t, im, colorkey);
+            im.onerror = next;
+            im.src = src;
+          }).catch(next);
+        };
+        next();
+        return null;
+      }
       if (!api || !api.milkdropSpriteImage) { t.failed = true; return null; }
       Promise.resolve(api.milkdropSpriteImage(key)).then((r) => {
         const src = r && (r.url || r.dataUrl);
@@ -6931,6 +6974,9 @@ void main(){
       if (!this._spriteTex.size) return;
       const used = new Set();
       if (this.sprites) for (const s of this.sprites.slots) if (s) used.add(s.key);
+      for (const E of [this._emb, this._embOld]) {
+        if (E && E.set) for (const s of E.set.slots) if (s) used.add(s.key);
+      }
       // Başlamayı bekleyenlerin resmi de: bırakılsaydı hiç hazır olmazdı
       for (const w of this._spriteWait) if (w.c.op === 'launch') used.add(w.c.key);
       for (const [key, t] of this._spriteTex) {
@@ -6951,6 +6997,7 @@ void main(){
         uCol: gl.getUniformLocation(p.prog, 'uCol'),
         uTexAlpha: gl.getUniformLocation(p.prog, 'uTexAlpha'),
         uYSign: gl.getUniformLocation(p.prog, 'uYSign'),
+        uShape: gl.getUniformLocation(p.prog, 'uShape'),
       };
       this.spriteVao = gl.createVertexArray();
       this.spriteVbo = gl.createBuffer();
@@ -6969,10 +7016,78 @@ void main(){
        (renk maskesi): karışım kiplerinin alfası yalnız karışımı belirliyor. */
     _drawSprites(gl, dst, outFb, GW, GH) {
       this._takeSpriteCommands();
-      if (!this.sprites || !this.sprites.count()) { this._releaseSpriteTex(); return; }
+      const top = this._embLists ? this._embLists[4] : null;
+      if ((!this.sprites || !this.sprites.count()) && !(top && top.length)) { this._releaseSpriteTex(); return; }
+      let list = top && top.length ? top : [];
+      if (this.sprites && this.sprites.count()) {
+        this.sprites.setAccurate(this._wantAcc !== false);
+        list = list.concat(this.sprites.step(this._spriteIn || {}));
+      }
+      this._spriteList(gl, list, dst, outFb, GW, GH, 1);
+      this._releaseSpriteTex();
+    }
+
+    /* MILKDROP 3'ÜN GÖMÜLÜ SPRITE'LARI (#1342, shared/milkdrop-sprites.js
+       parseEmbedded). Preset dosyasının taşıdığı sprite'lar dosyaya bağlı:
+       dosya yüklenince başlıyor, başka dosyaya geçilince bitiyor; .milk2'nin
+       iki aşaması aynı dosya. Geçişte eskiler söner, yeniler belirir —
+       geçiş süresince, KENDİ saatleriyle (.milk2'nin karışımı donuk
+       durduğundan presetin geçiş ilerlemesi kullanılamıyor). Sert geçişte
+       hemen. Ayarda kapatılabiliyor (MilkDrop 3 onları G tuşuna dek
+       engelliyor; burada presetin istediği çiziliyor). */
+    _embSwitch(key, text, bt) {
+      if (this._emb && this._emb.key === key) return;
       const S = window.SVMilkdropSprites;
-      this.sprites.setAccurate(this._wantAcc !== false);
-      const list = this.sprites.step(this._spriteIn || {});
+      const now = this._spriteIn ? this._spriteIn.time : this.time;
+      const old = this._emb;
+      this._embOld = old && old.set && bt > 0 ? { key: old.key, set: old.set, t0: now, dur: bt } : null;
+      this._emb = { key, set: null, t0: now, dur: old ? bt : 0 };
+      const defs = S && S.parseEmbedded ? S.parseEmbedded(text) : [];
+      if (!defs.length || !window.SVMilkdrop) return;
+      const set = new S.SpriteSet(window.SVMilkdrop);
+      set.setAccurate(this._wantAcc !== false);
+      const frame = this._spriteIn ? this._spriteIn.frame : this.frameNo;
+      defs.forEach((d, i) => set.launch(d, {
+        seed: hashSeed(key + '#sprite' + i), time: now, frame,
+        key: 'emb:' + d.folder + '/' + d.img,
+      }));
+      this._emb.set = set;
+    }
+
+    /* Karede bir kez: gömülü sprite'ların kodu ve katmanlara dağıtım.
+       Ağırlık (geçişte sönme/belirme) alfaya çarpılıyor. */
+    _embStep() {
+      this._embLists = null;
+      if (this._embOff) return;
+      const inp = this._spriteIn || {};
+      const now = Number(inp.time) || 0;
+      const ramp = (E) => (E.dur > 0 ? Math.max(0, Math.min(1, (now - E.t0) / E.dur)) : 1);
+      if (this._embOld && ramp(this._embOld) >= 1) this._embOld = null;
+      const parts = [[this._embOld, (E) => 1 - ramp(E)], [this._emb, ramp]];
+      for (const [E, wOf] of parts) {
+        if (!E || !E.set || !E.set.count()) continue;
+        const w = wOf(E);
+        E.set.setAccurate(this._wantAcc !== false);
+        for (const d of E.set.step(inp)) {
+          if (w < 1) d.a *= w;
+          if (!this._embLists) this._embLists = [[], [], [], [], []];
+          this._embLists[d.layer >= 0 && d.layer < 5 ? d.layer : 4].push(d);
+        }
+      }
+    }
+
+    /* Derin katmanlar (0..3) yapılmakta olan kareye: geri beslemenin
+       parçası, ayrıca basılmıyor. Ardından hedef ve görünüm yerinde. */
+    _drawEmbLayer(gl, layer, dst, GW, GH) {
+      const list = this._embLists ? this._embLists[layer] : null;
+      if (!list || !list.length || !dst) return;
+      this._spriteList(gl, list, null, dst.fb, GW, GH, -1);
+    }
+
+    /* Bir çizim listesi. `burnDst`: `burn` açıklar ayrıca oraya basılıyor
+       (yalnız üst katman); `outFb`/`ySign`: asıl hedef ve yönü. */
+    _spriteList(gl, list, burnDst, outFb, GW, GH, ySign) {
+      const S = window.SVMilkdropSprites;
       if (list.length && this._ensureSpriteGL(gl)) {
         const L = this.locSprite;
         gl.useProgram(this.spriteProg);
@@ -6982,12 +7097,17 @@ void main(){
         gl.bindSampler(0, null);
         gl.uniform1i(L.uTex, 0);
         gl.colorMask(true, true, true, false);
-        gl.blendEquation(gl.FUNC_ADD);
         const blend = (b) => {
+          gl.blendEquation(gl.FUNC_ADD);
           if (!b) { gl.disable(gl.BLEND); return; }
           gl.enable(gl.BLEND);
           if (b === 'add') gl.blendFunc(gl.ONE, gl.ONE);
           else if (b === 'srccolor') gl.blendFunc(gl.SRC_COLOR, gl.ONE_MINUS_SRC_COLOR);
+          else if (b === 'mul') gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+          else if (b === 'sub') { gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT); gl.blendFunc(gl.ONE, gl.ONE); }
+          else if (b === 'invert') gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE_MINUS_SRC_COLOR);
+          else if (b === 'min') { gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE); }
+          else if (b === 'screen') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
           else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         };
         for (const d of list) {
@@ -6998,26 +7118,28 @@ void main(){
           gl.bindTexture(gl.TEXTURE_2D, t.tex);
           gl.uniform4f(L.uCol, c.color[0], c.color[1], c.color[2], c.color[3]);
           gl.uniform1f(L.uTexAlpha, c.texAlpha ? 1 : 0);
+          gl.uniform1i(L.uShape, c.shape || 0);
           blend(c.blend);
-          if (d.burn && dst) {
-            gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
+          if (d.burn && burnDst) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, burnDst.fb);
             gl.viewport(0, 0, GW, GH);
             gl.uniform1f(L.uYSign, -1);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           }
           gl.bindFramebuffer(gl.FRAMEBUFFER, outFb);
           gl.viewport(0, 0, GW, GH);
-          gl.uniform1f(L.uYSign, 1);
+          gl.uniform1f(L.uYSign, ySign);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
         gl.disable(gl.BLEND);
+        gl.blendEquation(gl.FUNC_ADD);
         gl.colorMask(true, true, true, true);
         gl.bindTexture(gl.TEXTURE_2D, null);
         gl.bindVertexArray(null);
-        // Sonraki çizim (flaş sınırlayıcı) aynı hedefte bekliyor
+        // Sonraki çizim (flaş sınırlayıcı ya da karenin geri kalanı) aynı hedefte bekliyor
         gl.bindFramebuffer(gl.FRAMEBUFFER, outFb);
+        gl.viewport(0, 0, GW, GH);
       }
-      this._releaseSpriteTex();
     }
 
     /* Panelin ve tanının gördüğü: çalışan sprite'ların numaraları, yuva

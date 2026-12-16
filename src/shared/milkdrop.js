@@ -3332,7 +3332,7 @@
       random,
       presets: [p1, p2],
       names: [nameOf(p1), nameOf(p2)],
-      // Sprite bölümleri MilkDrop 3'ün kendi resim klasörüne bağlı; şimdilik yalnız sayılıyor
+      // Sprite bölümleri dosyanın tamamına ait; çizici onları ayrıca okuyor (milkdrop-sprites.js parseEmbedded)
       sprites: (s.match(/\[SPRITE\d+_BEGIN\]/g) || []).length,
     };
   }

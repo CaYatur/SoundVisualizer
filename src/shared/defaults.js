@@ -899,6 +899,10 @@
          altinda kaliyor ve hic etkilenmiyor; devreye yalnizca WCAG'in
          riskli dedigi %7,1'de giriyor. Kapali hal ham goruntuyu verir. */
       flashLimit: true,
+      /* MILKDROP 3'UN GOMULU SPRITE'LARI (#1342). Preset dosyasinin sonundaki
+         [SPRITEn] bolumleri. MilkDrop 3 onlari G tusuna dek gizliyor; burada
+         presetin istedigi ciziliyor, false kapatiyor. */
+      presetSprites: true,
       /* MilkDrop DOKU PAKETININ klasoru (`sampler_worms`, `sampler_clouds`
          gibi adlarla aranan gorseller).
 

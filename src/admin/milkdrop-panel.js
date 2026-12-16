@@ -1447,6 +1447,17 @@
       text: 'Ölçüt WCAG 2.3.1\'in genel flaş tanımı: bağıl parlaklıkta 0,10\'dan büyük ve saniyede üçten fazla değişim. Ölçüldü: presetlerin %90\'ı bu eşiğin altında kalıyor ve hiç etkilenmiyor; sınırlama yalnızca kalan %10\'da devreye giriyor ve orada da kesme değil oranlama yapıyor — eşiği on kat aşan bir flaş onda bir geçiyor. Sınır kare başına değil saniye başına tutuluyor: 30 fps\'te kare başına 0,10, 60 Hz\'lik ekranda 0,05 — yenileme hızı yüksek bir ekranda da aynı sıkılıkta.',
     }));
 
+    /* MILKDROP 3'ÜN GÖMÜLÜ SPRITE'LARI (#1342). MilkDrop 3 onları G tuşuna
+       dek gizliyor; burada presetin istediği çiziliyor, istemeyen kapatıyor. */
+    nodes.push(P().row('Preset Sprite\'ları', selOf([
+      [1, 'Açık (presetin istediği)'],
+      [0, 'Kapalı'],
+    ], md.presetSprites === false ? 0 : 1, (v) => { md.presetSprites = Number(v) === 1; })));
+    nodes.push(el('div', {
+      class: 'studio-note dim-hint',
+      text: 'MilkDrop 3 presetleri kendi sprite\'larını taşıyabilir: resim, katman, karışım kipi ve kare kodu. Resim doku klasöründe ya da onun sprites alt klasöründe aranır; bulunamayan sprite çizilmez. MilkDrop 3 bu sprite\'ları G tuşuna basılana dek gizler; burada presetin istediği çizilir.',
+    }));
+
     /* HAREKETİ AZALT (#581). İşletim sistemi hareketin azaltılmasını
        istediğinde flaş sınırlayıcı açık kalıyor, sesin yükselişinde sert
        geçiş olmuyor ve geçişler uzun sürüyor. Panel nedenini söylüyor ve
@@ -1541,7 +1552,7 @@
     })();
     nodes.push(el('div', {
       class: 'studio-note dim-hint',
-      text: 'MilkDrop 3 kuralları 16 özel dalga ve şekil yuvası ve q1–q64 demek; MilkDrop 2 dörder yuva ve q1–q32. Otomatik her preseti yüklenirken inceler: 5. ve sonraki yuvaları, q33–q64\'ü, 9–17 arası bir dalga kipini ya da shader\'da get_fft ve mouse kullanıyorsa MilkDrop 3 kurallarıyla okur. MilkDrop 3\'ün .milk2 çift presetleri okunuyor: iki preset dosyanın deseni ve noktasında karışık çizilir; 30 desen gerçek MilkDrop 3\'ten ölçüldü, 27\'si birebire yakın, üç plazma deseni yaklaşık (bulutların ayrıntısı farklı; sprite bölümleri henüz yok). Shader\'daki get_fft ve FFTAttack/FFTDecay ayarları gerçek MilkDrop 3\'ten ölçülerek eklendi. 8 yeni basit dalga biçimi (kip 8–15) ve BeatDrop\'un üçgen (16) ve havai fişek (17) kipleri MilkDrop 3 kurallarında çizilir; MilkDrop 2 kuralında kip 8\'e göre kalanı alır, o dönemin dosyaları öyle yazıldı. BeatDrop\'un preset dili ekleri de okunur: shader\'da get_fft_peak, get_wave, get_wave_left, get_wave_right, sysTime, sysDate ve aspect_sd; denklemlerde saat (year … totalseconds), imleç (mousex, mousey, mousedown, mouseclick) ve Ctrl+ok tuşları (ctrllt, ctrlrt, ctrlup, ctrldn; çıkış penceresi odaktayken). Bu adlardan birini kendi değişkeni olarak yazan preset kendi değerini korur.',
+      text: 'MilkDrop 3 kuralları 16 özel dalga ve şekil yuvası ve q1–q64 demek; MilkDrop 2 dörder yuva ve q1–q32. Otomatik her preseti yüklenirken inceler: 5. ve sonraki yuvaları, q33–q64\'ü, 9–17 arası bir dalga kipini ya da shader\'da get_fft ve mouse kullanıyorsa MilkDrop 3 kurallarıyla okur. MilkDrop 3\'ün .milk2 çift presetleri okunuyor: iki preset dosyanın deseni ve noktasında karışık çizilir; 30 desen gerçek MilkDrop 3\'ten ölçüldü, 27\'si birebire yakın, üç plazma deseni yaklaşık (bulutların ayrıntısı farklı). Presetlerin taşıdığı MilkDrop 3 sprite\'ları da çizilir; resimleri doku klasöründe ya da onun sprites alt klasöründe aranır, bulunamayan atlanır. Shader\'daki get_fft ve FFTAttack/FFTDecay ayarları gerçek MilkDrop 3\'ten ölçülerek eklendi. 8 yeni basit dalga biçimi (kip 8–15) ve BeatDrop\'un üçgen (16) ve havai fişek (17) kipleri MilkDrop 3 kurallarında çizilir; MilkDrop 2 kuralında kip 8\'e göre kalanı alır, o dönemin dosyaları öyle yazıldı. BeatDrop\'un preset dili ekleri de okunur: shader\'da get_fft_peak, get_wave, get_wave_left, get_wave_right, sysTime, sysDate ve aspect_sd; denklemlerde saat (year … totalseconds), imleç (mousex, mousey, mousedown, mouseclick) ve Ctrl+ok tuşları (ctrllt, ctrlrt, ctrlup, ctrldn; çıkış penceresi odaktayken). Bu adlardan birini kendi değişkeni olarak yazan preset kendi değerini korur. MilkDrop 1.05 beta anahtarları da okunur: kanal başına sönme (decay_r, decay_g, decay_b), eksen başına sarma, arkaya çizim (bDrawBack), şekil dokusu yakalama (tex_capture, tex_cx, tex_cy) ve denklemlerde sound(a, b).',
     }));
     if (liveFmt.length) {
       nodes.push(el('div', {

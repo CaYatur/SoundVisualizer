@@ -417,9 +417,10 @@
     milkdropTextures: () => fetch('/milkdrop/textures' + (token ? '?token=' + encodeURIComponent(token) : ''), { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : { names: [] }))
       .catch(() => ({ names: [] })),
-    milkdropTexture: (name) => Promise.resolve({
+    milkdropTexture: (name, sub) => Promise.resolve({
       name,
       url: '/milkdrop/texture?name=' + encodeURIComponent(String(name || ''))
+        + (sub === 'sprites' ? '&sub=sprites' : '')
         + (token ? '&token=' + encodeURIComponent(token) : ''),
     }),
     /* Sprite resmi (#577): yol değil, ana sürecin verdiği kimlik. */

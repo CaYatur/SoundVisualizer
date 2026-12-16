@@ -102,7 +102,7 @@ contextBridge.exposeInMainWorld('api', {
      (`sampler_worms` -> `worms.jpg`). Yalnızca yapılandırmada seçili
      klasörün içi okunuyor; kapsam denetimi ana süreçte. */
   milkdropTextures: () => ipcRenderer.invoke('milkdrop:textures'),
-  milkdropTexture: (name) => ipcRenderer.invoke('milkdrop:texture', name),
+  milkdropTexture: (name, sub) => ipcRenderer.invoke('milkdrop:texture', name, sub),
   // Doku listesi değişti (yedekte birincilin paketi geldi ya da rol bitti)
   onMilkdropTexturesChanged: (cb) => ipcRenderer.on('milkdrop-textures-changed', () => cb()),
   logoLibRead: (id) => ipcRenderer.invoke('logo-lib:read', id),
