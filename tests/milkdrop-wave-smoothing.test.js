@@ -162,7 +162,7 @@ test('özel dalga: tayf kare başına bir kez hesaplanıyor', () => {
      koşsaydı aynı sonuç için birkaç kez hesaplanırdı. Hiç tayf dalgası
      yoksa hiç koşmuyor. */
   assert.match(BODY, /P\.waves\.some\(\(w\) => w\.enabled && w\.spectrum\)/);
-  const draw = /_drawCustomWaves\(gl, audio, preset, am\) \{[\s\S]*?\n    \}/.exec(BODY)[0];
+  const draw = /_drawCustomWaves\(gl, audio, preset, am, back\) \{[\s\S]*?\n    \}/.exec(BODY)[0];
   const inLoop = draw.slice(draw.indexOf('for (const w of P.waves)'));
   assert.ok(!/MilkdropSpectrum/.test(inLoop), 'FFT döngünün İÇİNDE olmamalı');
 });

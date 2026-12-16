@@ -38,8 +38,8 @@ const glStub = new Proxy({}, {
 
 /* Tek, dokulu bir şekil çizdirir ve tepe tamponunu döndürür. */
 function drawShape(opts) {
-  const fn = new Function('gl', 'GW', 'GH', 'preset', 'am', 'window',
-    body(method('_drawShapes(gl, GW, GH, preset, am)')));
+  const fn = new Function('gl', 'GW', 'GH', 'preset', 'am', 'back', 'window',
+    body(method('_drawShapes(gl, GW, GH, preset, am, back)')));
   const vals = Object.assign({
     x: 0.5, y: 0.5, rad: 0.3, ang: 0, tex_ang: 0, tex_zoom: 1,
     r: 1, g: 1, b: 1, a: 1, r2: 1, g2: 1, b2: 1, a2: 1,
@@ -59,8 +59,10 @@ function drawShape(opts) {
     lineProg: 1, lineVao: 1, lineVbo: 1,
     shapeTexProg: 2, shapeTexVao: 2, shapeTexVbo: 2,
     locShapeTexSrc: 0, _shapeSrcTex: 0,
+    // Doku yakalama (#1342) ayrı sınanıyor: burada eski dokulu şekil
+    _shapeCapture() { return null; }, _shapeTexState() { return false; },
   };
-  fn.call(self, glStub, opts.GW || 1920, opts.GH || 1080, preset, 1, { SVMilkdrop: MD });
+  fn.call(self, glStub, opts.GW || 1920, opts.GH || 1080, preset, 1, undefined, { SVMilkdrop: MD });
   return self.shapeTexData;
 }
 
@@ -156,7 +158,7 @@ test('textured per_frame sonucundan okunuyor', () => {
 });
 
 test('kaynakta üçü de kare sonucundan okunuyor', () => {
-  const ds = method('_drawShapes(gl, GW, GH, preset, am)');
+  const ds = method('_drawShapes(gl, GW, GH, preset, am, back)');
   assert.match(ds, /n = Math\.trunc\(\+o\.sides\)/);
   assert.match(ds, /textured = isFinite\(tx\) && tx !== 0/);
   assert.match(ds, /additive = isFinite\(ad\) && ad !== 0/);

@@ -251,7 +251,7 @@ test('mod 6-7\'nin gerçek sayıları: 256+256 -> 511+511 = 1022', () => {
 test('özel dalga nokta kipinde yumuşatılmıyor', () => {
   /* milkdropfs.cpp:2508 — `if (!bUseDots)`. Nokta kipinde ara noktalar
      çizgiyi yumuşatmaz, sadece iki katı nokta basar. */
-  const fn = BARE.slice(BARE.indexOf('_drawCustomWaves(gl, audio, preset, am)'));
+  const fn = BARE.slice(BARE.indexOf('_drawCustomWaves(gl, audio, preset, am, back)'));
   assert.match(fn, /this\._wantAcc !== false && !w\.useDots/);
 });
 
