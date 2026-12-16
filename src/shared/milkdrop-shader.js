@@ -89,17 +89,47 @@
        köşeli parantez   h[0] -> h[0.0] geçersiz olurdu   — dokunulmaz
      Son ikisi ilk yazımda gözden kaçtı; ikisi de derleme hatası verir, yani
      o presetler tümden siyah kalırdı. */
-  function floatify(src) {
+  function floatify(src, intMacros) {
     /* Önişlemci satırlarına dokunulmaz. `#if 1` -> `#if 1.0` yapmak GLSL
        önişlemcisini kırıyor: orada yalnızca TAM SAYI kabul ediliyor. Bu,
        derleme kapısının yakaladığı kendi hatamdı — sekiz preset yalnızca
-       bu yüzden derlenmiyordu. */
+       bu yüzden derlenmiyordu.
+
+       İSTİSNA: `#define`in GÖVDESİ. Makro kodun içine açılıyor ve orada
+       öteki sayılar gibi float olmalı. Gerçek koddan (#1342): `#define
+       stime 70` ardından `1.2*stime` ve `#define MAX_ITER 5` ardından
+       `n < MAX_ITER` (n'yi int -> float eşlemesi zaten float yapıyor) —
+       ikisi de GLSL'de float ile int karışımı ve derlenmiyordu. Adı `#if`te
+       ya da köşeli parantez içinde geçen makrolar (`intMacros`) tamsayı
+       kalıyor: önişlemci ve dizi boyutu tamsayı istiyor. */
     if (src.indexOf('#') >= 0) {
+      const keep = intMacros || intMacroNames(src);
       return src.split('\n').map(function (l) {
-        return /^\s*#/.test(l) ? l : floatifyLine(l);
+        if (!/^\s*#/.test(l)) return floatifyLine(l);
+        const d = /^(\s*#\s*define\s+([A-Za-z_]\w*)(?:\([^)]*\))?)([\s\S]*)$/.exec(l);
+        if (!d || keep.has(d[2])) return l;
+        return d[1] + floatifyLine(d[3]);
       }).join('\n');
     }
     return floatifyLine(src);
+  }
+
+  /* Tamsayı kalması gereken makro adları: önişlemci koşulunda (`#if`,
+     `#elif`) ya da köşeli parantez içinde geçenler. */
+  function intMacroNames(text) {
+    const out = new Set();
+    const names = [];
+    const dre = /^\s*#\s*define\s+([A-Za-z_]\w*)/gm;
+    let m;
+    while ((m = dre.exec(text)) !== null) names.push(m[1]);
+    if (!names.length) return out;
+    const cond = (text.match(/^\s*#\s*(?:if|elif)\b[^\n]*/gm) || []).join('\n');
+    const brackets = (text.match(/\[[^\[\]\n]*\]/g) || []).join('\n');
+    for (const n of names) {
+      const re = new RegExp('\\b' + n + '\\b');
+      if (re.test(cond) || re.test(brackets)) out.add(n);
+    }
+    return out;
   }
 
   function floatifyLine(src) {
@@ -485,6 +515,19 @@
     'float fmod(float a, float b){ return mod(a, b); }',
     'vec2 fmod(vec2 a, vec2 b){ return mod(a, b); }',
     'vec3 fmod(vec3 a, vec3 b){ return mod(a, b); }',
+    /* Skaler bölen HLSL'de vektöre yayılıyor: `fmod(abs(r.xy - 2), 4)`
+       gerçek koddan (#1342). Yalnız eşit genişlikli sürümler varken
+       "no matching overloaded function" oluyordu. */
+    'vec4 fmod(vec4 a, vec4 b){ return mod(a, b); }',
+    'vec2 fmod(vec2 a, float b){ return mod(a, b); }',
+    'vec3 fmod(vec3 a, float b){ return mod(a, b); }',
+    'vec4 fmod(vec4 a, float b){ return mod(a, b); }',
+    /* HLSL'in `sincos(x, out s, out c)`u: tek çağrıda iki sonuç. GLSL'de
+       yok; `out` parametreli yardımcı aynı imzayı veriyor (#1342). */
+    'void sincos(float x, out float s, out float c){ s = sin(x); c = cos(x); }',
+    'void sincos(vec2 x, out vec2 s, out vec2 c){ s = sin(x); c = cos(x); }',
+    'void sincos(vec3 x, out vec3 s, out vec3 c){ s = sin(x); c = cos(x); }',
+    'void sincos(vec4 x, out vec4 s, out vec4 c){ s = sin(x); c = cos(x); }',
     'float ddx(float x){ return dFdx(x); }',
     'float ddy(float x){ return dFdy(x); }',
     /* tex2D vec4 DEĞİL vec3 döndürüyor. HLSL float4 döndürür ve float3'e
@@ -621,6 +664,11 @@
     'vec3 mdCross(vec3 a, vec3 b){ return cross(a, b); }',
     'vec3 mdCross(vec3 a, float b){ return cross(a, vec3(b)); }',
     'vec3 mdCross(float a, vec3 b){ return cross(vec3(a), b); }',
+    /* float4 de veriliyor ve HLSL ilk üç bileşene kırpıyor; gerçek koddan
+       (#1342): `cross(renk3, 1 + slow_roam_sin)` — ikinci argüman float4. */
+    'vec3 mdCross(vec3 a, vec4 b){ return cross(a, b.xyz); }',
+    'vec3 mdCross(vec4 a, vec3 b){ return cross(a.xyz, b); }',
+    'vec3 mdCross(vec4 a, vec4 b){ return cross(a.xyz, b.xyz); }',
     'vec3 mdReflect(vec3 a, vec3 b){ return reflect(a, b); }',
     'vec3 mdReflect(vec3 a, float b){ return reflect(a, vec3(b)); }',
     'vec2 mdReflect(vec2 a, vec2 b){ return reflect(a, b); }',
@@ -636,6 +684,15 @@
     'mat2 hmat2(float a, float b, float c, float d){ return mat2(a, c, b, d); }',
     'mat2 hmat2(vec2 r0, vec2 r1){ return mat2(r0.x, r1.x, r0.y, r1.y); }',
     'mat2 hmat2(vec4 v){ return mat2(v.x, v.z, v.y, v.w); }',
+    /* HLSL matris kurucusu bileşenleri SIRAYLA tüketiyor; skaler ve vektör
+       karışık verilebiliyor. Gerçek koddan (#1342):
+       `float2x2(1, 1, d / (...))` — d float2, toplam dört bileşen. Satır
+       sırası aynı; aşağıdakiler kalan karışımlar. */
+    'mat2 hmat2(float a, float b, vec2 cd){ return mat2(a, cd.x, b, cd.y); }',
+    'mat2 hmat2(vec2 ab, float c, float d){ return mat2(ab.x, c, ab.y, d); }',
+    'mat2 hmat2(float a, vec2 bc, float d){ return mat2(a, bc.y, bc.x, d); }',
+    'mat2 hmat2(float a, vec3 bcd){ return mat2(a, bcd.y, bcd.x, bcd.z); }',
+    'mat2 hmat2(vec3 abc, float d){ return mat2(abc.x, abc.z, abc.y, d); }',
     'mat3 hmat3(float a, float b, float c, float d, float e, float f, float g, float h, float i){ return mat3(a, d, g, b, e, h, c, f, i); }',
     'mat3 hmat3(vec3 r0, vec3 r1, vec3 r2){ return mat3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z); }',
     'mat4 hmat4(vec4 r0, vec4 r1, vec4 r2, vec4 r3){ return mat4(r0.x, r1.x, r2.x, r3.x, r0.y, r1.y, r2.y, r3.y, r0.z, r1.z, r2.z, r3.z, r0.w, r1.w, r2.w, r3.w); }',
@@ -773,6 +830,70 @@
       if (HELPER_NAMES.has(m[1]) && !seen.has(m[1])) { seen.add(m[1]); out.push(m[1]); }
     }
     return out;
+  }
+
+  /* GLSL'in yerleşik olup HLSL'in OLMAYAN fonksiyon adları. HLSL'de bunlar
+     serbest ad: presetler (çoğu Shadertoy çevirisi) kendi `fract`ını,
+     `mod`unu tanımlıyor. GLSL ES ise yerleşik adın yeniden tanımlanmasını da
+     aşırı yüklenmesini de reddediyor ("Name of a built-in function cannot be
+     redeclared"). Gerçek koddan (#1342): `float fract(float a)` ve
+     `float mod(float a, float b)`. */
+  const GLSL_ONLY_FNS = new Set([
+    'fract', 'mix', 'mod', 'inversesqrt', 'texture', 'textureLod', 'textureSize',
+    'texelFetch', 'textureProj', 'textureGrad', 'dFdx', 'dFdy', 'roundEven',
+    'matrixCompMult', 'outerProduct', 'inverse', 'equal', 'notEqual', 'lessThan',
+    'lessThanEqual', 'greaterThan', 'greaterThanEqual', 'not', 'floatBitsToInt',
+    'floatBitsToUint', 'intBitsToFloat', 'uintBitsToFloat', 'packHalf2x16',
+    'unpackHalf2x16', 'packSnorm2x16', 'unpackSnorm2x16', 'packUnorm2x16',
+    'unpackUnorm2x16',
+  ]);
+
+  /* Presetin TANIMLADIĞI GLSL'e özgü yerleşik adları bulur ve çağrı
+     biçimindeki her geçişi yeniden adlandırır. ÇEVİRİDEN ÖNCE koşuyor: çeviri
+     kendi kodunda `mod(` üretiyor (`%` işleci); sonra koşsaydı onu da
+     presetin fonksiyonuna bağlardı. */
+  function renameGlslOnlyFns(text) {
+    const re = /\b(?:float|half|int|uint|bool|double)(?:[234](?:x[234])?)?\s+([A-Za-z_]\w*)\s*\(|\bvoid\s+([A-Za-z_]\w*)\s*\(/g;
+    const found = new Set();
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const n = m[1] || m[2];
+      if (GLSL_ONLY_FNS.has(n)) found.add(n);
+    }
+    for (const n of found) text = text.replace(new RegExp('\\b' + n + '(?=\\s*\\()', 'g'), n + '_p');
+    return text;
+  }
+
+  /* ÖN EKSİZ DOKU ADI. MilkDrop 3 presetleri dokuyu `sampler_` ön eki
+     olmadan da bildiriyor; gerçek koddan (#1342): `sampler Doku_001;`
+     ardından `tex2D(Doku_001, uv)`. Adın kendisi dosya adı. Bizde doku
+     planı ön ekle çalıştığı için ad `sampler_` ile tamamlanıyor; bildirim
+     sonra öteki sampler bildirimleri gibi siliniyor. Makro adı olan
+     (`#define iChannel0 sampler_x` + `sampler iChannel0;`) dokunulmuyor:
+     açılımı zaten ön ekli. */
+  function bareSamplers(text) {
+    const re = /\bsampler(?:2D|3D|CUBE)?\s+([A-Za-z_]\w*)\s*;/g;
+    const names = new Set();
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const n = m[1];
+      if (/^sampler_/i.test(n)) continue;
+      if (new RegExp('^\\s*#\\s*define\\s+' + n + '\\b', 'm').test(text)) continue;
+      names.add(n);
+    }
+    for (const n of names) text = text.replace(new RegExp('\\b' + n + '\\b', 'g'), 'sampler_' + n);
+    return text;
+  }
+
+  /* FARE (MilkDrop 3): `mouse` bir float4, `mouse_x/_y/_z/_w` bileşenleri ve
+     `mouse_pos` .xy. Preset kendi `mouse` değişkenini bildirmiyorsa
+     kısaltmalar bileşen erişimine açılıyor; uniform'un kendisini translate
+     ekliyor. Kısaltmayı metinde açmak tip çıkarımının onları görmesi için:
+     makro olarak bırakılsa `mouse_x` tipsiz kalırdı. */
+  function mouseNames(text) {
+    if (!/\bmouse(?:_x|_y|_z|_w|_pos)?\b/.test(text)) return text;
+    if (/\b(?:float|half|int)[234]?\s+mouse\b/.test(text)) return text;
+    return text.replace(/\bmouse_(x|y|z|w)\b/g, 'mouse.$1').replace(/\bmouse_pos\b/g, 'mouse.xy');
   }
 
   function renameColliding(s, names) {
@@ -936,7 +1057,13 @@
       const boundary = i === s.length || (depth === 0 && (c === ';' || c === '{' || c === '}'));
       if (!boundary) continue;
       const st = s.slice(start, i);
-      out.push(fixStatement(st, live) + (i < s.length ? c : ''));
+      /* `if`/`while` koşulu da BURADA, konuma bağlı çizelgeyle daraltılıyor.
+         Önceden ayrı bir geçişte tüm metnin tek çizelgesiyle yapılıyordu ve
+         aynı ad başka bir fonksiyonda başka tiple bildirildiyse koşul yanlış
+         tiple sarılıyordu. Gerçek koddan (#1342): bir yardımcıda `float3 a`,
+         ötekinde `float a` parametresi — `if (a == 1)` `(a).x == 1.0`
+         oluyordu. */
+      out.push(boolConds(fixStatement(st, live), live) + (i < s.length ? c : ''));
       /* ÇOKLU BİLDİRİM de konumdan itibaren geçerli oluyor.
 
          Önceden yalnız `float x = ...` biçimi çizelgeyi tazeliyordu; oysa
@@ -1092,6 +1219,15 @@
          bir çağrı üretiyordu ve o shader'lar yalnızca bunun yüzünden
          derlenmiyordu — kendi eklediğim hataydı. */
       if (hasTopComma(rhs)) return st;
+      /* ZİNCİRLEME ATAMA: `ret1 = ret2 = 0.0;` gerçek koddan (#1342). HLSL
+         her halkada örtük dönüşüm yapıyor. İçteki atama kendi hedef
+         tipiyle ayrıca onarılıyor, sonra değeri dıştakinin tipine
+         çevriliyor; tek sarmalayıcı `toV3(ret2 = 0.0)` üretiyordu ve iç
+         atama "dimension mismatch" veriyordu. */
+      if (topAssign(rhs) >= 0) {
+        const inner = fixStatement(rhs.trim(), types);
+        return st.slice(0, i + 1) + ' ' + CAST[t] + '(' + inner.trim() + ')';
+      }
       /* Sağ tarafı önce tip çıkarımından geçir: HLSL iki farklı genişlikteki
          vektörü sessizce kırpar, GLSL kırpmaz. Bu, derleme kapısında kalan
          hataların çoğunluğuydu ve metinle çözülemiyordu — hangi tarafın
@@ -1120,6 +1256,24 @@
      Sol taraf SONDAN okunuyor, baştan değil: `if (a==b) ret = 0.0;` gibi
      süslü parantezsiz gövdelerde deyimin başında koşul duruyor ve baştan
      eşleştiren bir kalıp bunları hiç yakalamıyordu. */
+  /* İfadenin parantez dışındaki ilk ATAMA işlecinin konumu (`=`, `+=`, …);
+     karşılaştırmalar (`==`, `<=`, `>=`, `!=`) sayılmıyor. Yoksa -1. */
+  function topAssign(text) {
+    let d = 0;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '(' || c === '[') d++;
+      else if (c === ')' || c === ']') d--;
+      else if (c === '=' && d === 0) {
+        if (text[i + 1] === '=') { i++; continue; }
+        const p = text[i - 1];
+        if (p === '=' || p === '!' || p === '<' || p === '>') continue;
+        return i;
+      }
+    }
+    return -1;
+  }
+
   /* İfadede parantez dışında virgül var mı. Fonksiyon çağrılarının içindeki
      virgüller sayılmamalı, o yüzden derinlik izleniyor. */
   function hasTopComma(text) {
@@ -1329,9 +1483,27 @@
          dokunulmuyor: yanlış dönüştürücü sarmak sessizce yanlış görüntü
          verir, derlenmemek ise en azından görünür. */
       if (params.some((t) => !CONV[t])) continue;
-      sigs.set(m[2], { ret: m[1], params: params });
+      /* AYNI AD BİRDEN ÇOK İMZAYLA tanımlanabiliyor (aşırı yükleme). Gerçek
+         koddan (#1342): aynı yardımcı float, float2, float3 ve float4 için dört
+         kez. Önceden sonuncusu kazanıyordu ve öteki üçünün `return`u float4'e
+         çevriliyordu. Bütün imzalar tutuluyor; çağrı yerinde yalnız argüman
+         sayısı TEK imzaya uyuyorsa dönüştürülüyor, yoksa seçimi GLSL'in
+         kendi aşırı yükleme çözümüne bırakıyoruz. */
+      const prev = sigs.get(m[2]);
+      const one = { ret: m[1], params: params };
+      if (!prev) sigs.set(m[2], Object.assign({ all: [one] }, one));
+      else {
+        prev.all.push(one);
+        if (prev.ret !== one.ret) prev.ret = '';
+      }
     }
     return sigs;
+  }
+
+  /* Çağrının argüman sayısına uyan TEK imza; birden çok ya da hiç yoksa null. */
+  function pickSig(sig, n) {
+    const hit = sig.all.filter((x) => x.params.length === n);
+    return hit.length === 1 ? hit[0] : null;
   }
 
   /* Çağrı argümanlarını parametre tipine çevirir. İç içe çağrılar önce
@@ -1361,13 +1533,14 @@
           if (d === 0) { args.push(s.slice(last, p)); closed = p; break; }
         } else if (c === ',' && d === 1) { args.push(s.slice(last, p)); last = p + 1; }
       }
-      if (closed < 0 || args.length !== sig.params.length) { out += name; i = j; continue; }
+      const use = closed < 0 ? null : pickSig(sig, args.length);
+      if (!use) { out += name; i = j; continue; }
       // Tanımın kendisi: argümanlar "tip ad" biçiminde. Dokunulmuyor.
       if (args.some((a) => DECL_ARG.test(a))) { out += s.slice(i, closed + 1); i = closed + 1; continue; }
 
       const wrapped = args.map((a, n) => {
         const inner = coerceUserCalls(a, sigs).trim();
-        const conv = CONV[sig.params[n]];
+        const conv = CONV[use.params[n]];
         if (!conv || !inner) return inner;
         if (inner.indexOf(conv + '(') === 0) return inner;
         return conv + '(' + inner + ')';
@@ -1385,8 +1558,9 @@
     FN_DEF.lastIndex = 0;
     let m;
     while ((m = FN_DEF.exec(s)) !== null) {
-      const sig = sigs.get(m[2]);
-      const conv = sig && CONV[sig.ret];
+      /* Dönüş tipi TANIMIN KENDİSİNDEN okunuyor, çizelgeden değil:
+         aşırı yüklenmiş adda çizelge tek bir tip tutamıyor. */
+      const conv = sigs.has(m[2]) && CONV[m[1]];
       if (!conv) continue;
       const open = m.index + m[0].length - 1;   // gövdenin '{' konumu
       let d = 0, end = -1;
@@ -1500,7 +1674,7 @@
     return last ? out + s.slice(last) : s;
   }
 
-  function rewriteText(s) {
+  function rewriteText(s, intMacros) {
     /* Presetlerin %25,9'u kendi doku değişkenini bildiriyor
        (`sampler2D sampler_lichen;`). Bunu biz uniform olarak zaten
        bildiriyoruz ve GLSL'de uniform olmayan sampler yasak — bildirimi
@@ -1527,7 +1701,14 @@
        `#define smp sampler sampler_manyfish;` de yazıyor, yani bildirimin
        kendisi makronun içinde. Noktalı virgül önce alınırsa yukarıdaki
        temizlik onu artık tanımıyor ve `sampler` sözcüğü koda sızıyor. */
-    s = s.replace(/^([ \t]*#[ \t]*define\b[^\n]*?);[ \t]*$/gm, '$1');
+    /* GÖVDESİ BİRDEN ÇOK DEYİM olan makroda noktalı virgül KALIYOR. Gerçek
+       koddan (#1342): `#define C(u) q = ...; u = ... + 0.01;` ve çağrı yeri
+       `C(v)` noktalı virgülsüz yazılmış — sondakini almak son deyimi bir
+       sonraki satıra yapıştırıyordu. Böyle bir makro zaten ifade olarak
+       kullanılamaz, yani sarmalayıcıya girme sorunu da yok. */
+    s = s.replace(/^([ \t]*#[ \t]*define\b[^\n]*?);[ \t]*$/gm, function (all, body) {
+      return body.indexOf(';') >= 0 ? all : body;
+    });
     // HLSL'in `static` niteleyicisi GLSL'de ayrılmış sözcük (%3)
     s = s.replace(/\bstatic\b/g, ' ');
     /* GLSL ES'in ayrılmış sözcükleri. HLSL'de serbest oldukları için presetler
@@ -1601,7 +1782,7 @@
         return t + ' ' + name + ' = ' + t + '(' + args.trim().replace(/,\s*$/, '') + ')';
       });
     s = arrayInit(s);
-    s = floatify(s);
+    s = floatify(s, intMacros);
     s = modFix(s);
     s = s.replace(/\bpow\s*\(/g, 'mdPow(');
     // Gerekçe HELPERS içindeki mdMin/mdMax bloğunda.
@@ -1835,8 +2016,19 @@
         if (v.init) prologue.push('  ' + v.name + ' = ' + v.init + ';');
       }
     };
+    /* ÖNİŞLEMCİ SATIRININ İÇİ bölünmüyor. Gerçek koddan (#1342):
+       `#define F if (a.w>0) {b=a;}  if (lum(b)==0) {b=a;}` —
+       satırdaki `}` sınır sayılınca makro ikiye bölünüyor, ikinci yarısı
+       makronun dışında, küresel kapsamda bir `if` olarak kalıyordu. */
+    let pre = false;
+    let blank = true;
     for (let i = 0; i <= text.length; i++) {
       const c = text[i];
+      if (blank && i < text.length && !/\s/.test(c)) {
+        blank = false;
+        pre = c === '#' && paren === 0 && depth === 0;
+      }
+      if (pre && i < text.length && c !== '\n') continue;
       if (c === '(' || c === '[') paren++;
       else if (c === ')' || c === ']') paren--;
       else if (c === '{') { depth++; continue; }
@@ -1861,6 +2053,8 @@
       if (!boundary) continue;
       flush(text.slice(start, i), c);
       start = i + 1;
+      blank = true;
+      pre = false;
     }
     return { decls: decls.join('\n'), prologue };
   }
@@ -1886,7 +2080,7 @@
     const raw = String(src || '');
     if (!raw.trim()) return { glsl: '', hard, soft, extraSamplers, empty: true };
 
-    const clean = stripComments(raw);
+    const clean = mouseNames(bareSamplers(renameGlslOnlyFns(stripComments(raw))));
     const parts = split(clean);
     if (!parts.body.trim() && !parts.globals.trim()) {
       return { glsl: '', hard, soft, extraSamplers, empty: true };
@@ -1907,6 +2101,12 @@
        yazılı olduğu için görünür. */
     /* Presetin kullandığı dönme matrisleri. Hepsi değil, yalnız geçenler
        bildiriliyor (gerekçe bildirim yerinde). */
+    /* MilkDrop 3'ün fare girdisi. Yalnız preset kullanıyor ve aynı adda
+       kendi değişkenini bildirmiyorsa uniform ekleniyor. Motor şimdilik
+       değer vermiyor (0): çıkış pencerelerinde anlamlı bir imleç yok. */
+    const usesMouse = /\bmouse\b/.test(all) &&
+      !/\b(?:float|half|int)[234]?\s+mouse\b/.test(all);
+    if (usesMouse) soft.push('fare girdisi yok: mouse = 0');
     const rotUniforms = [];
     const rotSeen = new Set();
     const rotRe = /\brot_(?:s|d|f|vf|uf|rand)[1-4]\b/g;
@@ -1998,7 +2198,10 @@
       texSizeNames.push(nm);
     }
 
-    const pair = [parts.globals ? rewriteText(parts.globals) : '', rewriteText(parts.body)];
+    /* Tamsayı kalacak makrolar iki bölüm BİRLİKTE taranarak bulunuyor:
+       tanım globals'ta, köşeli parantez içindeki kullanım gövdede olabilir. */
+    const intMacros = intMacroNames(all);
+    const pair = [parts.globals ? rewriteText(parts.globals, intMacros) : '', rewriteText(parts.body, intMacros)];
     if (texSizeNames.length) {
       const dropDecl = new RegExp(
         '\\b(?:vec4|vec3|vec2|float)\\s+(?:' + texSizeNames.join('|') + ')\\s*;', 'g');
@@ -2043,7 +2246,9 @@
        `ret.x` gibi olağan kullanım etkilenmiyor. */
     const vecNames = [];
     for (const [k, v] of typesOf(pair[0] + '\n' + pair[1])) {
-      if (/^(?:vec[234]|mat[234](?:x[234])?)$/.test(v) && !BUILTIN_TYPES.has(k)) vecNames.push(k);
+      /* Yerleşik vektörler de (`ret`, `uv`…): gerçek koddan (#1342)
+         `for (int i = 0; i < 3; i++) ret[i] = max(ret[i], ...)`. */
+      if (/^(?:vec[234]|mat[234](?:x[234])?)$/.test(v)) vecNames.push(k);
     }
     const arrays = arrayNames(pair[0] + '\n' + pair[1]).concat(vecNames);
     if (arrays.length) {
@@ -2071,12 +2276,13 @@
        az önce sildik, dolayısıyla typesOf onları göremez. Görmezse
        `uv * texsize_lichen.zw` gibi bir ifadede daraltma yapılmaz. */
     for (const n of texSizeNames) types.set(n, 'vec4');
+    if (usesMouse) types.set('mouse', 'vec4');
     /* Presetin kendi fonksiyonlarının DÖNÜŞ TİPİ de çizelgeye giriyor,
        `fn <ad>` anahtarıyla — sıradan bir ad değil, yoksa aynı adlı bir
        değişkenle çakışırdı. Tip çıkarımı bunları bilmezse `if (inside(x))`
        gibi bir koşulda dönüşün sayı olduğunu göremiyor ve daraltma
        yapılmıyor. */
-    for (const [name, sig] of sigs) types.set('fn ' + name, sig.ret);
+    for (const [name, sig] of sigs) if (sig.ret) types.set('fn ' + name, sig.ret);
     /* DÖNME MATRİSLERİ tip çıkarımına MATRİS olarak giriyor. Bildirimleri
        `vec3 rot_d2[4]` — HLSL'in `float4x3`ü, yani üç sütun dört satır.
        Çizelgede yoksa `mul(adjuv, rot_d2)` tipsiz kalıyor ve sonucun vec3
@@ -2091,8 +2297,8 @@
       let am;
       while ((am = dre2.exec(gRaw + '\n' + bRaw)) !== null) types.set('[] ' + am[2], am[1]);
     }
-    const hoisted = gRaw ? hoistGlobals(boolConds(coerce(gRaw, types), types)) : { decls: '', prologue: [] };
-    const body = boolConds(coerce(bRaw, types), types);
+    const hoisted = gRaw ? hoistGlobals(coerce(gRaw, types)) : { decls: '', prologue: [] };
+    const body = coerce(bRaw, types);
 
     /* İki aşamanın girdileri AYNI DEĞİL ve karıştırmak sessizce yanlış
        görüntü verir:
@@ -2123,7 +2329,8 @@
     const decl = samplerPlan
       .map((p) => 'uniform ' + (VOLUME_SAMPLERS.indexOf(p.canon) >= 0 ? 'sampler3D' : 'sampler2D') +
         ' ' + p.name + ';')
-      .concat(texSizeNames.map((n) => 'uniform vec4 ' + n + ';'));
+      .concat(texSizeNames.map((n) => 'uniform vec4 ' + n + ';'))
+      .concat(usesMouse ? ['uniform vec4 mouse;'] : []);
     /* DÖNME MATRİSLERİ (rot_s/d/f/vf/uf/rand 1..4).
 
        MilkDrop bunları `float4x3` olarak veriyor: üç satır bir dönme
