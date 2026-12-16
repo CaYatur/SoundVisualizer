@@ -265,7 +265,7 @@ internal static class Report
             : unreadable ? "INSTALL FOLDER NOT READABLE: the app's sandboxed processes cannot read its install folder (see '== App package entries in folder permissions')."
             : crashed ? "CRASHED: the app closed twice on the same path without a block; no weaker path was tried."
             : "FAILED: every start path was blocked.");
-        if (unreadable)
+        if (unreadable && success == null)
         {
             L("fix: open Command Prompt as administrator and run:");
             L("  icacls \"" + Path.GetDirectoryName(opt.Target) + "\" /grant *S-1-15-2-1:(OI)(CI)(RX)");

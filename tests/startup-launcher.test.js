@@ -261,6 +261,8 @@ test('başlatıcı okunamayan kurulum klasörünü tanır ve paket SID satırlar
   const diag = read('native/startup-launcher/Diagnostics.cs');
   assert.match(diag, /e\.Contains\("install_dir_access"\)/);
   assert.match(diag, /INSTALL FOLDER NOT READABLE/);
+  // uygulama sonunda açıldıysa (kendini onardıysa) düzeltme satırı yazılmaz
+  assert.match(diag, /if \(unreadable && success == null\)/);
   assert.match(diag, /\/grant \*S-1-15-2-1:\(OI\)\(CI\)\(RX\)/);
   assert.match(diag, /== App package entries in folder permissions/);
   // bizim kimlik paketimizin SID'i ayrıca işaretlenir
