@@ -356,3 +356,29 @@ test('zar kütüphanenin tamamını istemiyor: büyük listede küçük örnek',
   assert.ok(donorsOf(GP), 'karışım kurulmadı');
   assert.ok(asked <= 30, 'çok metin istendi: ' + asked);
 });
+
+test('arama kutusu: panel sahne rafındayken de her harften sonra odak geri geliyor', async () => {
+  const { M } = await fresh();
+  // Sahne sayfası: #sections boş, panel rafta (#svShelf) çiziliyor
+  const sections = mkNode('div', { id: 'sections' });
+  const shelf = mkNode('div', { id: 'svShelf' });
+  let focused = null;
+  const mount = () => {
+    shelf.kids = [M.panel()];
+    const box = shelf.querySelector('.md-search');
+    box.focus = () => { focused = box; };
+    box.closest = () => shelf;
+    return box;
+  };
+  global.document.getElementById = (id) => (id === 'sections' ? sections : id === 'svShelf' ? shelf : null);
+  window.SVPanel.rerender = () => { mount(); };
+  let box = mount();
+  for (const q of ['b', 'be', 'bet']) {
+    box.on.input({ target: { value: q, selectionStart: q.length, closest: box.closest } });
+    const now = shelf.querySelector('.md-search');
+    assert.notStrictEqual(now, box, 'yeniden çizim yeni kutu üretmeli');
+    assert.strictEqual(focused, now, q + ': odak yeni kutuya verilmedi');
+    box = now;
+  }
+  assert.deepStrictEqual(M.visibleList().map((p) => p.id).sort(), ['u_b1', 'u_b2', 'u_b3']);
+});
