@@ -1873,6 +1873,9 @@
     F('fShader', 'b1n', 'b2n', 'b3n', 'b1x', 'b2x', 'b3x', 'b1ed');
     // MilkDrop 3'ün `get_fft` dokusunun yükselişi ve sönümü (#1342)
     F('FFTAttack', 'FFTDecay');
+    // MilkDrop 1.05 beta'nın kanal başına sönümü ve eksen başına sarması (#1342)
+    F('fDecayR', 'fDecayG', 'fDecayB');
+    I('nWrapMode_x', 'nWrapMode_y', 'nEchoWrap_x', 'nEchoWrap_y');
     // Dalga
     I('nWaveMode', 'bAdditiveWaves', 'bWaveDots', 'bWaveThick', 'bModWaveAlphaByVolume', 'bMaximizeWaveColor');
     F('fWaveAlpha', 'fWaveScale', 'fWaveSmoothing', 'fWaveParam', 'fModWaveAlphaStart', 'fModWaveAlphaEnd',
@@ -2094,7 +2097,26 @@
     ['nmotionvectorsx', 'mv_x'],
     ['nmotionvectorsy', 'mv_y'],
     ['bmotionvectorson', 'mv_on'],
+    /* MilkDrop 1.05 beta'nın ekleri (#1342; BeatDrop'un geliştirme dalı
+       bunları geri getiriyor). Kanal başına sönüm: 0 "tekli `decay`yi
+       kullan" demek. Eksen başına sarma: -1 eski kural (bTexWrap), 0
+       kenetle, 1 tekrarla, 2 aynala. Korpusta 152 preset denklemde
+       decay_r/g/b, 162 preset dosyada nWrapMode_x/y, 138 preset
+       nEchoWrap_x/y yazıyor; MilkDrop 2 bunları yok sayıyordu. */
+    ['fdecayr', 'decay_r'],
+    ['fdecayg', 'decay_g'],
+    ['fdecayb', 'decay_b'],
+    ['nwrapmode_x', 'x_wrap_mode'],
+    ['nwrapmode_y', 'y_wrap_mode'],
+    ['nechowrap_x', 'x_echo_wrap'],
+    ['nechowrap_y', 'y_echo_wrap'],
   ];
+  // Dosyadaki sarma kipleri tam sayı ve -1..2; dışındaki her değer eski kural (-1)
+  const WRAP_KEYS = new Set(['nwrapmode_x', 'nwrapmode_y', 'nechowrap_x', 'nechowrap_y']);
+  function fileWrapMode(v) {
+    const m = Math.trunc(v);
+    return m >= -1 && m <= 2 ? m : -1;
+  }
 
   /* KARE BASINA SIFIRLANAN YERLESIK ADLAR.
 
@@ -2142,6 +2164,8 @@
        denklemde yazan tek bir preset var, o yuzden ayrica ad esleme
        kurulmadi — ama sifirlama listesine havuzdaki adiyla giriyorlar. */
     'b1n', 'b1x', 'b2n', 'b2x', 'b3n', 'b3x', 'b1ed',
+    // MilkDrop 1.05 beta ekleri: onlar da her kare dosyadaki değerden başlıyor
+    'decay_r', 'decay_g', 'decay_b', 'x_wrap_mode', 'y_wrap_mode', 'x_echo_wrap', 'y_echo_wrap',
   ];
 
   /* MILKDROP'UN VARSAYILANLARI, dosyanın YAZMADIĞI yerleşik adlar için
@@ -2175,6 +2199,7 @@
     wave_usedots: 0, wave_thick: 0, wave_additive: 0, wave_brighten: 1,
     darken_center: 0, gamma: 2, wrap: 1, invert: 0, brighten: 0, darken: 0, solarize: 0,
     b1n: 0, b1x: 1, b2n: 0, b2x: 1, b3n: 0, b3x: 1, b1ed: 0.25,
+    decay_r: 0, decay_g: 0, decay_b: 0, x_wrap_mode: -1, y_wrap_mode: -1, x_echo_wrap: -1, y_echo_wrap: -1,
   };
 
   const NUM_Q = 32;
@@ -2321,6 +2346,24 @@
     return EXT_IN.filter((n) => reads.has(n) && !writes.has(n));
   }
 
+  /* Bloğun verilen adlardan birine YAZIP yazmadığı (ayrıştırıcının ağacından,
+     `assign` düğümleri). Hızlı ön süzgeç: adlardan biri metinde hiç geçmiyorsa
+     ayrıştırma yok. Hatalı blok yazmıyor sayılıyor — zaten derlenmiyor. */
+  function blockWrites(src, names) {
+    if (typeof src !== 'string' || !names.some((n) => src.toLowerCase().indexOf(n) >= 0)) return false;
+    const want = new Set(names);
+    let hit = false;
+    const walk = (n) => {
+      if (hit) return;
+      if (Array.isArray(n)) { for (const x of n) walk(x); return; }
+      if (!n || typeof n !== 'object') return;
+      if (n.k === 'assign' && want.has(n.name)) { hit = true; return; }
+      for (const key in n) if (n[key] && typeof n[key] === 'object') walk(n[key]);
+    };
+    try { walk(parse(src, { md2: true })); } catch (e) { return false; }
+    return hit;
+  }
+
   // Ağ düğümünün girdileri ve hareket değişkenleri, `pixel`in yazdığı sırayla
   const PIX_NAMES = ['x', 'y', 'rad', 'ang', 'zoom', 'zoomexp', 'rot', 'warp', 'cx', 'cy', 'dx', 'dy', 'sx', 'sy'];
   // Dalga noktasının girdi ve çıktıları, `wavePoint`in yazdığı sırayla
@@ -2412,6 +2455,8 @@
       this.pool.set('b1ed', 0.25);
       // MilkDrop'un varsayılanı sarma AÇIK
       this.pool.set('wrap', 1);
+      // Eksen başına sarma kipleri yazılmamışsa eski kural (-1)
+      for (const k of ['x_wrap_mode', 'y_wrap_mode', 'x_echo_wrap', 'y_echo_wrap']) this.pool.set(k, -1);
       // Presetin sabit parametreleri havuza başlangıç değeri olarak girer
       for (const k in this.file.params) {
         const v = this.file.params[k];
@@ -2425,8 +2470,11 @@
          yani her preset aynı ince tek çizgiyi çiziyor. */
       for (const [from, to] of PARAM_ALIAS) {
         const v = this.file.params[from];
-        if (typeof v === 'number') this.pool.set(to, v);
+        if (typeof v === 'number') this.pool.set(to, WRAP_KEYS.has(from) ? fileWrapMode(v) : v);
       }
+      /* per_pixel kanal başına sönüm yazıyor mu? Yazıyorsa ağ düğümü başına
+         okunuyor (`pixel`); yazmıyorsa düğüm başına iş yok. */
+      this.pvDecay = blockWrites(this.file.perPixel, ['decay_r', 'decay_g', 'decay_b']);
 
       /* bMotionVectorsOn ESKİ presetler için bir uyumluluk anahtarı, ayrı bir
          çalışma zamanı bayrağı değil: MilkDrop onu yükleme anında `mv_a`ya
@@ -2866,6 +2914,12 @@
          `Pool.set` ile aynı: sayı değilse ya da NaN ise 0. */
       const I = md2 ? (this._pixMd2 || (this._pixMd2 = PIX_NAMES.map((n) => P.id(n))))
         : (this._pixOld || (this._pixOld = PIX_NAMES.map((n) => P.id(n))));
+      /* Kanal başına sönüm (#1342, MilkDrop 1.05 beta): düğüm kare değeriyle
+         başlıyor, per_pixel değiştirebiliyor. Yalnız per_pixel bunları
+         yazıyorsa — öbür presetlerde düğüm başına ek iş yok. İndisler
+         değerler dizisinden ÖNCE: yeni ad diziyi büyütebilir. */
+      const D = this.pvDecay && md2
+        ? (this._pixDecay || (this._pixDecay = ['decay_r', 'decay_g', 'decay_b'].map((n) => P.id(n)))) : null;
       const V = P.values;
       const B = this._base;
       V[I[0]] = +x || 0;
@@ -2884,6 +2938,11 @@
       V[I[11]] = +B.dy || 0;
       V[I[12]] = +B.sx || 0;
       V[I[13]] = +B.sy || 0;
+      if (D) {
+        V[D[0]] = +B.decay_r || 0;
+        V[D[1]] = +B.decay_g || 0;
+        V[D[2]] = +B.decay_b || 0;
+      }
       (md2 ? this.cPixelMd2 : this.cPixel).run(V);
       const o = out || {};
       o.zoom = V[I[4]];
@@ -2896,6 +2955,11 @@
       o.dy = V[I[11]];
       o.sx = V[I[12]];
       o.sy = V[I[13]];
+      if (D) {
+        o.decay_r = V[D[0]];
+        o.decay_g = V[D[1]];
+        o.decay_b = V[D[2]];
+      }
       return o;
     }
 
@@ -2919,6 +2983,10 @@
         dy: P.get('dy'),
         sx: P.get('sx') || 1,
         sy: P.get('sy') || 1,
+        // Kanal başına sönümün kare değeri (#1342); 0 = tekli `decay`
+        decay_r: P.get('decay_r'),
+        decay_g: P.get('decay_g'),
+        decay_b: P.get('decay_b'),
       };
       return this._base;
     }
@@ -3042,11 +3110,19 @@
   function genWarpText(params) {
     const p = params || {};
     const wrap = i32(p.btexwrap, 1) !== 0;
+    const decay = f32(p.fdecay, 0.98);
+    /* Kanal başına sönüm (#1342, MilkDrop 1.05 beta: fDecayR/G/B). Üçü de 0
+       ise eski satır; biri bile yazılmışsa kanal başına çarpan, 0 olan kanal
+       tekli değeri alıyor. */
+    const ch = [f32(p.fdecayr, 0), f32(p.fdecayg, 0), f32(p.fdecayb, 0)];
+    const scale = ch.every((c) => c === 0)
+      ? '    ret *= ' + decay.toFixed(2) + ';'
+      : '    ret *= float3(' + ch.map((c) => (c === 0 ? decay : c).toFixed(3)).join(', ') + ');';
     return [
       'shader_body',
       '{',
       '    ret = tex2D(' + (wrap ? 'sampler_main' : 'sampler_fc_main') + ', uv).xyz;',
-      '    ret *= ' + f32(p.fdecay, 0.98).toFixed(2) + ';',
+      scale,
       '}',
     ].join('\n');
   }
@@ -3406,7 +3482,33 @@
     return (h >>> 0).toString(36) + ':' + s.length;
   }
 
+  /* KANAL BAŞINA SÖNÜM (#1342, MilkDrop 1.05 beta). Bir kanal tam 0 ise
+     tekli sönüm kullanılıyor, değilse kanalın kendi değeri. Kanal değeri
+     tepe rengi olarak taşındığı için tekli sönüm gibi bayta SARILIYOR
+     (colorNorm): 1,2 0,2'ye döner, -0,1 0,9'a. `scalar` çizicinin zaten
+     işlediği tekli değer, olduğu gibi kullanılıyor. `out` üç elemanlı dizi. */
+  function channelDecay(scalar, r, g, b, out) {
+    const o = out || [0, 0, 0];
+    const s = +scalar || 0;
+    const one = (c) => (c === 0 || typeof c !== 'number' ? s : colorNorm(c));
+    o[0] = one(r);
+    o[1] = one(g);
+    o[2] = one(b);
+    return o;
+  }
+  // Kanalların hepsi 0 mı (yani tekli sönüm mü)
+  const decayIsScalar = (r, g, b) => !r && !g && !b;
+
+  /* EKSEN BAŞINA SARMA KİPİ (#1342). Denklem ya da dosyadan gelen sayı:
+     -1 -> null (eski kural: bTexWrap / `wrap`), 1 tekrarla, 2 aynala,
+     başka her şey kenetle. */
+  function wrapAxis(v) {
+    if (v === -1 || typeof v !== 'number' || !isFinite(v)) return v === -1 ? null : 'clamp';
+    return v === 1 ? 'repeat' : v === 2 ? 'mirror' : 'clamp';
+  }
+
   const api = { tokenize, parse, compile, Pool, FUNCS, parseMilk, Preset, parseMilk2, sourceTag, md3BlendPattern,
+    channelDecay, decayIsScalar, wrapAxis, blockWrites,
     clampColor, colorNorm, borderRings, md2Versions, stagePlan, genWarpText, genCompText, md3Features, md3Auto, isMd3,
     echoFlipBits, fixedCompWeights, parseMilkMd2, readMilk, readVersions, readingsDiffer,
     resetGlobals, extInputs, EXT_IN,

@@ -101,7 +101,9 @@ test('sıfırlama listesi MilkDrop\'un kendi listesi kadar', () => {
   const m = /const PF_RESET = \[([\s\S]*?)\n  \];/.exec(src);
   assert.ok(m, 'PF_RESET bulunmalı');
   const names = [...m[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1]);
-  assert.strictEqual(names.length, 59);
+  /* 59 MilkDrop 2'nin listesi + 7 MilkDrop 1.05 beta eki (#1342): kanal
+     başına sönüm ve eksen başına sarma kipleri de her kare dosyadan. */
+  assert.strictEqual(names.length, 66);
   for (const n of ['zoom', 'decay', 'q1'.replace('q1', 'gamma'), 'mv_a', 'b1ed']) {
     assert.ok(names.includes(n), n + ' listede olmalı');
   }
