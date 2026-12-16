@@ -4604,11 +4604,15 @@ void main(){
       /* Desen değişimin tohumundan (#585): her ekranda aynı geçiş. Ağ
          boyutu değişip desen geçişin ortasında yeniden kurulursa da aynı
          desen çıkıyor. */
-      /* Çift presette (#567) desen dosyadan: side = yönlü silme, plasma =
-         plazma, radial/circle/zoom = dairesel. Desenin ilk parametreleri
-         dosyanın rastgele sayılarından sırayla, gerisi tohumdan. Hangi
-         sayının neye gittiği kendi yorumumuz (MilkDrop 3 kaynağı yok). */
+      /* Çift presette (#567) desen dosyadan. MilkDrop 3'ün bilinen adları
+         `md3BlendPattern`da; bilinmeyen bir adda eski eşleme kalıyor:
+         side/wipe = yönlü silme, radial/circle = dairesel, gerisi plazma,
+         ilk parametreler dosyanın rastgele sayılarından sırayla. */
       const F = this._blendForced;
+      /* MilkDrop 3'ün kendi desenleri (#1342): ölçülen 30 desen paylaşılan
+         modülde. Tanınmayan bir ad aşağıdaki MilkDrop 2 yoluna düşüyor. */
+      const MD = window.SVMilkdrop;
+      if (F && MD && MD.md3BlendPattern && MD.md3BlendPattern(F, gx, gy, ax, ay, A, C)) return;
       const seeded = seededRandom(this._blendSeed || 1);
       let fi = 0;
       const R = F ? () => (fi < F.random.length ? F.random[fi++] : seeded()) : seeded;
