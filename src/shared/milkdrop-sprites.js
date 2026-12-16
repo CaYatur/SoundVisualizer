@@ -146,6 +146,89 @@
     return { defs, errors };
   }
 
+  /* MILKDROP 3'ÜN GÖMÜLÜ SPRITE'LARI (#1342). Preset dosyasının sonunda
+     `[SPRITEn_BEGIN]` … `[SPRITEn_END]` bölümleri; her biri bir resim, bir
+     kare kodu ve fareyle ayarlanıp kaydedilmiş birkaç değer taşıyor:
+
+       SpriteName      `sprites\ad.png` ya da `textures\ad` — klasör ipucu
+                       ve dosya adı; adda başka ayırıcı kabul edilmiyor
+       SpriteColorKey  renk anahtarı (0xRRGGBB)
+       SpriteLayer     0..4: çizildiği yer (bkz. EMB_LAYERS)
+       SpriteBlend     0..10: karışım kipi; kodun `blendmode`unun başlangıcı
+       SpriteAlpha     kodun `a`sının çarpanı
+       SpriteBurn      `burn`ün başlangıcı
+       SpriteX/Y       çizim düzleminde (-1..1) merkeze eklenen kayma
+       SpriteSX/SY     çizim düzleminde yarı boya eklenen kayma
+       SpriteRot       0 dönmüyor, 1 bir yöne, 2 öbür yöne …
+       SpriteSpeed     … saniyede bu kadar radyan
+       SpriteRepeatX/Y `repeatx/y`nin başlangıcı
+       code_N          her kare çalışan kod
+
+     Biçim gerçek MilkDrop 3 dosyalarından ve programın kendi dizilerinden
+     okundu; kaynağı yayında değil. Kayma, dönme ve 10 numaralı kipin
+     anlamı kendi yorumumuz (bkz. embAdjust, spriteColor). Bölüm yoksa boş
+     dizi. */
+  const EMB_LAYERS = 5;
+  function parseEmbedded(text) {
+    const out = [];
+    const s = String(text || '');
+    const re = /\[SPRITE(\d+)_BEGIN\]([\s\S]*?)\[SPRITE\1_END\]/gi;
+    let m;
+    while ((m = re.exec(s)) && out.length < SLOTS) {
+      const kv = new Map();
+      for (const raw of m[2].split(/\r?\n/)) {
+        const eq = raw.indexOf('=');
+        if (eq <= 0) continue;
+        const k = raw.slice(0, eq).trim().toLowerCase();
+        if (k && !kv.has(k)) kv.set(k, raw.slice(eq + 1).trim());
+      }
+      const num = (k, d) => { const v = parseFloat(kv.get(k)); return isFinite(v) ? v : d; };
+      const int = (k, d, lo, hi) => clamp(Math.trunc(num(k, d)), lo, hi);
+      const name = String(kv.get('spritename') || '').replace(/\\/g, '/');
+      const cut = name.lastIndexOf('/');
+      const folder = cut > 0 ? name.slice(0, cut).trim().toLowerCase() : '';
+      const img = name.slice(cut + 1).trim();
+      if (!img || img === '.' || img === '..') continue;
+      const code = [];
+      for (let n = 1; kv.has('code_' + n); n++) code.push(stripComment(kv.get('code_' + n)));
+      const rot = int('spriterot', 0, 0, 2);
+      out.push({
+        num: 'm' + m[1],
+        img,
+        folder: folder === 'sprites' || folder === 'textures' ? folder : '',
+        colorkey: (iniInt(kv.get('spritecolorkey'), 0) >>> 0) & 0xFFFFFF,
+        init: '',
+        code: code.join('\n'),
+        emb: {
+          layer: int('spritelayer', 0, 0, EMB_LAYERS - 1),
+          blend: int('spriteblend', 0, 0, 10),
+          alpha: clamp(num('spritealpha', 1), 0, 1),
+          burn: num('spriteburn', 1) !== 0 ? 1 : 0,
+          x: num('spritex', 0), y: num('spritey', 0),
+          sx: num('spritesx', 0), sy: num('spritesy', 0),
+          spin: (rot === 1 ? 1 : rot === 2 ? -1 : 0) * num('spritespeed', 0),
+          repeatx: clamp(num('spriterepeatx', 1), 0.01, 100),
+          repeaty: clamp(num('spriterepeaty', 1), 0.01, 100),
+        },
+      });
+    }
+    return out;
+  }
+
+  /* Kod çalıştıktan sonra kaydedilmiş ayarlar: kaymalar çizim düzleminde
+     (merkez 2x − 1 olduğundan x'e yarısı ekleniyor), alfa çarpılıyor,
+     dönme sprite'ın kendi saatiyle. `t`: sprite'ın saniyesi. */
+  function embAdjust(d, e, t) {
+    d.x = clamp(d.x + e.x / 2, -1000, 1000);
+    d.y = clamp(d.y + e.y / 2, -1000, 1000);
+    d.sx = clamp(d.sx + e.sx, -1000, 1000);
+    d.sy = clamp(d.sy + e.sy, -1000, 1000);
+    d.a = clamp(d.a * e.alpha, 0, 1);
+    if (e.spin) d.rot += e.spin * t;
+    d.layer = e.layer;
+    return d;
+  }
+
   // ==========================================================================
   // Yuvalar ve kod
   // ==========================================================================
@@ -195,6 +278,13 @@
          MilkDrop'ta da başlatma kodu kare girdilerini görmüyor. */
       for (const k of INPUTS) pool.set(k, 0);
       for (const k of Object.keys(DEFAULTS)) pool.set(k, DEFAULTS[k]);
+      const E = def.emb || null;
+      if (E) {
+        pool.set('blendmode', E.blend);
+        pool.set('burn', E.burn);
+        pool.set('repeatx', E.repeatx);
+        pool.set('repeaty', E.repeaty);
+      }
       const seed = (Number(opt.seed) >>> 0) || 1;
       const eel = { mode: this.mode, md2Funcs: this.mode.md2 };
       const init = M.compile(def.init || '', pool, Object.assign({ seed }, eel));
@@ -209,6 +299,7 @@
         startTime: Number(opt.time) || 0,
         startFrame: Number(opt.frame) || 0,
         order: ++this.launches,
+        emb: E,
         warn: [init.error, code.error].filter(Boolean).join(' · '),
       };
       return slot;
@@ -254,7 +345,8 @@
           P.set(k, Number(inp[k]) || 0);
         }
         s.code.run(P.values);
-        const d = readOutputs(P);
+        const d = readOutputs(P, s.emb ? 10 : 4);
+        if (s.emb) embAdjust(d, s.emb, P.get('time'));
         d.slot = i;
         d.num = s.num;
         d.key = s.key;
@@ -271,8 +363,9 @@
 
   /* Çıktıların çizime giden hâli: MilkDrop'un sınırlarıyla kenetlenmiş.
      Konum ve boyut ±1000, tekrar 0,01..100, renk ve alfa 0..1, karışım
-     kipi tamsayı 0..4 (kesiliyor, yuvarlanmıyor). */
-  function readOutputs(P) {
+     kipi tamsayı 0..4 (kesiliyor, yuvarlanmıyor); MilkDrop 3'ün gömülü
+     sprite'larında 0..10 (`maxBlend`). */
+  function readOutputs(P, maxBlend) {
     const g = (k) => fin(P.get(k), DEFAULTS[k]);
     return {
       x: clamp(g('x'), -1000, 1000), y: clamp(g('y'), -1000, 1000),
@@ -280,7 +373,7 @@
       rot: g('rot'),
       flipx: g('flipx') !== 0, flipy: g('flipy') !== 0,
       repeatx: clamp(g('repeatx'), 0.01, 100), repeaty: clamp(g('repeaty'), 0.01, 100),
-      blendmode: clamp(Math.trunc(g('blendmode')), 0, 4),
+      blendmode: clamp(Math.trunc(g('blendmode')), 0, maxBlend === 10 ? 10 : 4),
       r: clamp(g('r'), 0, 1), g: clamp(g('g'), 0, 1), b: clamp(g('b'), 0, 1), a: clamp(g('a'), 0, 1),
       done: g('done') !== 0,
       burn: g('burn') !== 0,
@@ -356,9 +449,23 @@
        3 srccolor köşe beyaz, r/g/b/a etkisiz; src·src + dst·(1−src)
        4 colorkey köşe (r,g,b), alfa dokunun alfası × a; src·α + dst·(1−α)
 
+     MilkDrop 3'ün gömülü sprite kipleri (k = doku × köşe rengi, f = doku
+     alfası × a; gölgelendirici çıktısı `shape` ile biçimleniyor):
+
+       5 multiply  dst · mix(1, k, f)                     shape 1, 'mul'
+       6 subtract  dst − k·f                              shape 2, 'sub'
+       7 invert    k·f·(1 − dst) + dst·(1 − k·f)          shape 2, 'invert'
+       8 cut-off   f ≥ 0,5 olan yerde opak k, öbürü yok   shape 3, karışım yok
+       9 darken    min(dst, mix(1, k, f))                 shape 1, 'min'
+      10 vivid     1 − (1 − dst)(1 − k·f) (ekran)         shape 2, 'screen'
+
+     Adlar programın kendi menüsünden; formüller adların yorumu, 10 en
+     belirsizi.
+
      Köşe rengi 8 bite MilkDrop'un yuvarlamasıyla (kesme) iniyor; değerler
      zaten 0..1'e kenetli. `texAlpha`: gölgelendirici doku alfasını
-     kullansın mı. */
+     kullansın mı. `shape`: 0 olağan, 1 bire karışan renk, 2 alfayla
+     çarpılmış renk, 3 kesme. */
   function spriteColor(d, M) {
     const cn = M && M.colorNorm ? M.colorNorm : (v) => v;
     switch (d.blendmode) {
@@ -370,6 +477,10 @@
         return { mode: 3, color: [1, 1, 1, 1], blend: 'srccolor', texAlpha: false };
       case 4:
         return { mode: 4, color: [cn(d.r), cn(d.g), cn(d.b), cn(d.a)], blend: 'alpha', texAlpha: true };
+      case 5: case 6: case 7: case 8: case 9: case 10: {
+        const B = { 5: ['mul', 1], 6: ['sub', 2], 7: ['invert', 2], 8: [null, 3], 9: ['min', 1], 10: ['screen', 2] }[d.blendmode];
+        return { mode: d.blendmode, color: [cn(d.r), cn(d.g), cn(d.b), cn(d.a)], blend: B[0], texAlpha: true, shape: B[1] };
+      }
       default:
         return { mode: 0, color: [cn(d.r), cn(d.g), cn(d.b), cn(d.a)], blend: 'alpha', texAlpha: false };
     }
@@ -469,6 +580,7 @@
   }
 
   const api = { SLOTS, INPUTS, DEFAULTS, spriteNum, iniInt, stripComment, parseImgIni, SpriteSet,
+    EMB_LAYERS, parseEmbedded, embAdjust,
     readOutputs, spriteQuad, spriteColor, applyColorKey, QUEUE_MAX, enqueue, listen, spriteKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVMilkdropSprites = api;

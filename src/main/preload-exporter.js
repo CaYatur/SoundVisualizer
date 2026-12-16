@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('exp', {
    durur. Blob adresi aynı pencerede temiz kalır. */
 contextBridge.exposeInMainWorld('api', {
   milkdropTextures: () => ipcRenderer.invoke('milkdrop:textures'),
-  milkdropTexture: (name) => ipcRenderer.invoke('milkdrop:texture', name),
+  milkdropTexture: (name, sub) => ipcRenderer.invoke('milkdrop:texture', name, sub),
   logoLibRead: (id) => ipcRenderer.invoke('logo-lib:read', id),
   onFontsChanged: (cb) => { const h = () => cb(); ipcRenderer.on('fonts-changed', h); return () => ipcRenderer.removeListener('fonts-changed', h); },
 });

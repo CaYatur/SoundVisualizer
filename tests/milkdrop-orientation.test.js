@@ -52,9 +52,13 @@ test('çizgi ve şekil programları çevirmiyor (MilkDrop formülü yeterli)', (
 
 test('sprite: iç tampona (burn) −1, ekrana +1', () => {
   assert.match(shader('SPRITE_VERT'), /gl_Position = vec4\(aPos\.x, aPos\.y \* uYSign, 0\.0, 1\.0\);/);
-  const d = /_drawSprites\(gl, dst, outFb, GW, GH\) \{[\s\S]*?\n    \}\n/.exec(SRC)[0];
-  assert.match(d, /bindFramebuffer\(gl\.FRAMEBUFFER, dst\.fb\);[\s\S]*?uniform1f\(L\.uYSign, -1\);[\s\S]*?drawArrays/);
-  assert.match(d, /bindFramebuffer\(gl\.FRAMEBUFFER, outFb\);[\s\S]*?uniform1f\(L\.uYSign, 1\);[\s\S]*?drawArrays/);
+  // Çizim listesi ortak (#1342): basma iç tampona −1, asıl hedef çağıranın yönüyle
+  const d = /_spriteList\(gl, list, burnDst, outFb, GW, GH, ySign\) \{[\s\S]*?\n    \}\n/.exec(SRC)[0];
+  assert.match(d, /bindFramebuffer\(gl\.FRAMEBUFFER, burnDst\.fb\);[\s\S]*?uniform1f\(L\.uYSign, -1\);[\s\S]*?drawArrays/);
+  assert.match(d, /bindFramebuffer\(gl\.FRAMEBUFFER, outFb\);[\s\S]*?uniform1f\(L\.uYSign, ySign\);[\s\S]*?drawArrays/);
+  // Ekrana +1 (üst katman ve elle başlatılanlar), yapılmakta olan kareye −1 (gömülü derin katmanlar)
+  assert.match(SRC, /this\._spriteList\(gl, list, dst, outFb, GW, GH, 1\);/);
+  assert.match(SRC, /this\._spriteList\(gl, list, null, dst\.fb, GW, GH, -1\);/);
 });
 
 /* Zincir: MilkDrop y'si → iç tampon satırı → ekran. İç tamponda GL kırpma

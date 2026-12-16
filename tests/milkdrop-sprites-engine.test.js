@@ -55,6 +55,7 @@ function engine(o) {
   self._spriteCommand = fn(['c'], '_spriteCommand(c)').bind(self);
   self._releaseSpriteTex = fn([], '_releaseSpriteTex()').bind(self);
   self._drawSprites = fn(['gl', 'dst', 'outFb', 'GW', 'GH'], '_drawSprites(gl, dst, outFb, GW, GH)').bind(self);
+  self._spriteList = fn(['gl', 'list', 'burnDst', 'outFb', 'GW', 'GH', 'ySign'], '_spriteList(gl, list, burnDst, outFb, GW, GH, ySign)').bind(self);
   return self;
 }
 

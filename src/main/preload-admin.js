@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld('api', {
   /* Panelin canlı önizlemesi de aynı motoru çalıştırıyor ve dokuyu bu
      çağrıyla istiyor (#586). Burada yalnız liste çağrısı vardı; önizleme
      dosyayı alamadığı için doku yerine gürültü çiziyordu. */
-  milkdropTexture: (name) => ipcRenderer.invoke('milkdrop:texture', name),
+  milkdropTexture: (name, sub) => ipcRenderer.invoke('milkdrop:texture', name, sub),
   /* MilkDrop sprite'ları (#577): milk_img.ini seçimi ve listesi, komutlar,
      önizlemenin aldığı komutlar ve resimler. */
   pickMilkdropSprites: () => ipcRenderer.invoke('milkdrop:pick-sprites'),

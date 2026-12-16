@@ -6663,7 +6663,7 @@ function syncStreamServer() {
       /* MilkDrop dokuları (#586): adlar ve doğrulanmış dosya. Web çıkışı
          yalnız bir ad gönderiyor; yol IPC'dekiyle aynı denetimden geçiyor. */
       mdTextureNames: () => textureNames().names,
-      mdTextureFile: (name) => textureFile(name),
+      mdTextureFile: (name, sub) => textureFile(name, sub),
       /* MilkDrop sprite resmi (#577): kimlikle; yol ana süreçte çözülüyor. */
       mdSpriteFile: (key) => spriteImageFile(key),
       /* MilkDrop preset kaynağı (#574): listede kaynaksız gidiyor, sayfa
@@ -9485,7 +9485,13 @@ function textureNames() {
   return mdTex.listTexturesWith(textureDirs(), packageTextures());
 }
 
-function textureFile(name) {
+/* `sub`: yalnız 'sprites' — MilkDrop 3'ün gömülü sprite resimleri doku
+   klasörünün `sprites` alt klasöründe duruyor (#1342). Ad yine ayırıcısız,
+   alt klasör sabit bir sözcük: istek klasör dışına çıkamıyor. */
+function textureFile(name, sub) {
+  if (sub === 'sprites') {
+    return mdTex.textureFileInfoIn(textureDirs().filter(Boolean).map((d) => path.join(d, 'sprites')), name, TEX_MAX_BYTES);
+  }
   return mdTex.textureFileInfoWith(textureDirs(), name, TEX_MAX_BYTES, packageTextures());
 }
 
@@ -9493,8 +9499,8 @@ function textureFile(name) {
    uzantıyı yazmıyor; eşleme renderer'da yapılıyor. */
 ipcMain.handle('milkdrop:textures', () => textureNames());
 
-ipcMain.handle('milkdrop:texture', (e, name) => {
-  const t = textureFile(name);
+ipcMain.handle('milkdrop:texture', (e, name, sub) => {
+  const t = textureFile(name, sub);
   if (!t) return null;
   try {
     return { name, dataUrl: 'data:' + t.mime + ';base64,' + fs.readFileSync(t.file).toString('base64') };

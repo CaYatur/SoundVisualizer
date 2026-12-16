@@ -698,7 +698,7 @@ function handleRequest(req, res) {
   if (p === '/font-file') { serveFontFile(res, url.searchParams.get('id') || ''); return; }
   if (p === '/mode-thumb') { serveModeThumb(res, url.searchParams.get('kind') || '', url.searchParams.get('type') || ''); return; }
   if (p === '/milkdrop/textures') { serveTextureNames(res); return; }
-  if (p === '/milkdrop/texture') { serveTexture(res, url.searchParams.get('name') || ''); return; }
+  if (p === '/milkdrop/texture') { serveTexture(res, url.searchParams.get('name') || '', url.searchParams.get('sub') || ''); return; }
   if (p === '/milkdrop/sprite') { serveSprite(res, url.searchParams.get('key') || ''); return; }
   if (p === '/milkdrop/preset') { servePresetSource(res, url.searchParams.get('id') || ''); return; }
   if (p.startsWith('/app/')) { serveStatic(res, p); return; }
@@ -784,8 +784,8 @@ async function serveFontFile(res, id) {
   res.end(entry.buf);
 }
 
-function serveTexture(res, name) {
-  const t = typeof hooks.mdTextureFile === 'function' ? hooks.mdTextureFile(name) : null;
+function serveTexture(res, name, sub) {
+  const t = typeof hooks.mdTextureFile === 'function' ? hooks.mdTextureFile(name, sub === 'sprites' ? 'sprites' : '') : null;
   if (!t || !t.file || !t.mime) { res.writeHead(404).end('not found'); return; }
   res.writeHead(200, {
     'Content-Type': t.mime,

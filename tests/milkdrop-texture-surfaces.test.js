@@ -77,12 +77,13 @@ test('ana süreç: IPC ile yayın sunucusu AYNI iki yardımcıyı kullanıyor', 
   assert.match(main, /function textureDirs\(\) \{\s*return \[textureDir\(\), managedTextureDir\(\)\];\s*\}/);
   // Yedekte birincilin paketindeki dokular klasörlerden sonra (#812)
   assert.match(main, /function textureNames\(\) \{\s*return mdTex\.listTexturesWith\(textureDirs\(\), packageTextures\(\)\);\s*\}/);
-  assert.match(main, /function textureFile\(name\) \{\s*return mdTex\.textureFileInfoWith\(textureDirs\(\), name, TEX_MAX_BYTES, packageTextures\(\)\);\s*\}/);
+  // `sub` yalnız 'sprites': gömülü MilkDrop 3 sprite resimleri (#1342)
+  assert.match(main, /function textureFile\(name, sub\) \{\s*if \(sub === 'sprites'\) \{[\s\S]*?\}\s*return mdTex\.textureFileInfoWith\(textureDirs\(\), name, TEX_MAX_BYTES, packageTextures\(\)\);\s*\}/);
   assert.match(main, /function packageTextures\(\) \{\s*return red\.isolated \? pkgTextures : null;\s*\}/);
   assert.match(main, /ipcMain\.handle\('milkdrop:textures', \(\) => textureNames\(\)\)/);
-  assert.match(main, /ipcMain\.handle\('milkdrop:texture', \(e, name\) => \{\s*const t = textureFile\(name\);/);
+  assert.match(main, /ipcMain\.handle\('milkdrop:texture', \(e, name, sub\) => \{\s*const t = textureFile\(name, sub\);/);
   assert.match(main, /mdTextureNames: \(\) => textureNames\(\)\.names,/);
-  assert.match(main, /mdTextureFile: \(name\) => textureFile\(name\),/);
+  assert.match(main, /mdTextureFile: \(name, sub\) => textureFile\(name, sub\),/);
 });
 
 // ------------------------------------------------------------ yayın sunucusu
@@ -278,17 +279,17 @@ test('web köprüsü: doku listesi ve tek doku sunucudan, jeton adreste', async 
 test('köprüler: önizleme ve dışa aktarıcı da tek dokuyu isteyebiliyor', () => {
   const admin = strip(read('src/main/preload-admin.js'));
   assert.match(admin, /milkdropTextures: \(\) => ipcRenderer\.invoke\('milkdrop:textures'\)/);
-  assert.match(admin, /milkdropTexture: \(name\) => ipcRenderer\.invoke\('milkdrop:texture', name\)/);
+  assert.match(admin, /milkdropTexture: \(name, sub\) => ipcRenderer\.invoke\('milkdrop:texture', name, sub\)/);
 
   const exp = strip(read('src/main/preload-exporter.js'));
   const api = exp.match(/exposeInMainWorld\('api', \{([\s\S]*?)\}\);/);
   assert.ok(api, 'dışa aktarıcı window.api açmalı');
   assert.match(api[1], /milkdropTextures: \(\) => ipcRenderer\.invoke\('milkdrop:textures'\)/);
-  assert.match(api[1], /milkdropTexture: \(name\) => ipcRenderer\.invoke\('milkdrop:texture', name\)/);
+  assert.match(api[1], /milkdropTexture: \(name, sub\) => ipcRenderer\.invoke\('milkdrop:texture', name, sub\)/);
   assert.match(api[1], /logoLibRead: \(id\) => ipcRenderer\.invoke\('logo-lib:read', id\)/);
 
   const vis = strip(read('src/main/preload-visualizer.js'));
-  assert.match(vis, /milkdropTexture: \(name\) => ipcRenderer\.invoke\('milkdrop:texture', name\)/);
+  assert.match(vis, /milkdropTexture: \(name, sub\) => ipcRenderer\.invoke\('milkdrop:texture', name, sub\)/);
 });
 
 // -------------------------------------------------------------------- motor
