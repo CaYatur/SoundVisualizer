@@ -488,6 +488,28 @@ void main(){
   const SMOOTH_MAX = 1023;
   const SMOOTH_INV = 1 / (SMOOTH_C[0] + SMOOTH_C[1] + SMOOTH_C[2] + SMOOTH_C[3]);
   const VSTRIDE_LINE = 6;   // x, y, r, g, b, a
+  /* Açılı dalga çizgisinin iki ucunu ekranın ±1,1'ine kırpar, yerinde
+     (milkdropfs.cpp:2937-2986). Kip 6/7 ve MilkDrop 3'ün 8–11. kipleri
+     aynı çizgiyi kuruyor. ±1,1 bilerek: çift çizgide kanallar
+     ayrıldığında dalga erken bitmesin. */
+  function clipWaveLine(exs, eys) {
+    for (let i = 0; i < 2; i++) {
+      const o = 1 - i;
+      for (let j = 0; j < 4; j++) {
+        let t = 0, clip = false;
+        if (j === 0 && exs[i] > 1.1) { t = (1.1 - exs[o]) / (exs[i] - exs[o]); clip = true; }
+        else if (j === 1 && exs[i] < -1.1) { t = (-1.1 - exs[o]) / (exs[i] - exs[o]); clip = true; }
+        else if (j === 2 && eys[i] > 1.1) { t = (1.1 - eys[o]) / (eys[i] - eys[o]); clip = true; }
+        else if (j === 3 && eys[i] < -1.1) { t = (-1.1 - eys[o]) / (eys[i] - eys[o]); clip = true; }
+        if (clip) {
+          const ddx = exs[i] - exs[o], ddy = eys[i] - eys[o];
+          exs[i] = exs[o] + ddx * t;
+          eys[i] = eys[o] + ddy * t;
+        }
+      }
+    }
+  }
+
   function smoothWave(src, n, dst, srcOff, dstOff) {
     const S = VSTRIDE_LINE;
     const so = (srcOff || 0) * S, dof = (dstOff || 0) * S;
@@ -3869,6 +3891,7 @@ void main(){
          yapmıyoruz — modlar farklıysa geçiş boyunca yeni presetin modu
          görünüyor. Ölçüsü: yalnız iki presetin dalga modu farklıysa ve
          yalnız geçiş süresince. */
+      this._frameAudio = audio;
       this._drawWaveModes(gl, GW, GH);
       // Uyum kapalıyken eski sıra: çizimlerden sonra, birleştirmeden önce.
       if (this._wantAcc === false) this._drawMotionVectors(gl, GW, GH);
@@ -5075,23 +5098,8 @@ void main(){
          ikisi de HIZALANMAMIS ornekten (hizalama tayftan sonra koşuyor,
          pluginshell.cpp:834-835). `MilkdropSpectrum` en yeni 576 ornegi
          kendisi okuyor, yani kanalin ham bayt dizisi tam o. */
-      let spec = null;
-      if (this._wantAcc !== false && P.waves.some((w) => w.enabled && w.spectrum)) {
-        const S = window.SVMilkdropAudio;
-        if (S && S.MilkdropSpectrum) {
-          if (!this._specL) {
-            this._specL = new S.MilkdropSpectrum();
-            this._specR = new S.MilkdropSpectrum();
-            this._specPair = { left: this._specL.out, right: this._specR.out };
-          }
-          if (this._specStale) {
-            this._specL.update(audio.timeL || tb);
-            this._specR.update(audio.timeR || tb);
-            this._specStale = false;
-          }
-          spec = this._specPair;
-        }
-      }
+      const spec = this._wantAcc !== false && P.waves.some((w) => w.enabled && w.spectrum)
+        ? this._frameSpectrum(audio) : null;
       this._specData = spec;
       gl.useProgram(this.lineProg);
       gl.bindVertexArray(this.lineVao);
@@ -5297,6 +5305,131 @@ void main(){
 
        Aralık ters yazılmış olabiliyor (başlangıç > bitiş); bölme sıfıra
        düşerse alfa sonsuz olur, o yüzden aralık korunuyor. */
+    /* MILKDROP 3'ÜN BASİT DALGALARI, KİP 8–15 (#1342). Yalnız MilkDrop 3
+       kurallarında (kip 16'ya göre kalan). Tarif BeatDrop v1.5'in açık
+       kodundan (BSD-3) kendi sözlerimizle çıkarıldı; 13–15 orada MilkDrop
+       3'ün yazarına atfediliyor. Ortak çizim yolu (yumuşatma, nokta, kalın,
+       toplamalı, y çevirme) 0–7 ile aynı.
+
+       8–11 kip 6/7'nin açılı çizgisini kuruyor (uçlar ±3, ±1,1'e kırpılmış,
+       sapma parçanın kendi dikinde):
+         8  tayf çizgisi: 256 nokta, sapma 0,1*ln(iki kanalın iki gözü / 2)
+         9  büyük dalga: kip 6, sapma (L+R)/2 dört kat
+         10 X: −0,75 ve +0,75 radyan (+3,15*gizem) iki çizgi, sol ve sağ
+         11 iki dikey çizgi, x'te ∓0,45, sol ve sağ
+       12–15 yörünge biçimleri:
+         12 eğik sarmal: kenetli alfa x açısına da giriyor (öyle yazılmış)
+         13 yıldız: kip 0'ın çemberi, harmanlama bölgesi n/rad kadar uzun;
+            karışım 1'i aşıp salındığı için kollar çıkıyor
+         14 çiçek: konum eksiyle giriyor (cos π ile çarpılmış)
+         15 kement: tan(zaman/açı) ekranı boydan boya kat ediyor; x'te en-boy
+            ve konum yok (öyle yazılmış)
+       Geçerli örneklerin dışına taşan okumalar (13/14'ün ikinci okuması)
+       0 sayılıyor. Sonuç `this._wv`: nokta sayısı ve kırılma noktası. */
+    _md3WaveMode(mode, c) {
+      const { L, R, put, d, SAMPLES, acc, GW, posX, posY, myst, aspX, aspY } = c;
+      const out = this._wv || (this._wv = { n: 0, breakAt: -1 });
+      out.breakAt = -1;
+      const time = this.time;
+      const at = (a, j) => (j < a.length ? a[j] : 0);
+      if (mode <= 11) {
+        let half = SAMPLES / 2;
+        if (acc) {
+          const cap = Math.trunc(GW / 3);
+          if (half > cap) half = cap;
+        }
+        // Açılı çizginin başı, adımı ve dikinin yönü
+        const seg = (ang, cnt) => {
+          const dx = Math.cos(ang), dy = Math.sin(ang);
+          const cx = posX * Math.cos(ang + 1.57), cy = posX * Math.sin(ang + 1.57);
+          const exs = [cx - dx * 3, cx + dx * 3];
+          const eys = [cy - dy * 3, cy + dy * 3];
+          clipWaveLine(exs, eys);
+          const sx = (exs[1] - exs[0]) / cnt, sy = (eys[1] - eys[0]) / cnt;
+          const a2 = Math.atan2(sy, sx);
+          return { x: exs[0], y: eys[0], sx, sy, px: Math.cos(a2 + 1.57), py: Math.sin(a2 + 1.57) };
+        };
+        const line = (g, base, cnt, shiftX, disp) => {
+          for (let i = 0; i < cnt; i++) {
+            const f = disp(i);
+            put(base + i, g.x + shiftX + g.sx * i + g.px * f, g.y + g.sy * i + g.py * f);
+          }
+        };
+        if (mode === 8) {
+          const cnt = 256;
+          const sp = this._frameSpectrum(this._frameAudio);
+          line(seg(1.57 * myst, cnt), 0, cnt, 0, (i) => {
+            if (!sp) return 0;
+            const v = (sp.left[i * 2] + sp.left[i * 2 + 1] + sp.right[i * 2] + sp.right[i * 2 + 1]) * 0.5;
+            // ln(0) eksi sonsuz: tek nokta bütün şeridi bozmasın
+            return 0.1 * Math.log(v > 1e-6 ? v : 1e-6);
+          });
+          out.n = cnt;
+        } else if (mode === 9) {
+          const off = Math.trunc((SAMPLES - half) / 2);
+          line(seg(1.57 * myst, half), 0, half, 0, (i) => (L[i + off] + R[i + off]) * 0.5);
+          out.n = half;
+        } else {
+          const gA = mode === 10 ? seg(-0.75 + 3.15 * myst, half) : seg(1.57, half);
+          const gB = mode === 10 ? seg(0.75 + 3.15 * myst, half) : gA;
+          const sh = mode === 11 ? 0.45 : 0;
+          line(gA, 0, half, -sh, (i) => 0.35 * L[i]);
+          line(gB, half, half, sh, (i) => 0.35 * R[i]);
+          out.breakAt = half;
+          out.n = half * 2;
+        }
+        return;
+      }
+      const n = SAMPLES / 2;
+      if (mode === 12) {
+        for (let i = 0; i < n; i++) {
+          const rad = 0.63 + 0.23 * R[i] + myst;
+          const ang = 0.9 * L[i + 32] + 3.3 * time;
+          put(i, rad * Math.cos(ang + c.alphaF) * aspY + posX, rad * Math.sin(ang) * aspX + posY);
+        }
+        out.n = n;
+        return;
+      }
+      if (mode === 15) {
+        for (let i = 0; i < n; i++) {
+          let ang = 0.5 * (L[i + 32] + R[i + 32]) * 1.57 + 2 * time;
+          // Sıfırda tan sonsuza gidiyor; tek nokta şeridi bozmasın
+          if (Math.abs(ang) < 0.001) ang = ang < 0 ? -0.001 : 0.001;
+          const t = time / ang;
+          put(i, Math.cos(time) / 2 + Math.cos(ang * 2 + Math.tan(t)),
+            Math.sin(time) * 2 * Math.sin(ang * 3.14) * aspX / 2.8 + posY);
+        }
+        out.n = n;
+        return;
+      }
+      // 13 yıldız, 14 çiçek
+      const off = (SAMPLES - n) / 2;
+      const inv = 1 / (n - 1);
+      const star = mode === 13;
+      const k = star ? 0.4 : 0.7;
+      const mono = (j) => (at(L, j) + at(R, j)) * 0.5;
+      for (let i = 0; i < n; i++) {
+        let rad = 0.7 + k * mono(i + off) + myst;
+        const ang = i * inv * 6.28 + time * 0.2;
+        if (i < n / rad) {
+          let mix = i / (n * 0.1);
+          if (star) {
+            mix = 0.5 - 0.5 * Math.cos(mix * 3.1416);
+            const rad2 = 0.5 + 0.4 * mono(i + n + off) + myst;
+            rad = rad2 * (1 - mix) + rad * mix;
+          } else {
+            mix = 0.7 - 0.7 * Math.cos(mix * 3.1416);
+            const rad2 = 0.7 + 0.7 * mono(i + n + off) + myst;
+            rad = rad2 * (1 - mix) + rad * (mix * 2) / 8;
+          }
+        }
+        if (star) put(i, rad * Math.cos(ang) * aspY + posX, rad * Math.sin(ang) * aspX + posY);
+        else put(i, rad * Math.cos(ang * 3.1416) * aspY / 1.5 - posX, rad * Math.sin(ang - time / 3) * aspX / 1.5 - posY);
+      }
+      put(n, d[0], d[1]);
+      out.n = n + 1;
+    }
+
     /* KİPİN KENDİ ALFASI. MilkDrop bunu doku boyutuna bakan bir switch
        ile seçiyor: kip 2 ve 5 çarpıyor (milkdropfs.cpp:2750-2757 ve
        2864-2871), kip 3 ATIYOR (2775-2782), kip 1 sabit 1,25 ile çarpıyor
@@ -5317,7 +5450,8 @@ void main(){
        `mdsound.imm[2]`); bantlar MilkDrop'un zincirinden gelmiyorsa
        (zaman verisi yok) presetin gördüğü orana düşülüyor. */
     _waveModeAlpha(a, mode, GW) {
-      if (mode === 1) return a * 1.25;
+      // MilkDrop 3'ün 12. ve 15. kipleri de 1. kip gibi 1,25 ile çarpıyor
+      if (mode === 1 || mode === 12 || mode === 15) return a * 1.25;
       if (mode === 2 || mode === 5) {
         return a * (GW <= 256 ? 0.07 : GW <= 512 ? 0.09 : GW <= 1024 ? 0.11 : GW <= 2048 ? 0.13 : 0.15);
       }
@@ -5345,6 +5479,26 @@ void main(){
         if (Math.abs(d) > 1e-6) alpha *= (vol - a0) / d;
       }
       return Math.max(0, Math.min(1, isFinite(alpha) ? alpha : 1));
+    }
+
+    /* Karenin tayfı, kare başına ve kanal başına EN ÇOK bir kez (bkz.
+       _drawCustomWaves): tayf dalgaları ve MilkDrop 3'ün 8. dalga kipi aynı
+       çifti okuyor. Zaman verisi yoksa null. */
+    _frameSpectrum(audio) {
+      const tb = audio && audio.timeBytes;
+      const S = window.SVMilkdropAudio;
+      if (!tb || tb.length < 8 || !S || !S.MilkdropSpectrum) return null;
+      if (!this._specL) {
+        this._specL = new S.MilkdropSpectrum();
+        this._specR = new S.MilkdropSpectrum();
+        this._specPair = { left: this._specL.out, right: this._specR.out };
+      }
+      if (this._specStale) {
+        this._specL.update(audio.timeL || tb);
+        this._specR.update(audio.timeR || tb);
+        this._specStale = false;
+      }
+      return this._specPair;
     }
 
     /* Karenin dalga verisi, kare başına bir kez: "MilkDrop uyumu" açıkken
@@ -5427,13 +5581,17 @@ void main(){
          çizmiyoruz. Dosyada eksi ya da kesirli numara yazan preset yok,
          ama 50 preset (%0,5) kipi kare kare hesaplıyor. */
       const acc = this._wantAcc !== false;
+      /* MilkDrop 3 kurallarında 16 kip (#1342): 8–15 yeni basit dalgalar.
+         MilkDrop 2 kuralında yine `% 8` — o dönemin 5 presetinin yazdığı
+         8, yazarlarının gördüğü gibi 0'a dönüyor. */
+      const NW = P.md3 ? 16 : 8;
       let mode;
       if (acc) {
-        const t = Math.trunc(P.get('wave_mode')) % 8;
+        const t = Math.trunc(P.get('wave_mode')) % NW;
         if (!(t >= 0)) return;
         mode = t;
       } else {
-        mode = ((Math.round(P.get('wave_mode')) % 8) + 8) % 8;
+        mode = ((Math.round(P.get('wave_mode')) % NW) + NW) % NW;
       }
       /* ALFA SIRASI MilkDrop'ta: wave_a → KİPİN ÇARPANI → sesle değiştirme
          → [0,1] kenetleme (her case'in sonunda, örn. 2697-2698). Motor
@@ -5445,6 +5603,8 @@ void main(){
       if (acc) alpha = this._waveModeAlpha(alpha, mode, GW);
       alpha = this._waveVolAlpha(alpha);
       if (alpha <= 0.002) return;
+      // Kip 12 kenetli alfayı açının içinde de kullanıyor (8 bite inmeden)
+      const alphaF = alpha;
 
       const L = this._fL, R = this._fR;
       const d = this.lineData;
@@ -5486,7 +5646,7 @@ void main(){
       /* Uyum kapalıyken eski sıra duruyor: kipin çarpanı kenetlemeden ve
          8 bite inmeden SONRA. */
       if (!acc) {
-        if (mode === 1) alpha = Math.min(1, alpha * 1.25);
+        if (mode === 1 || mode === 12 || mode === 15) alpha = Math.min(1, alpha * 1.25);
         else if (mode === 2) alpha = Math.min(1, alpha * 0.09);
         else if (mode === 3) alpha = Math.min(1, alpha * 1.3);
       }
@@ -5580,6 +5740,12 @@ void main(){
           const y0 = R[i] * R[i] - L[i + 32] * L[i + 32];
           put(i, (x0 * c - y0 * s) * aspY + posX, (x0 * s + y0 * c) * aspX + posY);
         }
+      } else if (mode >= 8) {
+        this._md3WaveMode(mode, {
+          L, R, put, d, SAMPLES, acc, GW, posX, posY, myst, aspX, aspY, alphaF,
+        });
+        n = this._wv.n;
+        breakAt = this._wv.breakAt;
       } else {
         /* 6 ve 7: açılı çizgi. MilkDrop'ta 6 TEK çizgi ve yalnız sol
            kanaldan (milkdropfs.cpp:2995-3001), 7 ise iki çizgi ve
@@ -5607,23 +5773,7 @@ void main(){
            görünen kısım MilkDrop'takinin üçte biri kadar nokta ile
            çiziliyordu. Sınır bilerek ±1,1: çift çizgide kanallar
            ayrıldığında dalga erken bitmesin. */
-        if (acc) {
-          for (let i = 0; i < 2; i++) {
-            const o = 1 - i;
-            for (let j = 0; j < 4; j++) {
-              let t = 0, clip = false;
-              if (j === 0 && exs[i] > 1.1) { t = (1.1 - exs[o]) / (exs[i] - exs[o]); clip = true; }
-              else if (j === 1 && exs[i] < -1.1) { t = (-1.1 - exs[o]) / (exs[i] - exs[o]); clip = true; }
-              else if (j === 2 && eys[i] > 1.1) { t = (1.1 - eys[o]) / (eys[i] - eys[o]); clip = true; }
-              else if (j === 3 && eys[i] < -1.1) { t = (-1.1 - eys[o]) / (eys[i] - eys[o]); clip = true; }
-              if (clip) {
-                const ddx = exs[i] - exs[o], ddy = eys[i] - eys[o];
-                exs[i] = exs[o] + ddx * t;
-                eys[i] = eys[o] + ddy * t;
-              }
-            }
-          }
-        }
+        if (acc) clipWaveLine(exs, eys);
         const ex = exs[0], ey = eys[0];
         const stepX = acc ? (exs[1] - exs[0]) / half : (dx * 6) / half;
         const stepY = acc ? (eys[1] - eys[0]) / half : (dy * 6) / half;

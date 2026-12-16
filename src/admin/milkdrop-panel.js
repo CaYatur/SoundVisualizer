@@ -65,7 +65,8 @@
     slots: '5.–16. dalga/şekil yuvası',
     slot4: '5. yuva (MilkDrop 2 yok sayar)',
     q64: 'q33–q64',
-    wavemode: 'dalga kipi 8 ve üstü (MilkDrop 2 kalanı alır)',
+    wavemode: 'dalga kipi 9–15',
+    wave8: 'dalga kipi 8 (MilkDrop 2 kalanı alır)',
     fft: 'shader\'da get_fft',
     mouse: 'shader\'da mouse',
   };
@@ -1524,7 +1525,7 @@
     })();
     nodes.push(el('div', {
       class: 'studio-note dim-hint',
-      text: 'MilkDrop 3 kuralları 16 özel dalga ve şekil yuvası ve q1–q64 demek; MilkDrop 2 dörder yuva ve q1–q32. Otomatik her preseti yüklenirken inceler: 5. ve sonraki yuvaları, q33–q64\'ü ya da shader\'da get_fft ve mouse kullanıyorsa MilkDrop 3 kurallarıyla okur. MilkDrop 3\'ün .milk2 çift presetleri okunuyor: iki preset dosyanın deseni ve noktasında karışık çizilir; 30 desen gerçek MilkDrop 3\'ten ölçüldü, 27\'si birebire yakın, üç plazma deseni yaklaşık (bulutların ayrıntısı farklı; sprite bölümleri henüz yok). Shader\'daki get_fft ve FFTAttack/FFTDecay ayarları gerçek MilkDrop 3\'ten ölçülerek eklendi. 8 yeni basit dalga biçimi ve yeni geçişleri henüz yok: hiçbir yerde tarif edilmiyorlar.',
+      text: 'MilkDrop 3 kuralları 16 özel dalga ve şekil yuvası ve q1–q64 demek; MilkDrop 2 dörder yuva ve q1–q32. Otomatik her preseti yüklenirken inceler: 5. ve sonraki yuvaları, q33–q64\'ü, 9–15 arası bir dalga kipini ya da shader\'da get_fft ve mouse kullanıyorsa MilkDrop 3 kurallarıyla okur. MilkDrop 3\'ün .milk2 çift presetleri okunuyor: iki preset dosyanın deseni ve noktasında karışık çizilir; 30 desen gerçek MilkDrop 3\'ten ölçüldü, 27\'si birebire yakın, üç plazma deseni yaklaşık (bulutların ayrıntısı farklı; sprite bölümleri henüz yok). Shader\'daki get_fft ve FFTAttack/FFTDecay ayarları gerçek MilkDrop 3\'ten ölçülerek eklendi. 8 yeni basit dalga biçimi (kip 8–15) MilkDrop 3 kurallarında çizilir; MilkDrop 2 kuralında kip 8\'e göre kalanı alır, o dönemin dosyaları öyle yazıldı.',
     }));
     if (liveFmt.length) {
       nodes.push(el('div', {

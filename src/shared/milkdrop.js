@@ -1926,18 +1926,19 @@
   /* MİLKDROP 3 UZANTILARI (#567). Bir presetin hangi MilkDrop 3 uzantısını
      kullandığı: 'slots' (5.–16. dalga ya da şekil yuvası etkin ya da kodlu),
      'slot4' (yalnız 5. yuva, yani 4 numara), 'q64' (denklemlerde q33–q64),
-     'wavemode' (nWaveMode 8 ve üstü), 'fft' ve 'mouse' (shader'da get_fft,
+     'wavemode' (nWaveMode 9–15), 'wave8' (yalnız 8), 'fft' ve 'mouse' (shader'da get_fft,
      get_fft_hz, mouse.x…). Tarif MilkDrop 3'ün kendi açıklamasından
      (README): 16 şekil ve dalga, q1–q64, 16 basit dalga biçimi, shader'da
      FFT ve fare; o özelliklerin koduna erişim yok, yalnız adları.
 
-     Otomatik kip (`md3Auto`) yalnız 'slots', 'q64', 'fft' ve 'mouse'u MD3
-     sayıyor. Korpusun 10.347 presetinden 14'ü öbür ikisine takılıyor ve
-     hepsi MilkDrop 2 dönemi dosyası: 7'si 4 numaralı yuvayı açık ya da
-     kodlu yazıyor (162 dosya o yuvanın anahtarını taşıyor), 5'i 8 ve üstü
-     dalga kipi yazıyor. MilkDrop 2 ikisini de yok sayıyordu (yuva 4'ün
-     ötesi okunmuyor; kip `% 8`) — yazarlarının gördüğü o. */
-  const MD3_AUTO = ['slots', 'q64', 'fft', 'mouse'];
+     Otomatik kip (`md3Auto`) 'slots', 'q64', 'wavemode', 'fft' ve 'mouse'u
+     MD3 sayıyor. Korpusun 10.347 presetinden 12'si öbür ikisine takılıyor
+     ve hepsi MilkDrop 2 dönemi dosyası: 7'si 4 numaralı yuvayı açık ya da
+     kodlu yazıyor (162 dosya o yuvanın anahtarını taşıyor), 5'i dalga kipi
+     8 yazıyor. MilkDrop 2 ikisini de yok sayıyordu (yuva 4'ün ötesi
+     okunmuyor; kip `% 8`) — yazarlarının gördüğü o. 9–15 arası kip yazan
+     MilkDrop 2 dosyası yok; MilkDrop 3 korpusunda 98 preset (#1342). */
+  const MD3_AUTO = ['slots', 'q64', 'wavemode', 'fft', 'mouse'];
   function md3Features(text) {
     const out = new Set();
     for (const raw of String(text == null ? '' : text).split('\n')) {
@@ -1949,7 +1950,7 @@
       m = /^(?:per_frame_init_|per_frame_|per_pixel_|wave_\d+_(?:init|per_frame|per_point)|shape_\d+_(?:init|per_frame))\d+[ =](.*)$/i.exec(l);
       if (m && /(^|[^a-z0-9_])q(3[3-9]|[45]\d|6[0-4])(?![a-z0-9_])/i.test(m[1].replace(/\/\/.*$/, ''))) out.add('q64');
       m = /^nWaveMode[ =]\s*([+-]?\d+)/.exec(l);
-      if (m && +m[1] >= 8) out.add('wavemode');
+      if (m && +m[1] >= 8) out.add(+m[1] === 8 ? 'wave8' : 'wavemode');
       m = /^(?:warp|comp)_\d+[ =](.*)$/i.exec(l);
       if (m) {
         const c = m[1].replace(/\/\/.*$/, '');

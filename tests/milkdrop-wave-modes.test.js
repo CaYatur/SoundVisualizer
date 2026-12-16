@@ -43,8 +43,15 @@ const glStub = new Proxy({}, {
 /* Motorun `_drawWaveModes`ini koşturur ve çizilen tepe noktalarını verir.
    `smoothWave` yerine birebir kopyalayan bir taklit veriliyor: bu test
    noktaların KONUMUNU sınıyor, yumuşatmanın kendisi ayrı test dosyasında. */
+// Açılı çizginin kırpması modül düzeyinde (kip 6/7 ve MilkDrop 3'ün 8–11'i)
+const CLIP = /\r?\n  function clipWaveLine\(exs, eys\) \{[\s\S]*?\r?\n  \}\r?\n/.exec(SRC);
+assert.ok(CLIP, 'clipWaveLine kaynaktan çıkarılamadı');
+const clipWaveLine = new Function(CLIP[0] + '\nreturn clipWaveLine;')();
+
 function drawWave(opts) {
-  const fn = new Function('gl', 'GW', 'GH', 'window', 'smoothWave', body(method('_drawWaveModes(gl, GW, GH)')));
+  const fn = new Function('gl', 'GW', 'GH', 'window', 'smoothWave', 'clipWaveLine',
+    body(method('_drawWaveModes(gl, GW, GH)')));
+  const md3 = new Function('mode', 'c', 'clipWaveLine', body(method('_md3WaveMode(mode, c)')));
   const vol = new Function('a', body(method('_waveVolAlpha(a)')));
   const modeAlpha = new Function('a', 'mode', 'GW', body(method('_waveModeAlpha(a, mode, GW)')));
   // Sesle sönmenin anahtarı ve aralığı dosyadan okunuyor (#580)
@@ -55,7 +62,7 @@ function drawWave(opts) {
     wave_mystery: 0, wave_brighten: 0, wave_usedots: 0, wave_thick: 0, wave_additive: 0,
     bass: 1, mid: 1, treb: 1,
   }, opts.vals || {});
-  const preset = { get: (k) => vals[k], file: { params: opts.file || {} } };
+  const preset = { get: (k) => vals[k], file: { params: opts.file || {} }, md3: !!opts.md3 };
   let got = null;
   const self = {
     _wantAcc: opts.acc !== false,
@@ -74,12 +81,14 @@ function drawWave(opts) {
     _bands: opts.bands || null,
     _blend() {},
     _strip(gl, kind, vd, vn, vbreak) { got = { vd, vn, vbreak, kind }; },
+    _md3WaveMode(mode, c) { return md3.call(this, mode, c, clipWaveLine); },
+    _frameSpectrum() { return opts.spec || null; },
   };
   const copy = (src, n, out, from, to) => {
     for (let i = 0; i < n * 6; i++) out[to * 6 + i] = src[from * 6 + i];
     return n;
   };
-  fn.call(self, glStub, opts.GW || 1920, opts.GH || 1080, { SVMilkdrop: MD }, copy);
+  fn.call(self, glStub, opts.GW || 1920, opts.GH || 1080, { SVMilkdrop: MD }, copy, clipWaveLine);
   return got;
 }
 
@@ -398,4 +407,87 @@ test('bütün noktaların y\'si çizimden önce ters çevriliyor (kip 0 ve 6)', 
   let s = 0;
   for (let i = 0; i < r0.vn; i++) s += r0.vd[i * 6 + 1];
   assert.ok(Math.abs(s / r0.vn + 0.6) < 0.05, 'çemberin ortası ' + (s / r0.vn));
+});
+
+// ------------------------------------------------------ MilkDrop 3: kip 8–15
+
+/* MilkDrop 3'ün yeni basit dalgaları (#1342) yalnız MilkDrop 3 kurallarında;
+   MilkDrop 2 kuralında kip 8'e göre kalan alınıyor. Beklenen değerler
+   kendi tarifimizden (md3 kipleri: 8 tayf, 9 büyük, 10 X, 11 iki dikey,
+   12 sarmal, 13 yıldız, 14 çiçek, 15 kement). */
+const md3Wave = (mode, extra) => {
+  const { L, R } = chans();
+  return drawWave(Object.assign({ L, R, md3: true, vals: { wave_mode: mode } }, extra || {}));
+};
+
+test('MilkDrop 2 kuralında kip 15, kip 7 olarak çiziliyor; MilkDrop 3 kuralında kendisi', () => {
+  const { L, R } = chans();
+  const md2 = drawWave({ L, R, vals: { wave_mode: 15 } });
+  const md2as7 = drawWave({ L, R, vals: { wave_mode: 7 } });
+  assert.deepStrictEqual(Array.from(md2.vd.slice(0, md2.vn * 6)), Array.from(md2as7.vd.slice(0, md2as7.vn * 6)));
+  const md3 = md3Wave(15);
+  assert.strictEqual(md3.vbreak, -1);
+  assert.notDeepStrictEqual(Array.from(md3.vd.slice(0, 12)), Array.from(md2.vd.slice(0, 12)));
+});
+
+test('kip 9: tek şerit, sapma iki kanalın ortalaması (kip 6\'nın dört katı)', () => {
+  const { L, R } = chans();
+  const r = md3Wave(9);
+  assert.strictEqual(r.vbreak, -1);
+  assert.strictEqual(r.vn, 240);
+  // Açı 0 (gizem 0), konum ortada: çizgi yatay, ±1,1'e kırpılmış; dik yön +y
+  const off = 120, i = 77;
+  const sx = 2.2 / 240;
+  const [x, y] = pt(r, i);
+  assert.ok(Math.abs(x - (-1.1 + sx * i)) < 1e-2, 'x ' + x);
+  assert.ok(Math.abs(y - (L[i + off] + R[i + off]) * 0.5) < 1e-2, 'y ' + y);
+});
+
+test('kip 10 ve 11: iki ayrı şerit, sol ve sağ kanal; 11\'de dikey ve ∓0,45', () => {
+  const { L, R } = chans();
+  const x10 = md3Wave(10);
+  assert.strictEqual(x10.vbreak, 240);
+  assert.strictEqual(x10.vn, 480);
+  const v11 = md3Wave(11);
+  assert.strictEqual(v11.vbreak, 240);
+  // Dikey çizgi: x sabit -0,45 + sapma, y boyunca ilerliyor
+  const i = 40;
+  const [xa] = pt(v11, i);
+  const [xb] = pt(v11, 240 + i);
+  assert.ok(Math.abs(xa - (-0.45 - 0.35 * L[i])) < 1e-2, 'sol ' + xa);
+  assert.ok(Math.abs(xb - (0.45 - 0.35 * R[i])) < 1e-2, 'sağ ' + xb);
+});
+
+test('kip 8: 256 nokta; tayf yoksa düz çizgi, varsa ln ile sapıyor', () => {
+  const flat = md3Wave(8);
+  assert.strictEqual(flat.vn, 256);
+  for (let i = 0; i < 256; i += 31) close(pt(flat, i)[1], 0, 'düz ' + i);
+  const left = new Float32Array(512).fill(Math.E), right = new Float32Array(512).fill(Math.E);
+  const sp = md3Wave(8, { spec: { left, right } });
+  // (e+e+e+e)/2 = 2e → 0,1*ln(2e)
+  close(pt(sp, 100)[1], 0.1 * Math.log(2 * Math.E), 'tayf sapması');
+});
+
+test('kip 13 yıldız ve 14 çiçek kapalı; 14 konumu eksiyle alıyor', () => {
+  const s = md3Wave(13);
+  assert.strictEqual(s.vn, 241);
+  close(s.vd[240 * 6], s.vd[0], 'kapanış x');
+  const f0 = md3Wave(14);
+  const f1 = md3Wave(14, { vals: { wave_mode: 14, wave_x: 0.75 } });
+  // wave_x 0,5 → 0,75: posX +0,5; çiçekte x −0,5 kayıyor
+  close(pt(f1, 10)[0] - pt(f0, 10)[0], -0.5, 'eksi konum');
+});
+
+test('kip 15 kement: x\'te konum ve en-boy yok, 12 ve 15 alfayı 1,25 ile çarpıyor', () => {
+  const a = md3Wave(15, { time: 1.3 });
+  const b = md3Wave(15, { time: 1.3, vals: { wave_mode: 15, wave_x: 0.9 } });
+  close(pt(a, 33)[0], pt(b, 33)[0], 'x konumdan bağımsız');
+  const { L, R } = chans();
+  const i = 33, t = 1.3;
+  const ang = 0.5 * (L[i + 32] + R[i + 32]) * 1.57 + 2 * t;
+  close(pt(a, i)[0], Math.cos(t) / 2 + Math.cos(ang * 2 + Math.tan(t / ang)), 'x formülü');
+  const modeAlpha = new Function('a', 'mode', 'GW', body(method('_waveModeAlpha(a, mode, GW)')));
+  close(modeAlpha(0.4, 12, 1920), 0.5, 'kip 12');
+  close(modeAlpha(0.4, 15, 1920), 0.5, 'kip 15');
+  close(modeAlpha(0.4, 13, 1920), 0.4, 'kip 13');
 });
