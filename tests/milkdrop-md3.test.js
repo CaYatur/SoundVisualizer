@@ -37,11 +37,13 @@ test('uzantılar adlarıyla; Otomatik yalnız MilkDrop 2 dosyasında görülmeye
   assert.deepStrictEqual(f(['per_frame_1=q40 = bass;']), ['q64']);
   assert.deepStrictEqual(f(['per_frame_1=q32 = bass; myq40 = 1; // q50']), [], 'q32, başka ad ve yorum sayılmıyor');
   assert.deepStrictEqual(f(['nWaveMode=9']), ['wavemode']);
+  assert.deepStrictEqual(f(['nWaveMode=8']), ['wave8']);
   assert.deepStrictEqual(f(['warp_1=`  ret = get_fft(uv.x);']), ['fft']);
   assert.deepStrictEqual(f(['comp_1=`  ret = get_fft_hz(440) * mouse.x;']), ['fft', 'mouse']);
   assert.deepStrictEqual(f(['comp_1=`  // get_fft(0)']), []);
   for (const [lines, want] of [
-    [['shapecode_4_enabled=1'], false], [['nWaveMode=9'], false], [['wavecode_7_enabled=1'], true],
+    [['shapecode_4_enabled=1'], false], [['nWaveMode=8'], false], [['nWaveMode=9'], true], [['nWaveMode=15'], true],
+    [['wavecode_7_enabled=1'], true],
     [['per_frame_1=q64 = 1;'], true], [['warp_1=`ret = get_fft(0.5);'], true], [['comp_1=`ret = mouse.y;'], true],
   ]) assert.strictEqual(M.md3Auto(milk(lines)), want, lines[0]);
   assert.strictEqual(M.isMd3('md3', milk([])), true);

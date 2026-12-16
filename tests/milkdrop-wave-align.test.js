@@ -359,9 +359,12 @@ test('motor: varsayılan dalga hizalanmış diziden, eski yol olduğu gibi', () 
 });
 
 test('motor: tayf kanal başına ve kare başına bir kez', () => {
+  // Tayf dalgaları ve MilkDrop 3'ün 8. kipi aynı yardımcıdan okuyor (#1342)
   const cw = method('_drawCustomWaves(gl, audio, preset, am)');
-  assert.match(cw, /if \(this\._specStale\) \{[\s\S]*?this\._specStale = false;/);
-  assert.match(cw, /this\._specPair = \{ left: this\._specL\.out, right: this\._specR\.out \};/);
+  assert.match(cw, /this\._frameSpectrum\(audio\)/);
+  const fs = method('_frameSpectrum(audio)');
+  assert.match(fs, /if \(this\._specStale\) \{[\s\S]*?this\._specStale = false;/);
+  assert.match(fs, /this\._specPair = \{ left: this\._specL\.out, right: this\._specR\.out \};/);
 });
 
 /* Nokta sayısı MilkDrop'un geçerli örnek sayısından: 480 (milkdropfs.cpp:
