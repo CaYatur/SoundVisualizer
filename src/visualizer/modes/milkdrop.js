@@ -99,7 +99,7 @@
   }
 
   const GL_NAMES = [
-    'vao', 'vbo', 'ibo', 'quadVao', 'quadVbo', 'lineVao', 'lineVbo', 'aaVao', 'aaVbo',
+    'vao', 'vbo', 'ibo', 'decayVbo', 'quadVao', 'quadVbo', 'lineVao', 'lineVbo', 'aaVao', 'aaVbo',
     'shapeTexVao', 'shapeTexVbo', 'spriteVao', 'spriteVbo',
     'warpFixed', 'compFixed', 'blurProg', 'lineProg', 'aaProg', 'shapeTexProg', 'flashProg', 'spriteProg',
   ];
@@ -134,6 +134,8 @@
     'echo_orient', 'wave_usedots', 'wave_thick', 'wave_additive',
     'wave_brighten', 'darken_center', 'wrap', 'invert', 'brighten',
     'darken', 'solarize',
+    // Eksen başına sarma kipleri de `wrap` gibi atlıyor (#1342)
+    'x_wrap_mode', 'y_wrap_mode', 'x_echo_wrap', 'y_echo_wrap',
   ];
 
   /* Ağ vertex shader'ı. Konumlar layout(location=) ile sabitlendi: aynı VAO
@@ -195,6 +197,13 @@ void main(){
   gl_Position = vec4(aPos, 0.0, 1.0);
 }`;
 
+  /* Sabit warp yolunun köşe shader'ı: ağınki artı kanal başına sönüm
+     (#1342, MilkDrop 1.05 beta; konum 6). Preset warp programları ortak
+     MESH_VERT'i kullanmaya devam ediyor. */
+  const WARP_FIXED_VERT = MESH_VERT
+    .replace('out vec2 vUV;', 'layout(location=6) in vec3 aDecay;\nout vec3 vDecay;\nout vec2 vUV;')
+    .replace('vBlend = aBlend;', 'vBlend = aBlend;\n  vDecay = aDecay;');
+
   // Sabit warp yolu: preset shader taşımıyorsa (MD1 presetleri) yalnızca karartma
   const WARP_FIXED_FRAG = `#version 300 es
 precision highp float;
@@ -203,12 +212,18 @@ in vec2 vUVOrig;
 in float vRad;
 in float vAng;
 in float vBlend;
+in vec3 vDecay;
 out vec4 outColor;
 uniform sampler2D uPrev;
 uniform float uDecay;
 uniform float uQuant;   // 255: MilkDrop'un 8 bit yuvarlaması (uyum açık), 0: yok
+/* 1: kanal başına sönüm düğümden (vDecay, ham), kare hızı düzeltmesi
+   burada üs olarak; 0: tekli uDecay (eski yol, aynı sayılar). */
+uniform float uDecayVtx;
+uniform float uDecayExp;
 void main(){
-  vec3 c = texture(uPrev, vUV).rgb * uDecay;
+  vec3 d = uDecayVtx > 0.5 ? pow(max(vDecay, vec3(0.0)), vec3(uDecayExp)) : vec3(uDecay);
+  vec3 c = texture(uPrev, vUV).rgb * d;
   /* MilkDrop'un shader'sız warp'ı da 8 bit tampona yazıyor: x0,9 sönme
      4/255'te duruyor (ölçüldü, #752). Preset shader'ındaki aynı kural. */
   if (uQuant > 0.0) c = floor(clamp(c, 0.0, 1.0) * uQuant + 0.5) / uQuant;
@@ -298,6 +313,16 @@ uniform float uFxMd2;      // 1: MilkDrop 2'nin sabit yolunun biçimleri (#580)
    renklerinin toplamı — gama, pay ve ton rengi içinde (M.fixedCompWeights). */
 uniform vec3 uWMain[4];
 uniform vec3 uWEcho[4];
+/* Yankı katmanının eksen başına sarması (#1342, MilkDrop 1.05 beta):
+   -1 yok (katman dokunun kendi adreslemesiyle), 0 kenetle, 1 tekrarla,
+   2 aynala. Yalnız ikinci (yakınlaştırılmış) katmana. */
+uniform ivec2 uEchoWrap;
+float echoAxis(float x, int m) {
+  if (m == 0) return clamp(x, 0.0, 1.0);
+  if (m == 1) return fract(x);
+  if (m == 2) { float t = mod(x, 2.0); return t > 1.0 ? 2.0 - t : t; }
+  return x;
+}
 /* MilkDrop'un dörtgeni İKİ ÜÇGEN (şerit v0 v1 v2 v3): ortak kenar
    alt-sağdan üst-sola. Köşe rengi her üçgenin içinde doğrusal, çift
    doğrusal değil — ortada dört köşenin değil 1 ile 2'nin ortalaması.
@@ -314,7 +339,7 @@ vec2 echoUV() {
   vec2 e = (vUV - 0.5) / max(0.001, uEchoZoom) + 0.5;
   if (uEchoOrient == 1 || uEchoOrient == 3) e.x = 1.0 - e.x;
   if (uEchoOrient == 2 || uEchoOrient == 3) e.y = 1.0 - e.y;
-  return e;
+  return vec2(echoAxis(e.x, uEchoWrap.x), echoAxis(e.y, uEchoWrap.y));
 }
 void main(){
   vec3 c;
@@ -1097,6 +1122,7 @@ void main(){
         gl.deleteVertexArray(this.vao);
         gl.deleteBuffer(this.vbo);
         gl.deleteBuffer(this.ibo);
+        if (this.decayVbo) gl.deleteBuffer(this.decayVbo);
         this.vao = null;
         this._buildMesh();
       }
@@ -1345,7 +1371,7 @@ void main(){
         const later = !!this._parallel && !(typeof window !== 'undefined' && window.SVMilkdropSync === true);
         if (!this._staticJobs) {
           this._staticJobs = {
-            warp: this._linkBegin(MESH_VERT, WARP_FIXED_FRAG),
+            warp: this._linkBegin(WARP_FIXED_VERT, WARP_FIXED_FRAG),
             comp: this._linkBegin(COMP_MESH_VERT, COMP_FIXED_FRAG),
             blur: this._linkBegin(QUAD_VERT, BLUR_FRAG),
             line: this._linkBegin(LINE_VERT, LINE_FRAG),
@@ -1396,6 +1422,8 @@ void main(){
         this.locWarpFixed = {
           uPrev: gl.getUniformLocation(this.warpFixed, 'uPrev'),
           uDecay: gl.getUniformLocation(this.warpFixed, 'uDecay'),
+          uDecayVtx: gl.getUniformLocation(this.warpFixed, 'uDecayVtx'),
+          uDecayExp: gl.getUniformLocation(this.warpFixed, 'uDecayExp'),
           uQuant: gl.getUniformLocation(this.warpFixed, 'uQuant'),
         };
         this.locComp = {
@@ -1404,6 +1432,7 @@ void main(){
           uEchoAlpha: gl.getUniformLocation(this.compFixed, 'uEchoAlpha'),
           uEchoZoom: gl.getUniformLocation(this.compFixed, 'uEchoZoom'),
           uEchoOrient: gl.getUniformLocation(this.compFixed, 'uEchoOrient'),
+          uEchoWrap: gl.getUniformLocation(this.compFixed, 'uEchoWrap'),
           uFx: gl.getUniformLocation(this.compFixed, 'uFx'),
           uFxMd2: gl.getUniformLocation(this.compFixed, 'uFxMd2'),
           uWMain: gl.getUniformLocation(this.compFixed, 'uWMain[0]'),
@@ -1634,6 +1663,16 @@ void main(){
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, S, 24);
       gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, S, 28);
       gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, S, 32);
+      /* Kanal başına sönüm (#1342): ayrı tampon, yalnız bir preset kullanınca
+         açılıyor (`_decayPlan`). Kapalıyken öznitelik dizisi kapalı ve hiçbir
+         şey yüklenmiyor; sabit warp tekli `uDecay`yi kullanıyor. */
+      this.decayVerts = new Float32Array(n * (this.meshY + 1) * 3);
+      this.decayVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.decayVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.decayVerts, gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 12, 0);
+      gl.disableVertexAttribArray(6);
+      this._decayOn = false;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
@@ -3222,14 +3261,26 @@ void main(){
        MilkDrop geçişin atlama noktasını kullanıyor (milkdropfs.cpp:1785):
        yalnız eski presetin birleştirme shader'ı varsa −0,01 (hep sarıyor),
        yalnız yeninin varsa 1,01 (hiç sarmıyor). Geçiş yokken 0,5. */
-    _bindMain(tex, snap) {
+    _bindMain(tex, snap, axes) {
       const gl = this.gl;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       const t = typeof snap === 'number' ? snap : 0.5;
       const w = this.preset && this.preset.get('wrap') > t ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
+      /* `axes`: eksen başına sarma kipi (#1342) — -1 eski kural `w`, öbürleri
+         kendi kipi. Geçişte atlama noktasından önce eski presetinki
+         (BLEND_SNAP). */
+      const ws = axes && this.preset ? this._glWrap(this.preset.get('x_wrap_mode'), w) : w;
+      const wt = axes && this.preset ? this._glWrap(this.preset.get('y_wrap_mode'), w) : w;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, ws);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wt);
+    }
+
+    // Sarma kipinden GL adresleme kipi; null (eski kural) `legacy`yi bırakır
+    _glWrap(v, legacy) {
+      const gl = this.gl;
+      const m = window.SVMilkdrop.wrapAxis(v);
+      return m === null ? legacy : m === 'repeat' ? gl.REPEAT : m === 'mirror' ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
     }
 
     /* KULLANICI DOKULARI (#560 madde 2).
@@ -4105,8 +4156,11 @@ void main(){
         this._setPresetUniforms(prog.locs, ctx);
       } else {
         gl.useProgram(this.warpFixed);
-        // Geçişte sarma eşiği atlama noktası (#580), uyum kapalıyken 0,5
-        this._bindMain(src.tex, this.oldPreset && this._wantAcc !== false ? this._snapPoint() : 0.5);
+        /* Geçişte sarma eşiği atlama noktası (#580), uyum kapalıyken 0,5.
+           Eksen başına sarma (#1342) yalnız bu yolda ve uyum açıkken: MilkDrop
+           1.05 beta onu shader'sız warp'ın örnekleyicisine uyguluyor. */
+        const axes = this._wantAcc !== false;
+        this._bindMain(src.tex, this.oldPreset && axes ? this._snapPoint() : 0.5, axes);
         gl.uniform1i(this.locWarpFixed.uPrev, 0);
         gl.uniform1f(this.locWarpFixed.uQuant, this._wantAcc !== false ? 255 : 0);
         /* `decay` artik dosyadaki fDecay ile eslesiyor. Eskiden bulunamayip
@@ -4138,6 +4192,24 @@ void main(){
         const raw = yazdi ? Math.max(0, Math.min(1, decay)) : 0.98;
         const fps = 1 / Math.max(1e-3, step);
         gl.uniform1f(this.locWarpFixed.uDecay, Math.pow(raw, REF_FPS / Math.max(1, fps)));
+        /* Kanal başına sönüm (#1342): düğüm tamponu, kare hızı düzeltmesi
+           shader'da aynı üsle. Kapalıyken öznitelik dizisi kapalı. */
+        gl.uniform1f(this.locWarpFixed.uDecayVtx, this._decayOn ? 1 : 0);
+        gl.uniform1f(this.locWarpFixed.uDecayExp, REF_FPS / Math.max(1, fps));
+        gl.bindVertexArray(this.vao);
+        if (this._decayOn) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.decayVbo);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.decayVerts);
+          gl.enableVertexAttribArray(6);
+        } else {
+          gl.disableVertexAttribArray(6);
+        }
+        gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
+        gl.disableVertexAttribArray(6);
+        gl.bindVertexArray(null);
+        // Eksen başına sarma dokunun kendi durumu: sonraki okuyuculara sızmasın
+        if (axes) this._bindMain(src.tex, this.oldPreset ? this._snapPoint() : 0.5);
+        return;
       }
       gl.bindVertexArray(this.vao);
       gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
@@ -4196,12 +4268,15 @@ void main(){
           gl.uniform1f(this.locComp.uEchoAlpha, w.echoOn ? 1 : 0);
           gl.uniform1f(this.locComp.uEchoZoom, f.zoom);
           gl.uniform1i(this.locComp.uEchoOrient, f.orient);
+          const ew = (v) => { const m = window.SVMilkdrop.wrapAxis(v); return m === null ? -1 : m === 'repeat' ? 1 : m === 'mirror' ? 2 : 0; };
+          gl.uniform2i(this.locComp.uEchoWrap, ew(Pp.get('x_echo_wrap')), ew(Pp.get('y_echo_wrap')));
         } else {
           const gamma = Pp.get('gamma') || 1;
           gl.uniform1f(this.locComp.uGamma, gamma > 0 ? gamma : 1);
           gl.uniform1f(this.locComp.uEchoAlpha, Pp.get('echo_alpha') || 0);
           gl.uniform1f(this.locComp.uEchoZoom, Pp.get('echo_zoom') || 1);
           gl.uniform1i(this.locComp.uEchoOrient, Math.round(Pp.get('echo_orient') || 0));
+          gl.uniform2i(this.locComp.uEchoWrap, -1, -1);
         }
         gl.uniform4f(this.locComp.uFx,
           Pp.get('brighten') ? 1 : 0, Pp.get('darken') ? 1 : 0,
@@ -4542,6 +4617,7 @@ void main(){
        zinciri YOK: MilkDrop'ta da tek tampon var. Geçişte iki olan şey
        denklemler ve shader'lar, hedefler değil. */
     _buildWarpMesh() {
+      this._decayPlan();
       this._warpMeshPass(this.preset, this.time, 0);
       if (this.oldPreset) {
         this._ensureBlendPattern();
@@ -4588,6 +4664,18 @@ void main(){
       const wf1 = 8.77 + 3.0 * Math.cos(warpTime * 1.113 + 7);
       const wf2 = 10.54 + 3.0 * Math.cos(warpTime * 1.233 + 3);
       const wf3 = 11.49 + 4.0 * Math.cos(warpTime * 0.933 + 5);
+      /* Kanal başına sönüm (#1342): bu geçişin presetinin sabit warp'ı varsa
+         düğüm başına çözülmüş değer. Yeni presetin geçişi yazıyor, eskininki
+         ikisi de sabitse düğümün karışım oranıyla üstüne karışıyor, yalnız
+         eskisi sabitse onun değeri kalıyor. */
+      const dvOn = this._decayOn && (rep === 0 ? this._dvNew : this._dvOld);
+      const dv = this.decayVerts;
+      const dTmp = this._dTmp || (this._dTmp = [0, 0, 0]);
+      /* Kanalı 0 olanın yedeği tekli sönüm: sabit yolun `uDecay`i gibi YENİ
+         presetin havuzundan, geçişte zaten karışmış değer. */
+      const dScalar = dvOn ? this._scalarDecay(this.preset) : 0;
+      const dBase = dvOn ? P._base : null;
+      const M = window.SVMilkdrop;
       for (let j = 0; j <= this.meshY; j++) {
         for (let i = 0; i <= this.meshX; i++) {
           const u = i / this.meshX;
@@ -4595,6 +4683,7 @@ void main(){
           const cx0 = u * 2 - 1;
           const cy0 = w * 2 - 1;
           let rad, ang, su, sv, fv;
+          let pd = null;
 
           if (acc) {
             /* MilkDrop'un düğüm dönüşümü, kendi sırasıyla.
@@ -4631,6 +4720,7 @@ void main(){
 
             const p = P.pixel(cx0 * 0.5 * ax + 0.5, cy0 * -0.5 * ay + 0.5,
               rad, ang, this._pix);
+            pd = p;
 
             const zoomExp = p.zoomexp === 0 ? 1 : p.zoomexp;
             const zoom = p.zoom === 0 ? 1 : p.zoom;
@@ -4736,8 +4826,42 @@ void main(){
             v[o + 3] = v[o + 3] * m2 + fv2 * (1 - m2);
             v[o + 8] = m2;
           }
+          if (dvOn) {
+            const src = P.pvDecay && pd ? pd : dBase;
+            M.channelDecay(dScalar, src.decay_r, src.decay_g, src.decay_b, dTmp);
+            const od = nv * 3;
+            if (rep === 0 || !this._dvNew) {
+              dv[od] = dTmp[0]; dv[od + 1] = dTmp[1]; dv[od + 2] = dTmp[2];
+            } else {
+              const m2 = v[o + 8];
+              dv[od] = dv[od] * m2 + dTmp[0] * (1 - m2);
+              dv[od + 1] = dv[od + 1] * m2 + dTmp[1] * (1 - m2);
+              dv[od + 2] = dv[od + 2] * m2 + dTmp[2] * (1 - m2);
+            }
+          }
         }
       }
+    }
+
+    /* Tekli sönüm, sabit warp'ın kullandığı biçimde: renk sarması
+       (colorNorm), yazılmadıysa 0,98, sonra 0..1. */
+    _scalarDecay(X) {
+      const d = window.SVMilkdrop.colorNorm(X.get('decay'));
+      return X.pool.has('decay') ? Math.max(0, Math.min(1, d)) : 0.98;
+    }
+
+    /* KANAL BAŞINA SÖNÜM PLANI (#1342, MilkDrop 1.05 beta). Yalnız uyum
+       açıkken ve sabit warp yolundaki bir preset kanal değeri yazıyorsa
+       (dosya, kare ya da düğüm denklemi) düğüm tamponu açılıyor. Öbür
+       bütün presetler tekli `uDecay` yolunda kalıyor — sayılar aynı. */
+    _decayPlan() {
+      const M = window.SVMilkdrop;
+      const acc = this._wantAcc !== false;
+      const uses = (X) => !!X && (!!X.pvDecay || !M.decayIsScalar(X.get('decay_r'), X.get('decay_g'), X.get('decay_b')));
+      this._dvNew = !this.warpPreset;
+      this._dvOld = !!this.oldPreset && !this.oldWarpPreset;
+      this._decayOn = acc && !!this.decayVerts
+        && ((this._dvNew && uses(this.preset)) || (this._dvOld && uses(this.oldPreset)));
     }
 
     /* GEÇİŞ DESENİ (MilkDrop: RandomizeBlendPattern).
@@ -6893,6 +7017,7 @@ void main(){
         this._dropOld();
         if (this.vbo) gl.deleteBuffer(this.vbo);
         if (this.ibo) gl.deleteBuffer(this.ibo);
+        if (this.decayVbo) gl.deleteBuffer(this.decayVbo);
         if (this.vao) gl.deleteVertexArray(this.vao);
         if (this.quadVbo) gl.deleteBuffer(this.quadVbo);
         if (this.quadVao) gl.deleteVertexArray(this.quadVao);

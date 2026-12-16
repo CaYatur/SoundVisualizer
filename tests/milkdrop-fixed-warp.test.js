@@ -73,7 +73,9 @@ test('atlama noktası MilkDrop\'un kuralı: yalnız birleştirme shader\'ına ba
 
 test('sabit warp çizimi geçişte atlama noktasını veriyor, uyum kapalıyken 0,5', () => {
   const code = read('src/visualizer/modes/milkdrop.js');
-  assert.match(code, /this\._bindMain\(src\.tex, this\.oldPreset && this\._wantAcc !== false \? this\._snapPoint\(\) : 0\.5\);/);
+  // Uyum açıkken eksen başına sarma da (#1342) aynı çağrıda
+  assert.match(code, /const axes = this\._wantAcc !== false;/);
+  assert.match(code, /this\._bindMain\(src\.tex, this\.oldPreset && axes \? this\._snapPoint\(\) : 0\.5, axes\);/);
 });
 
 test('geçişte karışan ve atlayan listeler MilkDrop\'unkiyle aynı', () => {
@@ -89,5 +91,7 @@ test('geçişte karışan ve atlayan listeler MilkDrop\'unkiyle aynı', () => {
     'mv_x', 'mv_y', 'ob_a', 'ob_b', 'ob_g', 'ob_r', 'ob_size', 'wave_a', 'wave_b', 'wave_g', 'wave_mystery',
     'wave_r', 'wave_x', 'wave_y']);
   assert.deepStrictEqual(list('BLEND_SNAP'), ['brighten', 'darken', 'darken_center', 'echo_orient', 'invert',
-    'solarize', 'wave_additive', 'wave_brighten', 'wave_thick', 'wave_usedots', 'wrap']);
+    'solarize', 'wave_additive', 'wave_brighten', 'wave_thick', 'wave_usedots', 'wrap',
+    // MilkDrop 1.05 beta'nın eksen başına sarma kipleri `wrap` gibi (#1342)
+    'x_echo_wrap', 'x_wrap_mode', 'y_echo_wrap', 'y_wrap_mode'].sort());
 });
