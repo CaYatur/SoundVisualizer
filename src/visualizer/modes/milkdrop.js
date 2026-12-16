@@ -967,7 +967,13 @@ void main(){
          icin kullanıyor. Korpustaki hazır presetlerin HICBIRI okumuyor,
          yani buradan gorunur bir kazanc gelmiyor; deger, kullanıcının KENDI
          yazdıgı presetlerde. */
-      this.mouse = { x: 0.5, y: 0.5, down: 0 };
+      /* BeatDrop'un eklentileri için (#1342): imleç tuvalin içinde mi, son
+         tıklamanın yeri (y aşağı) ve tıklamadan sonra kalan kare sayısı. */
+      this.mouse = { x: 0.5, y: 0.5, down: 0, inside: 0, lastX: 0, lastY: 0, click: 0 };
+      // Ctrl+ok tuşları (BeatDrop): Ctrl ile basılınca 1, ok bırakılınca 0
+      this.ctrlKeys = { lt: 0, rt: 0, up: 0, dn: 0 };
+      /* Duvar saati; sınamalar sabit bir tarih verebilsin diye değiştirilebilir. */
+      this.clock = null;
       this._mouseBound = false;
       /* PRESET GECISI. Eski preset kendi nesnesi, kendi shader'ları ve
          kendi saatiyle geçiş boyunca YAŞAMAYA devam ediyor; geri besleme
@@ -1000,10 +1006,80 @@ void main(){
            oyle, bu yuzden cevirme yok. */
         this.mouse.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
       };
-      c.addEventListener('mousemove', at);
-      c.addEventListener('mousedown', (e) => { at(e); this.mouse.down = 1; });
-      c.addEventListener('mouseup', () => { this.mouse.down = 0; });
-      c.addEventListener('mouseleave', () => { this.mouse.down = 0; });
+      const m = this.mouse;
+      c.addEventListener('mousemove', (e) => { at(e); m.inside = 1; });
+      c.addEventListener('mousedown', (e) => {
+        at(e);
+        m.inside = 1;
+        m.down = 1;
+        // BeatDrop: tıklamanın yeri saklanıyor, iki kare "tıklandı"
+        m.lastX = m.x;
+        m.lastY = m.y;
+        m.click = 2;
+      });
+      c.addEventListener('mouseup', () => { m.down = 0; });
+      c.addEventListener('mouseleave', () => { m.down = 0; m.inside = 0; });
+      /* Ctrl+ok tuşları pencereden; hiçbir varsayılan davranış
+         engellenmiyor, yalnız basılı durum izleniyor. */
+      const w = typeof window !== 'undefined' && window.addEventListener ? window : null;
+      if (w) {
+        const KEY = { ArrowLeft: 'lt', ArrowRight: 'rt', ArrowUp: 'up', ArrowDown: 'dn' };
+        const K = this.ctrlKeys;
+        w.addEventListener('keydown', (e) => { const k = KEY[e.key]; if (k && e.ctrlKey) K[k] = 1; });
+        w.addEventListener('keyup', (e) => { const k = KEY[e.key]; if (k) K[k] = 0; });
+        w.addEventListener('blur', () => { K.lt = 0; K.rt = 0; K.up = 0; K.dn = 0; });
+      }
+    }
+
+    /* DUVAR SAATİ (BeatDrop eklentisi): yerel saat, kare başına bir kez.
+       Hafta günü 1 = pazartesi … 7 = pazar; toplam saniye günün başından,
+       milisaniye dahil. */
+    _clockNow() {
+      if (this._clockFrame === this.frameNo && this._clockVal) return this._clockVal;
+      const d = this.clock ? this.clock() : new Date();
+      const c = this._clockVal || (this._clockVal = {});
+      c.year = d.getFullYear();
+      c.month = d.getMonth() + 1;
+      c.day = d.getDate();
+      c.weekday = d.getDay() === 0 ? 7 : d.getDay();
+      c.hour = d.getHours();
+      c.minute = d.getMinutes();
+      c.second = d.getSeconds();
+      c.milliseconds = d.getMilliseconds();
+      c.totalseconds = c.hour * 3600 + c.minute * 60 + c.second + c.milliseconds * 0.001;
+      this._clockFrame = this.frameNo;
+      return c;
+    }
+
+    /* Denklemlere giden BeatDrop girdileri (EXT_IN). Preset yalnız okuyup
+       yazmadığı adları alıyor (`Preset.extIn`). `mousey` y YUKARI; imleç
+       tuvalin dışındaysa konum -1. Bizim eski `mouse_x/_y/_down`ımız
+       ayrı, aynen kalıyor. */
+    _extInputs() {
+      const c = this._clockNow();
+      const m = this.mouse, K = this.ctrlKeys;
+      const e = this._ext || (this._ext = {});
+      for (const k in c) e[k] = c[k];
+      e.mousex = m.inside ? m.x : -1;
+      e.mousey = m.inside ? 1 - m.y : -1;
+      e.mousedown = m.down ? 1 : 0;
+      e.mouseclick = m.click > 0 ? 1 : 0;
+      e.ctrllt = K.lt; e.ctrlrt = K.rt; e.ctrlup = K.up; e.ctrldn = K.dn;
+      return e;
+    }
+
+    /* Shader'ın `mouse` vektörü, BeatDrop'un anlamıyla: xy konum (y aşağı,
+       uv gibi; dışarıdaysa -1), z son tıklamanın x'i (tuş basılıyken artı,
+       değilse eksi), w son tıklamanın y'si (tıklamadan sonraki iki kare
+       artı, sonra eksi). */
+    _mouseUniform() {
+      const m = this.mouse;
+      const v = this._mouseVec || (this._mouseVec = new Float32Array(4));
+      v[0] = m.inside ? m.x : -1;
+      v[1] = m.inside ? m.y : -1;
+      v[2] = m.down ? m.lastX : -m.lastX;
+      v[3] = m.click > 0 ? m.lastY : -m.lastY;
+      return v;
     }
 
     /* Ag sıklıgı ayardan geliyor. Degistiginde koseler, indis tamponu ve
@@ -2662,6 +2738,8 @@ void main(){
         blurLevel: blurLevelOf(text),
         // MilkDrop 3'ün tayf dokusunu okuyor mu (#1342): doku yalnız o zaman güncelleniyor
         usesFft: plan.some((p) => p.canon === 'sampler_fft'),
+        // BeatDrop'un dalga dokusu (`get_wave*`), aynı kural
+        usesWave: plan.some((p) => p.canon === 'sampler_wave'),
       };
     }
 
@@ -2903,7 +2981,7 @@ void main(){
         'blur1_min', 'blur1_max', 'blur2_min', 'blur2_max', 'blur3_min', 'blur3_max',
         'blur1_scale', 'blur2_scale', 'blur3_scale',
         '_qa', '_qb', '_qc', '_qd', '_qe', '_qf', '_qg', '_qh',
-        'sv_fft_hz',
+        'sv_fft_hz', 'mouse', 'sysTime', 'sysDate',
       ]) L[n] = u(n);
       return L;
     }
@@ -2983,6 +3061,13 @@ void main(){
       for (const s of SAMPLER_UNITS) if (L[s[0]]) gl.uniform1i(L[s[0]], s[1]);
       // `get_fft_hz` için 1 / Nyquist (#1342); dokunun ekseni 0..Nyquist
       if (L.sv_fft_hz) gl.uniform1f(L.sv_fft_hz, 2 / (this._fftRate || 48000));
+      // BeatDrop'un imleci ve duvar saati (#1342); okumayan presette konum null
+      if (L.mouse) gl.uniform4fv(L.mouse, this._mouseUniform());
+      if (L.sysTime || L.sysDate) {
+        const c = this._clockNow();
+        if (L.sysTime) gl.uniform4f(L.sysTime, c.hour, c.minute, c.second, c.totalseconds);
+        if (L.sysDate) gl.uniform4f(L.sysDate, c.year, c.month, c.day, c.weekday);
+      }
       /* Süzme türevleri ve kullanıcı dokuları kendi birimlerini alıyor.
          Bu döngü `_bindTextures`taki döngüyle AYNI listeyi geziyor: bir
          yazımın konumu ayarlanıp dokusu bağlanmasaydı (ya da tersi) o
@@ -3361,6 +3446,7 @@ void main(){
         case 'sampler_noisevol_lq': return this.noise.volLq.tex;
         case 'sampler_noisevol_hq': return this.noise.volHq.tex;
         case 'sampler_fft': return this._fftTexture();
+        case 'sampler_wave': return this._waveTexture();
         default: {
           const u = this._userTexture(canon);
           return u ? u.tex : this.noise.lq.tex;
@@ -3377,24 +3463,73 @@ void main(){
         ? gl.TEXTURE_3D : gl.TEXTURE_2D;
     }
 
-    /* MILKDROP 3'ÜN TAYF DOKUSU (#1342): 512 x 1, tek kanal, süzülmüş ve
-       kenetli (sampler nesnesi planda `linear|clamp`). İçerik
-       `SVMilkdropAudio.MilkdropFft`ten; ölçüm ve model orada. Bağlam
+    /* MILKDROP 3'ÜN TAYF DOKUSU (#1342): 512 x 2, tek kanal, süzülmüş ve
+       kenetli (sampler nesnesi planda `linear|clamp`). 0. satır değer
+       (`get_fft`, v = 0,25), 1. satır tepe tutma (`get_fft_peak`, v = 0,75).
+       İçerik `SVMilkdropAudio.MilkdropFft`ten; ölçüm ve model orada. Bağlam
        kaybında `_forgetGL` düşürüyor, ilk istekte yeniden kuruluyor. */
     _fftTexture() {
-      const gl = this.gl;
       if (this._fftTex) return this._fftTex;
       const n = (window.SVMilkdropAudio && window.SVMilkdropAudio.FFT_TEX) || 512;
+      this._fftTex = this._audioTexture(n, 0);
+      return this._fftTex;
+    }
+
+    /* BEATDROP'UN DALGA DOKUSU (`get_wave*`, #1342): 480 x 2, 0. satır sol,
+       1. satır sağ kanal; bayt = örnek x 128 + 128, sessizlik 128. */
+    _waveTexture() {
+      if (this._waveTex) return this._waveTex;
+      this._waveTex = this._audioTexture(480, 128);
+      return this._waveTex;
+    }
+
+    // İki satırlık, tek kanallı, süzülmüş ve kenetli bayt dokusu
+    _audioTexture(n, fill) {
+      const gl = this.gl;
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(n));
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, 2, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(2 * n).fill(fill));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.bindTexture(gl.TEXTURE_2D, null);
-      this._fftTex = tex;
       return tex;
+    }
+
+    /* Kare başına bir kez, yalnız çalışan ya da geçişte çıkan preset
+       `get_wave*` okuyorsa. Uyum açıkken dalga kiplerinin kullandığı
+       hizalanmış 480 örnek; kapalıyken (hizalama yok) kanalların en yeni
+       480 ham baytı. */
+    _updateWave(audio) {
+      const used = (s) => !!(s && s.usesWave);
+      if (!used(this.warpPreset) && !used(this.compPreset) &&
+        !used(this.oldWarpPreset) && !used(this.oldCompPreset)) return;
+      if (!this.gl) return;
+      const N = 480;
+      const b = this._waveBytes || (this._waveBytes = new Uint8Array(2 * N));
+      const W = this._waves;
+      if (W) {
+        for (let i = 0; i < N; i++) {
+          const l = Math.round(W.left[i] + 128), r = Math.round(W.right[i] + 128);
+          b[i] = l < 0 ? 0 : l > 255 ? 255 : l;
+          b[N + i] = r < 0 ? 0 : r > 255 ? 255 : r;
+        }
+      } else {
+        const tb = audio && audio.timeBytes;
+        const fillRow = (src, off) => {
+          const n = src ? src.length : 0;
+          for (let i = 0; i < N; i++) b[off + i] = n >= N ? src[n - N + i] : 128;
+        };
+        fillRow((audio && audio.timeL) || tb, 0);
+        fillRow((audio && audio.timeR) || tb, N);
+      }
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this._waveTexture());
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 2, gl.RED, gl.UNSIGNED_BYTE, b);
+      gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
     /* Kare başına bir kez, yalnız çalışan ya da geçişte çıkan preset
@@ -3416,7 +3551,8 @@ void main(){
       const gl = this.gl;
       const tex = this._fftTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this._fft.bytes.length, 1, gl.RED, gl.UNSIGNED_BYTE, this._fft.bytes);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this._fft.bytes.length, 2, gl.RED, gl.UNSIGNED_BYTE, this._fft.rows);
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
@@ -3695,7 +3831,9 @@ void main(){
            satır sonsuza gidiyordu. Korpusta 178 preset (%1,7) okuyor. */
         pixelsx: GW, pixelsy: GH,
       };
-      this.preset.frame(inputs);
+      const wantsExt = (pr) => !!(pr && pr.extIn && pr.extIn.length);
+      const ext = wantsExt(this.preset) || wantsExt(this.oldPreset) ? this._extInputs() : null;
+      this.preset.frame(inputs, ext);
       const base = this.preset.captureBase();
 
       /* GEÇİŞ: eski presetin kare denklemleri de koşuyor. Kendi zamanı ve
@@ -3718,7 +3856,7 @@ void main(){
             time: this.oldTime,
             progress: accProg ? progress : (this.oldPresetTime * 0.1) % 1,
           });
-          this.oldPreset.frame(oi);
+          this.oldPreset.frame(oi, ext);
           this.oldPreset.captureBase();
           this._blendScalars();
         }
@@ -3729,6 +3867,8 @@ void main(){
          MilkDrop sprite'a harmanın ilerlemesini veriyor (belge "presetin
          ilerlemesi" diyor; kaynak geçerli). Harman yokken 1: MilkDrop son
          değeri, 1'in biraz üstünü tutuyor. */
+      // Tıklama iki kare görünüyor (BeatDrop)
+      if (this.mouse.click > 0) this.mouse.click--;
       this._spriteIn = {
         time: this.time, frame: this.frameNo, fps: fpsNow,
         progress: this.oldPreset ? this.blendProg : 1,
@@ -3789,6 +3929,7 @@ void main(){
       }) : null;
 
       this._updateFft(audio, step);
+      this._updateWave(audio);
 
       // --- 3. WARP GEÇİŞİ
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -5324,12 +5465,24 @@ void main(){
          14 çiçek: konum eksiyle giriyor (cos π ile çarpılmış)
          15 kement: tan(zaman/açı) ekranı boydan boya kat ediyor; x'te en-boy
             ve konum yok (öyle yazılmış)
+       BeatDrop'un kendi iki kipi de (16, 17; MilkDrop 3'te yok) aynı yoldan:
+         16 üçgen: çemberin açısı üç kenara bölünüyor, yarıçap kenarın
+            dikine olan uzaklıktan (köşede sıfıra bölmesin diye en az 0,02),
+            ±2'ye kenetli; harman yokken kapanıyor
+         17 havai fişek: (1 - gizem) saniyede bir patlama, yeri patlamanın
+            sırasından, hızla açılıp yavaş sönüyor; 256 nokta, sesin bas ve
+            orta oranıyla büyüyor. BeatDrop sönümü nokta döngüsünün içinde
+            256 kez çarpıyor (alfa ~sönüm^256, patlamanın ilk çeyreğinden
+            sonra görünmüyor); kodun kendi notu "patlama yaşlandıkça sön"
+            diyor, biz bir kez çarpıyoruz.
        Geçerli örneklerin dışına taşan okumalar (13/14'ün ikinci okuması)
-       0 sayılıyor. Sonuç `this._wv`: nokta sayısı ve kırılma noktası. */
+       0 sayılıyor. Sonuç `this._wv`: nokta sayısı, kırılma noktası ve
+       alfanın çarpanı. */
     _md3WaveMode(mode, c) {
       const { L, R, put, d, SAMPLES, acc, GW, posX, posY, myst, aspX, aspY } = c;
-      const out = this._wv || (this._wv = { n: 0, breakAt: -1 });
+      const out = this._wv || (this._wv = { n: 0, breakAt: -1, alphaMul: 1 });
       out.breakAt = -1;
+      out.alphaMul = 1;
       const time = this.time;
       const at = (a, j) => (j < a.length ? a[j] : 0);
       if (mode <= 11) {
@@ -5381,6 +5534,46 @@ void main(){
         return;
       }
       const n = SAMPLES / 2;
+      if (mode === 16) {
+        const inv = 1 / n, spin = time * 0.2;
+        for (let i = 0; i < n; i++) {
+          const p = i * inv;
+          const ang = p * 6.28 + spin;
+          let e = Math.cos(ang - ((Math.floor(p * 3) + 0.5) / 3 * 6.28 + spin));
+          if (Math.abs(e) < 0.02) e = e < 0 ? -0.02 : 0.02;
+          let rad = (0.7 + e * (L[i] + R[i]) * 0.5 + myst) / (2 * e);
+          rad = rad > 2 ? 2 : rad < -2 ? -2 : rad;
+          put(i, rad * Math.cos(ang) * aspY + posX, rad * Math.sin(ang) * aspX + posY);
+        }
+        if (this.oldPreset) { out.n = n; return; }
+        put(n, d[0], d[1]);
+        out.n = n + 1;
+        return;
+      }
+      if (mode === 17) {
+        const cnt = 256;
+        const period = 1 - myst + 0.001;
+        const phase = (time % period) / period;
+        const seed = Math.trunc(time / period) * 10;
+        const frac = (v) => v - Math.floor(v);
+        // Patlamanın yeri; tohum hep 10'un katı olduğundan merkeze çekme dalı hiç tutmuyor
+        const bx = frac(seed * 0.1345) * 2 - 1, by = frac(seed * 0.2783) * 2 - 1;
+        const size = Math.min(1, phase * 4);
+        const rel = this._rel || { bass: this.preset.get('bass') || 0, mid: this.preset.get('mid') || 0 };
+        const boost = 1 + ((rel.bass || 0) + (rel.mid || 0));
+        for (let i = 0; i < cnt; i++) {
+          const ang = i / cnt * 6.283185;
+          const j = (i * 3) % 480;
+          const dist = size * (0.7 + 0.3 * ((seed + i * 0.1) % 1)) * (0.5 + 0.25 * (at(L, j) + at(R, j))) * boost;
+          const sw = time * 3 + ang;
+          const x = bx + Math.cos(ang) * dist + Math.cos(sw) * size * 0.1;
+          const y = by + Math.sin(ang) * dist + Math.sin(sw) * size * 0.1;
+          put(i, x * aspY + posX, y * aspX + posY);
+        }
+        out.n = cnt;
+        out.alphaMul = 1 - Math.pow(phase, 3);
+        return;
+      }
       if (mode === 12) {
         for (let i = 0; i < n; i++) {
           const rad = 0.63 + 0.23 * R[i] + myst;
@@ -5581,10 +5774,12 @@ void main(){
          çizmiyoruz. Dosyada eksi ya da kesirli numara yazan preset yok,
          ama 50 preset (%0,5) kipi kare kare hesaplıyor. */
       const acc = this._wantAcc !== false;
-      /* MilkDrop 3 kurallarında 16 kip (#1342): 8–15 yeni basit dalgalar.
+      /* MilkDrop 3 kurallarında 18 kip (#1342): 8–15 MilkDrop 3'ün yeni basit
+         dalgaları, 16–17 BeatDrop'unkiler (MilkDrop 3'ün kendisi 16'ya göre
+         kalan alıyor; 16/17 yazan preset yok).
          MilkDrop 2 kuralında yine `% 8` — o dönemin 5 presetinin yazdığı
          8, yazarlarının gördüğü gibi 0'a dönüyor. */
-      const NW = P.md3 ? 16 : 8;
+      const NW = P.md3 ? 18 : 8;
       let mode;
       if (acc) {
         const t = Math.trunc(P.get('wave_mode')) % NW;
@@ -5746,6 +5941,7 @@ void main(){
         });
         n = this._wv.n;
         breakAt = this._wv.breakAt;
+        alpha *= this._wv.alphaMul;
       } else {
         /* 6 ve 7: açılı çizgi. MilkDrop'ta 6 TEK çizgi ve yalnız sol
            kanaldan (milkdropfs.cpp:2995-3001), 7 ise iki çizgi ve
@@ -6725,6 +6921,8 @@ void main(){
         if (this.noise) for (const k in this.noise) gl.deleteTexture(this.noise[k].tex);
         if (this._fftTex) gl.deleteTexture(this._fftTex);
         this._fftTex = null;
+        if (this._waveTex) gl.deleteTexture(this._waveTex);
+        this._waveTex = null;
         /* BAĞLAMIN KENDİSİ. Nesneleri tek tek silmek bağlamı bırakmıyor:
            tarayıcı onu ancak tuval çöp toplandığında bırakıyor ve o ana
            kadar ETKİN sayıyor. Chromium etkin bağlam sayısı sınırı aşılınca

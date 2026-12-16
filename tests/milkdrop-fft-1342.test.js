@@ -163,7 +163,8 @@ test('get_fft çağıran presete doku, yardımcı ve Hz ölçeği ekleniyor', ()
   assert.strictEqual(p.wrap, 'clamp');
   assert.strictEqual(p.filter, 'linear');
   assert.match(r.glsl, /uniform sampler2D sampler_fft;/);
-  assert.match(r.glsl, /float get_fft\(float p\)\{ return texture\(sampler_fft, vec2\(clamp\(p, 0\.0, 1\.0\), 0\.5\)\)\.x; \}/);
+  // Doku iki satırlı: 0. satır değer (v = 0,25), 1. satır tepe tutma (BeatDrop)
+  assert.match(r.glsl, /float get_fft\(float p\)\{ return texture\(sampler_fft, vec2\(clamp\(p, 0\.0, 1\.0\), 0\.25\)\)\.x; \}/);
   assert.match(r.glsl, /uniform float sv_fft_hz;/);
   assert.match(r.glsl, /float get_fft_hz\(float hz\)/);
 });

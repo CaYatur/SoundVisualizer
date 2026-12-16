@@ -1926,7 +1926,7 @@
   /* MİLKDROP 3 UZANTILARI (#567). Bir presetin hangi MilkDrop 3 uzantısını
      kullandığı: 'slots' (5.–16. dalga ya da şekil yuvası etkin ya da kodlu),
      'slot4' (yalnız 5. yuva, yani 4 numara), 'q64' (denklemlerde q33–q64),
-     'wavemode' (nWaveMode 9–15), 'wave8' (yalnız 8), 'fft' ve 'mouse' (shader'da get_fft,
+     'wavemode' (nWaveMode 9–17; 16/17 BeatDrop'un), 'wave8' (yalnız 8), 'fft' ve 'mouse' (shader'da get_fft,
      get_fft_hz, mouse.x…). Tarif MilkDrop 3'ün kendi açıklamasından
      (README): 16 şekil ve dalga, q1–q64, 16 basit dalga biçimi, shader'da
      FFT ve fare; o özelliklerin koduna erişim yok, yalnız adları.
@@ -2278,6 +2278,49 @@
   const PP_IN = ['time', 'fps', 'frame', 'progress', 'bass', 'mid', 'treb', 'bass_att', 'mid_att',
     'treb_att', 'mouse_x', 'mouse_y', 'mouse_down'];
 
+  /* BEATDROP'UN EK GİRDİLERİ (#1342). BeatDrop 1.4.1/1.5 denklemlere duvar
+     saatini (`year month day weekday hour minute second milliseconds
+     totalseconds`; hafta günü 1 = pazartesi … 7 = pazar), imleci
+     (`mousex mousey`: 0..1, y YUKARI, pencere dışında -1; `mousedown`,
+     tıklamadan sonraki iki kare `mouseclick`) ve Ctrl+ok tuşlarını
+     (`ctrllt ctrlrt ctrlup ctrldn`) veriyor; alt bloklara da kopyalıyor.
+     Kendi tarifimizden yazıldı.
+
+     GÜVENLİK: bu adlar MilkDrop 2'de sıradan değişken. Korpusta bir preset
+     `second`ı kendi değişkeni olarak kullanıyor; her kare üstüne yazmak onu
+     bozardı. Bu yüzden bir ad yalnız preset onu OKUYUP hiçbir blokta
+     YAZMIYORSA veriliyor (`extInputs`). Mevcut hiçbir preset için değişen
+     bir şey yok. */
+  const EXT_IN = ['year', 'month', 'day', 'weekday', 'hour', 'minute', 'second',
+    'milliseconds', 'totalseconds', 'mousex', 'mousey', 'mousedown', 'mouseclick',
+    'ctrllt', 'ctrlrt', 'ctrlup', 'ctrldn'];
+  const EXT_HINT = /year|month|day|hour|minute|second|mouse|ctrl/i;
+
+  /* Presetin okuyup hiç yazmadığı ek girdiler. Ayrıştırıcının ağacından:
+     adlar orada küçük harfli, `assign(ad, …)` ve bileşik atamalar da
+     `assign` düğümü. Blok blok ayrıştırılıyor (biri hatalıysa diğerleri
+     yine sayılıyor). Bir blokta bile yazılan ad hiç verilmiyor. */
+  function extInputs(file) {
+    if (!file) return [];
+    const blocks = [file.init, file.perFrame, file.perPixel];
+    for (const w of file.waves || []) blocks.push(w.init, w.per_frame, w.per_point);
+    for (const sh of file.shapes || []) blocks.push(sh.init, sh.per_frame);
+    const reads = new Set();
+    const writes = new Set();
+    const walk = (n) => {
+      if (Array.isArray(n)) { for (const x of n) walk(x); return; }
+      if (!n || typeof n !== 'object') return;
+      if (n.k === 'assign') writes.add(n.name);
+      else if (n.k === 'var') reads.add(n.name);
+      for (const key in n) if (n[key] && typeof n[key] === 'object') walk(n[key]);
+    };
+    for (const src of blocks) {
+      if (typeof src !== 'string' || !EXT_HINT.test(src)) continue;
+      try { walk(parse(src, { md2: true })); } catch (e) { /* hatalı blok: sayılmıyor */ }
+    }
+    return EXT_IN.filter((n) => reads.has(n) && !writes.has(n));
+  }
+
   // Ağ düğümünün girdileri ve hareket değişkenleri, `pixel`in yazdığı sırayla
   const PIX_NAMES = ['x', 'y', 'rad', 'ang', 'zoom', 'zoomexp', 'rot', 'warp', 'cx', 'cy', 'dx', 'dy', 'sx', 'sy'];
   // Dalga noktasının girdi ve çıktıları, `wavePoint`in yazdığı sırayla
@@ -2423,6 +2466,8 @@
         if (c.error) this.errors.push(c.error);
       }
       this.initialised = false;
+      // BeatDrop'un ek girdilerinden presetin istedikleri (EXT_IN); çoğunda boş
+      this.extIn = extInputs(this.file);
 
       /* Sifirlama tabani: havuz dosyadan ve varsayilanlardan doldurulduktan
          SONRA, init kosmadan once alINIyor. MilkDrop'ta da init'in bu adlara
@@ -2614,6 +2659,7 @@
       const D = pool.values, Sv = S.values;
       for (let i = 0; i < to.length; i++) D[to[i]] = Sv[from[i]] || 0;
       if (this.accurate === false) for (const k of SHARED_LEGACY) pool.set(k, P.get(k));
+      for (const k of this.extIn) pool.set(k, S.get(k));
       // Uyum açıkken per_frame'in bıraktığı q; kapalıyken havuzun o anki hâli
       const q = this.accurate !== false ? this._qFrame : null;
       if (q) {
@@ -2642,6 +2688,7 @@
       restoreT(P, w._tInit);
       const V = w.ppPool;
       for (const k of PP_IN) V.set(k, P.get(k));
+      for (const k of this.extIn) V.set(k, P.get(k));
       w.cFrame.run(P.values);
       for (let i = 1; i <= this._nq; i++) V.set('q' + i, P.get('q' + i));
       for (let i = 1; i <= 8; i++) V.set('t' + i, P.get('t' + i));
@@ -2758,14 +2805,18 @@
     }
 
     /* Kare başına: girdi değişkenlerini yaz, init'i (bir kez) ve per_frame'i
-       koştur. inputs: { time, fps, frame, bass, mid, treb, bass_att, ... } */
-    frame(inputs) {
+       koştur. inputs: { time, fps, frame, bass, mid, treb, bass_att, ... }
+       ext: BeatDrop'un ek girdileri (EXT_IN); yalnız `extIn`dekiler yazılıyor. */
+    frame(inputs, ext) {
       const P = this.pool;
       if (inputs) for (const k in inputs) P.set(k, inputs[k]);
+      const X = this.extIn;
+      if (ext && X.length) for (const k of X) P.set(k, ext[k]);
       /* per_pixel'in girdileri per_frame'den ÖNCE (PV_IN). Anahtar kare
          ortasında çevrilebildiği için kip ne olursa olsun dolduruluyor. */
       const V = this.pvPool;
       for (const k of PV_IN) V.set(k, P.get(k));
+      for (const k of X) V.set(k, P.get(k));
       const base = this.accurate ? this._pfBaseMd2 : this._pfBase;
       if (!this.initialised) {
         /* MilkDrop init'i koşturmadan önce de yerleşik adları yüklüyor
@@ -3358,7 +3409,7 @@
   const api = { tokenize, parse, compile, Pool, FUNCS, parseMilk, Preset, parseMilk2, sourceTag, md3BlendPattern,
     clampColor, colorNorm, borderRings, md2Versions, stagePlan, genWarpText, genCompText, md3Features, md3Auto, isMd3,
     echoFlipBits, fixedCompWeights, parseMilkMd2, readMilk, readVersions, readingsDiffer,
-    resetGlobals,
+    resetGlobals, extInputs, EXT_IN,
     /* Çağrılabilen işlev adları (küçük harf): uyum açıkken ns-eel2'nin
        tablosu ve ad çevirisi, kapalıyken eski tablo ve özel biçimler.
        Düzenleyici bilinmeyen bir adı ayrıştırıcının iç sözü yerine adıyla

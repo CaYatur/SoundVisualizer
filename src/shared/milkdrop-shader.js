@@ -239,6 +239,9 @@
      preset plana alıyor, böylece MilkDrop 2 presetlerinin birimleri ve
      çevirisi hiç değişmiyor. */
   const FFT_SAMPLER = 'sampler_fft';
+  /* BeatDrop 1.5'in dalga dokusu (`get_wave*`): aynı kural, kullanan
+     preset plana alıyor. */
+  const WAVE_SAMPLER = 'sampler_wave';
 
   function canonSampler(name) {
     return name.replace(SAMPLER_PREFIX, 'sampler_');
@@ -895,9 +898,35 @@
      ekliyor. Kısaltmayı metinde açmak tip çıkarımının onları görmesi için:
      makro olarak bırakılsa `mouse_x` tipsiz kalırdı. */
   function mouseNames(text) {
-    if (!/\bmouse(?:_x|_y|_z|_w|_pos)?\b/.test(text)) return text;
+    if (!/\bmouse(?:_x|_y|_z|_w|_pos|_clicked|_released)?\b/.test(text)) return text;
     if (/\b(?:float|half|int)[234]?\s+mouse\b/.test(text)) return text;
-    return text.replace(/\bmouse_(x|y|z|w)\b/g, 'mouse.$1').replace(/\bmouse_pos\b/g, 'mouse.xy');
+    // BeatDrop'un adları: z tıklama (basılıyken artı), w bırakma/tık anı
+    return text.replace(/\bmouse_(x|y|z|w)\b/g, 'mouse.$1').replace(/\bmouse_pos\b/g, 'mouse.xy')
+      .replace(/\bmouse_clicked\b/g, 'mouse.z').replace(/\bmouse_released\b/g, 'mouse.w');
+  }
+
+  /* BEATDROP 1.5'İN SHADER ADLARI (#1342), kendi tarifimizden:
+     `sysTime` = (saat, dakika, saniye, günün toplam saniyesi), `sysDate` =
+     (yıl, ay, gün, hafta günü 1 = pazartesi … 7 = pazar), bunların bileşen
+     kısaltmaları ve `aspect_sd` (BeatDrop'un ekrana bağlı en-boy kipindeki
+     en-boy; bizde o kip yok, `aspect`le aynı). Preset adı kendisi
+     bildiriyor ya da tanımlıyorsa dokunulmuyor. */
+  const SYS_PARTS = {
+    sysTimeHour: 'sysTime.x', sysTimeMinute: 'sysTime.y', sysTimeSecond: 'sysTime.z',
+    sysTimeTotalSeconds: 'sysTime.w', sysDateYear: 'sysDate.x', sysDateMonth: 'sysDate.y',
+    sysDateDay: 'sysDate.z', sysDateWeekday: 'sysDate.w',
+  };
+  function ownName(text, n) {
+    return new RegExp('\\b(?:float|half|int|bool)[234]?\\s+' + n + '\\b').test(text) ||
+      new RegExp('#\\s*define\\s+' + n + '\\b').test(text);
+  }
+  function bdNames(text) {
+    if (!/\b(?:sys(?:Time|Date)\w*|aspect_sd)\b/.test(text)) return text;
+    for (const k in SYS_PARTS) {
+      if (!ownName(text, k)) text = text.replace(new RegExp('\\b' + k + '\\b', 'g'), SYS_PARTS[k]);
+    }
+    if (!ownName(text, 'aspect_sd')) text = text.replace(/\baspect_sd\b/g, 'aspect');
+    return text;
   }
 
   function renameColliding(s, names) {
@@ -2084,7 +2113,7 @@
     const raw = String(src || '');
     if (!raw.trim()) return { glsl: '', hard, soft, extraSamplers, empty: true };
 
-    const clean = mouseNames(bareSamplers(renameGlslOnlyFns(stripComments(raw))));
+    const clean = mouseNames(bdNames(bareSamplers(renameGlslOnlyFns(stripComments(raw)))));
     const parts = split(clean);
     if (!parts.body.trim() && !parts.globals.trim()) {
       return { glsl: '', hard, soft, extraSamplers, empty: true };
@@ -2106,11 +2135,13 @@
     /* Presetin kullandığı dönme matrisleri. Hepsi değil, yalnız geçenler
        bildiriliyor (gerekçe bildirim yerinde). */
     /* MilkDrop 3'ün fare girdisi. Yalnız preset kullanıyor ve aynı adda
-       kendi değişkenini bildirmiyorsa uniform ekleniyor. Motor şimdilik
-       değer vermiyor (0): çıkış pencerelerinde anlamlı bir imleç yok. */
+       kendi değişkenini bildirmiyorsa uniform ekleniyor; değeri motor
+       veriyor (BeatDrop'un anlamıyla, `_mouseUniform`). */
     const usesMouse = /\bmouse\b/.test(all) &&
       !/\b(?:float|half|int)[234]?\s+mouse\b/.test(all);
-    if (usesMouse) soft.push('fare girdisi yok: mouse = 0');
+    // BeatDrop'un saat ve tarih vektörleri (bdNames), aynı kural
+    const sysVecs = ['sysTime', 'sysDate'].filter((n) =>
+      new RegExp('\\b' + n + '\\b').test(all) && !ownName(all, n));
     const rotUniforms = [];
     const rotSeen = new Set();
     const rotRe = /\brot_(?:s|d|f|vf|uf|rand)[1-4]\b/g;
@@ -2152,7 +2183,8 @@
       if (planSeen.has(name)) continue;
       planSeen.add(name);
       const canon = canonSampler(name);
-      const fft = canon === FFT_SAMPLER;
+      // Motorun ürettiği ses dokuları: kenetli, sabit birimsiz
+      const fft = canon === FFT_SAMPLER || canon === WAVE_SAMPLER;
       const user = !fft && KNOWN_SAMPLERS.indexOf(canon) < 0;
       /* Bilinmeyen dokular: preset kendi resim dosyasını istiyor. Kullanıcı
          bir doku paketi göstermediyse yerine gürültü bağlanıyor — shader'ı
@@ -2180,25 +2212,44 @@
         user,
       });
     }
-    /* `get_fft(pos)` / `get_fft_hz(hz)` (MilkDrop 3, #1342). MilkDrop 3'ün
-       derlenmiş shader'larında `tex2D(sampler_fft, float2(saturate(pos),
-       0.5)).x`. Preset dokunun adını yazmıyor; çağırıyorsa doku plana
-       buradan giriyor. Dokunun içeriği motorda (`MilkdropFft`). */
-    const usesFft = /\bget_fft(?:_hz)?\s*\(/.test(all);
-    const ownFft = /\b(?:float|half|double)\s+get_fft(?:_hz)?\s*\(/.test(all);
-    if (usesFft && !planSeen.has(FFT_SAMPLER)) {
-      planSeen.add(FFT_SAMPLER);
-      samplerPlan.push({ name: FFT_SAMPLER, canon: FFT_SAMPLER, filter: 'linear', wrap: 'clamp', user: false });
+    /* SES İŞLEVLERİ (#1342). Preset dokunun adını yazmıyor; işlevi
+       çağırıyorsa doku plana buradan giriyor, içeriği motorda.
+       - `get_fft(pos)` / `get_fft_hz(hz)` (MilkDrop 3): tayf dokusunun 0.
+         satırı (`MilkdropFft`, ölçülen model).
+       - `get_fft_peak(pos)` / `get_fft_peak_hz(hz)` (BeatDrop 1.5): aynı
+         dokunun 1. satırı, göz başına tepe tutma.
+       - `get_wave(pos)`, `get_wave_left`, `get_wave_right` (BeatDrop 1.5):
+         karenin hizalanmış dalgası, -1..1, iki satır (sol, sağ); mono iki
+         kanalın ortalaması. Bayt olarak saklanıyor (örnek x 128 + 128),
+         kaynak ses de 8 bit.
+       Konum 0..1'e kırpılıyor. Preset bir gruptaki işlevlerden birini
+       kendisi tanımlıyorsa o grubun hiçbiri eklenmiyor: ekleneni kendi
+       tanımından önce çağırırdı. `sv_fft_hz` = 1 / Nyquist. */
+    const calls = (n) => new RegExp('\\b' + n + '\\s*\\(').test(all);
+    const defines = (n) => new RegExp('\\b(?:float|half|double)\\s+' + n + '\\s*\\(').test(all);
+    const FFT_FNS = ['get_fft', 'get_fft_hz', 'get_fft_peak', 'get_fft_peak_hz'];
+    const WAVE_FNS = ['get_wave', 'get_wave_left', 'get_wave_right'];
+    const usesFft = FFT_FNS.some(calls) && !FFT_FNS.some(defines);
+    const usesWave = WAVE_FNS.some(calls) && !WAVE_FNS.some(defines);
+    for (const [on, name] of [[usesFft, FFT_SAMPLER], [usesWave, WAVE_SAMPLER]]) {
+      if (!on || planSeen.has(name)) continue;
+      planSeen.add(name);
+      samplerPlan.push({ name, canon: name, filter: 'linear', wrap: 'clamp', user: false });
     }
-    /* `sv_fft_hz` = 1 / Nyquist: dokunun ekseni 0..Nyquist doğrusal ve
-       Nyquist ses aygıtının hızına bağlı. Preset kendi `get_fft`ini
-       tanımlıyorsa onunki kalıyor. */
-    const fftHelpers = usesFft && !ownFft ? [
+    const at = (smp, row) => 'texture(' + smp + ', vec2(clamp(p, 0.0, 1.0), ' + row + ')).x';
+    const fftHelpers = [].concat(usesFft ? [
       'uniform float sv_fft_hz;',
-      'float get_fft(float p){ return texture(' + FFT_SAMPLER + ', vec2(clamp(p, 0.0, 1.0), 0.5)).x; }',
+      '#define HAS_FFT_PEAK 1',
+      'float get_fft(float p){ return ' + at(FFT_SAMPLER, '0.25') + '; }',
       'float get_fft_hz(float hz){ return get_fft(hz * sv_fft_hz); }',
-      '',
-    ] : [];
+      'float get_fft_peak(float p){ return ' + at(FFT_SAMPLER, '0.75') + '; }',
+      'float get_fft_peak_hz(float hz){ return get_fft_peak(hz * sv_fft_hz); }',
+    ] : [], usesWave ? [
+      'float get_wave_left(float p){ return ' + at(WAVE_SAMPLER, '0.25') + ' * (255.0 / 128.0) - 1.0; }',
+      'float get_wave_right(float p){ return ' + at(WAVE_SAMPLER, '0.75') + ' * (255.0 / 128.0) - 1.0; }',
+      'float get_wave(float p){ return (get_wave_left(p) + get_wave_right(p)) * 0.5; }',
+    ] : []);
+    if (fftHelpers.length) fftHelpers.push('');
 
     /* KULLANICI DOKUSUNUN BOYUTU (`texsize_<ad>`).
 
@@ -2302,6 +2353,7 @@
        `uv * texsize_lichen.zw` gibi bir ifadede daraltma yapılmaz. */
     for (const n of texSizeNames) types.set(n, 'vec4');
     if (usesMouse) types.set('mouse', 'vec4');
+    for (const n of sysVecs) types.set(n, 'vec4');
     /* Presetin kendi fonksiyonlarının DÖNÜŞ TİPİ de çizelgeye giriyor,
        `fn <ad>` anahtarıyla — sıradan bir ad değil, yoksa aynı adlı bir
        değişkenle çakışırdı. Tip çıkarımı bunları bilmezse `if (inside(x))`
@@ -2355,7 +2407,8 @@
       .map((p) => 'uniform ' + (VOLUME_SAMPLERS.indexOf(p.canon) >= 0 ? 'sampler3D' : 'sampler2D') +
         ' ' + p.name + ';')
       .concat(texSizeNames.map((n) => 'uniform vec4 ' + n + ';'))
-      .concat(usesMouse ? ['uniform vec4 mouse;'] : []);
+      .concat(usesMouse ? ['uniform vec4 mouse;'] : [])
+      .concat(sysVecs.map((n) => 'uniform vec4 ' + n + ';'));
     /* DÖNME MATRİSLERİ (rot_s/d/f/vf/uf/rand 1..4).
 
        MilkDrop bunları `float4x3` olarak veriyor: üç satır bir dönme
@@ -2469,7 +2522,7 @@
 
   const api = {
     translate, stripComments, split, bodyOf, floatify, canonSampler,
-    rewrite, KNOWN_SAMPLERS, FFT_SAMPLER,
+    rewrite, KNOWN_SAMPLERS, FFT_SAMPLER, WAVE_SAMPLER,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVMilkdropShader = api;

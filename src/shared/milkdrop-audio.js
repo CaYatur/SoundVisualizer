@@ -721,6 +721,15 @@
   const FFT_SPREAD = 0.735;
   const FFT_ATTACK_DEFAULT = 0.5;
   const FFT_DECAY_DEFAULT = 0.7;
+  /* TEPE TUTMA (`get_fft_peak`, BeatDrop 1.5 eklentisi). Göz başına:
+     değer tepeye ulaşınca tepe onu alıyor ve (0,25 + 0,75 x FFTDecay)
+     saniye bekliyor; sonra üstel iniyor, 0'ın altına düşmüyor. BeatDrop
+     inişi GÜÇ üzerinde 0,3 sn'lik zaman sabitiyle yapıp karekökünü
+     veriyor, yani genlikte 0,6 sn. Bizim değerimiz desibel eşlemeli; aynı
+     0,6 sn'yi bu değer üzerinde kullanmak BİZİM seçimimiz, ölçüm değil.
+     Tepe yükseliş/sönümden SONRAKİ değeri izliyor (BeatDrop'ta da
+     yumuşatılmış zarfı). */
+  const FFT_PEAK_FALL = 0.6;
 
   class MilkdropFft {
     constructor() {
@@ -732,7 +741,13 @@
       this._mag = new Float32Array(SPEC_OUT);
       this.target = new Float32Array(FFT_TEX);
       this.value = new Float32Array(FFT_TEX);
-      this.bytes = new Uint8Array(FFT_TEX);
+      this.peak = new Float32Array(FFT_TEX);
+      this._hold = new Float32Array(FFT_TEX);
+      /* Dokunun iki satırı arka arkaya: 0. satır değer (`get_fft`), 1.
+         satır tepe (`get_fft_peak`). */
+      this.rows = new Uint8Array(2 * FFT_TEX);
+      this.bytes = this.rows.subarray(0, FFT_TEX);
+      this.peakBytes = this.rows.subarray(FFT_TEX);
     }
 
     /* Göz başına büyüklük (MilkDrop ölçeğinde, ±128 birimindeki en yeni
@@ -777,20 +792,26 @@
       const t = this.levels(input);
       const a = clamp01(typeof attack === 'number' && isFinite(attack) ? attack : FFT_ATTACK_DEFAULT);
       const d = clamp01(typeof decay === 'number' && isFinite(decay) ? decay : FFT_DECAY_DEFAULT);
-      const k = 60 * (dt > 0 ? Math.min(dt, 0.25) : 1 / 60);
+      const sec = dt > 0 ? Math.min(dt, 0.25) : 1 / 60;
+      const k = 60 * sec;
       const keepUp = Math.pow(1 - a, k);
       const keepDown = Math.pow(1 - (1 - d) / 10, k);
+      const hold = 0.25 + 0.75 * d;
+      const fall = Math.exp(-sec / FFT_PEAK_FALL);
       const v = this.value, b = this.bytes;
+      const pk = this.peak, hd = this._hold, pb = this.peakBytes;
       for (let i = 0; i < FFT_TEX; i++) {
         const cur = v[i];
         const nv = t[i] + (cur - t[i]) * (t[i] > cur ? keepUp : keepDown);
         v[i] = nv;
         b[i] = Math.round(nv * 255);
+        if (nv >= pk[i]) { pk[i] = nv; hd[i] = hold; } else if (hd[i] > 0) hd[i] -= sec; else pk[i] *= fall;
+        pb[i] = Math.round(pk[i] * 255);
       }
       return v;
     }
 
-    reset() { this.value.fill(0); this.bytes.fill(0); }
+    reset() { this.value.fill(0); this.peak.fill(0); this._hold.fill(0); this.rows.fill(0); }
   }
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
