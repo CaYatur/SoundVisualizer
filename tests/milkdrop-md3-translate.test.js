@@ -115,7 +115,8 @@ test('MilkDrop 3 fare değişkeni bildiriliyor, kısaltmaları açılıyor', () 
   assert.match(r.glsl, /uniform vec4 mouse;/);
   assert.match(r.glsl, /mouse\.y/);
   assert.match(r.glsl, /mouse\.xy\.x/);
-  assert.ok(r.soft.some((s) => /mouse/.test(s)), 'yaklaşık olduğu soft listesinde görünmeli');
+  // Değeri artık motor veriyor (BeatDrop'un anlamıyla); yaklaşık sayılmıyor
+  assert.ok(!r.soft.some((s) => /mouse/.test(s)), 'fare artık yaklaşık değil');
 });
 
 test('presetin kendi `mouse` değişkeni varsa uniform eklenmiyor', () => {

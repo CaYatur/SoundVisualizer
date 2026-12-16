@@ -269,7 +269,7 @@ test('tek geri besleme tamponu: ikinci bir hedef çifti yok', () => {
 });
 
 test('geçişte iki presetin kare denklemleri de koşuyor', () => {
-  assert.match(BODY, /this\.oldPreset\.frame\(oi\);/);
+  assert.match(BODY, /this\.oldPreset\.frame\(oi, ext\);/);
   assert.match(BODY, /this\.oldPreset\.captureBase\(\);/);
   assert.match(BODY, /this\._blendScalars\(\);/);
 });

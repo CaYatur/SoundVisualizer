@@ -491,3 +491,42 @@ test('kip 15 kement: x\'te konum ve en-boy yok, 12 ve 15 alfayı 1,25 ile çarp�
   close(modeAlpha(0.4, 15, 1920), 0.5, 'kip 15');
   close(modeAlpha(0.4, 13, 1920), 0.4, 'kip 13');
 });
+
+// ------------------------------------------------------ BeatDrop: kip 16–17
+
+test('MilkDrop 3 kuralında 18 kip: 18 kip 0, MilkDrop 2 kuralında 16 kip 0', () => {
+  const a = md3Wave(18), b = md3Wave(0);
+  assert.deepStrictEqual(Array.from(a.vd.slice(0, a.vn * 6)), Array.from(b.vd.slice(0, b.vn * 6)));
+  const { L, R } = chans();
+  const c = drawWave({ L, R, vals: { wave_mode: 16 } }), z = drawWave({ L, R, vals: { wave_mode: 0 } });
+  assert.deepStrictEqual(Array.from(c.vd.slice(0, c.vn * 6)), Array.from(z.vd.slice(0, z.vn * 6)));
+});
+
+test('kip 16 üçgen: 240 nokta + kapanış, yarıçap kenarın dikinden', () => {
+  const { L, R } = chans();
+  const r = md3Wave(16, { time: 0 });
+  assert.strictEqual(r.vn, 241);
+  close(r.vd[240 * 6], r.vd[0], 'kapanış');
+  // i = 0: açı 0, kenarın merkezi 60° → uzaklık cos(-1,0467)
+  const e = Math.cos(-(0.5 / 3) * 6.28);
+  const rad = (0.7 + e * (L[0] + R[0]) * 0.5) / (2 * e);
+  // 1920x1080'de x en-boyla (1080/1920) kısalıyor
+  close(pt(r, 0)[0], rad * 1080 / 1920, 'x');
+  // Köşede sıfıra bölme yok, her nokta sonlu ve ±2 içinde
+  for (let i = 0; i < 240; i++) {
+    const [px, py] = pt(r, i);
+    assert.ok(isFinite(px) && isFinite(py) && Math.abs(px) < 2.5 && Math.abs(py) < 2.5, 'nokta ' + i);
+  }
+});
+
+test('kip 17 havai fişek: 256 nokta, alfa patlamanın yaşıyla bir kez sönüyor', () => {
+  const r = md3Wave(17, { time: 0.5 });
+  assert.strictEqual(r.vn, 256);
+  const ref = md3Wave(9, { time: 0.5 });
+  const phase = (0.5 % 1.001) / 1.001;
+  close(r.vd[5] / ref.vd[5], 1 - Math.pow(phase, 3), 'sönüm');
+  for (let i = 0; i < 256; i++) {
+    const [px, py] = pt(r, i);
+    assert.ok(isFinite(px) && isFinite(py), 'nokta ' + i);
+  }
+});
