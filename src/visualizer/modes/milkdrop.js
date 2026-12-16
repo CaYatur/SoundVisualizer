@@ -853,7 +853,23 @@ in vec4 vCol;
 in vec2 vUV;
 out vec4 outColor;
 uniform sampler2D uSrc;
-void main(){ outColor = texture(uSrc, vUV) * vCol; }`;
+/* Doku merkezi ve eksen başına sarma (#1342, MilkDrop 1.05 beta). Yalnız
+   merkez kaydırılmışsa açık (uTexOn): önce eksenin sarması (0 kenet,
+   1 tekrar, 2 ayna), sonra yakalanan görüntünün sarmalı kaydırılması.
+   Kapalıyken eski satırın aynısı. */
+uniform float uTexOn;
+uniform vec2 uTexOff;
+uniform ivec2 uTexWrap;
+float texAxis(float x, int m) {
+  if (m == 0) return clamp(x, 0.0, 1.0);
+  if (m == 2) { float t = mod(x, 2.0); return t > 1.0 ? 2.0 - t : t; }
+  return x;
+}
+void main(){
+  vec2 uv = vUV;
+  if (uTexOn > 0.5) uv = fract(vec2(texAxis(uv.x, uTexWrap.x), texAxis(uv.y, uTexWrap.y)) + uTexOff);
+  outColor = texture(uSrc, uv) * vCol;
+}`;
 
   /* SPRITE'LAR (#577, shared/milkdrop-sprites.js). Dört köşe tek renkte:
      renk ve karışım kipi tek tip değişkenle geliyor. Renk = doku × köşe
@@ -1298,6 +1314,9 @@ void main(){
     _forgetGL() {
       for (const k of GL_NAMES) this[k] = null;
       this.targets = null;
+      // Doku yakalama yuvaları (#1342) bağlamla birlikte gitti
+      this._caps = null;
+      this._backCap = null;
       this.blur = null;
       this.flash = null;
       this.noise = null;
@@ -1413,6 +1432,11 @@ void main(){
         };
         this.shapeTexProg = shtex.prog;
         this.locShapeTexSrc = gl.getUniformLocation(shtex.prog, 'uSrc');
+        this.locShapeTex = {
+          on: gl.getUniformLocation(shtex.prog, 'uTexOn'),
+          off: gl.getUniformLocation(shtex.prog, 'uTexOff'),
+          wrap: gl.getUniformLocation(shtex.prog, 'uTexWrap'),
+        };
         this.warpFixed = warp.prog;
         this.compFixed = comp.prog;
         this.blurProg = blur.prog;
@@ -2101,6 +2125,10 @@ void main(){
       if (!gl) return;
       const kill = (t) => { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } };
       if (this.targets) { this.targets.forEach(kill); this.targets = null; }
+      // Doku yakalama yuvaları ve arka çizim kopyası boyuta bağlı (#1342)
+      if (this._caps) { this._caps.forEach((c) => c && kill(c.held)); this._caps = null; }
+      kill(this._backCap);
+      this._backCap = null;
       if (this.blur) { this.blur.forEach((b) => { kill(b.out); kill(b.tmp); }); this.blur = null; }
       if (this.flash) {
         kill(this.flash.raw); kill(this.flash.prev);
@@ -3982,6 +4010,10 @@ void main(){
       this._updateFft(audio, step);
       this._updateWave(audio);
 
+      /* --- 2b. ARKA ÇİZİM (#1342): `bDrawBack` şekil ve dalgaları önceki
+         kareye, hareket vektörlerinden sonra, warp'tan önce. */
+      if (this._wantAcc !== false) this._drawBack(gl, src, audio, GW, GH, oldCtx);
+
       // --- 3. WARP GEÇİŞİ
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts);
@@ -4091,6 +4123,8 @@ void main(){
          Daha önce çizilseler dalga ve şekiller üstlerini kapatırdı. */
       this._drawDarkenCenter(gl, GW, GH);
       this._drawBorders(gl);
+      // Doku yakalama yuvaları karenin bitmiş görüntüsüyle (#1342)
+      if (this._wantAcc !== false) this._captureEnd(src, dst);
 
       /* --- 6. COMP GEÇİŞİ.
 
@@ -5177,7 +5211,11 @@ void main(){
        iki presetin şekilleri de çiziliyor ve hangisinin ne kadar
        görüneceğini bu çarpan söylüyor (MilkDrop: `alpha_mult`). Geçiş
        yokken 1, yani çarpan görünmez. */
-    _drawShapes(gl, GW, GH, preset, am) {
+    /* `back`: MilkDrop 1.05 beta'nın arka çizimi (#1342) — yalnız
+       `bDrawBack` olan şekiller, önceki kareye ve warp'tan önce. Ön çizim
+       (back yok) onları atlıyor. Uyum kapalıyken arka çizim yok ve bütün
+       şekiller her zamanki gibi önde. */
+    _drawShapes(gl, GW, GH, preset, am, back) {
       const P = preset || this.preset;
       if (!P || !P.shapes || !P.shapes.length) return;
       const aMul = typeof am === 'number' ? Math.max(0, Math.min(1, am)) : 1;
@@ -5200,8 +5238,11 @@ void main(){
       const c2 = this._shapeC2 || (this._shapeC2 = [0, 0, 0, 0]);
       gl.useProgram(this.lineProg);
       gl.bindVertexArray(this.lineVao);
+      const incoming = P === this.preset;
+      this._shapeLegacy = null;
       for (const s of P.shapes) {
         if (!s.enabled) continue;
+        if (acc ? !!s.drawBack !== !!back : back) continue;
         for (let inst = 0; inst < s.instances; inst++) {
           const o = P.shapeFrame(s, inst, out);
           if (!o) continue;
@@ -5266,6 +5307,10 @@ void main(){
               td[k + 6] = 0.5 + 0.5 * Math.cos(tth) / tz * (acc ? aspY : 1);
               td[k + 7] = 0.5 + 0.5 * Math.sin(tth) / tz;
             }
+            /* DOKU YAKALAMA (#1342, MilkDrop 1.05 beta): yuva şeklin
+               numarası; örnek bir önceki karenin sonundaki duruma göre
+               (`_shapeCapture`). Arka çizimde yakalama yoksa dolgu yok. */
+            const cap = acc ? this._shapeCapture(s.index || 0, o, incoming, back) : null;
             this._blend(gl, additive);
             gl.useProgram(this.shapeTexProg);
             gl.activeTexture(gl.TEXTURE0);
@@ -5279,11 +5324,15 @@ void main(){
               gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
               gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             }
+            const special = cap !== false && this._shapeTexState(gl, cap, o);
             gl.uniform1i(this.locShapeTexSrc, 0);
-            gl.bindVertexArray(this.shapeTexVao);
-            gl.bindBuffer(gl.ARRAY_BUFFER, this.shapeTexVbo);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, td, 0, (n + 2) * 8);
-            gl.drawArrays(gl.TRIANGLE_FAN, 0, n + 2);
+            if (cap !== false) {
+              gl.bindVertexArray(this.shapeTexVao);
+              gl.bindBuffer(gl.ARRAY_BUFFER, this.shapeTexVbo);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, td, 0, (n + 2) * 8);
+              gl.drawArrays(gl.TRIANGLE_FAN, 0, n + 2);
+            }
+            if (special) this._shapeTexRestore(gl);
             // Kenar çizgisi düz renk: programa geri dönülüyor.
             gl.useProgram(this.lineProg);
             gl.bindVertexArray(this.lineVao);
@@ -5337,6 +5386,169 @@ void main(){
       gl.disable(gl.BLEND);
     }
 
+    /* DOKU YAKALAMA YUVASI (#1342, MilkDrop 1.05 beta). Yuva şeklin
+       numarasına ait ve iki preset (geçişte) aynı yuvayı paylaşıyor.
+
+       Kayıt: bu karede kullanıldı; örneklerden biri `tex_capture` 0 dışı
+       yazdıysa kare sonunda yenileniyor; merkez gelen presetinki (yoksa
+       çıkanınki).
+
+       Örnek, BİR ÖNCEKİ karenin sonundaki duruma göre:
+       - 'live': yakalama o karenin bitmiş görüntüsü — yani `src` — ve o
+         karede kaydedilen merkez. Kopya yok: kaydırma shader'da.
+       - 'held': tutulan anlık görüntü kendi merkeziyle.
+       - henüz yok: önde eski dokulu şeklin aynısı (bu örneğin merkezi);
+         arkada çizilecek bir şey yok, `false`.
+       Arka çizimde canlı yakalama `src`in kopyası (`_backCap`): şekil
+       içine çizdiği dokuyu okuyamaz. */
+    _shapeCapture(i, o, incoming, back) {
+      const S = this._caps || (this._caps = []);
+      const c = S[i] || (S[i] = { state: 'none', cx: 0.5, cy: 0.5, held: null, hcx: 0.5, hcy: 0.5,
+        used: false, update: false, ncx: 0.5, ncy: 0.5, cur: false });
+      const ox = isFinite(o.tex_cx) ? +o.tex_cx : 0.5;
+      const oy = isFinite(o.tex_cy) ? +o.tex_cy : 0.5;
+      c.used = true;
+      if (+o.tex_capture !== 0) c.update = true;
+      if (incoming || !c.cur) {
+        c.ncx = ox; c.ncy = oy;
+        if (incoming) c.cur = true;
+      }
+      // Örnek başına çağrılıyor (1024'e kadar): tek karalama nesnesi
+      const r = this._capOut || (this._capOut = { tex: null, cx: 0.5, cy: 0.5, own: false });
+      if (c.state === 'held' && c.held) return this._capSet(r, c.held.tex, c.hcx, c.hcy, true);
+      if (c.state === 'live') {
+        if (back) return this._backCap ? this._capSet(r, this._backCap.tex, c.cx, c.cy, true) : false;
+        return this._capSet(r, this._shapeSrcTex, c.cx, c.cy, false);
+      }
+      if (back) return false;
+      return this._capSet(r, this._shapeSrcTex, ox, oy, false);
+    }
+    _capSet(r, tex, cx, cy, own) {
+      r.tex = tex; r.cx = cx; r.cy = cy; r.own = own;
+      return r;
+    }
+
+    /* Dokulu şeklin örnekleme durumu. Merkez 0,5 ve sarma kipi -1 olan
+       şekil önceki karenin kendisini eski ayarla okuyor — hiçbir şey
+       değişmiyor. Aksi hâlde: -1 olan eksen o anki adreslemeyi alıyor
+       (bulanıklıktan sonra kenet, yoksa warp'ın bıraktığı); merkez
+       kaydırılmışsa sarma shader'da, donanım tekrarlı (dikişte süzme
+       karşı kenardan gelsin). Önceki kareyi değiştirdiyse true. */
+    _shapeTexState(gl, cap, o) {
+      const L = this.locShapeTex;
+      const ox = cap ? cap.cx - 0.5 : 0, oy = cap ? cap.cy - 0.5 : 0;
+      const shift = ox !== 0 || oy !== 0;
+      const M = window.SVMilkdrop;
+      if (!cap || (!cap.own && !shift && M.wrapAxis(o.x_wrap_mode) === null && M.wrapAxis(o.y_wrap_mode) === null)) {
+        gl.uniform1f(L.on, 0);
+        return false;
+      }
+      const lg = this._shapeLegacy || (this._shapeLegacy = [
+        gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S), gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T)]);
+      const ws = this._glWrap(o.x_wrap_mode, lg[0]);
+      const wt = this._glWrap(o.y_wrap_mode, lg[1]);
+      if (cap.own) gl.bindTexture(gl.TEXTURE_2D, cap.tex);
+      if (shift) {
+        const md = (w) => (w === gl.REPEAT ? 1 : w === gl.MIRRORED_REPEAT ? 2 : 0);
+        gl.uniform1f(L.on, 1);
+        gl.uniform2f(L.off, ox, oy);
+        gl.uniform2i(L.wrap, md(ws), md(wt));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      } else {
+        gl.uniform1f(L.on, 0);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, ws);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wt);
+      }
+      return !cap.own;
+    }
+
+    // Önceki karenin adreslemesi geri: sonraki şekiller ve dokunun öbür okuyucuları için
+    _shapeTexRestore(gl) {
+      const lg = this._shapeLegacy;
+      if (!lg) return;
+      gl.bindTexture(gl.TEXTURE_2D, this._shapeSrcTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, lg[0]);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, lg[1]);
+    }
+
+    // Bir hedefin tam kopyası (aynı biçim ve boyut); `t` uyuyorsa yeniden kullanılıyor
+    _copyInto(t, from) {
+      const gl = this.gl;
+      if (t && (t.w !== from.w || t.h !== from.h)) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); t = null; }
+      if (!t) t = this._makeTarget(from.w, from.h);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fb);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb);
+      gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return t;
+    }
+
+    /* KARE SONU YAKALAMA (#1342). Bu karede kullanılmayan yuva bırakılıyor.
+       Yenilenen yuva bir sonraki karede bu karenin görüntüsünü bu karenin
+       merkeziyle okuyacak ('live'). Tutulan yuvanın anlık görüntüsü yoksa
+       ya da yeni tutulduysa şimdi alınıyor: canlıydıysa son yakalama
+       önceki karenin sonu (`src`, kendi merkeziyle), hiç yoksa bu kare.
+       Geçişin ortasında tutulan yuvalar bir kez bu kareden yenileniyor. */
+    _captureEnd(src, dst) {
+      const S = this._caps;
+      if (!S) return;
+      const gl = this.gl;
+      const mid = !!this.oldPreset && (this._capProg || 0) < 0.5 && this.blendProg >= 0.5;
+      this._capProg = this.oldPreset ? this.blendProg : 0;
+      for (let i = 0; i < S.length; i++) {
+        const c = S[i];
+        if (!c) continue;
+        if (!c.used) {
+          if (c.held) { gl.deleteTexture(c.held.tex); gl.deleteFramebuffer(c.held.fb); }
+          S[i] = null;
+          continue;
+        }
+        if (c.update) {
+          c.state = 'live';
+          c.cx = c.ncx; c.cy = c.ncy;
+        } else if (c.state !== 'held' || mid) {
+          const prev = c.state === 'live' && !mid;
+          c.held = this._copyInto(c.held, prev ? src : dst);
+          c.hcx = prev ? c.cx : c.ncx;
+          c.hcy = prev ? c.cy : c.ncy;
+          c.state = 'held';
+        }
+        c.used = false; c.update = false; c.cur = false;
+      }
+    }
+
+    // Arkaya çizilecek bir şekil ya da dalga var mı (#1342)
+    _backItems(P) {
+      if (!P) return 0;
+      const sh = (P.shapes || []).some((s) => s.enabled && s.drawBack);
+      const wv = (P.waves || []).some((w) => w.enabled && w.drawBack);
+      return (sh ? 1 : 0) | (wv ? 2 : 0);
+    }
+
+    /* ARKA ÇİZİM (#1342, MilkDrop 1.05 beta). `bDrawBack` olan şekil ve
+       dalgalar önceki kareye — warp'ın girdisine — hareket vektörlerinden
+       sonra, warp'tan önce: aynı karede warp ve sönümden geçip iz
+       bırakıyorlar. Sıra önde olduğu gibi: önce şekiller, sonra dalgalar;
+       geçişte önce eski preset, ikisi de aynı alfa çarpanıyla. */
+    _drawBack(gl, src, audio, GW, GH, oldCtx) {
+      const O = oldCtx ? this.oldPreset : null;
+      const need = this._backItems(this.preset) | this._backItems(O);
+      if (!need) return;
+      // Dokulu arka şekil içine çizdiği kareyi okuyamaz: önce kopyası
+      if (need & 1) this._backCap = this._copyInto(this._backCap, src);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, src.fb);
+      gl.viewport(0, 0, GW, GH);
+      if (need & 2) this._waveSamples(audio, this._fileVal('fwavescale', 1), this._fileVal('fwavesmoothing', 0.75));
+      this._shapeSrcTex = src.tex;
+      if (O) {
+        this._drawShapes(gl, GW, GH, O, 1 - this.blendProg, true);
+        this._drawCustomWaves(gl, audio, O, 1 - this.blendProg, true);
+      }
+      this._drawShapes(gl, GW, GH, this.preset, O ? this.blendProg : 1, true);
+      this._drawCustomWaves(gl, audio, this.preset, O ? this.blendProg : 1, true);
+    }
+
     /* Custom dalgalar. Referans pakette %32'si kullanıyor.
 
        Her nokta için per_point koşuyor ve x/y/renk oradan geliyor; yani
@@ -5344,7 +5556,7 @@ void main(){
        eğriler. Sabit bir çizgi çizmek bu presetlerin tamamını kaybettiriyordu. */
     /* `P` ve `am`: şekillerdeki gibi — geçişte iki presetin dalgaları da
        çiziliyor ve alfa çarpanı hangisinin ne kadar göründüğünü veriyor. */
-    _drawCustomWaves(gl, audio, preset, am) {
+    _drawCustomWaves(gl, audio, preset, am, back) {
       const P = preset || this.preset;
       if (!P || !P.waves || !P.waves.length) return;
       const tb = audio.timeBytes;
@@ -5378,6 +5590,8 @@ void main(){
       const invX = acc ? 1 / (this._aspX || 1) : 1;
       const invY = acc ? 1 / (this._aspY || 1) : 1;
       for (const w of P.waves) {
+        // Arka çizim (#1342): `bDrawBack` dalgalar yalnız warp'tan önce
+        if (acc ? !!w.drawBack !== !!back : back) continue;
         if (!P.waveFrame(w)) continue;
         /* Nokta sayısı per_frame'den SONRA okunuyor: preset onu sesle
            oynatabiliyor. `waveFrame` değeri kırpıp `frameSamples`a koyuyor.

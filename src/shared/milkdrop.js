@@ -1887,6 +1887,8 @@
     for (let i = 0; i < SLOTS; i++) {
       const k = (n) => 'wavecode_' + i + '_' + n;
       I(k('enabled'), k('samples'), k('sep'), k('bSpectrum'), k('bUseDots'), k('bDrawThick'), k('bAdditive'));
+      // MilkDrop 1.05 beta: önceki kareye, warp'tan önce çizim (#1342)
+      I(k('bDrawBack'));
       F(k('scaling'), k('smoothing'), k('r'), k('g'), k('b'), k('a'));
       const w = { index: i };
       const init = code('wave_' + i + '_init');
@@ -1903,6 +1905,10 @@
       I(k('enabled'), k('sides'), k('additive'), k('thickOutline'), k('textured'), k('num_inst'));
       F(k('x'), k('y'), k('rad'), k('ang'), k('tex_ang'), k('tex_zoom'), k('r'), k('g'), k('b'), k('a'),
         k('r2'), k('g2'), k('b2'), k('a2'), k('border_r'), k('border_g'), k('border_b'), k('border_a'));
+      /* MilkDrop 1.05 beta (#1342): arkaya çizim, doku yakalama ve merkezi,
+         eksen başına doku sarması. */
+      I(k('bDrawBack'), k('tex_capture'), k('x_wrap_mode'), k('y_wrap_mode'));
+      F(k('tex_cx'), k('tex_cy'));
       const s = { index: i };
       const init = code('shape_' + i + '_init');
       const frame = code('shape_' + i + '_per_frame');
@@ -2370,7 +2376,9 @@
   const POINT_NAMES = ['sample', 'value1', 'value2', 'x', 'y', 'r', 'g', 'b', 'a'];
   // Şeklin girdi-çıktı değişkenleri (`shape.base`), `shapeFrame`in okuduğu sırayla
   const SHAPE_NAMES = ['x', 'y', 'rad', 'ang', 'tex_ang', 'tex_zoom', 'r', 'g', 'b', 'a', 'r2', 'g2', 'b2', 'a2',
-    'border_r', 'border_g', 'border_b', 'border_a', 'thick', 'sides', 'textured', 'additive'];
+    'border_r', 'border_g', 'border_b', 'border_a', 'thick', 'sides', 'textured', 'additive',
+    // MilkDrop 1.05 beta (#1342): doku yakalama, merkezi ve eksen başına sarma
+    'tex_capture', 'tex_cx', 'tex_cy', 'x_wrap_mode', 'y_wrap_mode'];
 
   function shapePlan(pool, base) {
     const ids = SHAPE_NAMES.map((n) => pool.id(n));
@@ -2600,6 +2608,8 @@
         useDots: g('busedots', 0) !== 0,
         thick: g('bdrawthick', 0) !== 0,
         additive: g('badditive', 0) !== 0,
+        // Önceki kareye, warp'tan önce (#1342, MilkDrop 1.05 beta)
+        drawBack: g('bdrawback', 0) !== 0,
         scaling: g('scaling', 1),
         smoothing: g('smoothing', 0.5),
         r: g('r', 1), g: g('g', 1), b: g('b', 1), a: g('a', 1),
@@ -2635,6 +2645,8 @@
         thickOutline: g('thickoutline', 0) !== 0,
         textured: g('textured', 0) !== 0,
         instances: Math.max(1, Math.min(1024, Math.round(g('num_inst', 1)))),
+        // Önceki kareye, warp'tan önce (#1342, MilkDrop 1.05 beta)
+        drawBack: g('bdrawback', 0) !== 0,
         base: {
           x: g('x', 0.5), y: g('y', 0.5), rad: g('rad', 0.1), ang: g('ang', 0),
           tex_ang: g('tex_ang', 0), tex_zoom: g('tex_zoom', 1),
@@ -2662,6 +2674,15 @@
           sides: g('sides', 4),
           textured: g('textured', 0),
           additive: g('additive', 0),
+          /* MilkDrop 1.05 beta (#1342), hepsi girdi-çıktı. `tex_capture`
+             0 dışı: doku her kare yenileniyor; 0: son anlık görüntü
+             tutuluyor. `tex_cx/cy`: dokunun ortasına gelen kare noktası
+             (doku uzayında, y aşağı). Sarma kipi -1: örnekleyici neyse o. */
+          tex_capture: g('tex_capture', 1),
+          tex_cx: g('tex_cx', 0.5),
+          tex_cy: g('tex_cy', 0.5),
+          x_wrap_mode: fileWrapMode(g('x_wrap_mode', -1)),
+          y_wrap_mode: fileWrapMode(g('y_wrap_mode', -1)),
         },
         pool,
         initialised: false,
@@ -2838,6 +2859,8 @@
       o.r2 = W[I[10]]; o.g2 = W[I[11]]; o.b2 = W[I[12]]; o.a2 = W[I[13]];
       o.border_r = W[I[14]]; o.border_g = W[I[15]]; o.border_b = W[I[16]]; o.border_a = W[I[17]];
       o.thick = W[I[18]]; o.sides = W[I[19]]; o.textured = W[I[20]]; o.additive = W[I[21]];
+      o.tex_capture = W[I[22]]; o.tex_cx = W[I[23]]; o.tex_cy = W[I[24]];
+      o.x_wrap_mode = W[I[25]]; o.y_wrap_mode = W[I[26]];
       return o;
     }
 

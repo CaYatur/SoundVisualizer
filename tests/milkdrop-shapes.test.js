@@ -48,7 +48,8 @@ test('motor: dokulu şekiller için ayrı bir çizim yolu var', () => {
 test('motor: dokulu şekil dokuyu RENKLE ÇARPIYOR, yerine koymuyor', () => {
   /* MilkDrop şekil rengini örneklenen dokuyla modüle ediyor. Yerine koymak
      şeklin rengini tümden yok sayardı; çarpmamak ise dokuyu. */
-  assert.match(CODE, /texture\(uSrc, vUV\) \* vCol/);
+  // Doku koordinatı merkez ve sarma için (#1342) önce `uv`ye alınıyor
+  assert.match(CODE, /texture\(uSrc, uv\) \* vCol/);
 });
 
 test('motor: dokulu şekil ÖNCEKİ kareyi örnekliyor', () => {

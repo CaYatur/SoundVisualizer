@@ -360,7 +360,7 @@ test('motor: varsayılan dalga hizalanmış diziden, eski yol olduğu gibi', () 
 
 test('motor: tayf kanal başına ve kare başına bir kez', () => {
   // Tayf dalgaları ve MilkDrop 3'ün 8. kipi aynı yardımcıdan okuyor (#1342)
-  const cw = method('_drawCustomWaves(gl, audio, preset, am)');
+  const cw = method('_drawCustomWaves(gl, audio, preset, am, back)');
   assert.match(cw, /this\._frameSpectrum\(audio\)/);
   const fs = method('_frameSpectrum(audio)');
   assert.match(fs, /if \(this\._specStale\) \{[\s\S]*?this\._specStale = false;/);
