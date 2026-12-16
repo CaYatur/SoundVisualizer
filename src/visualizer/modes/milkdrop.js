@@ -3813,6 +3813,11 @@ void main(){
          (pluginshell.cpp:833-835 → plugin.cpp:3401). Bantlar hizalanmış
          kanaldan okuduğu için sıra önemli. */
       this._frameWaves(audio);
+      /* `sound(a, b)` (#1342) bu karenin tayfını okuyor; tayf yalnız biri
+         çağırınca ve kare başına bir kez (`_frameSpectrum`). Kaynak modül
+         düzeyinde: her çizici kendi karesinin başında kendininkini veriyor. */
+      this._soundAudio = audio;
+      window.SVMilkdrop.setSound(this._soundFn || (this._soundFn = () => this._frameSpectrum(this._soundAudio)));
 
       /* MilkDrop bantları MUTLAK genlik olarak değil, uzun dönem ortalamaya
          ORAN olarak bekliyor: 1,0 "her zamanki düzey" demek.

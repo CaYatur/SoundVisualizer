@@ -174,6 +174,29 @@
     return out;
   }
 
+  /* SES TAYFI TOPLAMI `sound(a, b)` (#1342, MilkDrop 1.05 beta). Klasik
+     MilkDrop 2 tayfının (576 örnek, zarf ve eşitleyici açık, 512 göz) iki
+     kanal ortalaması, [alt, üst) aralığında toplanıyor. Her bağımsız değişken
+     tam sayıya kesilip 0..512'ye kenetleniyor; küçüğü alt, büyüğü üst;
+     eşitse ya da sonlu değilse 0. Tayf çizici tarafından veriliyor
+     (`setSound`) ve yalnız biri `sound()` çağırınca, kare başına bir kez
+     hesaplanıyor. Kaynak yoksa 0. Yalnız `sound` (parantezsiz) değişken. */
+  let SOUND = null;
+  function setSound(fn) { SOUND = typeof fn === 'function' ? fn : null; }
+  function soundSum(a, b) {
+    if (!isFinite(a) || !isFinite(b)) return 0;
+    const ka = (v) => { const t = Math.trunc(v); return t < 0 ? 0 : t > 512 ? 512 : t; };
+    let lo = ka(a), hi = ka(b);
+    if (lo > hi) { const t = lo; lo = hi; hi = t; }
+    if (lo === hi) return 0;
+    const sp = SOUND && SOUND();
+    if (!sp || !sp.left || !sp.right) return 0;
+    const L = sp.left, R = sp.right;
+    let sum = 0;
+    for (let i = lo; i < hi; i++) sum += (L[i] + R[i]) * 0.5;
+    return sum;
+  }
+
   // ==========================================================================
   // Yerleşik fonksiyonlar
   //
@@ -210,6 +233,7 @@
     assign: [2, null],   // assign(değişken, değer) — atamanın çağrı biçimi
     megabuf: [1, null],  // karalama bellek, derleyicide özel (yazılabilir)
     gmegabuf: [1, null], // aynısı, ama presetler arasında ortak
+    sound: [2, null],    // tayf toplamı (#1342), derleyicide özel: soundSum
     bnot: [1, (a) => (a === 0 ? 1 : 0)],
     bor: [2, (a, b) => (a !== 0 || b !== 0 ? 1 : 0)],
     band: [2, (a, b) => (a !== 0 && b !== 0 ? 1 : 0)],
@@ -682,6 +706,8 @@
     _subop: 2, _modop: 2, _powop: 2, sin: 1, cos: 1, tan: 1, asin: 1, acos: 1, atan: 1, atan2: 2,
     sqr: 1, sqrt: 1, pow: 2, exp: 1, log: 1, log10: 1, abs: 1, min: 2, max: 2, sign: 1, rand: 1,
     floor: 1, ceil: 1, invsqrt: 1, sigmoid: 2, band: 2, bor: 2, exec2: 2, exec3: 3, _mem: 1, _gmem: 1,
+    // MilkDrop 1.05 beta'nın tayf toplamı (#1342; MilkDrop 2'nin tablosunda yok)
+    sound: 2,
   };
   const MD2_CMP = { _equal: 'equal', _noteq: '!=', _below: '<', _above: '>', _beleq: '<=', _aboeq: '>=' };
   const MD2_OPS = { _mulop: '*', _divop: '/', _orop: '|', _andop: '&', _addop: '+', _subop: '-', _modop: '%', _powop: '^' };
@@ -761,7 +787,9 @@
         pos++;
         const name = MD2_ALIAS[tk.v] || tk.v;
         const arity = own(MD2_ARITY, name) ? MD2_ARITY[name] : 0;
-        if (!arity) return { k: 'var', name: tk.v };
+        /* `sound` MilkDrop 2'de bir işlev değil: parantezsiz geçtiği yerde
+           presetin kendi değişkeni olarak kalıyor (korpusta 43 preset). */
+        if (!arity || (name === 'sound' && !isOp('('))) return { k: 'var', name: tk.v };
         // İşlev adı: parantez şart
         expect('(');
         const args = [level(0)];
@@ -1437,6 +1465,10 @@
         for (let i = 0; i < n; i++) v = a[i](P);
         return v;
       };
+    }
+    if (name === 'sound') {
+      const x = a[0], y = a[1];
+      return (P) => soundSum(x(P), y(P));
     }
     if (name === 'megabuf' || name === 'gmegabuf') {
       const g = name === 'gmegabuf';
@@ -3534,7 +3566,7 @@
     channelDecay, decayIsScalar, wrapAxis, blockWrites,
     clampColor, colorNorm, borderRings, md2Versions, stagePlan, genWarpText, genCompText, md3Features, md3Auto, isMd3,
     echoFlipBits, fixedCompWeights, parseMilkMd2, readMilk, readVersions, readingsDiffer,
-    resetGlobals, extInputs, EXT_IN,
+    resetGlobals, extInputs, EXT_IN, setSound, soundSum,
     /* Çağrılabilen işlev adları (küçük harf): uyum açıkken ns-eel2'nin
        tablosu ve ad çevirisi, kapalıyken eski tablo ve özel biçimler.
        Düzenleyici bilinmeyen bir adı ayrıştırıcının iç sözü yerine adıyla
