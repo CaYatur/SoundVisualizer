@@ -167,3 +167,104 @@ test('rapor güvenlik olay günlüklerini yalnız okur', () => {
   // başlatıcının çalıştığı dakikalarla sınırlı
   assert.match(diag, /EventLogs\.Recent\(Program\.StartedUtc\.AddMinutes\(-2\), opt\.Target\)/);
 });
+
+/* #1335: klasörün izinlerinde bir uygulama paketi SID'i (S-1-15-2-…) olup
+   ALL APPLICATION PACKAGES yoksa Electron açılışta durur. Kurucu, taşınabilir
+   kabuk ve uygulamanın kendisi izni verir; başlatıcı durumu tanır. */
+const IDA = require('../src/main/install-dir-access.js');
+
+test('kurulum klasörü izni: ilk açılışta ve yarım kalan açılıştan sonra verilir', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-ida-'));
+  try {
+    const exe = path.join(dir, 'app', 'CAYADEV Visualizer.exe');
+    fs.mkdirSync(path.dirname(exe), { recursive: true });
+    fs.writeFileSync(exe, 'x');
+    const stateFile = path.join(dir, 'ud', 'startup', 'install-dir-access.json');
+    const calls = [];
+    const run = (file, args) => { calls.push([file, args]); };
+    const go = () => IDA.prepareInstallDirAccess({ platform: 'win32', packaged: true, exePath: exe, stateFile, run, systemRoot: 'C:\\Windows' });
+    // ilk açılış: izin verilir, açılış "yarım" kaydedilir
+    let r = go();
+    assert.strictEqual(r.ran, true);
+    assert.deepStrictEqual(calls[0], [path.join('C:\\Windows', 'System32', 'icacls.exe'), [path.dirname(exe), '/grant', '*S-1-15-2-1:(OI)(CI)(RX)', '/Q']]);
+    assert.strictEqual(JSON.parse(fs.readFileSync(stateFile, 'utf8')).pending, true);
+    // hazır olmadan biten açılış: bir sonraki açılış yine dener
+    r = go();
+    assert.strictEqual(r.ran, true);
+    r.markReady();
+    // hazır olan açılıştan sonra: icacls çalışmaz
+    r = go();
+    assert.strictEqual(r.ran, false);
+    assert.strictEqual(calls.length, 2);
+    r.markReady();
+    // exe değişti (güncelleme): yeniden verilir
+    fs.writeFileSync(exe, 'xy');
+    assert.strictEqual(go().ran, true);
+    // icacls başarısızsa sessizce geçer
+    const bad = IDA.prepareInstallDirAccess({ platform: 'win32', packaged: true, exePath: exe, stateFile, run: () => { throw new Error('denied'); } });
+    assert.strictEqual(bad.ok, false);
+    // Windows dışı ve geliştirme koşusu: hiçbir şey yapmaz
+    assert.strictEqual(IDA.prepareInstallDirAccess({ platform: 'linux', packaged: true, exePath: exe, stateFile, run }).ran, false);
+    assert.strictEqual(IDA.prepareInstallDirAccess({ platform: 'win32', packaged: false, exePath: exe, stateFile, run }).ran, false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('kurulum klasörü izni main.js başında, Electron denetiminden önce kurulur', () => {
+  const M = read('src/main/main.js');
+  const at = M.indexOf("require('./install-dir-access').prepareInstallDirAccess(");
+  assert.ok(at > 0);
+  // ilk pencereden ve tek örnek kilidinden önce, eşzamanlı
+  assert.ok(at < M.indexOf('requestSingleInstanceLock()'));
+  assert.ok(at < M.indexOf('new BrowserWindow('));
+  assert.match(M, /stateFile: path\.join\(app\.getPath\('userData'\), 'startup', 'install-dir-access\.json'\)/);
+  assert.match(M, /app\.once\('ready', \(\) => installDirAccess\.markReady\(\)\);/);
+});
+
+test('kurucu izni kimlik kaydından sonra, PowerShell olmadan verir', () => {
+  const nsh = read('scripts/installer.nsh');
+  const grant = nsh.indexOf(`nsExec::ExecToLog '"$SYSDIR\\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX) /Q'`);
+  assert.ok(grant > 0, 'icacls satırı');
+  assert.ok(grant > nsh.indexOf('install-identity.ps1'), 'kimlik kaydından sonra');
+  assert.ok(grant < nsh.indexOf('!macroend'), 'customInstall içinde');
+});
+
+test('taşınabilir kabuk açılan klasöre izni exe çalışmadan önce verir, bir kez', () => {
+  const STUB = require('../scripts/prepare-portable-stub');
+  const fixture = [
+    'Section',
+    '  RMDir /r $INSTDIR',
+    '  SetOutPath $INSTDIR',
+    '  File /r "${APP_DIR_64}\\*.*"',
+    '  System::Call \'Kernel32::SetEnvironmentVariable(t, t)i ("PORTABLE_EXECUTABLE_DIR", "$EXEDIR").r0\'',
+    '\tExecWait "$INSTDIR\\${APP_EXECUTABLE_FILENAME} $R0" $0',
+    '  SetOutPath $EXEDIR',
+    '\tRMDir /r $INSTDIR',
+    'SectionEnd',
+    '',
+  ].join('\n');
+  const { text, changed } = STUB.patch(fixture);
+  assert.ok(changed);
+  const grant = text.indexOf(`nsExec::Exec '"$SYSDIR\\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX) /Q'`);
+  assert.ok(grant > text.indexOf('File /r'), 'dosyalar açıldıktan sonra');
+  assert.ok(grant < text.indexOf('cayadev_run:'), 'exe çalışmadan önce');
+  assert.ok(grant < text.indexOf('ExecWait'));
+  assert.strictEqual(STUB.patch(text).changed, false);
+  // yalnız eski (#822) yamayı taşıyan şablona izin adımı bir kez eklenir
+  const old = text.replace(/  ; cayadev-portable-acl[^\n]*\n[^\n]*\n  Pop \$R8\n/, '');
+  assert.ok(!old.includes(STUB.ACL_MARK));
+  const again = STUB.patch(old);
+  assert.ok(again.changed);
+  assert.strictEqual(again.text, text);
+});
+
+test('başlatıcı okunamayan kurulum klasörünü tanır ve paket SID satırlarını listeler', () => {
+  const diag = read('native/startup-launcher/Diagnostics.cs');
+  assert.match(diag, /e\.Contains\("install_dir_access"\)/);
+  assert.match(diag, /INSTALL FOLDER NOT READABLE/);
+  assert.match(diag, /\/grant \*S-1-15-2-1:\(OI\)\(CI\)\(RX\)/);
+  assert.match(diag, /== App package entries in folder permissions/);
+  // bizim kimlik paketimizin SID'i ayrıca işaretlenir
+  assert.ok(diag.includes('S-1-15-2-2241375920-59977569-2036863800-1373678111-1581434484-3687213614-419963609'));
+  // yalnız okur
+  assert.doesNotMatch(diag, /SetAccessControl|AddAccessRule|SetAccessRule/);
+});

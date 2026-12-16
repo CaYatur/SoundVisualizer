@@ -43,6 +43,20 @@ cayadev_extract:
 const RUN_FROM = '  System::Call \'Kernel32::SetEnvironmentVariable(t, t)i ("PORTABLE_EXECUTABLE_DIR"';
 const RUN_TO = 'cayadev_run:\n' + RUN_FROM;
 
+/* #1335: korumalı alt süreçler (GPU, çizim) açılan klasörü okuyabilsin.
+   %TEMP% zincirinde bir uygulama paketi SID'i (S-1-15-2-…) varsa Windows
+   okumayı yalnız ALL APPLICATION PACKAGES satırıyla verir ve Electron
+   açılışta durur. Klasör her açılışta yeniden açıldığı için izin her
+   açılışta, exe çalışmadan önce verilir. Klasör kullanıcının kendi geçici
+   klasörü: yönetici gerekmez. Ayrı işaretle eklenir: eski yamalı şablona
+   da bir kez uygulanır. */
+const ACL_MARK = '; cayadev-portable-acl';
+const ACL_FROM = 'cayadev_run:\n' + RUN_FROM;
+const ACL_TO = `  ${ACL_MARK} (#1335): let sandboxed children read the unpacked app
+  nsExec::Exec '"$SYSDIR\\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX) /Q'
+  Pop $R8
+` + ACL_FROM;
+
 const CLOSE_FROM = '  SetOutPath $EXEDIR\n\tRMDir /r $INSTDIR\n';
 const CLOSE_TO = `  SetOutPath $EXEDIR
   ClearErrors
@@ -56,8 +70,11 @@ cayadev_keep:
 function patch(text) {
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
   let s = text.replace(/\r\n/g, '\n');
-  if (s.includes(MARK)) return { text, changed: false };
-  for (const [from, to] of [[OPEN_FROM, OPEN_TO], [RUN_FROM, RUN_TO], [CLOSE_FROM, CLOSE_TO]]) {
+  const steps = [];
+  if (!s.includes(MARK)) steps.push([OPEN_FROM, OPEN_TO], [RUN_FROM, RUN_TO], [CLOSE_FROM, CLOSE_TO]);
+  if (!s.includes(ACL_MARK)) steps.push([ACL_FROM, ACL_TO]);
+  if (!steps.length) return { text, changed: false };
+  for (const [from, to] of steps) {
     const count = s.split(from).length - 1;
     if (count !== 1) throw new Error(`portable.nsi changed: expected one match for ${JSON.stringify(from.trim())}, found ${count}`);
     s = s.replace(from, to);
@@ -77,4 +94,4 @@ if (require.main === module) {
   console.log(`Portable stub guard ${changed ? 'applied' : 'already present'}: ${file}`);
 }
 
-module.exports = { MARK, patch, templatePath };
+module.exports = { MARK, ACL_MARK, patch, templatePath };
