@@ -159,26 +159,35 @@
      Aynı başlıktaki yorum "varsayılan -1,0" (pencere yok) diyor; derleyicinin
      kullandığı bildirim, yorum değil. İkisinde de Hann penceresi ve
      eşitleyici var. */
-  function fftTables() {
+  /* Varsayılan boyutlar ve Hann + eşitleyici MilkDrop 2'ninki. `get_fft`
+     dokusu (`MilkdropFft`) başka bir kurulum istiyor: `o` ile örnek,
+     nokta ve göz sayısı, pencere (`rect` = pencere yok) ve eşitleyicinin
+     kapatılması (`flat`). */
+  function fftTables(o) {
+    const nin = (o && o.nin) || SPEC_IN;
+    const n = (o && o.n) || SPEC_N;
+    const nout = (o && o.nout) || SPEC_OUT;
+    const rect = !!(o && o.rect);
+    const flat = !!(o && o.flat);
     // Hann penceresi (envelopePower = 1)
-    const env = new Float32Array(SPEC_IN);
-    for (let i = 0; i < SPEC_IN; i++) {
-      env[i] = 0.5 + 0.5 * Math.sin(i * (2 * Math.PI / SPEC_IN) - Math.PI / 2);
+    const env = new Float32Array(nin);
+    for (let i = 0; i < nin; i++) {
+      env[i] = rect ? 1 : 0.5 + 0.5 * Math.sin(i * (2 * Math.PI / nin) - Math.PI / 2);
     }
     // Esitleyici — dusuk gozde 0, en ust gozde ~0,125
-    const eq = new Float32Array(SPEC_OUT);
-    for (let i = 0; i < SPEC_OUT; i++) {
-      eq[i] = -0.02 * Math.log((SPEC_OUT - i) / SPEC_OUT);
+    const eq = new Float32Array(nout);
+    for (let i = 0; i < nout; i++) {
+      eq[i] = flat ? 1 : -0.02 * Math.log((nout - i) / nout);
     }
     // Bit ters cevirme dizini
-    const rev = new Uint16Array(SPEC_N);
-    const bits = Math.log2(SPEC_N);
-    for (let i = 0; i < SPEC_N; i++) {
+    const rev = new Uint16Array(n);
+    const bits = Math.log2(n);
+    for (let i = 0; i < n; i++) {
       let r = 0;
       for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b);
       rev[i] = r;
     }
-    return { env, eq, rev };
+    return { env, eq, rev, n, nin, nout };
   }
 
   /* 576 örneklik girdiden MilkDrop ölçeğinde 512 göz: pencere, 576'dan
@@ -187,19 +196,20 @@
      bantlara ham örnek giriyor. */
   function transform(src, t, re, im, out) {
     const rev = t.rev, env = t.env, eq = t.eq;
+    const N = t.n, NIN = t.nin, NOUT = t.nout;
     im.fill(0);
-    for (let i = 0; i < SPEC_N; i++) {
+    for (let i = 0; i < N; i++) {
       const k = rev[i];
-      re[i] = k < SPEC_IN ? src[k] * env[k] : 0;
+      re[i] = k < NIN ? src[k] * env[k] : 0;
     }
     // Yerinde radix-2 kelebek dongusu
-    for (let size = 2; size <= SPEC_N; size <<= 1) {
+    for (let size = 2; size <= N; size <<= 1) {
       const half = size >> 1;
       const ang = -2 * Math.PI / size;
       const wpr = Math.cos(ang), wpi = Math.sin(ang);
       let wr = 1, wi = 0;
       for (let m = 0; m < half; m++) {
-        for (let i = m; i < SPEC_N; i += size) {
+        for (let i = m; i < N; i += size) {
           const j = i + half;
           const tr = re[j] * wr - im[j] * wi;
           const ti = re[j] * wi + im[j] * wr;
@@ -211,7 +221,7 @@
         wr = nwr;
       }
     }
-    for (let i = 0; i < SPEC_OUT; i++) {
+    for (let i = 0; i < NOUT; i++) {
       out[i] = eq[i] * Math.sqrt(re[i] * re[i] + im[i] * im[i]);
     }
     return out;
@@ -649,6 +659,148 @@
     }
   }
 
+  /* MILKDROP 3'ÜN `get_fft` DOKUSU (#1342).
+
+     MilkDrop 3 shader'a tek satırlık bir tayf dokusu veriyor: `get_fft(pos)`
+     o dokudan `(saturate(pos), 0,5)` noktasını okuyor (MilkDrop 3'ün
+     derlenmiş shader önbelleğinden). Dokunun içeriği belgelenmemiş;
+     aşağıdakilerin hepsi gerçek MilkDrop 3'ün ekranından ÖLÇÜLDÜ. Bir sonda
+     preset `get_fft(uv.x)`i üç kazançla (1, 1/4, 1/16) çizdi, sınama
+     sinyali (tonlar, tarama; 48 kHz) çalarken ekran 30 fps kaydedildi:
+
+       - EKSEN DOĞRUSAL, 0'dan Nyquist'e: 1 kHz x = 0,041'de, 4 kHz
+         0,166'da, 250 Hz 0,012'de; taramanın tepesi bu doğruyu izliyor.
+       - EĞİM YOK: aynı genlikte 4 kHz 0,933, 1 kHz 0,957 okuyor. MilkDrop
+         2'nin tayf eşitleyicisi (4 kHz'i 1 kHz'in ~4 katı sayan) yok.
+       - DEĞER DESİBEL, TABANLI: -12 dBFS'lik ton 0,957, -24 dBFS'liği
+         0,447 okuyor (12 dB'de 0,51, desibel başına ~0,0425; aralık 23,5
+         dB). Beyaz gürültü (-18 dBFS, göz başına payı tonun ~30 dB altı)
+         ~10 kHz'in altında TAM 0 okuyor: tabanın altı sıfır.
+       - TEPENİN BİÇİMİ: MilkDrop 2'nin tayf kurulumu (en yeni 576 örnek,
+         Hann, 1024 noktalı FFT, 512 göz; doku tekselleri göz merkezinde)
+         ve eşlemeden SONRA komşu gözlere 0,735 kat/göz YAYILMA (her göz,
+         komşusunun 0,735 katından küçük kalmıyor). Tepenin iki yanı
+         ölçümde sütun başına 0,63 kat düzenli iniyor ve -24 dB'lik tonun
+         her sütunu -12 dB'liğin 0,467 katı; yayılma tepeden ölçeklendiği
+         için ikisini de veriyor. Üç ton profilinde (48 sütun) hata
+         kareleri toplamı 0,021, sütun başına ~0,02; gürültü sütunları 0.
+         Üs eşlemesi (~0,55) tonlarda biraz daha yakındı ama gürültüyü
+         0,13 okuyordu; müziğin büyük kısmı gürültüye benzediği için taban
+         seçildi. Yayılmasız ya da penceresiz kurulumlar çok daha kötü
+         uydu. Yayılma FFTAttack/FFTDecay'den bağımsız (üç kayıtta aynı).
+       - SÖNÜM `FFTDecay` (D): ses kesilince değer üstel iniyor; 60 fps'lik
+         kare başına çarpan 1 - (1 - D) / 10. Ölçülen 1/30 sn çarpanları:
+         D = 0,85 için 0,9706 (model 0,9702), D = 0,2 için 0,846 (model
+         0,846). Anahtar yazmayan preset 0,942 veriyor, yani D = 0,70.
+       - YÜKSELİŞ `FFTAttack` (A): hızlı; A = 0,9'da ilk kayıt karesinde
+         %99, A = 0,5'te %72 sonra %97 — kare başına yeni değerin payı A.
+         Varsayılan 0,5: MilkDrop 3'ün kaydettiği presetlerin hepsi
+         `FFTAttack=0.500` yazıyor.
+
+     BİLEREK FARKLI / AÇIKLANAMAYAN:
+       - Gürültü ~10 kHz'in üstünde MilkDrop 3'te yükseliyor (0,05-0,5) ve
+         tonlarda ~21-23 kHz'de sahte tepeler görüldü (8 bitlik nicemlemenin
+         katlanan harmoniklerine benziyor); taklit edilmiyor.
+       - FFTAttack/FFTDecay yazan iki kayıtta -24 dB'lik tonun başında ve
+         sonunda yalnız tonun kendi gözü bir an 0,7-0,8'e sıçradı; anahtarsız
+         kayıtta ve -12 dB'lik tonlarda yok. Taklit edilmiyor.
+       - Mutlak düzey Windows'un ses zincirine bağlı; ölçüm dosyanın kendi
+         düzeyini (-12 dBFS) referans aldı.
+       - 250 Hz'lik ton MilkDrop 3'te 0,82, bu modelde 0,96 okuyor (1 ve
+         4 kHz'de fark 0,03'ün altında). Alçak uçta bir süzgeç olabilir;
+         tek ölçüm noktasıyla kurulmadı.
+
+     Saf aritmetik: GL istemiyor, Node içinde sınanıyor. */
+  const FFT_TEX = SPEC_OUT;
+  /* Değer = (dB - TABAN) / ARALIK, dB MilkDrop ölçeğindeki büyüklükten.
+     -12 ve -24 dBFS'lik 1 kHz tonları sonda sütununda 0,957 ve 0,447
+     okusun diye; bu dosyanın dönüşümü ve 8 bitlik örnekle yeniden
+     üretilerek oturtuldu. */
+  const FFT_DB_FLOOR = 50.54;
+  const FFT_DB_RANGE = 23.53;
+  const FFT_SPREAD = 0.735;
+  const FFT_ATTACK_DEFAULT = 0.5;
+  const FFT_DECAY_DEFAULT = 0.7;
+
+  class MilkdropFft {
+    constructor() {
+      // MilkDrop 2'nin tayf kurulumu, eşitleyicisiz
+      this._t = fftTables({ flat: true });
+      this._re = new Float32Array(SPEC_N);
+      this._im = new Float32Array(SPEC_N);
+      this._x = new Float32Array(SPEC_IN);
+      this._mag = new Float32Array(SPEC_OUT);
+      this.target = new Float32Array(FFT_TEX);
+      this.value = new Float32Array(FFT_TEX);
+      this.bytes = new Uint8Array(FFT_TEX);
+    }
+
+    /* Göz başına büyüklük (MilkDrop ölçeğinde, ±128 birimindeki en yeni
+       576 örnekten). Girdi `MilkdropBands._analyze` gibi iki biçimden biri;
+       kısa tampon sessizlik. */
+    magnitudes(input) {
+      const x = this._x;
+      let ok = false;
+      if (input instanceof Float32Array) {
+        if (input.length >= SPEC_IN) {
+          const off = input.length - SPEC_IN;
+          for (let i = 0; i < SPEC_IN; i++) x[i] = input[off + i];
+          ok = true;
+        }
+      } else {
+        const n = input ? input.length : 0;
+        if (n >= SPEC_IN) {
+          const off = n - SPEC_IN;
+          for (let i = 0; i < SPEC_IN; i++) x[i] = (input[off + i] | 0) - 128;
+          ok = true;
+        }
+      }
+      if (!ok) { this._mag.fill(0); return this._mag; }
+      return transform(x, this._t, this._re, this._im, this._mag);
+    }
+
+    /* Bir karenin HEDEF değerleri: desibel eşlemesi (0..1), sonra yayılma. */
+    levels(input) {
+      const mag = this.magnitudes(input);
+      const t = this.target;
+      for (let i = 0; i < FFT_TEX; i++) t[i] = fftLevel(mag[i]);
+      for (let i = 1; i < FFT_TEX; i++) { const s = t[i - 1] * FFT_SPREAD; if (s > t[i]) t[i] = s; }
+      for (let i = FFT_TEX - 2; i >= 0; i--) { const s = t[i + 1] * FFT_SPREAD; if (s > t[i]) t[i] = s; }
+      return t;
+    }
+
+    /* Bir kare: hedef, sonra yükseliş/sönüm. `attack` ve `decay` presetin
+       `FFTAttack`/`FFTDecay`ı (yoksa varsayılan), 0..1'e kırpılıyor.
+       Katsayılar 60 fps için ölçüldü; başka kare hızında aynı zaman
+       sabitini veren üsle uyarlanıyor. */
+    update(input, dt, attack, decay) {
+      const t = this.levels(input);
+      const a = clamp01(typeof attack === 'number' && isFinite(attack) ? attack : FFT_ATTACK_DEFAULT);
+      const d = clamp01(typeof decay === 'number' && isFinite(decay) ? decay : FFT_DECAY_DEFAULT);
+      const k = 60 * (dt > 0 ? Math.min(dt, 0.25) : 1 / 60);
+      const keepUp = Math.pow(1 - a, k);
+      const keepDown = Math.pow(1 - (1 - d) / 10, k);
+      const v = this.value, b = this.bytes;
+      for (let i = 0; i < FFT_TEX; i++) {
+        const cur = v[i];
+        const nv = t[i] + (cur - t[i]) * (t[i] > cur ? keepUp : keepDown);
+        v[i] = nv;
+        b[i] = Math.round(nv * 255);
+      }
+      return v;
+    }
+
+    reset() { this.value.fill(0); this.bytes.fill(0); }
+  }
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  // Büyüklükten dokudaki değere: desibel, tabanda 0, tepede 1'de kırpılmış
+  function fftLevel(m) {
+    if (!(m > 0)) return 0;
+    return clamp01((20 * Math.log10(m) - FFT_DB_FLOOR) / FFT_DB_RANGE);
+  }
+
   function neutral() {
     return { bass: 1, mid: 1, treb: 1, bass_att: 1, mid_att: 1, treb_att: 1 };
   }
@@ -723,6 +875,7 @@
     MilkdropBands, BAND_EDGES, BAND_MAX, BAND_GUARD, FAST_FRAMES,
     RATE_ATT_UP, RATE_ATT_DOWN, RATE_LONG_FAST, RATE_LONG,
     MilkdropInput, INPUT_DEFAULTS, inputConfig,
+    MilkdropFft, FFT_TEX, FFT_DB_FLOOR, FFT_DB_RANGE, FFT_SPREAD, FFT_ATTACK_DEFAULT, FFT_DECAY_DEFAULT, fftLevel,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVMilkdropAudio = api;

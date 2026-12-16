@@ -1179,6 +1179,7 @@ void main(){
       this.noise = null;
       this.samplers = null;
       this.userTex = {};
+      this._fftTex = null;
       this.warpPreset = null;
       this.compPreset = null;
       this.oldPreset = null;
@@ -2637,6 +2638,8 @@ void main(){
         plan,
         rot: r.rotUniforms || [],
         blurLevel: blurLevelOf(text),
+        // MilkDrop 3'ün tayf dokusunu okuyor mu (#1342): doku yalnız o zaman güncelleniyor
+        usesFft: plan.some((p) => p.canon === 'sampler_fft'),
       };
     }
 
@@ -2878,6 +2881,7 @@ void main(){
         'blur1_min', 'blur1_max', 'blur2_min', 'blur2_max', 'blur3_min', 'blur3_max',
         'blur1_scale', 'blur2_scale', 'blur3_scale',
         '_qa', '_qb', '_qc', '_qd', '_qe', '_qf', '_qg', '_qh',
+        'sv_fft_hz',
       ]) L[n] = u(n);
       return L;
     }
@@ -2955,6 +2959,8 @@ void main(){
       // "MilkDrop uyumu" anahtari; asagida yalnizca DEGERLERI seciyor.
       const accurate = this._wantAcc !== false;
       for (const s of SAMPLER_UNITS) if (L[s[0]]) gl.uniform1i(L[s[0]], s[1]);
+      // `get_fft_hz` için 1 / Nyquist (#1342); dokunun ekseni 0..Nyquist
+      if (L.sv_fft_hz) gl.uniform1f(L.sv_fft_hz, 2 / (this._fftRate || 48000));
       /* Süzme türevleri ve kullanıcı dokuları kendi birimlerini alıyor.
          Bu döngü `_bindTextures`taki döngüyle AYNI listeyi geziyor: bir
          yazımın konumu ayarlanıp dokusu bağlanmasaydı (ya da tersi) o
@@ -3332,6 +3338,7 @@ void main(){
         case 'sampler_noise_hq': return this.noise.hq.tex;
         case 'sampler_noisevol_lq': return this.noise.volLq.tex;
         case 'sampler_noisevol_hq': return this.noise.volHq.tex;
+        case 'sampler_fft': return this._fftTexture();
         default: {
           const u = this._userTexture(canon);
           return u ? u.tex : this.noise.lq.tex;
@@ -3346,6 +3353,49 @@ void main(){
       const gl = this.gl;
       return (canon === 'sampler_noisevol_lq' || canon === 'sampler_noisevol_hq')
         ? gl.TEXTURE_3D : gl.TEXTURE_2D;
+    }
+
+    /* MILKDROP 3'ÜN TAYF DOKUSU (#1342): 512 x 1, tek kanal, süzülmüş ve
+       kenetli (sampler nesnesi planda `linear|clamp`). İçerik
+       `SVMilkdropAudio.MilkdropFft`ten; ölçüm ve model orada. Bağlam
+       kaybında `_forgetGL` düşürüyor, ilk istekte yeniden kuruluyor. */
+    _fftTexture() {
+      const gl = this.gl;
+      if (this._fftTex) return this._fftTex;
+      const n = (window.SVMilkdropAudio && window.SVMilkdropAudio.FFT_TEX) || 512;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(n));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this._fftTex = tex;
+      return tex;
+    }
+
+    /* Kare başına bir kez, yalnız çalışan ya da geçişte çıkan preset
+       `get_fft` okuyorsa: MilkDrop 2 presetleri bu işi hiç ödemiyor. Yükseliş
+       ve sönüm ÇALIŞAN presetin `FFTAttack`/`FFTDecay`ından (yazmıyorsa
+       MilkDrop 3'ün ölçülen varsayılanları). Örnekler sol kanalın ham
+       baytları; MilkDrop 2'nin tayfı da sol kanaldan. */
+    _updateFft(audio, dt) {
+      const used = (s) => !!(s && s.usesFft);
+      if (!used(this.warpPreset) && !used(this.compPreset) &&
+        !used(this.oldWarpPreset) && !used(this.oldCompPreset)) return;
+      const S = window.SVMilkdropAudio;
+      if (!S || !S.MilkdropFft || !this.gl) return;
+      if (!this._fft) this._fft = new S.MilkdropFft();
+      const P = this.preset;
+      this._fft.update(audio && (audio.timeL || audio.timeBytes), dt,
+        this._fileOf(P, 'fftattack', undefined), this._fileOf(P, 'fftdecay', undefined));
+      this._fftRate = (audio && audio.sampleRate) || 48000;
+      const gl = this.gl;
+      const tex = this._fftTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this._fft.bytes.length, 1, gl.RED, gl.UNSIGNED_BYTE, this._fft.bytes);
+      gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
     /* `texsize_<ad>` için (genişlik, yükseklik, 1/g, 1/y). Preset bunu
@@ -3715,6 +3765,8 @@ void main(){
         P: this.oldPreset,
         rand: this.oldRandPreset || this.randPreset,
       }) : null;
+
+      this._updateFft(audio, step);
 
       // --- 3. WARP GEÇİŞİ
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -6517,6 +6569,8 @@ void main(){
         this._dropUserTextures();
         if (this.samplers) for (const k in this.samplers) gl.deleteSampler(this.samplers[k]);
         if (this.noise) for (const k in this.noise) gl.deleteTexture(this.noise[k].tex);
+        if (this._fftTex) gl.deleteTexture(this._fftTex);
+        this._fftTex = null;
         /* BAĞLAMIN KENDİSİ. Nesneleri tek tek silmek bağlamı bırakmıyor:
            tarayıcı onu ancak tuval çöp toplandığında bırakıyor ve o ana
            kadar ETKİN sayıyor. Chromium etkin bağlam sayısı sınırı aşılınca

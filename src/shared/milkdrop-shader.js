@@ -235,6 +235,10 @@
      `sampler2D` bildirilirse `tex3D` çağrısı aşırı yükleme çözümünde
      sessizce 2B sürüme düşer ve z yine yok sayılırdı. */
   const VOLUME_SAMPLERS = ['sampler_noisevol_lq', 'sampler_noisevol_hq'];
+  /* MilkDrop 3'ün tayf dokusu (#1342). Sabit birimi YOK: yalnız kullanan
+     preset plana alıyor, böylece MilkDrop 2 presetlerinin birimleri ve
+     çevirisi hiç değişmiyor. */
+  const FFT_SAMPLER = 'sampler_fft';
 
   function canonSampler(name) {
     return name.replace(SAMPLER_PREFIX, 'sampler_');
@@ -2148,7 +2152,8 @@
       if (planSeen.has(name)) continue;
       planSeen.add(name);
       const canon = canonSampler(name);
-      const user = KNOWN_SAMPLERS.indexOf(canon) < 0;
+      const fft = canon === FFT_SAMPLER;
+      const user = !fft && KNOWN_SAMPLERS.indexOf(canon) < 0;
       /* Bilinmeyen dokular: preset kendi resim dosyasını istiyor. Kullanıcı
          bir doku paketi göstermediyse yerine gürültü bağlanıyor — shader'ı
          hiç koşturmamak yerine, çünkü presetin blur zinciri, q ile sürülen
@@ -2162,18 +2167,38 @@
       }
       const pm = SAMPLER_PREFIX.exec(name);
       // Ön eksiz yerleşik: kendi sabit birimini kullanıyor, plana girmiyor.
-      if (!pm && !user) continue;
+      if (!pm && !user && !fft) continue;
       samplerPlan.push({
         name,
         canon,
         /* Ön ekin ilk harfi süzme (p=noktasal, f=süzülmüş), ikincisi sarma
            (w=tekrarlı, c=kenetli). Ön ek yoksa MilkDrop'un varsayılanı:
-           süzülmüş + tekrarlı. */
+           süzülmüş + tekrarlı; tayf dokusu kenetli, çünkü sarmalı süzme
+           Nyquist ucunu 0 Hz'le karıştırırdı. */
         filter: pm ? (pm[1][0] === 'p' ? 'nearest' : 'linear') : 'linear',
-        wrap: pm ? (pm[1][1] === 'w' ? 'repeat' : 'clamp') : 'repeat',
+        wrap: pm ? (pm[1][1] === 'w' ? 'repeat' : 'clamp') : (fft ? 'clamp' : 'repeat'),
         user,
       });
     }
+    /* `get_fft(pos)` / `get_fft_hz(hz)` (MilkDrop 3, #1342). MilkDrop 3'ün
+       derlenmiş shader'larında `tex2D(sampler_fft, float2(saturate(pos),
+       0.5)).x`. Preset dokunun adını yazmıyor; çağırıyorsa doku plana
+       buradan giriyor. Dokunun içeriği motorda (`MilkdropFft`). */
+    const usesFft = /\bget_fft(?:_hz)?\s*\(/.test(all);
+    const ownFft = /\b(?:float|half|double)\s+get_fft(?:_hz)?\s*\(/.test(all);
+    if (usesFft && !planSeen.has(FFT_SAMPLER)) {
+      planSeen.add(FFT_SAMPLER);
+      samplerPlan.push({ name: FFT_SAMPLER, canon: FFT_SAMPLER, filter: 'linear', wrap: 'clamp', user: false });
+    }
+    /* `sv_fft_hz` = 1 / Nyquist: dokunun ekseni 0..Nyquist doğrusal ve
+       Nyquist ses aygıtının hızına bağlı. Preset kendi `get_fft`ini
+       tanımlıyorsa onunki kalıyor. */
+    const fftHelpers = usesFft && !ownFft ? [
+      'uniform float sv_fft_hz;',
+      'float get_fft(float p){ return texture(' + FFT_SAMPLER + ', vec2(clamp(p, 0.0, 1.0), 0.5)).x; }',
+      'float get_fft_hz(float hz){ return get_fft(hz * sv_fft_hz); }',
+      '',
+    ] : [];
 
     /* KULLANICI DOKUSUNUN BOYUTU (`texsize_<ad>`).
 
@@ -2352,7 +2377,7 @@
       .concat(ins)
       .concat(decl, decl.length ? [''] : [])
       .concat(rotDecl, rotDecl.length ? [''] : [])
-      .concat(globalDecls(), HELPERS, ['']);
+      .concat(globalDecls(), HELPERS, [''], fftHelpers);
     const mid = alias.decls.concat(alias.decls.length ? [''] : [])
       .concat(hoisted.decls ? hoisted.decls.split('\n').concat(['']) : []);
     const main = ['void main() {']
@@ -2444,7 +2469,7 @@
 
   const api = {
     translate, stripComments, split, bodyOf, floatify, canonSampler,
-    rewrite, KNOWN_SAMPLERS,
+    rewrite, KNOWN_SAMPLERS, FFT_SAMPLER,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVMilkdropShader = api;
