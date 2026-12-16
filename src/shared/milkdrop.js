@@ -1871,6 +1871,8 @@
     F('fRating', 'fDecay', 'fGammaAdj', 'fVideoEchoZoom', 'fVideoEchoAlpha');
     I('nVideoEchoOrientation', 'bRedBlueStereo', 'bBrighten', 'bDarken', 'bSolarize', 'bInvert');
     F('fShader', 'b1n', 'b2n', 'b3n', 'b1x', 'b2x', 'b3x', 'b1ed');
+    // MilkDrop 3'ün `get_fft` dokusunun yükselişi ve sönümü (#1342)
+    F('FFTAttack', 'FFTDecay');
     // Dalga
     I('nWaveMode', 'bAdditiveWaves', 'bWaveDots', 'bWaveThick', 'bModWaveAlphaByVolume', 'bMaximizeWaveColor');
     F('fWaveAlpha', 'fWaveScale', 'fWaveSmoothing', 'fWaveParam', 'fModWaveAlphaStart', 'fModWaveAlphaEnd',
