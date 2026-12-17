@@ -47,7 +47,7 @@ test('blok okunuyor: ad ve klasör ipucu, renk anahtarı, kaydedilmiş ayarlar, 
   assert.strictEqual(d.colorkey, 0x102030);
   assert.strictEqual(d.code, 'sx = 1; sy = 1; a = 0.8;');
   assert.deepStrictEqual(d.emb, {
-    layer: 1, blend: 5, alpha: 0.5, burn: 1, x: 0.2, y: -0.4, sx: -0.5, sy: -0.25,
+    layer: 0, blend: 5, alpha: 0.5, burn: 1, x: 0.2, y: -0.4, sx: -0.5, sy: -0.25,
     spin: -0.5, repeatx: 2, repeaty: 3,
   });
   assert.strictEqual(S.parseEmbedded(FILE({ name: 'textures\\Clouds.jpg' }))[0].folder, 'textures');
@@ -55,7 +55,7 @@ test('blok okunuyor: ad ve klasör ipucu, renk anahtarı, kaydedilmiş ayarlar, 
 
 test('sınırlar: katman 0..4, kip 0..10, alfa 0..1; adsız ya da klasör dışı ad', () => {
   const d = S.parseEmbedded(FILE({ layer: 9, blend: 14, alpha: 3, rot: 1 }))[0];
-  assert.deepStrictEqual([d.emb.layer, d.emb.blend, d.emb.alpha, d.emb.spin], [4, 10, 1, 0.5]);
+  assert.deepStrictEqual([d.emb.layer, d.emb.blend, d.emb.alpha, d.emb.spin], [3, 10, 1, 0.5]);
   assert.deepStrictEqual(S.parseEmbedded(FILE({ name: '' })), []);
   // Yalnız son parça ad; yolun kalanı klasör ipucu sayılmıyor
   const t = S.parseEmbedded(FILE({ name: 'sprites\\..\\..\\x.png' }))[0];
@@ -76,7 +76,7 @@ test('kodla birleşme: ayarlar başlangıç, kaymalar ve alfa koddan sonra, dön
   const [o] = set.step({ time: 12, frame: 720 });
   assert.strictEqual(set.slots[slot].pool.get('q'), 5 + 10 + 200, 'blendmode, burn ve repeatx dosyadan başlıyor');
   assert.strictEqual(o.blendmode, 5, '0..10 kenetleniyor, 4 değil');
-  assert.strictEqual(o.layer, 1);
+  assert.strictEqual(o.layer, 0, 'dosyadaki 1 en derin yuva');
   assert.ok(Math.abs(o.x - (0.5 + 0.1)) < 1e-9 && Math.abs(o.y - (0.5 - 0.2)) < 1e-9, 'kayma düzlemde, x\'e yarısı');
   assert.ok(Math.abs(o.sx - 0.5) < 1e-9 && Math.abs(o.sy - 0.75) < 1e-9);
   assert.ok(Math.abs(o.a - 0.4) < 1e-9, 'alfa çarpılıyor');
@@ -97,20 +97,26 @@ test('kipler 5–10: gölgelendirici biçimi ve karışım', () => {
     return [c.blend, c.shape, c.texAlpha];
   });
   assert.deepStrictEqual(got, [
-    ['mul', 1, true], ['sub', 2, true], ['invert', 2, true], [null, 3, true], ['min', 1, true], ['screen', 2, true],
+    ['mul', 5, true], ['mul', 6, true], ['premul', 7, true], ['premul', 8, true], ['mul', 9, true], ['add', 10, true],
   ]);
+  // 5, 6, 9, 10 presetin a'sını yok sayıyor (MilkDrop 3'te ölçüldü); geçişteki solma kalıyor
+  const half = Object.assign({}, base, { a: 0.5 });
+  assert.deepStrictEqual([5, 6, 9, 10].map((m) => S.spriteColor(Object.assign({ blendmode: m }, half), M).color[3]), [1, 1, 1, 1]);
+  const near = (x, y) => Math.abs(x - y) < 1 / 255 + 1e-9; // köşe rengi 8 bite iniyor
+  assert.ok(near(S.spriteColor(Object.assign({ blendmode: 5, fade: 0.25 }, half), M).color[3], 0.25), 'solma');
+  for (const m of [7, 8]) assert.ok(near(S.spriteColor(Object.assign({ blendmode: m, fade: 0.25 }, half), M).color[3], 0.5), 'a: ' + m);
   for (let m = 0; m <= 4; m++) assert.ok(!S.spriteColor(Object.assign({ blendmode: m }, base), M).shape, 'eski kipler değişmedi: ' + m);
   const FRAG = /const SPRITE_FRAG = `([\s\S]*?)`;/.exec(SRC)[1];
-  assert.match(FRAG, /if \(uShape == 1\) outColor = vec4\(mix\(vec3\(1\.0\), k, f\), 1\.0\);/);
-  assert.match(FRAG, /else if \(uShape == 2\) outColor = vec4\(k \* f, f\);/);
-  assert.match(FRAG, /else if \(uShape == 3\) \{ if \(f < 0\.5\) discard; outColor = vec4\(k, 1\.0\); \}/);
+  assert.match(FRAG, /if \(uShape == 5\) outColor = vec4\(mix\(vec3\(1\.0\), k, f\), 1\.0\);/);
+  assert.match(FRAG, /else if \(uShape == 6\) outColor = vec4\(mix\(vec3\(1\.0\), 1\.0 - k, f\), 1\.0\);/);
+  assert.match(FRAG, /else if \(uShape == 7\) outColor = vec4\(\(1\.0 - k\) \* f, f\);/);
+  assert.match(FRAG, /else if \(uShape == 8\) outColor = vec4\(0\.0, 0\.0, 0\.0, f\);/);
+  assert.match(FRAG, /else if \(uShape == 9\) outColor = vec4\(mix\(vec3\(1\.0\), clamp\(t\.rgb \+ uCol\.rgb - 0\.5, 0\.0, 1\.0\), f\), 1\.0\);/);
+  assert.match(FRAG, /else if \(uShape == 10\) outColor = vec4\(2\.0 \* k \* f, 1\.0\);/);
   assert.match(FRAG, /else outColor = vec4\(k, f\);/);
   const L = method('_spriteList(gl, list, burnDst, outFb, GW, GH, ySign)');
   assert.match(L, /b === 'mul'\) gl\.blendFunc\(gl\.DST_COLOR, gl\.ZERO\)/);
-  assert.match(L, /b === 'sub'\) \{ gl\.blendEquation\(gl\.FUNC_REVERSE_SUBTRACT\); gl\.blendFunc\(gl\.ONE, gl\.ONE\); \}/);
-  assert.match(L, /b === 'invert'\) gl\.blendFunc\(gl\.ONE_MINUS_DST_COLOR, gl\.ONE_MINUS_SRC_COLOR\)/);
-  assert.match(L, /b === 'min'\) \{ gl\.blendEquation\(gl\.MIN\); gl\.blendFunc\(gl\.ONE, gl\.ONE\); \}/);
-  assert.match(L, /b === 'screen'\) gl\.blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_COLOR\)/);
+  assert.match(L, /b === 'premul'\) gl\.blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_ALPHA\)/);
   assert.match(L, /gl\.disable\(gl\.BLEND\);\n\s*gl\.blendEquation\(gl\.FUNC_ADD\);/, 'denklem geri alınıyor');
 });
 
@@ -131,18 +137,18 @@ function withWin(f) {
 
 test('yaşam döngüsü: dosyaya bağlı; geçişte kendi saatiyle söner/belirir, sert geçişte hemen', () => withWin(() => {
   const e = engine();
-  e._embSwitch('A', FILE({ layer: 0 }), 2);
+  e._embSwitch('A', FILE({ layer: 1 }), 2);
   assert.ok(e._emb.set && e._emb.set.count() === 1);
   assert.strictEqual(e._emb.dur, 0, 'ilk yüklemede belirme yok');
   assert.strictEqual(e._emb.set.slots[0].key, 'emb:sprites/Ring.png');
   const setA = e._emb.set;
-  e._embSwitch('A', FILE({ layer: 0 }), 2);
+  e._embSwitch('A', FILE({ layer: 1 }), 2);
   assert.strictEqual(e._emb.set, setA, 'aynı dosya (.milk2 ikinci aşaması) yeniden başlatmıyor');
   e._embStep();
   assert.strictEqual(e._embLists[0].length, 1);
   assert.ok(Math.abs(e._embLists[0][0].a - 0.4) < 1e-9);
 
-  e._embSwitch('B', FILE({ layer: 3 }), 2);
+  e._embSwitch('B', FILE({ layer: 4 }), 2);
   assert.strictEqual(e._embOld.set, setA);
   e._spriteIn = { time: 6, frame: 360 };
   e._embStep();
@@ -213,4 +219,11 @@ test('ayar, varsayılan ve İngilizce karşılıklar', () => {
   assert.ok(I.includes('MilkDrop 3 presets can carry their own sprites'));
   assert.ok(I.includes('MilkDrop 3 sprites embedded in presets are drawn too'));
   assert.ok(I.includes('The MilkDrop 1.05 beta keys are read too'));
+});
+
+/* Katman sırası MilkDrop 3 ekranında ölçüldü: dosyadaki 0 en üstte (comp'tan
+   sonra), 1..4 derinden yüzeye. Yuvalar çizim sırasında. */
+test('katman: dosya değeri MilkDrop 3 sırasıyla çizim yuvasına çevriliyor', () => {
+  const slot = (v) => S.parseEmbedded(FILE({ layer: v }))[0].emb.layer;
+  assert.deepStrictEqual([0, 1, 2, 3, 4].map(slot), [4, 0, 1, 2, 3]);
 });
