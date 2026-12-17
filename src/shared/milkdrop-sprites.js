@@ -153,7 +153,7 @@
        SpriteName      `sprites\ad.png` ya da `textures\ad` — klasör ipucu
                        ve dosya adı; adda başka ayırıcı kabul edilmiyor
        SpriteColorKey  renk anahtarı (0xRRGGBB)
-       SpriteLayer     0..4: çizildiği yer (bkz. EMB_LAYERS)
+       SpriteLayer     0..4: çizildiği yer (bkz. EMB_LAYERS, embLayer)
        SpriteBlend     0..10: karışım kipi; kodun `blendmode`unun başlangıcı
        SpriteAlpha     kodun `a`sının çarpanı
        SpriteBurn      `burn`ün başlangıcı
@@ -165,10 +165,22 @@
        code_N          her kare çalışan kod
 
      Biçim gerçek MilkDrop 3 dosyalarından ve programın kendi dizilerinden
-     okundu; kaynağı yayında değil. Kayma, dönme ve 10 numaralı kipin
-     anlamı kendi yorumumuz (bkz. embAdjust, spriteColor). Bölüm yoksa boş
-     dizi. */
+     okundu; kaynağı yayında değil. Katman sırası, kayma ve dönme MilkDrop
+     3 ekranında sonda presetleriyle ölçüldü (bkz. embLayer, embAdjust); 10
+     numaralı kipin anlamı kendi yorumumuz (bkz. spriteColor). Bölüm yoksa
+     boş dizi. */
   const EMB_LAYERS = 5;
+  /* Dosyadaki SpriteLayer değerinden çizim yuvasına. Yuvalar çizim sırasında:
+     0 warp'tan sonra ve şekillerden önce, 1 şekillerden sonra, 2 özel
+     dalgalardan sonra, 3 ana dalgadan sonra (birleştirmeden önce), 4 en üstte.
+
+     MilkDrop 3'ün kendisinde ölçüldü (#1342): ekranı kaplayan bir şekil,
+     özel dalga, ana dalga ve comp shader'ı olan sonda presetlerinde dosya
+     değeri 1 her şeyin altında, 2 şekillerin üstünde ve özel dalgaların
+     altında, 3 ana dalganın altında, 4 ana dalganın üstünde ama comp'tan
+     geçiyor; 0 ise comp'tan SONRA, en üstte. Yani dosya değeri bir kayık:
+     0 en üst, 1..4 derinden yüzeye. */
+  const embLayer = (v) => (v + EMB_LAYERS - 1) % EMB_LAYERS;
   function parseEmbedded(text) {
     const out = [];
     const s = String(text || '');
@@ -200,7 +212,7 @@
         init: '',
         code: code.join('\n'),
         emb: {
-          layer: int('spritelayer', 0, 0, EMB_LAYERS - 1),
+          layer: embLayer(int('spritelayer', 0, 0, EMB_LAYERS - 1)),
           blend: int('spriteblend', 0, 0, 10),
           alpha: clamp(num('spritealpha', 1), 0, 1),
           burn: num('spriteburn', 1) !== 0 ? 1 : 0,
@@ -449,18 +461,27 @@
        3 srccolor köşe beyaz, r/g/b/a etkisiz; src·src + dst·(1−src)
        4 colorkey köşe (r,g,b), alfa dokunun alfası × a; src·α + dst·(1−α)
 
-     MilkDrop 3'ün gömülü sprite kipleri (k = doku × köşe rengi, f = doku
-     alfası × a; gölgelendirici çıktısı `shape` ile biçimleniyor):
+     MilkDrop 3'ün gömülü sprite kipleri. Formüller MilkDrop 3 ekranında
+     ölçüldü (#1342): düz renkli bir zemin üzerine düz renkli sprite, iki
+     sprite rengi, iki zemin rengi, a = 1 ve 0,5; on bir kipin her biri
+     8 bitte ±1 içinde tutuyor. k = doku × köşe rengi:
 
-       5 multiply  dst · mix(1, k, f)                     shape 1, 'mul'
-       6 subtract  dst − k·f                              shape 2, 'sub'
-       7 invert    k·f·(1 − dst) + dst·(1 − k·f)          shape 2, 'invert'
-       8 cut-off   f ≥ 0,5 olan yerde opak k, öbürü yok   shape 3, karışım yok
-       9 darken    min(dst, mix(1, k, f))                 shape 1, 'min'
-      10 vivid     1 − (1 − dst)(1 − k·f) (ekran)         shape 2, 'screen'
+       5   dst · k                    `a` etkisiz
+       6   dst · (1 − k)              `a` etkisiz
+       7   mix(dst, 1 − k, a)         ters renk, olağan alfa
+       8   dst · (1 − a)              renk etkisiz: alfa oranında siyah
+       9   dst · sat(doku + köşe − ½) `a` etkisiz (D3D'nin ADDSIGNED işlemi)
+      10   dst + 2k                   `a` etkisiz
 
-     Adlar programın kendi menüsünden; formüller adların yorumu, 10 en
-     belirsizi.
+     BİLEREK FARKLI: MilkDrop 3 bu kiplerde dokunun alfasına hiç bakmıyor;
+     saydam ama siyah kaydedilmiş pikseller 5'te kara kutu, beyazlar 10'da
+     beyaz kutu bırakıyor. Tarayıcı saydam pikselin rengini korumuyor (çözüm
+     sırasında sıfırlanabiliyor), yani o kutu burada zaten aynı çıkmazdı;
+     doku alfası maske olarak kalıyor: saydam yerde hedef değişmiyor. Ayrıca
+     `a` etkisiz kiplerde geçişteki solma (`fade`) yine uygulanıyor.
+
+     Gölgelendirici çıktısı `shape` ile biçimleniyor (kipin numarası); f =
+     doku alfası × (a ya da solma).
 
      Köşe rengi 8 bite MilkDrop'un yuvarlamasıyla (kesme) iniyor; değerler
      zaten 0..1'e kenetli. `texAlpha`: gölgelendirici doku alfasını
@@ -478,8 +499,11 @@
       case 4:
         return { mode: 4, color: [cn(d.r), cn(d.g), cn(d.b), cn(d.a)], blend: 'alpha', texAlpha: true };
       case 5: case 6: case 7: case 8: case 9: case 10: {
-        const B = { 5: ['mul', 1], 6: ['sub', 2], 7: ['invert', 2], 8: [null, 3], 9: ['min', 1], 10: ['screen', 2] }[d.blendmode];
-        return { mode: d.blendmode, color: [cn(d.r), cn(d.g), cn(d.b), cn(d.a)], blend: B[0], texAlpha: true, shape: B[1] };
+        const m = d.blendmode;
+        const fade = typeof d.fade === 'number' ? clamp(d.fade, 0, 1) : 1;
+        const w = m === 7 || m === 8 ? d.a : fade;
+        const blend = m === 7 || m === 8 ? 'premul' : m === 10 ? 'add' : 'mul';
+        return { mode: m, color: [cn(d.r), cn(d.g), cn(d.b), cn(w)], blend, texAlpha: true, shape: m };
       }
       default:
         return { mode: 0, color: [cn(d.r), cn(d.g), cn(d.b), cn(d.a)], blend: 'alpha', texAlpha: false };

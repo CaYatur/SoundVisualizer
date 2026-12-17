@@ -894,15 +894,18 @@ out vec4 outColor;
 uniform sampler2D uTex;
 uniform vec4 uCol;
 uniform float uTexAlpha;
-// MilkDrop 3'ün gömülü sprite kipleri (#1342): 1 bire karışan, 2 alfayla çarpılmış, 3 kesme
+// MilkDrop 3'ün gömülü sprite kipleri 5..10 (#1342); formüller milkdrop-sprites.js spriteColor'da
 uniform int uShape;
 void main(){
   vec4 t = texture(uTex, vUV);
   vec3 k = t.rgb * uCol.rgb;
   float f = mix(1.0, t.a, uTexAlpha) * uCol.a;
-  if (uShape == 1) outColor = vec4(mix(vec3(1.0), k, f), 1.0);
-  else if (uShape == 2) outColor = vec4(k * f, f);
-  else if (uShape == 3) { if (f < 0.5) discard; outColor = vec4(k, 1.0); }
+  if (uShape == 5) outColor = vec4(mix(vec3(1.0), k, f), 1.0);
+  else if (uShape == 6) outColor = vec4(mix(vec3(1.0), 1.0 - k, f), 1.0);
+  else if (uShape == 7) outColor = vec4((1.0 - k) * f, f);
+  else if (uShape == 8) outColor = vec4(0.0, 0.0, 0.0, f);
+  else if (uShape == 9) outColor = vec4(mix(vec3(1.0), clamp(t.rgb + uCol.rgb - 0.5, 0.0, 1.0), f), 1.0);
+  else if (uShape == 10) outColor = vec4(2.0 * k * f, 1.0);
   else outColor = vec4(k, f);
 }`;
 
@@ -7069,6 +7072,10 @@ void main(){
         const w = wOf(E);
         E.set.setAccurate(this._wantAcc !== false);
         for (const d of E.set.step(inp)) {
+          /* Geçişteki solma `a`dan ayrı da taşınıyor: 5, 6, 9 ve 10 numaralı
+             kipler presetin `a`sını yok sayıyor (MilkDrop 3'te ölçüldü),
+             ama sprite yine de geçişte sönmeli (bkz. spriteColor). */
+          d.fade = w;
           if (w < 1) d.a *= w;
           if (!this._embLists) this._embLists = [[], [], [], [], []];
           this._embLists[d.layer >= 0 && d.layer < 5 ? d.layer : 4].push(d);
@@ -7104,10 +7111,7 @@ void main(){
           if (b === 'add') gl.blendFunc(gl.ONE, gl.ONE);
           else if (b === 'srccolor') gl.blendFunc(gl.SRC_COLOR, gl.ONE_MINUS_SRC_COLOR);
           else if (b === 'mul') gl.blendFunc(gl.DST_COLOR, gl.ZERO);
-          else if (b === 'sub') { gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT); gl.blendFunc(gl.ONE, gl.ONE); }
-          else if (b === 'invert') gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE_MINUS_SRC_COLOR);
-          else if (b === 'min') { gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE); }
-          else if (b === 'screen') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+          else if (b === 'premul') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         };
         for (const d of list) {
