@@ -134,7 +134,8 @@ test('Studio rafı: kart katmana uygular, Ctrl+F raf aramasını açar, küçük
   assert.match(SHELL, /window\.SVLayers\.setLayerMode\(cfg, l, \{ type: 'custom', presetId: p\.id, reveal: true \}\)/);
   assert.match(SHELL, /function studioApplyTarget\(cur\)/);
   assert.match(SHELL, /studio: \{\s*sel: '\.sv-gi\[data-cur\]'/);
-  assert.match(SHELL, /String\(e\.key \|\| ''\)\.toLowerCase\(\) !== 'f'/);
+  // Arama tuşu Ayarlar, Kısayollar'dan değişebilir (varsayılan Ctrl+F)
+  assert.match(SHELL, /if \(!HK \|\| HK\.capturing \|\| !HK\.is\(e, cfg && cfg\.hotkeys, 'search'\)\) return;/);
   const studio = read('src/admin/studio.js');
   assert.match(studio, /window\.SVStudio = \{[^}]*thumbAsync, importAny \}/);
   assert.match(studio, /v\.w === THUMB_W/);

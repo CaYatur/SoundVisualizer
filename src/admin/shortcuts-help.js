@@ -6,8 +6,9 @@
  */
 'use strict';
 /* KLAVYE KISAYOLLARI PENCERESİ. Kısayollar yalnız README'de yazıyordu; uygulamanın içinde
-   bakılacak bir yer yoktu. Liste shared/hotkeys.js'te (tek tanım). `?` ile, aramadan
-   ("kısayol") ve Ayarlar > Uygulama'daki düğmeden açılır; Esc ya da dışına tıklamak kapatır. */
+   bakılacak bir yer yoktu. Liste shared/hotkeys.js'te (tek tanım) ve kullanıcının Ayarlar,
+   Kısayollar'da değiştirdiği tuşlarla gösterilir. `?` ile, aramadan ("kısayol") ve üst
+   çubuktaki düğmeden açılır; Esc ya da dışına tıklamak kapatır. */
 (function () {
   const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s) || s;
   let node = null;
@@ -27,16 +28,23 @@
   }
 
   function onKey(e) {
-    if (e.key === 'Escape' || e.key === '?') {
+    const HK = window.SVHotkeys;
+    const cfg = window.SVPanel && window.SVPanel.cfg && window.SVPanel.cfg();
+    if (e.key === 'Escape' || (HK && HK.is(e, cfg && cfg.hotkeys, 'help'))) {
       e.preventDefault();
       e.stopPropagation();
       close();
     }
   }
 
-  function keyLabel(k, mac) {
-    if (mac && k === 'Ctrl') return 'Cmd';
-    return tr(k);
+  function combo(el, keys) {
+    const c = el('span', { class: 'keys-help-combo' });
+    keys.forEach((k, i) => {
+      if (i) c.appendChild(el('span', { class: 'keys-help-plus', text: '+' }));
+      // Tuş adı çevrilmez ("Alt" sözlükte Türkçe sözcük); yalnız Boşluk Tuşu
+      c.appendChild(el('kbd', { text: window.SVHotkeys.keyText(k, tr) }));
+    });
+    return c;
   }
 
   function open() {
@@ -47,17 +55,14 @@
     const el = P.el;
     const mac = !!(window.SV_PLATFORM && window.SV_PLATFORM.isMac);
     const body = el('div', { class: 'keys-help-body' });
-    HK.GROUPS.forEach((g) => {
+    const cfg = P.cfg && P.cfg();
+    HK.groups(cfg && cfg.hotkeys, mac).forEach((g) => {
       body.appendChild(el('div', { class: 'keys-help-group', text: tr(g.title) }));
       const list = el('div', { class: 'keys-help-list' });
       g.keys.forEach((row) => {
-        const combo = el('span', { class: 'keys-help-combo' });
-        row.keys.forEach((k, i) => {
-          if (i) combo.appendChild(el('span', { class: 'keys-help-plus', text: '+' }));
-          combo.appendChild(el('kbd', { text: keyLabel(k, mac && row.mac) }));
-        });
-        list.appendChild(combo);
-        list.appendChild(el('span', { class: 'keys-help-text', text: tr(row.text) }));
+        // Birden çok tuşu olan eylem: hepsi alt alta
+        list.appendChild(el('span', { class: 'keys-help-combos' }, [row.keys].concat(row.alts || []).map((k) => combo(el, k))));
+        list.appendChild(el('span', { class: 'keys-help-text', text: tr(row.text) + (row.n ? ' (' + row.n + ')' : '') }));
       });
       body.appendChild(list);
     });
@@ -67,6 +72,20 @@
         el('div', { class: 'keys-help-head' }, [el('div', { class: 'ask-title', text: tr('Klavye kısayolları') }), closeBtn]),
         body,
         el('div', { class: 'ask-text keys-help-more', text: tr(HK.MORE) }),
+        el('div', { class: 'keys-help-foot' }, [
+          el('span', { class: 'ask-text', text: tr('Tuşlar Ayarlar, Kısayollar bölümünden değiştirilebilir ya da kaldırılabilir.') }),
+          el('button', {
+            class: 'btn small', type: 'button', text: tr('Kısayolları Düzenle'),
+            onclick: () => {
+              close();
+              if (P.openSettings) P.openSettings();
+              setTimeout(() => {
+                const n = document.querySelector('.hk-panel');
+                if (n) { n.scrollIntoView({ block: 'start' }); const s = n.querySelector('.hk-search'); if (s) s.focus(); }
+              }, 60);
+            },
+          }),
+        ]),
       ]),
     ]);
     node.addEventListener('mousedown', (e) => { if (e.target === node) close(); });

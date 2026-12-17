@@ -415,6 +415,8 @@ contextBridge.exposeInMainWorld('api', {
   onRemoteAction: (cb) => ipcRenderer.on('remote-action', (e, action) => cb(action)),
   // Çıkış penceresinde basılan gösteri kısayolu (Boşluk, Ctrl+S, Ctrl+R)
   onHotkey: (cb) => ipcRenderer.on('hotkey', (e, action) => cb(action)),
+  // Ayarlar, Kısayollar tuş kaydederken ana süreç yakınlaştırma tuşlarını yakalamasın
+  hotkeyCapture: (on) => ipcRenderer.send('hotkeys:capture', !!on),
   onMainFault: (cb) => ipcRenderer.on('main-fault', (e, info) => cb(info)),
   onAudioMeter: (cb) => ipcRenderer.on('audio-meter', (e, data) => cb(data)),
   onAudioSourceStatus: (cb) => ipcRenderer.on('audio-source-status', (e, data) => cb(data)),

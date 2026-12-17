@@ -23,7 +23,8 @@ test('Boşluk: fareyle tıklanmış düğmede karartır, klavye odağında düğ
   assert.strictEqual(HK.panelAllows('blackout', { tagName: 'INPUT', type: 'text' }, { pointerFocus: true }), false);
   // Panel odağın fareyle geldiğini izliyor ve kısayola veriyor
   const admin = read('src/admin/admin.js');
-  assert.match(admin, /HK\.panelAllows\(action, t, \{ pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl \}\)/);
+  assert.match(admin, /const opts = \{ chord, pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl \};/);
+  assert.match(admin, /HK\.panelAllows\(action, t, opts\)/);
   assert.match(admin, /if \(e\.key === 'Tab'\) pointerFocusEl = null;/);
 });
 
@@ -38,7 +39,12 @@ test('kısayol listesi: Boşluk istisnaları, Ctrl+F ve görünen banka yazılı
 
 test('Canlı sayfası: değiştiricili Enter ve başkasının kullandığı Enter sahne almaz (1.2, 1.3)', () => {
   const src = read('src/admin/live-shell.js');
-  assert.match(src, /if \(e\.defaultPrevented \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey \|\| e\.shiftKey\) return;/);
+  // Bileşim tam eşleşir (shared/hotkeys.js): Ctrl+Shift+Enter Enter değil
+  assert.match(src, /if \(e\.defaultPrevented \|\| !HK \|\| HK\.capturing\) return;/);
+  assert.match(src, /if \(a === 'liveTake' && cue\) \{ e\.preventDefault\(\); takeCue\(\); \}/);
+  const HK = require('../src/shared/hotkeys.js');
+  assert.strictEqual(HK.match({ key: 'Enter', ctrlKey: true, shiftKey: true }, {}, 'live'), null);
+  assert.strictEqual(HK.match({ key: 'Enter' }, {}, 'live'), 'liveTake');
   const deck = read('src/admin/clipdeck-panel.js');
   assert.match(deck, /if \(down && e\.stopPropagation\) e\.stopPropagation\(\);/);
 });
@@ -221,7 +227,7 @@ test('çizelge: kafaya sahne eklemek tek geri al adımı, klip hedefi geçmişi 
 test('Ayarlar: Boşluğun fareyle tıklanan düğmeye basması seçilebilir, varsayılan kapalı', () => {
   const admin = read('src/admin/admin.js');
   assert.match(admin, /let spacePressesButton = localStorage\.getItem\('sv-space-presses-button'\) === '1';/);
-  assert.match(admin, /\{ pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl \}/);
+  assert.match(admin, /pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl \}/);
   assert.match(admin, /\{ type: 'spacekey', group: 'Panel'/);
   assert.match(admin, /case 'spacekey':\s*return spaceKeyCtrl\(\);/);
   // Seçenek açıkken panel pointerFocus vermez: eski davranış, düğmeye basar

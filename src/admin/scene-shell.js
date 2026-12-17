@@ -14,6 +14,13 @@
   const P = () => window.SVPanel;
   const SP = () => window.SVScenePanels;
   const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+  // Arama tuşu ipucu: Ayarlar, Kısayollar'dan değişmiş ya da kaldırılmış olabilir
+  const searchKeyHint = () => {
+    const HK = window.SVHotkeys;
+    const cfg = P() && P().cfg();
+    const k = HK ? HK.primary('search', cfg && cfg.hotkeys, !!(window.SV_PLATFORM && window.SV_PLATFORM.isMac), tr) : '';
+    return k ? ' (' + k + ')' : '';
+  };
   const STORE = { sel: 'sv-sel-layer', shelf: 'sv-shelf-tab', open: 'sv-shelf-open', card: 'sv-shelf-card', fav: 'sv-studio-favs', cat: 'sv-studio-cat' };
   const read = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* depo yok */ } };
@@ -1056,11 +1063,14 @@
     shelf.addEventListener('focusout', () => fitShelfSearch());
   }
 
-  /* Ctrl+F rafın içindeyken rafın aramasını açıyor (simgeye inmiş kutu da). Raf dışında
-     genel arama (admin.js) çalışmaya devam ediyor. Yakalama evresinde: genel kısayoldan önce. */
+  /* Arama tuşu (varsayılan Ctrl+F) rafın içindeyken rafın aramasını açıyor (simgeye inmiş
+     kutu da). Raf dışında genel arama (admin.js) çalışmaya devam ediyor. Yakalama evresinde:
+     genel kısayoldan önce. */
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('keydown', (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key || '').toLowerCase() !== 'f') return;
+      const HK = window.SVHotkeys;
+      const cfg = window.SVPanel && window.SVPanel.cfg();
+      if (!HK || HK.capturing || !HK.is(e, cfg && cfg.hotkeys, 'search')) return;
       const shelf = document.getElementById('svShelf');
       const inp = shelf && shelf.querySelector('.sv-shelf-search input');
       if (!inp || !shelf.contains(document.activeElement) && !shelf.matches(':hover')) return;
@@ -1569,7 +1579,7 @@
       }))),
       /* Yer daralınca fitShelfSearch kutuyu simgeye indirir. Tıklayınca ya da Ctrl+F
          ile açılır; açık kutu kaydırıcının üstüne biner. `has`: kapalı simgede süzgeç var. */
-      lib && shelfTab !== 'milkdrop' && shelfTab !== 'scenes' && shelfTab !== 'templates' ? el('label', { class: 'sv-shelf-search' + (query ? ' has' : ''), title: tr('Ara') + ' (Ctrl+F)' }, [
+      lib && shelfTab !== 'milkdrop' && shelfTab !== 'scenes' && shelfTab !== 'templates' ? el('label', { class: 'sv-shelf-search' + (query ? ' has' : ''), title: tr('Ara') + searchKeyHint() }, [
         el('span', { icon: 'search' }),
         el('input', { placeholder: tr('Ara'), value: query, 'aria-label': tr('Kitaplıkta ara'), oninput: (e) => { query = e.target.value; e.target.parentNode.classList.toggle('has', !!query); paintShelfBody(host); } }),
       ]) : el('span', { class: 'sv-grow' }),

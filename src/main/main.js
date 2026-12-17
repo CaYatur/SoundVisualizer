@@ -1000,9 +1000,17 @@ function stepAdminZoom(dir) {
   applyConfigPatch({ ui: Object.assign({}, currentConfig.ui || {}, { scale: next }) });
   notifyAdmin('external-config', currentConfig);
 }
+/* Kullanıcının değiştirdiği kısayollar (Ayarlar, Kısayollar; shared/hotkeys.js). Panel
+   bir tuş bileşimi kaydederken yakınlaştırma tuşları da kaydedilebilsin diye burada
+   yakalanmaz (hotkeys:capture). */
+const hotkeyOverrides = () => (currentConfig && currentConfig.hotkeys) || null;
+let hotkeyCapture = false;
+ipcMain.on('hotkeys:capture', (e, on) => { hotkeyCapture = !!on; });
 function watchZoomKeys(win) {
   win.webContents.on('before-input-event', (event, input) => {
-    const dir = uiScale.zoomKey(input);
+    if (input.type !== 'keyDown' || hotkeyCapture) return;
+    const a = hotkeys.match(input, hotkeyOverrides(), 'panel');
+    const dir = a === 'zoomIn' ? 1 : a === 'zoomOut' ? -1 : a === 'zoomReset' ? 0 : null;
     if (dir === null) return;
     event.preventDefault();
     stepAdminZoom(dir);
@@ -1455,39 +1463,34 @@ function createVisualizerWindow(display) {
     maybeExitHint(win);
   });
 
-  /* ESC tüm ekranlardaki görselleştirmeyi kapatır: kullanıcı diğer ekrandaki
+  /* Esc tüm ekranlardaki görselleştirmeyi kapatır: kullanıcı diğer ekrandaki
      pencereye kolayca ulaşamayabilir.
 
-     Kaza koruması ESC’i kilitlediğinde acil çıkış için sistem tarafından
+     Kaza koruması Esc'i kilitlediğinde acil çıkış için sistem tarafından
      rezerve edilmemiş boşta duran bir kombinasyon gerekir. Windows'ta
-     Ctrl+Shift+Esc doğrudan Görev Yöneticisi'ne ayrıldığı için, işletim sisteminin
-     yakalamadığı Ctrl+Shift+Q (veya Ctrl+Shift+Alt+Q) ve Ctrl+Shift+Backspace
-     kullanılır. Geriye dönük uyum için Ctrl+Alt+Shift+Esc de desteklenir.
+     Ctrl+Shift+Esc doğrudan Görev Yöneticisi'ne ayrıldığı için varsayılanlar
+     işletim sisteminin yakalamadığı Ctrl+Shift+Q (ve Ctrl+Alt+Shift+Q),
+     Ctrl+Shift+Backspace ve geriye dönük uyum için Ctrl+Alt+Shift+Esc.
+     Tuşlar Ayarlar, Kısayollar'dan değişebilir (shared/hotkeys.js); kurtarmanın
+     son bileşimi kaldırılamaz.
 
      Bu dinleyici pencereye bağlı (before-input-event), globalShortcut DEĞİL. */
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
+    const ov = hotkeyOverrides();
+    const out = hotkeys.match(input, ov, 'output');
 
-    const key = (input.key || '').toLowerCase();
-    const isEsc = key === 'escape';
-    const isQ = key === 'q';
-    const isBackspace = key === 'backspace';
-
-    const isRescue =
-      (isQ && input.control && input.shift) ||
-      (isBackspace && input.control && input.shift) ||
-      (isEsc && input.control && input.alt && input.shift);
-
-    if (isRescue) {
+    if (out === 'rescue') {
       event.preventDefault();
       closeVisualizer();
       return;
     }
 
     /* Gösteri kısayolları (shared/hotkeys.js): Boşluk karartır, Ctrl+S anlık görüntü alır,
-       Ctrl+R kaydı başlatır ya da durdurur. Gösteride odak bu penceredeyken de çalışmalı;
-       işi panel yapar (karartma, kayıt ve anlık görüntü onun). Basılı tutma yinelemez. */
-    const hot = hotkeys.match(input);
+       Ctrl+R kaydı başlatır ya da durdurur; kullanıcının bağladığı eylemler de buradan.
+       Gösteride odak bu penceredeyken de çalışmalı; işi panel yapar (karartma, kayıt ve
+       anlık görüntü onun). Basılı tutma yinelemez. */
+    const hot = hotkeys.match(input, ov);
     if (hot) {
       event.preventDefault();
       if (!input.isAutoRepeat) notifyAdmin('hotkey', hot);
@@ -1499,8 +1502,7 @@ function createVisualizerWindow(display) {
        kaplamıyordu: 1280×1024 ekranda 1294×983 kalıyordu (#695). Tam
        ekrana girmeden önce kilit kaldırılır; pencereye dönünce
        leave-full-screen yeniden uygular. Şeffaf pencere tam ekran olamaz. */
-    if (key === 'f11' && !input.control && !input.alt && !input.meta && !input.shift
-        && win.isFullScreenable()) {
+    if (out === 'fullscreen' && win.isFullScreenable()) {
       event.preventDefault();
       if (win.isFullScreen()) {
         win.setFullScreen(false);
@@ -1512,7 +1514,7 @@ function createVisualizerWindow(display) {
       return;
     }
 
-    if (isEsc) {
+    if (out === 'closeOutput') {
       if (escapeLocked()) {
         event.preventDefault();
         notifyAdmin('protection-blocked', null);

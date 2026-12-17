@@ -2726,6 +2726,14 @@ the Time page it stays the timeline's play key. The timeline editor, the clip de
 editor have their own shortcuts, listed in their panels. The app has no menu bar on Windows and
 Linux, so `Ctrl` + `R` never reloads a window and `Ctrl` + `W` does not close one.
 
+These are the default keys. **Settings → App → Shortcuts** lists every action with its keys: add a
+key, remove one, or put an action back to its defaults. The same page binds keys to the actions
+MIDI, OSC and the phone use (next preset, next scene, freeze output and so on), which have no key
+by default. If a key is already taken in the same place, the app asks before moving it. The last
+rescue key (`Ctrl` + `Shift` + `Q` by default) cannot be removed. Tab, the arrow keys inside
+controls, text editing keys and keys the operating system takes are listed there as fixed, with
+the reason.
+
 ---
 
 ## Roadmap

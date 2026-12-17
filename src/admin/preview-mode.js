@@ -231,7 +231,9 @@
     document.addEventListener('keydown', (e) => {
       if (!armed()) return;
       if (e.key === 'Escape' && beatRaf) { cancelBeat(); sync(); return; }
-      if (e.key === 'Enter' && e.shiftKey && (e.ctrlKey || e.metaKey)) { e.preventDefault(); take(); }
+      const HK = window.SVHotkeys;
+      const cfg = window.SVPanel && window.SVPanel.cfg();
+      if (HK && !HK.capturing && HK.is(e, cfg && cfg.hotkeys, 'previewTake')) { e.preventDefault(); take(); }
     });
     // Program başka yerden değişebilir (kısayol, MIDI, Canlı sayfası): düğme durumları tazelensin
     setInterval(() => { if (armed()) sync(); }, 1000);

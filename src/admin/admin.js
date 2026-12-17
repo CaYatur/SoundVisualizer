@@ -1040,6 +1040,8 @@
         return extendedRangeCtrl();
       case 'spacekey':
         return spaceKeyCtrl();
+      case 'hotkeys':
+        return window.SVHotkeysPanel ? window.SVHotkeysPanel.panel() : null;
       case 'panelsizes':
         return panelSizesCtrl();
       case 'grouppanel':
@@ -3802,7 +3804,7 @@
             type: 'toggle', path: 'power.protectNoEscape', label: 'ESC ile Kapatmayı Devre Dışı Bırak',
             group: 'Pencere',
             show: () => !!(cfg.power && cfg.power.protect),
-            hint: 'Yalnızca Kaza Koruması açıkken çalışır. Bu haldeyken görselleştirme ancak paneldeki “Kapat” düğmesiyle ya da pencere odaktayken Ctrl+Shift+Q (veya Ctrl+Alt+Shift+Q) ile kapanır.',
+            hint: 'Yalnızca Kaza Koruması açıkken çalışır. Bu haldeyken görselleştirme ancak paneldeki “Kapat” düğmesiyle ya da pencere odaktayken kurtarma tuşuyla (varsayılan Ctrl+Shift+Q; Ayarlar, Kısayollar bölümünden değiştirilebilir) kapanır.',
           },
           {
             type: 'toggle', path: 'power.confirmClose', label: 'Yanlışlıkla Kapatmayı Önle',
@@ -3811,6 +3813,8 @@
           },
           { type: 'extendedrange', group: 'Panel' },
           { type: 'spacekey', group: 'Panel', keywords: ['boşluk', 'karart', 'kısayol', 'düğme', 'space', 'blackout', 'shortcut', 'button'] },
+          // Bütün kısayolların tuşları: gör, değiştir, kaldır (src/admin/hotkeys-panel.js)
+          { type: 'hotkeys', group: 'Kısayollar', keywords: ['kısayol', 'tuş', 'klavye', 'atama', 'ata', 'değiştir', 'kaldır', 'shortcut', 'hotkey', 'key', 'keyboard', 'binding', 'rebind'] },
           // Ayraçla değişen raf yüksekliği ve yan panel genişlikleri (panel-splits.js)
           { type: 'panelsizes', group: 'Panel' },
           // Karşılamayı yeniden göster ve turu oynat (#1118, src/admin/onboarding.js)
@@ -7280,8 +7284,11 @@
       });
     }
     document.addEventListener('keydown', (e) => {
-      const k = (e.key || '').toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'k' || (k === 'f' && !e.shiftKey && !(e.target && e.target.closest && e.target.closest('.code-editor, textarea'))))) {
+      const HK = window.SVHotkeys;
+      if (!HK || HK.capturing) return;
+      const a = HK.match(e, cfg.hotkeys, 'panel');
+      // Arama tuşu kod düzenleyicide ve metin kutusunda o kutunun kendi aramasına kalır
+      if (a === 'searchAll' || (a === 'search' && !(e.target && e.target.closest && e.target.closest('.code-editor, textarea')))) {
         e.preventDefault();
         input.focus();
         input.select();
@@ -8513,8 +8520,10 @@
       const list = (st) => (st.length > 1 ? '\n' + st.slice(1).map((ks, i) => (i + 2) + '. ' + (names(ks) || '—')).join('\n') : '');
       const us = tl ? [] : undoHistory.steps(5);
       const rs = tl ? [] : undoHistory.redoSteps(5);
-      undoBtn.title = tr('Geri al') + ' · ' + scope + (us[0] && us[0].length ? ': ' + names(us[0]) : '') + ' (Ctrl+Z)' + list(us);
-      redoBtn.title = tr('Yinele') + ' · ' + scope + (rs[0] && rs[0].length ? ': ' + names(rs[0]) : '') + ' (Ctrl+Y)' + list(rs);
+      const HK = window.SVHotkeys;
+      const keyOf = (id) => { const k = HK ? HK.primary(id, cfg.hotkeys, PLATFORM.isMac, tr) : ''; return k ? ' (' + k + ')' : ''; };
+      undoBtn.title = tr('Geri al') + ' · ' + scope + (us[0] && us[0].length ? ': ' + names(us[0]) : '') + keyOf('undo') + list(us);
+      redoBtn.title = tr('Yinele') + ' · ' + scope + (rs[0] && rs[0].length ? ': ' + names(rs[0]) : '') + keyOf('redo') + list(rs);
       undoBtn.dataset.scope = scope;
       redoBtn.dataset.scope = scope;
       if (tl) {
@@ -8535,27 +8544,30 @@
     undoBtn.addEventListener('click', undo);
     redoBtn.addEventListener('click', redo);
     document.addEventListener('keydown', (e) => {
-      // Alt + 1..5: sayfalar. Kapsüldeki sırayla
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '5') {
+      const HK = window.SVHotkeys;
+      if (!HK || HK.capturing) return;
+      const a = HK.match(e, cfg.hotkeys, 'panel');
+      // Sayfa tuşları (varsayılan Alt + 1..5): kapsüldeki sırayla
+      const page = /^page([1-5])$/.exec(a || '');
+      if (page) {
         /* Numara sabit (kısayol listesindeki sıra): basit görünüm gizli sayfaları atlayıp
            numaraları kaydırmasın. Gizli sayfanın numarası bildirim verir. */
         const tops = CATEGORIES.filter((c) => !c.setup && !categoryCapHidden(c.id));
-        const c = tops[Number(e.key) - 1];
+        const c = tops[Number(page[1]) - 1];
         if (!c) return;
         e.preventDefault();
         if (simpleOn && c.adv) { svToast(tr('Bu sayfa basit görünümde gizli. Üst çubuktan basit görünümü kapatın.'), 'warn'); return; }
         setCategory(c.id);
         return;
       }
-      if (!(e.ctrlKey || e.metaKey) || activeCategory === 'time') return;
+      if ((a !== 'undo' && a !== 'redo') || activeCategory === 'time') return;
       const t = e.target;
       /* Yazı alanında tarayıcının kendi geri alması kalır. Kaydırıcı, onay kutusu ve renk
          seçicinin kendi geri alması yok: orada uygulamanınki çalışsın. */
       const plain = t && t.tagName === 'INPUT' && /^(range|checkbox|radio|color|button)$/i.test(String(t.type || ''));
       if (t && !plain && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      const k = String(e.key).toLowerCase();
-      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+      e.preventDefault();
+      if (a === 'undo') undo(); else redo();
     });
     const simple = $('simpleToggle');
     if (simple) {
@@ -8609,7 +8621,15 @@
        panelde basılan aynı işleve gelir. Zaman sayfasında Boşluk çizelgenin oynat tuşu. */
     const runHotkey = (action) => {
       const R = window.SVRecordPanel;
+      const HK = window.SVHotkeys;
       if (action === 'blackout') { toggleBlackout(); return; }
+      /* Kullanıcının tuşa bağladığı eylemler (Ayarlar, Kısayollar): MIDI, OSC ve telefonla
+         aynı uygulama. true dönen eylem sahneyi kendisi uygulayıp gönderdi. */
+      if (HK && HK.CONTROL_ACTIONS.some((c) => c[0] === action)) {
+        const C = window.SVControl;
+        if (C && typeof C.runAction === 'function' && C.runAction(action, cfg) !== true) applyAll();
+        return;
+      }
       if (!R) return;
       if (action === 'snapshot') {
         if (R.isRecording()) { svToast(tr('Kayıt sürerken anlık görüntü alınamıyor.'), 'warn'); return; }
@@ -8617,7 +8637,12 @@
         R.snap(cfg, false);
       } else if (action === 'record') {
         if (R.isRecording()) { R.stop(); svToast(tr('Kayıt durduruldu; dosya yazılıyor.'), 'ok'); }
-        else { R.start(cfg); svToast(tr('Kayıt başladı. Durdurmak için Ctrl+R.'), 'ok'); }
+        else {
+          R.start(cfg);
+          // Etkin tuş: Ayarlar'dan değişmiş ya da kaldırılmış olabilir
+          const key = HK ? HK.primary('record', cfg.hotkeys, PLATFORM.isMac, tr) : 'Ctrl+R';
+          svToast(key ? tr('Kayıt başladı. Durdurmak için {k}.').replace('{k}', key) : tr('Kayıt başladı.'), 'ok');
+        }
       }
     };
     if (window.api.onHotkey) window.api.onHotkey(runHotkey);
@@ -8635,18 +8660,23 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Tab') pointerFocusEl = null; }, true);
     document.addEventListener('keydown', (e) => {
       const HK = window.SVHotkeys;
-      if (!HK || e.defaultPrevented) return;
+      if (!HK || HK.capturing || e.defaultPrevented) return;
       if (document.querySelector('.ask-backdrop')) return;
       const t = e.target;
-      // "?" kısayol listesini açar (Zaman sayfasının kendi listesi var)
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && activeCategory !== 'time' && HK.panelAllows('snapshot', t)) {
+      const chord = HK.chordOf(e);
+      if (!chord) return;
+      /* Ctrl ya da Alt kullanmayan tuşlar Zaman ve Stüdyo sayfalarında o sayfanın
+         düzenleyicisine kalır (Boşluk orada oynat tuşu). */
+      const pageOwns = HK.isPlain(chord) && (activeCategory === 'time' || activeCategory === 'studio');
+      const opts = { chord, pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl };
+      // Kısayol listesi (Zaman sayfasının kendi listesi var)
+      if (HK.find(chord, cfg.hotkeys, 'panel') === 'help' && activeCategory !== 'time' && !pageOwns && HK.panelAllows('help', t, opts)) {
         e.preventDefault();
         if (window.SVShortcutsHelp) window.SVShortcutsHelp.open();
         return;
       }
-      const action = HK.match(HK.fromEvent(e));
-      if (!action || !HK.panelAllows(action, t, { pointerFocus: !spacePressesButton && !!pointerFocusEl && t === pointerFocusEl })) return;
-      if (action === 'blackout' && (activeCategory === 'time' || activeCategory === 'studio')) return;
+      const action = HK.find(chord, cfg.hotkeys, 'all');
+      if (!action || pageOwns || !HK.panelAllows(action, t, opts)) return;
       e.preventDefault();
       if (!e.repeat) runHotkey(action);
     });
@@ -8667,7 +8697,9 @@
        söylemezsek uygulamayı çökmüş sanır. */
     if (window.api.onProtectionBlocked) {
       window.api.onProtectionBlocked(() => {
-        svToast(tr('ESC kapatma kapalı. Kapatmak için Kapat düğmesini ya da Ctrl+Shift+Q kullanın.'), 'warn');
+        const HK = window.SVHotkeys;
+        const key = HK ? HK.primary('rescue', cfg.hotkeys, PLATFORM.isMac, tr) : 'Ctrl+Shift+Q';
+        svToast(tr('Kapatma tuşu kapalı (Kaza Koruması). Kapatmak için Kapat düğmesini ya da {k} kullanın.').replace('{k}', key), 'warn');
       });
     }
     if (window.api.onProtectionRecovered) {

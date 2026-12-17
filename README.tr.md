@@ -2742,6 +2742,14 @@ ve düzen editörünün kendi kısayolları var; panellerinde listeleniyor. Wind
 uygulamanın menü çubuğu yok: `Ctrl` + `R` hiçbir pencereyi yeniden yüklemiyor, `Ctrl` + `W`
 kapatmıyor.
 
+Bunlar varsayılan tuşlar. **Ayarlar → Uygulama → Kısayollar** her eylemi tuşlarıyla listeliyor:
+tuş eklenebiliyor, kaldırılabiliyor ya da eylem varsayılanına döndürülebiliyor. Aynı yerden MIDI,
+OSC ve telefonun kullandığı eylemlere de (sonraki preset, sonraki sahne, çıkışı dondur…) tuş
+bağlanıyor; bunların varsayılan tuşu yok. Seçilen tuş aynı yerde başka bir eylemdeyse uygulama
+taşımadan önce soruyor. Kurtarmanın son tuşu (varsayılan `Ctrl` + `Shift` + `Q`) kaldırılamıyor.
+Tab, denetimlerin içindeki ok tuşları, yazı düzenleme tuşları ve işletim sisteminin yakaladığı
+tuşlar orada gerekçeleriyle değiştirilemez olarak listeleniyor.
+
 ---
 
 ## Yol haritası

@@ -669,10 +669,13 @@
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     /* Başka bir dinleyici tuşu kullandıysa (klip destesi ızgarası Enter'da satırı başlatır)
-       ya da değiştirici basılıysa (Ctrl+Shift+Enter önizlemenin Sahneye Gönder'i) dokunulmaz.
-       Eskiden Ctrl+Shift+Enter hem sıradaki sahneyi alıyor hem taslağı gönderiyordu. */
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    const m = /^F(\d+)$/.exec(e.key);
+       dokunulmaz. Bileşim tam eşleşir: Ctrl+Shift+Enter (önizlemenin Sahneye Gönder'i)
+       Enter değil. Eskiden Ctrl+Shift+Enter hem sıradaki sahneyi alıyor hem taslağı gönderiyordu. */
+    const HK = window.SVHotkeys;
+    if (e.defaultPrevented || !HK || HK.capturing) return;
+    // Tuşlar Ayarlar, Kısayollar'dan (varsayılan F1…F12 ve Enter, değiştiricisiz)
+    const a = HK.match(e, P().cfg().hotkeys, 'live');
+    const m = /^liveCue(\d+)$/.exec(a || '');
     if (m) {
       // Görünen bankanın sahneleri: B bankasında F1 o bankanın ilk sahnesi
       const n = Number(m[1]);
@@ -680,7 +683,7 @@
       if (sc) { e.preventDefault(); cue = sc.id; cueHold = null; paint(); }
       return;
     }
-    if (e.key === 'Enter' && cue) { e.preventDefault(); takeCue(); }
+    if (a === 'liveTake' && cue) { e.preventDefault(); takeCue(); }
   });
 
   window.SVLiveShell = {
