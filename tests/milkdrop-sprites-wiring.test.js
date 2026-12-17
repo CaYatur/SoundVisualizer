@@ -71,7 +71,7 @@ test('sayfalar modülü motordan önce yüklüyor ve dinliyor; dışa aktarım d
     assert.ok(a > 0 && a < b, f + ': modül motordan önce yüklenmeli');
   }
   const V = read('src/visualizer/visualizer.js');
-  assert.match(V, /window\.SVMilkdropSprites\.listen\(window\.api\);\s*if \(window\.api\.milkdropSprite\) spriteKeys\(\);/);
+  assert.match(V, /window\.SVMilkdropSprites\.listen\(window\.api\);\s*if \(window\.api\.milkdropSprite\) spriteKeys\(\(\) => rawCfg && rawCfg\.hotkeys\);/);
   assert.match(read('src/admin/preview.js'), /window\.SVMilkdropSprites\.listen\(window\.api\);/);
   assert.ok(!/SVMilkdropSprites|md-sprite|onMdSprite/.test(read('src/exporter/exporter.js')),
     'dışa aktarım canlı sprite komutu almamalı');

@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5402%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5416%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -2623,7 +2623,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5402 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5416 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
@@ -2725,6 +2725,16 @@ at the bottom of Setup. In the panel, `Space` only blacks out while no control h
 the Time page it stays the timeline's play key. The timeline editor, the clip deck and the layout
 editor have their own shortcuts, listed in their panels. The app has no menu bar on Windows and
 Linux, so `Ctrl` + `R` never reloads a window and `Ctrl` + `W` does not close one.
+
+These are the default keys. **Settings → App → Shortcuts** lists every action with its keys: add a
+key, remove one, or put an action back to its defaults. The same page binds keys to the actions
+MIDI, OSC and the phone use (next preset, next scene, freeze output and so on), which have no key
+by default. The timeline, layout editor and shape editor keys and the MilkDrop sprite keys
+(`K` by default) are on the same page. If a key is already taken in the same place, the app asks
+before moving it. The last
+rescue key (`Ctrl` + `Shift` + `Q` by default) cannot be removed. Tab, the arrow keys inside
+controls, text editing keys and keys the operating system takes are listed there as fixed, with
+the reason.
 
 ---
 

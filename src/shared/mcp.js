@@ -184,6 +184,8 @@
     screensaver: 'output',
     bridge: 'never', // ses köprüsü (#813): kurulum ve parola
     updates: 'updates',
+    // Kısayollar kurtarma tuşunu da kapsıyor: dışarıdan bir istemci değiştirmesin
+    hotkeys: 'never',
     stream: 'output', 'stream.token': 'streamToken', 'stream.remoteToken': 'streamToken',
     // Çoklu kopya kumandası: öbür kopyaların jetonu ve kurulan bağlantı
     'stream.remotePeers': 'streamToken',

@@ -1079,6 +1079,36 @@ body[data-page='live'] #svStageTools { display: none; }
 }
 .keys-help-text { font-size: 12.5px; color: var(--text); line-height: 1.45; }
 .keys-help-more { margin-top: 14px; }
+.keys-help-combos { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.keys-help-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.keys-help-foot .ask-text { margin: 0; }
+
+/* AYARLAR > KISAYOLLAR (hotkeys-panel.js). Satır: eylem adı, tuşları, düğmeleri. */
+.hk-panel { display: flex; flex-direction: column; gap: 10px; }
+.hk-head { display: flex; align-items: center; gap: 10px; }
+.hk-search { flex: 1 1 auto; min-width: 0; }
+.hk-list { display: flex; flex-direction: column; gap: 14px; }
+.hk-group { display: flex; flex-direction: column; gap: 2px; }
+.hk-group-title { margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted2); }
+.hk-more > summary { cursor: pointer; }
+.hk-more > .studio-note { margin: 0 0 6px; }
+.hk-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 6px 8px; border-radius: 8px; }
+.hk-row:hover, .hk-row.capturing { background: var(--sv-fill); }
+.hk-name { font-size: 12.5px; color: var(--text); line-height: 1.4; }
+.hk-row.changed .hk-name { font-weight: 600; }
+.hk-keys { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.hk-chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 6px; border-radius: 7px; border: 1px solid var(--line2); }
+.hk-combo { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.hk-panel kbd {
+  display: inline-block; min-width: 18px; padding: 1px 6px; border-radius: 5px; background: var(--sv-fill);
+  font-family: var(--sv-mono); font-size: 11px; line-height: 16px; text-align: center; color: var(--text);
+}
+.hk-none, .hk-wait { font-size: 12px; color: var(--muted2); }
+.hk-wait { color: var(--accent-text); font-weight: 600; }
+.hk-tools { display: flex; gap: 6px; justify-content: flex-end; }
+.hk-fixed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 6px 14px; padding: 4px 8px; }
+.hk-fixed-keys { font-family: var(--sv-mono); font-size: 11.5px; color: var(--text); }
+.hk-fixed-text { font-size: 12px; color: var(--muted); line-height: 1.4; }
 
 /* KENAR PAYI (genel). Katman bölmesinin (ve katlanır gövdesinin) yatay iç boşluğu yok;
    etiketli satırlar (.ctrl) 12 px'lerini kendileri taşıyor. Satır olmayan öğeler —

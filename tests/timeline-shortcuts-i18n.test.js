@@ -37,6 +37,8 @@ function shortcutTexts() {
   const blk = src.slice(i, src.indexOf('];', i));
   const out = [];
   for (const m of blk.matchAll(/\['([^']*)', '([^']*)'\]/g)) out.push(m[1], m[2]);
+  // Tuşa bağlı satırlar kayıttan (shared/hotkeys.js, kapsam 'timeline'); liste ikisini birleştiriyor
+  for (const a of require('../src/shared/hotkeys.js').ACTIONS) if (a.scope === 'timeline') out.push(a.text);
   return out;
 }
 

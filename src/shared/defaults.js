@@ -392,6 +392,10 @@
       mode: 'notify',
     },
 
+    /* Kullanıcının değiştirdiği kısayollar (Ayarlar, Kısayollar; src/shared/hotkeys.js):
+       { eylem: ['Ctrl+B', …] }. Kayıt yoksa varsayılan tuşlar; boş liste tuşu kaldırır. */
+    hotkeys: {},
+
     /* Panelin görünümü (#770 ve erişilebilirlik). Görselleştirici çıktısını
        etkilemez. "Varsayılanlara Sıfırla" bunların hepsini korur:
        okunabilirlik için seçilmiş bir ayar sıfırlamayla kaybolmamalı. */

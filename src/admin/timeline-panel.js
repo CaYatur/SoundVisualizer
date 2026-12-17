@@ -2721,30 +2721,15 @@
   /* Kısayollar (#957): Premiere/Resolve düzeninde. Zaman sayfasında
      düzenleyici odakta olmasa da çalışıyor (belge düzeyinde dinleniyor),
      ama bir metin alanına, seçime ya da açık bir menüye yazılırken asla.
-     Bağlam menülerindeki ipuçları da bu tablodan. */
+     Tuşlar shared/hotkeys.js kaydında (kapsam 'timeline'); Ayarlar, Kısayollar'dan
+     değişebilir. Liste etkin tuşlarla kurulur (shortcutRows); burada yalnız tuşa
+     bağlanmayan sabit satırlar. */
+  // Panelde index.html yüklüyor; Node'daki sınamalarda modülden
+  const HK = () => window.SVHotkeys || (typeof module !== 'undefined' && typeof require === 'function' ? require('../shared/hotkeys.js') : null);
+  const hotkeyOv = () => { const p = P(); const c = p && p.cfg && p.cfg(); return c ? c.hotkeys : null; };
   const SHORTCUTS = [
-    ['Boşluk', 'Oynat / duraklat'],
-    ['Enter', 'GO: bekleyen cue\'dan devam (bir işarette "Cue: burada bekle" açıksa)'],
-    ['J / K / L', 'Geri oynat / dur / ileri oynat (tekrar: 2×, 4×)'],
-    ['Home / End', 'Başa / sona'],
-    ['← →', 'Seçili klibi ya da kafayı bir ızgara adımı kaydır (Shift: bir ölçü, Alt: bir kare)'],
-    ['↑ ↓', 'Seçili klibi üst / alt klip parçasına taşı'],
-    ['Del / Backspace', 'Seçili klibi, anahtarı ya da işareti sil'],
-    ['Shift+Del', 'Seçili klibi sil ve arkadaki boşluğu kapat'],
-    ['Ctrl+X / C / V', 'Kes / kopyala / kafaya yapıştır'],
-    ['Ctrl+D', 'Çoğalt'],
-    ['S / Ctrl+K', 'Oynatma kafasında böl'],
-    ['Ctrl+Z / Ctrl+Y', 'Geri al / yinele'],
-    ['M', 'Kafada işaret'],
-    ['I / O', 'Döngü girişi / çıkışı kafada'],
-    ['Shift+L', 'Döngü aç / kapat'],
-    ['+ / −', 'Yakınlaştır / uzaklaştır'],
-    ['Shift+Z / 0', 'Hepsini sığdır'],
-    ['Z', 'Seçime yakınlaştır'],
-    ['Ctrl+A / Esc', 'Tüm klipleri seç / seçimi bırak'],
-    ['R', 'Seçili otomasyon şeridinde kaydı aç / kapat'],
-    ['F', 'Tam pencere aç / kapat'],
-    ['?', 'Bu listeyi göster'],
+    ['Tab / Shift+Tab', 'İşaret seçiliyken sonraki / önceki işarete geç'],
+    ['Esc', 'Tam pencereden çık; değilse seçimi bırak'],
     ['Ctrl/Shift+tık', 'Klibi seçime ekle / çıkar'],
     ['Boş şeritte sürükle', 'Kutu seçimi'],
     ['Klibi yukarı / aşağı sürükle', 'Başka parçaya taşı; en alta bırakmak yeni parça açar'],
@@ -2754,11 +2739,13 @@
     ['Klibin sol üst köşesi', 'Geçiş süresini sürükle'],
     ['Sağ tık', 'Klip, şerit, parça başlığı, cetvel ve işaret menüleri'],
   ];
-  // Menülerde gösterilen ipuçları
-  const HINT = {
-    cut: 'Ctrl+X', copy: 'Ctrl+C', paste: 'Ctrl+V', dup: 'Ctrl+D', split: 'S', del: 'Del',
-    marker: 'M', loopIn: 'I', loopOut: 'O', loop: 'Shift+L', up: '↑', down: '↓', rec: 'R',
-  };
+  // Kısayol listesi: kayıttaki etkin tuşlar, ardından sabit satırlar
+  function shortcutRows() {
+    const H = HK();
+    const mac = !!(window.SV_PLATFORM && window.SV_PLATFORM.isMac);
+    const keyRows = H ? H.rows('timeline', hotkeyOv(), mac, tt).map((r) => [r[0], r[1]]) : [];
+    return keyRows.concat(SHORTCUTS);
+  }
 
   function isTyping(tg) {
     const tag = tg && tg.tagName ? tg.tagName.toLowerCase() : '';
@@ -2770,9 +2757,11 @@
     const tg = e && e.target;
     const tag = tg && tg.tagName ? tg.tagName.toLowerCase() : '';
     if (tag !== 'input' || !/^(range|checkbox|radio|color|button)$/i.test(String(tg.type || ''))) return false;
-    if (!(e.ctrlKey || e.metaKey)) return false;
-    const low = String(e.key || '').toLowerCase();
-    return low === 'z' || low === 'y';
+    const H = HK();
+    if (!H) return false;
+    // Yalnız değiştiricili geri al / yinele: düz harf kaydırıcıda da yazı sayılmaz ama oklar denetimin
+    const a = H.match(e, hotkeyOv(), 'timeline');
+    return (a === 'tlUndo' || a === 'tlRedo') && !H.isPlain(H.chordOf(e));
   }
 
   /* Bitişik işarete atla ve seç (#957): Alt+←/→, işaret seçiliyken Tab */
@@ -2795,66 +2784,80 @@
     if (isTyping(tg) && !undoKeyOnControl(e)) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key;
-    const low = typeof k === 'string' && k.length === 1 ? k.toLowerCase() : k;
+    const H = HK();
+    // Tuş → eylem (shared/hotkeys.js, kapsam 'timeline'; Ayarlar, Kısayollar'dan değişebilir)
+    const act = H && !H.capturing ? H.match(e, hotkeyOv(), 'timeline') : null;
     /* Ses klipleri AYNI kapıdan: ses seçimi etkinken düzenleme kısayolları
        (Sil, kopyala/kes/yapıştır, çoğalt, böl, ←/→, ↑/↓, Ctrl+A, Esc) ses kliplerine
        gider. Geri al/yinele ve oynatma burada kalır; ses düzenlemeleri aynı geçmişte.
-       Ctrl+V en son kopyalanan panoyu (ses ya da görsel) yapıştırır. */
+       Yapıştırma en son kopyalanan panoyu (ses ya da görsel) yapıştırır. */
     const AU = window.SVTimelineAudio;
-    if (AU && mod && low === 'v' && AU.clipStamp && AU.clipStamp() > clipStamp) {
+    if (AU && act === 'tlPaste' && AU.clipStamp && AU.clipStamp() > clipStamp) {
       AU.paste();
       e.preventDefault();
       e.stopPropagation();
       return true;
     }
-    if (AU && AU.key && !(k === 'Escape' && fullWin) && AU.key(e)) {
+    if (AU && AU.key && !(k === 'Escape' && fullWin) && AU.key(e, act)) {
       e.preventDefault();
       e.stopPropagation();
       return true;
     }
     let done = true;
-    if (k === ' ' || k === 'Spacebar') togglePlay();
-    else if (k === 'Enter' && !mod && (ensureTransport().tl.markers || []).some((m) => m.hold === true)) go();
-    else if (!mod && low === 'j') shuttle(-1);
-    else if (!mod && low === 'k') shuttle(0);
-    else if (!mod && low === 'l' && !e.shiftKey) shuttle(1);
-    else if (!mod && low === 'l' && e.shiftKey) { toggleLoop(); refreshToolbar(); }
-    else if (k === 'Home') { seek(0); applyClipsAt(0); draw(); }
-    else if (k === 'End') { seek(TL().timelineLength(ensureTransport().tl)); draw(); }
-    else if (mod && low === 'z' && !e.shiftKey) undo();
-    else if (mod && ((low === 'z' && e.shiftKey) || low === 'y')) redo();
-    else if (mod && low === 'd') { if (duplicateSelection()) refreshAll(); }
-    else if (mod && low === 'c') copySelection();
-    else if (mod && low === 'x') { if (cutSelection()) refreshAll(); }
-    else if (mod && low === 'v') { if (pasteAtPlayhead()) refreshAll(); }
-    else if ((!mod && low === 's') || (mod && low === 'k')) { if (splitAtPlayhead()) refreshAll(); }
-    else if ((k === 'Delete' || k === 'Backspace') && e.shiftKey && selection && selection.kind === 'clip') { if (rippleDeleteSelection()) refreshAll(); }
-    else if (k === 'Delete' || k === 'Backspace') { if (deleteSelection()) refreshAll(); }
-    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && e.altKey && !e.shiftKey && !mod && (!selection || selection.kind === 'marker')) jumpMarker(k === 'ArrowLeft' ? -1 : 1);
-    // İşaret seçiliyken Tab / Shift+Tab sıradaki işarete geçer
-    else if (k === 'Tab' && !mod && selection && selection.kind === 'marker') { if (!jumpMarker(e.shiftKey ? -1 : 1)) done = false; }
-    else if (k === 'ArrowLeft' || k === 'ArrowRight') {
-      const dir = k === 'ArrowLeft' ? -1 : 1;
-      if (e.shiftKey && !e.altKey) nudgeBar(dir);
-      else nudge(dir, e.altKey);
-      refreshInspector();
+    const dir = /Left$/.test(act || '') ? -1 : 1;
+    switch (act) {
+      case 'tlTogglePlay': togglePlay(); break;
+      case 'tlGo':
+        if ((ensureTransport().tl.markers || []).some((m) => m.hold === true)) go();
+        else done = false;
+        break;
+      case 'tlShuttleBack': shuttle(-1); break;
+      case 'tlShuttleStop': shuttle(0); break;
+      case 'tlShuttleFwd': shuttle(1); break;
+      case 'tlLoop': toggleLoop(); refreshToolbar(); break;
+      case 'tlStart': seek(0); applyClipsAt(0); draw(); break;
+      case 'tlEnd': seek(TL().timelineLength(ensureTransport().tl)); draw(); break;
+      case 'tlUndo': undo(); break;
+      case 'tlRedo': redo(); break;
+      case 'tlDuplicate': if (duplicateSelection()) refreshAll(); break;
+      case 'tlCopy': copySelection(); break;
+      case 'tlCut': if (cutSelection()) refreshAll(); break;
+      case 'tlPaste': if (pasteAtPlayhead()) refreshAll(); break;
+      case 'tlSplit': if (splitAtPlayhead()) refreshAll(); break;
+      // Boşluğu kapatan silme yalnız klipte; anahtar ve işarette düz silme
+      case 'tlRippleDelete':
+        if (selection && selection.kind === 'clip') { if (rippleDeleteSelection()) refreshAll(); }
+        else if (deleteSelection()) refreshAll();
+        break;
+      case 'tlDelete': if (deleteSelection()) refreshAll(); break;
+      // Klip seçili değilse (ya da işaret seçiliyse) bitişik işarete atlar
+      case 'tlFrameLeft': case 'tlFrameRight':
+        if (!selection || selection.kind === 'marker') jumpMarker(dir);
+        else { nudge(dir, true); refreshInspector(); }
+        break;
+      case 'tlNudgeLeft': case 'tlNudgeRight': nudge(dir, false); refreshInspector(); break;
+      case 'tlBarLeft': case 'tlBarRight': nudgeBar(dir); refreshInspector(); break;
+      case 'tlTrackUp': if (moveSelectionTrack(-1)) refreshAll(); break;
+      case 'tlTrackDown': if (moveSelectionTrack(1)) refreshAll(); break;
+      case 'tlZoomIn': zoomBy(1.25); break;
+      case 'tlZoomOut': zoomBy(1 / 1.25); break;
+      case 'tlFit': fitAll(); break;
+      case 'tlZoomSel': if (!zoomToSelection()) done = false; break;
+      case 'tlMarker': addMarkerAtPlayhead(); refreshAll(); break;
+      case 'tlLoopIn': setLoopEdge('in'); break;
+      case 'tlLoopOut': setLoopEdge('out'); break;
+      case 'tlRecord': { const t = selTrack(); if (!toggleRecord(t)) done = false; break; }
+      case 'tlSelectAll': if (selectAllClips()) refreshAll(); break;
+      case 'tlFull': setFull(!fullWin); break;
+      case 'tlHelp': showShortcuts(); break;
+      default:
+        // Sabit tuşlar: işaret seçiliyken Tab / Shift+Tab sıradaki işarete geçer
+        if (k === 'Tab' && !mod && !e.altKey && selection && selection.kind === 'marker') { if (!jumpMarker(e.shiftKey ? -1 : 1)) done = false; }
+        // Esc: önce tam pencere, sonra seçim; ikisi de yoksa genel Esc'e bırakılıyor
+        else if (k === 'Escape' && fullWin) setFull(false);
+        else if (k === 'Escape' && (selection || multi.length)) { selection = null; multi = []; refreshAll(); }
+        else done = false;
     }
-    else if ((k === 'ArrowUp' || k === 'ArrowDown') && !mod) { if (moveSelectionTrack(k === 'ArrowUp' ? -1 : 1)) refreshAll(); }
-    else if (!mod && (k === '+' || k === '=')) zoomBy(1.25);
-    else if (!mod && (k === '-' || k === '_')) zoomBy(1 / 1.25);
-    else if (!mod && (k === '0' || (low === 'z' && e.shiftKey))) fitAll();
-    else if (!mod && low === 'z' && !e.shiftKey) { if (!zoomToSelection()) done = false; }
-    else if (!mod && low === 'm') { addMarkerAtPlayhead(); refreshAll(); }
-    else if (!mod && low === 'i') setLoopEdge('in');
-    else if (!mod && low === 'o') setLoopEdge('out');
-    else if (!mod && low === 'r') { const t = selTrack(); if (!toggleRecord(t)) done = false; }
-    else if (mod && low === 'a') { if (selectAllClips()) refreshAll(); }
-    else if (!mod && low === 'f') setFull(!fullWin);
-    else if (!mod && k === '?') showShortcuts();
-    // Esc: önce tam pencere, sonra seçim; ikisi de yoksa genel Esc'e bırakılıyor
-    else if (k === 'Escape' && fullWin) setFull(false);
-    else if (k === 'Escape' && (selection || multi.length)) { selection = null; multi = []; refreshAll(); }
-    else done = false;
     if (done) {
       e.preventDefault();
       e.stopPropagation();
@@ -2883,7 +2886,9 @@
     if (document.querySelector && document.querySelector('.sv-menu, .sv-modal, dialog[open], .tl-keys-dlg')) {
       if (!(e.key === 'Escape' && document.querySelector('.tl-keys-dlg'))) return;
     }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) return;
+    // Panelin sayfa tuşları (varsayılan Alt+1…5) çizelgenin değil
+    const H = HK();
+    if (H && (H.capturing || /^page\d$/.test(H.match(e, hotkeyOv(), 'panel') || ''))) return;
     // Odaktaki bir düğmede Boşluk/Enter düğmenin kendisi
     const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
     if ((tag === 'button' || tag === 'summary') && (e.key === ' ' || e.key === 'Enter')) return;
@@ -2899,9 +2904,12 @@
     if (old) { old.remove(); return; }
     const el = p.el;
     const close = () => { dlg.remove(); document.removeEventListener('keydown', onEsc, true); };
-    const onEsc = (e) => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); e.stopPropagation(); close(); } };
+    const onEsc = (e) => {
+      const H = HK();
+      if (e.key === 'Escape' || (H && H.is(e, hotkeyOv(), 'tlHelp'))) { e.preventDefault(); e.stopPropagation(); close(); }
+    };
     const list = el('div', { class: 'tl-keys-list keys-help-body' });
-    for (const [k, d] of SHORTCUTS) {
+    for (const [k, d] of shortcutRows()) {
       list.appendChild(el('kbd', { text: k }));
       list.appendChild(el('span', { text: d }));
     }
@@ -3018,7 +3026,7 @@
     _learning: () => (learning ? learning.id : ''),
     _recordTick: (t) => recordTick(t),
     _catalog: () => { catCache = null; return targetCatalog(); },
-    shortcuts: () => SHORTCUTS.slice(),
+    shortcuts: () => shortcutRows(),
     // Ses bölümü (#1171) için: aynı zaman ekseni ve aynı geri al geçmişi
     tlConfig: () => tlCfg(),
     xOf,
@@ -4313,7 +4321,7 @@
     const box = el('details', { class: 'tl-keys' });
     box.appendChild(el('summary', { text: 'Klavye kısayolları' }));
     const list = el('div', { class: 'tl-keys-list' });
-    for (const [k, d] of SHORTCUTS) {
+    for (const [k, d] of shortcutRows()) {
       list.appendChild(el('kbd', { text: k }));
       list.appendChild(el('span', { text: d }));
     }

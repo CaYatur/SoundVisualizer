@@ -134,7 +134,7 @@ test('panel bağlantıları: görüntü bölümü, birleştir, Shift+Del, film �
   for (const k of ["p.row('Sığdırma'", "p.row('Konum X'", "p.row('Ölçek'", "chk('Geri Oynat'", "chk('Donuk Kare'", "p.row('Kırp: Sol'"]) assert.ok(p.includes(k), k);
   assert.match(p, /function joinSelection\(\)/);
   assert.match(p, /function rippleDeleteSelection\(\)/);
-  assert.match(p, /e\.shiftKey && selection && selection\.kind === 'clip'\) \{ if \(rippleDeleteSelection\(\)\)/);
+  assert.match(p, /case 'tlRippleDelete':\s*if \(selection && selection\.kind === 'clip'\) \{ if \(rippleDeleteSelection\(\)\)/);
   assert.match(p, /if \(c\.type === 'video' && cw > 30\) drawStrip\(c, x, top, cw, hh\);/);
   assert.match(p, /\['scale', 'Klip Ölçeği', 0\.1, 4\]/);
   assert.match(read('src/main/main.js'), /ipcMain\.handle\('timeline-video:strip'/);

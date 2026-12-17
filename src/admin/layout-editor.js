@@ -62,20 +62,26 @@
     ['left', 'align-left', 'Sola Hizala'], ['hcenter', 'align-hcenter', 'Yatayda Ortala'], ['right', 'align-right', 'Sağa Hizala'],
     ['top', 'align-top', 'Üste Hizala'], ['vcenter', 'align-vcenter', 'Dikeyde Ortala'], ['bottom', 'align-bottom', 'Alta Hizala'],
   ];
+  /* Fare ve sabit tuşlar. Değiştirilebilen tuşlar shared/hotkeys.js kaydında (kapsam
+     'layout'); liste etkin tuşlarla kurulur (shortcutRows). */
   const SHORTCUTS = [
     ['Sürükle', 'Öğeyi taşır; seçili öğelerin hepsi birlikte gider'],
     ['Shift', 'Sürüklerken tek eksende tutar'],
     ['Alt', 'Sürüklerken yakalamayı kapatır'],
     ['Shift + Tık', 'Öğeyi seçime ekler ya da seçimden çıkarır'],
-    ['Ctrl + A', 'Bütün öğeleri seçer'],
     ['Ok Tuşları', 'Seçimi kaydırır (Shift: on kat, Ctrl: ince)'],
-    ['+  −', 'Odaktaki öğeyi büyütür ve küçültür (Shift: on kat)'],
-    ['H', 'Odaktaki öğeyi gizler ya da gösterir'],
-    ['L', 'Odaktaki öğeyi kilitler ya da kilidini açar'],
-    ['Ctrl + Z', 'Geri alır'],
-    ['Ctrl + Y', 'Yineler'],
     ['Esc', 'Sürüklemeyi iptal eder; sürükleme yoksa editörü kapatır'],
   ];
+  // Panelde index.html yüklüyor; Node'daki sınamalarda modülden
+  const HK = () => window.SVHotkeys || (typeof module !== 'undefined' && typeof require === 'function' ? require('../shared/hotkeys.js') : null);
+  const hotkeyOv = () => { const p = P(); const c = p && p.cfg && p.cfg(); return c ? c.hotkeys : null; };
+  function shortcutRows() {
+    const H = HK();
+    const mac = !!(window.SV_PLATFORM && window.SV_PLATFORM.isMac);
+    const tt = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+    const keyRows = H ? H.rows('layout', hotkeyOv(), mac, tt).map((r) => [r[0], r[1]]) : [];
+    return SHORTCUTS.slice(0, 4).concat(keyRows, SHORTCUTS.slice(4));
+  }
 
   let st = null; // açık editörün durumu
 
@@ -263,7 +269,7 @@
     ]);
     const keys = el('div', { class: 'lay-keys', role: 'region', 'aria-label': 'Kısayollar' }, [
       el('div', { class: 'lay-keys-h', text: 'Kısayollar' }),
-    ].concat(SHORTCUTS.map(([k, text]) => el('div', { class: 'lay-keys-row' }, [el('kbd', { text: k }), el('span', { text })]))));
+    ].concat(shortcutRows().map(([k, text]) => el('div', { class: 'lay-keys-row' }, [el('kbd', { text: k }), el('span', { text })]))));
     keys.hidden = true;
     st.keys = keys;
 
@@ -324,24 +330,26 @@
       else if (!e.shiftKey && (a === last || !st.panel.contains(a))) { e.preventDefault(); first.focus({ preventScroll: true }); }
       return;
     }
-    if (e.key === 'F1') { e.preventDefault(); toggleKeys(); return; }
+    // Tuş → eylem (shared/hotkeys.js, kapsam 'layout'; Ayarlar, Kısayollar'dan değişebilir)
+    const H = HK();
+    const a = H && !H.capturing ? H.match(e, hotkeyOv(), 'layout') : null;
+    if (a === 'leKeys') { e.preventDefault(); toggleKeys(); return; }
     if (typing || st.drag) return; // yazı kutusunun kendi tuşları (kendi geri alması dahil)
-    const mod = e.ctrlKey || e.metaKey;
-    const k = String(e.key).toLowerCase();
-    if (mod && !e.altKey && (k === 'z' || k === 'y')) {
+    if (a === 'leUndo' || a === 'leRedo') {
       e.preventDefault();
-      history(k === 'y' || e.shiftKey ? 'redo' : 'undo');
+      history(a === 'leRedo' ? 'redo' : 'undo');
       return;
     }
-    if (mod && !e.altKey && k === 'a') { e.preventDefault(); selectAll(); return; }
-    if (e.altKey) return;
-    if (ARROWS[e.key]) { if (st.picked.size) { e.preventDefault(); nudge(e); } return; }
-    if (mod) return;
+    if (a === 'leSelectAll') { e.preventDefault(); selectAll(); return; }
+    const mod = e.ctrlKey || e.metaKey;
+    // Ok tuşları sabit: seçimi kaydırır (Shift on kat, Ctrl ince)
+    if (!e.altKey && ARROWS[e.key]) { if (st.picked.size) { e.preventDefault(); nudge(e); } return; }
     const boxId = t && t.classList && t.classList.contains('lay-box') ? t.dataset.id : null;
     if (!boxId) return;
-    if (resizeKey(e, boxId)) return;
-    if (k === 'h') { e.preventDefault(); setFlag(boxId, 'visible'); }
-    else if (k === 'l') { e.preventDefault(); setFlag(boxId, 'locked'); }
+    if (a === 'leGrow' || a === 'leShrink') { resizeKey(e, boxId, a === 'leGrow' ? 1 : -1); return; }
+    if (a === 'leHide') { e.preventDefault(); setFlag(boxId, 'visible'); }
+    else if (a === 'leLock') { e.preventDefault(); setFlag(boxId, 'locked'); }
+    else if (mod) return;
   }
 
   function toggleKeys(on) {
@@ -901,9 +909,8 @@
     target.addEventListener('pointercancel', end);
   }
 
-  // Klavye karşılığı: + / − ölçeği değiştirir (Shift: on kat), sol üst köşe sabit
-  function resizeKey(ev, id) {
-    const dir = ev.key === '+' || ev.key === '=' ? 1 : ev.key === '-' || ev.key === '_' ? -1 : 0;
+  // Klavye karşılığı: büyüt / küçült tuşları ölçeği değiştirir (Shift: on kat), sol üst köşe sabit
+  function resizeKey(ev, id, dir) {
     if (!dir) return false;
     const e = find(id);
     if (!e || !LY().canResize(e.layer)) return false;

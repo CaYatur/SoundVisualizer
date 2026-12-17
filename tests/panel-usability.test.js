@@ -90,7 +90,7 @@ test('panelde Boşluk odak bir denetimdeyken karartmaz; Ctrl+S yalnız yazı ala
 
 test('kısayol listesi dolu ve her metin çevrilmiş', () => {
   const i18n = read('src/shared/i18n.js');
-  const same = new Set(['Panel', 'Ctrl', 'Alt', 'Shift', 'Enter', 'Esc', 'F11', 'S', 'R', 'K', 'F', 'Z', 'Y', 'Q', '?', '1…5', 'F1…F12', '0…9', '+ / −']);
+  const same = new Set(['Panel', 'Ctrl', 'Alt', 'Shift', 'Enter', 'Esc', 'F11', 'S', 'R', 'K', 'F', 'Z', 'Y', 'Q', '?', '1…5', 'F1…F12', '0…9', '+ / −', '+', '−', '0']);
   assert.ok(HK.GROUPS.length >= 4);
   let rows = 0;
   for (const g of HK.GROUPS) {
@@ -131,13 +131,16 @@ test('uygulama menüsü: Windows ve Linux\'ta yok, macOS\'ta Görünüm menüsü
 test('ana süreç menüyü kurar ve çıkış penceresindeki kısayolu panele yollar', () => {
   const main = read('src/main/main.js');
   assert.match(main, /appMenu\.install\(require\('electron'\)\.Menu, process\.platform, process\.argv\.includes\('--dev'\), \{/);
-  assert.match(main, /const hot = hotkeys\.match\(input\);\s*if \(hot\) \{\s*event\.preventDefault\(\);\s*if \(!input\.isAutoRepeat\) notifyAdmin\('hotkey', hot\);/);
+  assert.match(main, /const hot = hotkeys\.match\(input, ov\);\s*if \(hot\) \{\s*event\.preventDefault\(\);\s*if \(!input\.isAutoRepeat\) notifyAdmin\('hotkey', hot\);/);
   // Kurtarma kısayolu gösteri kısayolundan ÖNCE denetlenir
-  assert.ok(main.indexOf('if (isRescue) {') < main.indexOf('const hot = hotkeys.match(input);'));
+  assert.ok(main.indexOf("if (out === 'rescue') {") > 0);
+  assert.ok(main.indexOf("if (out === 'rescue') {") < main.indexOf('const hot = hotkeys.match(input, ov);'));
   assert.ok(read('src/main/preload-admin.js').includes("onHotkey: (cb) => ipcRenderer.on('hotkey', (e, action) => cb(action)),"));
   const admin = read('src/admin/admin.js');
   assert.match(admin, /if \(window\.api\.onHotkey\) window\.api\.onHotkey\(runHotkey\);/);
-  assert.match(admin, /if \(action === 'blackout' && \(activeCategory === 'time' \|\| activeCategory === 'studio'\)\) return;/, 'Zaman sayfasında Boşluk oynat tuşu');
+  // Ctrl/Alt'sız tuşlar (Boşluk dahil) Zaman ve Stüdyo sayfalarında o sayfanın düzenleyicisine kalır
+  assert.match(admin, /const pageOwns = HK\.isPlain\(chord\) && \(activeCategory === 'time' \|\| activeCategory === 'studio'\);/, 'Zaman sayfasında Boşluk oynat tuşu');
+  assert.match(admin, /if \(!action \|\| pageOwns \|\| !HK\.panelAllows\(action, t, opts\)\) return;/);
   assert.match(admin, /if \(!e\.repeat\) runHotkey\(action\);/);
   assert.ok(read('src/admin/record-panel.js').includes('snap: snap,'));
 });

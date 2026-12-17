@@ -50,9 +50,10 @@ test('MCP sunucu sürümü paketten geliyor', async () => {
    kalkıyor, pencereye dönünce geri geliyor. Gerçek tuşla doğrulandı. */
 test('F11 kilitli pencereyi tam ekrana alırken önce kilidi kaldırır', () => {
   const M = read('src/main/main.js');
-  const at = M.indexOf("if (key === 'f11'");
+  // Tuş Ayarlar, Kısayollar'dan değişebilir: eylem kimliğiyle (shared/hotkeys.js)
+  const at = M.indexOf("if (out === 'fullscreen'");
   assert.ok(at > 0, 'F11 işleyicisi');
-  const h = M.slice(at, M.indexOf('if (isEsc)', at));
+  const h = M.slice(at, M.indexOf("if (out === 'closeOutput')", at));
   assert.match(h, /win\.isFullScreenable\(\)/);
   assert.match(h, /event\.preventDefault\(\);/);
   assert.ok(h.indexOf('win.setResizable(true)') < h.indexOf('win.setFullScreen(true)'), 'kilit önce kalkmalı');

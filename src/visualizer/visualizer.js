@@ -1093,7 +1093,7 @@
        çıkışında bu çağrı yok, orada tuşlar bir şey yapmıyor. */
     if (window.SVMilkdropSprites) {
       window.SVMilkdropSprites.listen(window.api);
-      if (window.api.milkdropSprite) spriteKeys();
+      if (window.api.milkdropSprite) spriteKeys(() => rawCfg && rawCfg.hotkeys);
     }
     /* Çalan parça çıpası. Her kare gelmez — kaynak konumu ancak ara sıra
        günceller — aradaki değeri katmanlar SVNowPlaying ile hesaplar.
@@ -1118,8 +1118,12 @@
      Kip açıkken sağ üstte kısa bir ipucu: ▶ başlatma, ■ silme, girilen
      haneler. Yakalama aşamasında dinleniyor: kipteyken ESC yüzen
      pencereyi kapatmasın, kipten çıksın. */
-  function spriteKeys() {
+  /* hotkeysOf: kullanıcının kısayol ayarları (cfg.hotkeys). Kipi açan tuşlar shared/hotkeys.js
+     kaydından (mdSpriteLaunchMode / mdSpriteKillMode / mdSpriteClear); kayıt yüklenmemişse
+     MilkDrop'un K tuşları. */
+  function spriteKeys(hotkeysOf) {
     const S = window.SVMilkdropSprites;
+    const H = window.SVHotkeys;
     let st = { mode: '', digits: '' };
     let hint = null;
     let hideAt = 0;
@@ -1143,7 +1147,8 @@
     }, 500);
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      const r = S.spriteKey(st, { key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+      const act = H ? H.match(e, hotkeysOf ? hotkeysOf() : null, 'output') : undefined;
+      const r = S.spriteKey(st, { key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, act });
       st = r.st;
       if (r.used) {
         e.preventDefault();

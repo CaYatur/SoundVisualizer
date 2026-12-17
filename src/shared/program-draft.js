@@ -21,7 +21,9 @@
  * (replaceInPlace), timeline-target.js ile aynı yaklaşım. */
 (function () {
   const root = typeof window !== 'undefined' ? window : null;
-  const SHARED_KEYS = ['scenes', 'userPresets', 'milkdropLibrary'];
+  /* Kısayollar (hotkeys) da gösteri durumu değil, uygulama tercihi: önizlemede
+     değiştirilen tuş çıkış penceresinde hemen geçerli. */
+  const SHARED_KEYS = ['scenes', 'userPresets', 'milkdropLibrary', 'hotkeys'];
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
   /* `dst` nesnesinin anahtarlarını `src`'ninkilerle değiştir (referans korunur). */
