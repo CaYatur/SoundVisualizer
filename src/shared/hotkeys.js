@@ -190,14 +190,86 @@
     { id: 'rescue', group: 'Çıkış Penceresi', scope: 'output', min: 1,
       keys: ['Ctrl+Shift+Q', 'Ctrl+Alt+Shift+Q', 'Ctrl+Shift+Backspace', 'Ctrl+Alt+Shift+Escape'],
       text: 'Kaza Koruması açıkken kapat' },
-  ]).concat(CONTROL_ACTIONS.map(([id, text]) => ({ id, group: 'Atanabilir Eylemler', scope: 'all', keys: [], text })));
+    /* MilkDrop sprite tuşları (çıkış penceresi, shared/milkdrop-sprites.js spriteKey):
+       kipi açan tuşlar değişir; kipin içindeki rakamlar, *, Delete ve Esc MilkDrop'un dili. */
+    { id: 'mdSpriteLaunchMode', group: 'Çıkış Penceresi', scope: 'output', keys: ['K'], text: 'MilkDrop sprite başlatma kipi (ardından iki rakam)' },
+    { id: 'mdSpriteKillMode', group: 'Çıkış Penceresi', scope: 'output', keys: ['Shift+K'], text: 'MilkDrop sprite silme kipi (ardından iki rakam)' },
+    { id: 'mdSpriteClear', group: 'Çıkış Penceresi', scope: 'output', keys: ['Ctrl+K'], text: 'Ekrandaki bütün MilkDrop sprite görsellerini sil' },
+  ]).concat(CONTROL_ACTIONS.map(([id, text]) => ({ id, group: 'Atanabilir Eylemler', scope: 'all', keys: [], text }))).concat([
+    /* ZAMAN ÇİZELGESİ (admin/timeline-panel.js onEditorKey, ses klipleri timeline-audio.js key).
+       Düzenleyicinin kendi tuşları: Zaman sayfasında panel kısayollarından önce gelir, çakışma
+       yalnız kendi içinde aranır. Tab (işaretler arası) ve Esc (tam pencere, seçim) sabit. */
+    { id: 'tlTogglePlay', keys: ['Space'], text: 'Oynat / duraklat' },
+    { id: 'tlGo', keys: ['Enter'], text: 'GO: bekleyen cue\'dan devam (bir işarette "Cue: burada bekle" açıksa)' },
+    { id: 'tlShuttleBack', keys: ['J'], text: 'Geri oynat (tekrar: 2×, 4×)' },
+    { id: 'tlShuttleStop', keys: ['K'], text: 'Oynatmayı durdur' },
+    { id: 'tlShuttleFwd', keys: ['L'], text: 'İleri oynat (tekrar: 2×, 4×)' },
+    { id: 'tlLoop', keys: ['Shift+L'], text: 'Döngü aç / kapat' },
+    { id: 'tlStart', keys: ['Home'], text: 'Başa git' },
+    { id: 'tlEnd', keys: ['End'], text: 'Sona git' },
+    { id: 'tlNudgeLeft', keys: ['ArrowLeft'], text: 'Seçili klibi ya da kafayı bir ızgara adımı sola kaydır' },
+    { id: 'tlNudgeRight', keys: ['ArrowRight'], text: 'Seçili klibi ya da kafayı bir ızgara adımı sağa kaydır' },
+    { id: 'tlBarLeft', keys: ['Shift+ArrowLeft'], text: 'Bir ölçü sola kaydır' },
+    { id: 'tlBarRight', keys: ['Shift+ArrowRight'], text: 'Bir ölçü sağa kaydır' },
+    { id: 'tlFrameLeft', keys: ['Alt+ArrowLeft'], text: 'Seçili klibi bir kare sola kaydır; klip seçili değilse önceki işarete git' },
+    { id: 'tlFrameRight', keys: ['Alt+ArrowRight'], text: 'Seçili klibi bir kare sağa kaydır; klip seçili değilse sonraki işarete git' },
+    { id: 'tlTrackUp', keys: ['ArrowUp'], text: 'Seçili klibi üst klip parçasına taşı' },
+    { id: 'tlTrackDown', keys: ['ArrowDown'], text: 'Seçili klibi alt klip parçasına taşı' },
+    { id: 'tlDelete', keys: ['Delete', 'Backspace'], text: 'Seçili klibi, anahtarı ya da işareti sil' },
+    { id: 'tlRippleDelete', keys: ['Shift+Delete', 'Shift+Backspace'], text: 'Seçili klibi sil ve arkadaki boşluğu kapat' },
+    { id: 'tlCut', keys: ['Ctrl+X'], text: 'Kes' },
+    { id: 'tlCopy', keys: ['Ctrl+C'], text: 'Kopyala' },
+    { id: 'tlPaste', keys: ['Ctrl+V'], text: 'Kafaya yapıştır' },
+    { id: 'tlDuplicate', keys: ['Ctrl+D'], text: 'Çoğalt' },
+    { id: 'tlSplit', keys: ['S', 'Ctrl+K'], text: 'Oynatma kafasında böl' },
+    { id: 'tlUndo', keys: ['Ctrl+Z'], text: 'Geri al' },
+    { id: 'tlRedo', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], text: 'Yinele' },
+    { id: 'tlMarker', keys: ['M'], text: 'Kafada işaret' },
+    { id: 'tlLoopIn', keys: ['I'], text: 'Döngü girişi kafada' },
+    { id: 'tlLoopOut', keys: ['O'], text: 'Döngü çıkışı kafada' },
+    { id: 'tlZoomIn', keys: ['Plus', '='], text: 'Yakınlaştır' },
+    { id: 'tlZoomOut', keys: ['Minus', '_'], text: 'Uzaklaştır' },
+    { id: 'tlFit', keys: ['0', 'Shift+Z'], text: 'Hepsini sığdır' },
+    { id: 'tlZoomSel', keys: ['Z'], text: 'Seçime yakınlaştır' },
+    { id: 'tlSelectAll', keys: ['Ctrl+A'], text: 'Tüm klipleri seç' },
+    { id: 'tlRecord', keys: ['R'], text: 'Seçili otomasyon şeridinde kaydı aç / kapat' },
+    { id: 'tlFull', keys: ['F'], text: 'Tam pencere aç / kapat' },
+    { id: 'tlHelp', keys: ['?'], text: 'Bu listeyi göster' },
+  ].map((a) => Object.assign({ group: 'Zaman Çizelgesi', scope: 'timeline' }, a))).concat([
+    /* DÜZEN EDİTÖRÜ (admin/layout-editor.js). Kipli pencere: tuşları yalnız kendisinde.
+       Ok tuşları (seçimi kaydırır), Tab ve Esc sabit. */
+    { id: 'leSelectAll', keys: ['Ctrl+A'], text: 'Bütün öğeleri seçer' },
+    { id: 'leGrow', keys: ['Plus', '='], text: 'Odaktaki öğeyi büyütür (Shift: on kat)' },
+    { id: 'leShrink', keys: ['Minus', '_'], text: 'Odaktaki öğeyi küçültür (Shift: on kat)' },
+    { id: 'leHide', keys: ['H'], text: 'Odaktaki öğeyi gizler ya da gösterir' },
+    { id: 'leLock', keys: ['L'], text: 'Odaktaki öğeyi kilitler ya da kilidini açar' },
+    { id: 'leUndo', keys: ['Ctrl+Z'], text: 'Geri alır' },
+    { id: 'leRedo', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], text: 'Yineler' },
+    { id: 'leKeys', keys: ['F1'], text: 'Kısayol listesini açar ya da kapatır' },
+  ].map((a) => Object.assign({ group: 'Düzen Editörü', scope: 'layout' }, a))).concat([
+    /* ŞEKİL DÜZENLEYİCİ (admin/scene-panels.js şekil listesi). Liste odaktayken; ok tuşları
+       seçimi kaydırır ve sabit. */
+    { id: 'shDelete', keys: ['Delete', 'Backspace'], text: 'Seçili şekilleri siler' },
+    { id: 'shCopy', keys: ['Ctrl+C'], text: 'Seçili şekilleri kopyalar' },
+    { id: 'shPaste', keys: ['Ctrl+V'], text: 'Şekilleri yapıştırır' },
+    { id: 'shDuplicate', keys: ['Ctrl+D'], text: 'Seçili şekilleri çoğaltır' },
+    { id: 'shGroup', keys: ['Ctrl+G'], text: 'Seçili şekilleri gruplar' },
+    { id: 'shUngroup', keys: ['Ctrl+Shift+G'], text: 'Grubu çözer' },
+    { id: 'shSelectAll', keys: ['Ctrl+A'], text: 'Bütün şekilleri seçer' },
+  ].map((a) => Object.assign({ group: 'Şekil Düzenleyici', scope: 'shape' }, a)));
   const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
+  /* Düzenleyici kapsamları (timeline, layout) yalnız kendileriyle kesişir: odak oradayken
+     kendi tuşları önce gelir (Zaman sayfasında Ctrl+K bölmektir, aramak değil). */
   const OVERLAP = {
     all: ['all', 'panel', 'live', 'output'],
     panel: ['all', 'panel', 'live'],
     live: ['all', 'panel', 'live'],
     output: ['all', 'output'],
+    timeline: ['timeline'],
+    layout: ['layout'],
+    shape: ['shape'],
   };
+  const EDITOR_SCOPES = new Set(['timeline', 'layout', 'shape']);
   const MAX_CHORDS = 6;
 
   /* Kullanıcı kaydını temizle: bilinmeyen eylem, geçersiz bileşim, yinelenen, ayrılmış ve
@@ -335,6 +407,7 @@
     const seriesDone = new Set();
     const isDefault = (a) => keysOf(a.id, ov).join('|') === a.keys.join('|');
     for (const a of ACTIONS) {
+      if (EDITOR_SCOPES.has(a.scope)) continue; // kendi panellerinde listeleniyor
       const keys = keysOf(a.id, ov);
       if (!keys.length) continue;
       let g = byTitle.get(a.group);
@@ -351,9 +424,18 @@
       }
       g.keys.push({ keys: parts(keys[0], mac), alts: keys.slice(1).map((k) => parts(k, mac)), text: a.text, n: a.n || 0 });
     }
-    // Değiştirilemeyen sprite tuşları
-    const outGroup = byTitle.get('Çıkış Penceresi');
-    if (outGroup) outGroup.keys.push({ keys: ['K', '0…9', '0…9'], alts: [], text: 'MilkDrop sprite başlat' });
+    return out;
+  }
+
+  /* Bir kapsamın satırları (düzenleyicilerin kendi listesi): tuşlar ' / ' ile, metin
+     Türkçe anahtar. Tuşu kaldırılmış eylem listede yok. */
+  function rows(scope, ov, mac, t) {
+    const out = [];
+    for (const a of ACTIONS) {
+      if (a.scope !== scope) continue;
+      const keys = keysOf(a.id, ov);
+      if (keys.length) out.push([keys.map((c) => label(c, mac, t)).join(' / '), a.text, a.id]);
+    }
     return out;
   }
 
@@ -363,7 +445,12 @@
     { keys: 'Ok tuşları, Home, End, Enter, Boşluk, Esc', text: 'Menüde, iletişim kutusunda, kaydırıcıda ve ad alanında erişilebilirlik için standart klavye davranışı; ekran okuyucular buna güvenir.' },
     { keys: 'Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z', text: 'Yazı alanının içinde işletim sisteminin metin düzenleme davranışı.' },
     { keys: 'Alt+F4, Alt+Tab, Ctrl+Alt+Delete, Ctrl+Shift+Esc', text: 'İşletim sistemi bu tuşları uygulamaya ulaşmadan yakalar.' },
-    { keys: 'K 0…9 0…9', text: 'MilkDrop sprite tuşları çıkış penceresinde; MilkDrop\'un kendi tuş dili.' },
+    { keys: '0…9, *, Delete', text: 'MilkDrop sprite kipinin içindeki tuşlar (iki rakam, rakamları temizle, sprite sil); MilkDrop\'un kendi tuş dili.' },
+    { keys: 'Tab, Esc', text: 'Zaman çizelgesinde Tab işaretler arasında gezer, Esc tam pencereden çıkar ya da seçimi bırakır; düzen editöründe Tab pencerenin içinde döner, Esc sürüklemeyi iptal eder ya da editörü kapatır.' },
+    { keys: 'Ok tuşları (düzen editörü)', text: 'Seçimi kaydırır; Shift on kat, Ctrl ince adım.' },
+    { keys: 'Ok tuşları ve Enter (klip destesi)', text: 'Destenin ızgarasında gezinme ve satırı başlatma; ızgaranın kendi klavye düzeni.' },
+    { keys: 'Ok tuşları (şekil düzenleyici)', text: 'Seçili şekilleri kaydırır; Shift büyük adım.' },
+    { keys: '1…9, A…P, Enter, Esc (performans görünümü)', text: 'Satır ve yuva tuşları ızgaranın yerleşimini izler (soldan sağa, yukarıdan aşağı); ızgaranın kendi klavye düzeni.' },
   ];
 
   function fromEvent(e) {
@@ -400,12 +487,12 @@
   }
 
   const GROUPS = groups({}, false);
-  const MORE = 'Zaman çizelgesi, klip destesi ve düzen editörünün kendi kısayolları var; her biri kendi panelinde listelenir.';
+  const MORE = 'Zaman çizelgesi ve düzen editörünün kendi kısayolları kendi panellerinde listelenir; hepsi Ayarlar, Kısayollar bölümünden değiştirilebilir.';
 
   const api = {
     ACTIONS, CONTROL_ACTIONS, RESERVED, FIXED, PAGE_NAMES, OVERLAP,
     chordOf, parseChord, isPlain, isControlKey, clean, keysOf, find, match, is, owner, conflicts,
-    setKeys, addChord, removeChord, resetAction, parts, keyText, label, primary, groups,
+    setKeys, addChord, removeChord, resetAction, parts, keyText, label, primary, groups, rows,
     fromEvent, panelAllows, GROUPS, MORE,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

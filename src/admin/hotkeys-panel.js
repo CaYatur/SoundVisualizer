@@ -150,6 +150,15 @@
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.indexOf(w) >= 0);
   }
 
+  // Kapalı başlayan gruplar ve açıklamaları
+  const FOLD_NOTES = {
+    'Atanabilir Eylemler': 'MIDI, OSC ve telefonla aynı eylemler; varsayılan tuşları yok. Bağladığınız tuş panelde ve çıkış penceresinde çalışır.',
+    'Zaman Çizelgesi': 'Zaman sayfasında, bir yazı alanında değilken çalışır; orada panel kısayollarından önce gelir.',
+    'Düzen Editörü': 'Düzen editörü açıkken çalışır.',
+    'Şekil Düzenleyici': 'Şekil listesi odaktayken çalışır.',
+  };
+  const openGroups = new Set();
+
   function paint() {
     // Kart sayfaya eklenmeden de çizilir (panel() dönmeden önce)
     if (!host || !P() || !HK()) return;
@@ -173,13 +182,20 @@
       if (!g.rows.length) continue;
       shown += g.rows.length;
       const rows = g.rows.map((a) => row(el, a, ov));
-      if (g.title === 'Atanabilir Eylemler' && !query) {
-        const bound = g.rows.filter((a) => H.keysOf(a.id, ov).length).length;
+      const note = FOLD_NOTES[g.title];
+      if (note && !query) {
+        /* Uzun ya da yalnız bir düzenleyicide geçerli gruplar kapalı başlar. Değiştirilmiş
+           (atanabilir eylemlerde: bağlanmış) satırı olan, tuş beklenen ya da kullanıcının
+           açtığı grup açık kalır: düzenleme sonrası yeniden çizimde kapanmasın. */
+        const touched = g.rows.filter((a) => (g.title === 'Atanabilir Eylemler'
+          ? H.keysOf(a.id, ov).length > 0
+          : Object.prototype.hasOwnProperty.call(ov || {}, a.id))).length;
         const det = el('details', { class: 'hk-group hk-more' }, [
-          el('summary', { class: 'hk-group-title', text: tr(g.title) + (bound ? ' (' + bound + ')' : '') }),
-          el('div', { class: 'studio-note dim-hint', text: tr('MIDI, OSC ve telefonla aynı eylemler; varsayılan tuşları yok. Bağladığınız tuş panelde ve çıkış penceresinde çalışır.') }),
+          el('summary', { class: 'hk-group-title', text: tr(g.title) + (touched ? ' (' + touched + ')' : '') }),
+          el('div', { class: 'studio-note dim-hint', text: tr(note) }),
         ].concat(rows));
-        if (bound || (capture && g.rows.some((a) => a.id === capture.id))) det.open = true;
+        if (touched || openGroups.has(g.title) || (capture && g.rows.some((a) => a.id === capture.id))) det.open = true;
+        det.addEventListener('toggle', () => { if (det.open) openGroups.add(g.title); else openGroups.delete(g.title); });
         body.push(det);
       } else {
         body.push(el('div', { class: 'hk-group' }, [el('div', { class: 'hk-group-title', text: tr(g.title) })].concat(rows)));

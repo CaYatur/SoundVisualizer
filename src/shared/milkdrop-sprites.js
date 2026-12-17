@@ -551,7 +551,9 @@
 
      Saf: durum ve tuş girer, yeni durum ve (varsa) komut çıkar.
      st: { mode: '' | 'launch' | 'kill', digits: '' }
-     k:  { key, shift, ctrl }
+     k:  { key, shift, ctrl, act }
+     `act`: kipi açan tuşun eylemi (shared/hotkeys.js: mdSpriteLaunchMode, mdSpriteKillMode,
+     mdSpriteClear; Ayarlar, Kısayollar'dan değişebilir). Verilmezse MilkDrop'un K tuşları.
      Dönüş: { st, cmd, used } — `used` tuşun tüketildiği (pencerenin kendi
      kısayolu, ör. ESC ile kapanma, o zaman çalışmamalı). */
   function spriteKey(st, k) {
@@ -560,9 +562,14 @@
     const lower = key.toLowerCase();
     const shift = !!(k && k.shift), ctrl = !!(k && k.ctrl);
     const idle = { mode: '', digits: '' };
-    if (lower === 'k') {
-      if (ctrl) return { st: idle, cmd: { op: 'all' }, used: true };
-      return { st: { mode: shift ? 'kill' : 'launch', digits: '' }, cmd: null, used: true };
+    // Kipin kendi tuşları (rakam, *, Delete, Esc) atanmış eylemden önce gelir: kipi açan tuş
+    // bir rakama atanmış olsa da kipin içinde rakam rakamdır.
+    const inMode = !!s.mode && /^([0-9*]|Delete|Escape)$/.test(key);
+    const act = inMode ? null : k && k.act !== undefined ? k.act
+      : lower === 'k' ? (ctrl ? 'mdSpriteClear' : shift ? 'mdSpriteKillMode' : 'mdSpriteLaunchMode') : null;
+    if (act === 'mdSpriteClear') return { st: idle, cmd: { op: 'all' }, used: true };
+    if (act === 'mdSpriteLaunchMode' || act === 'mdSpriteKillMode') {
+      return { st: { mode: act === 'mdSpriteKillMode' ? 'kill' : 'launch', digits: '' }, cmd: null, used: true };
     }
     if (!s.mode) return { st: s, cmd: null, used: false };
     if (key === 'Escape') return { st: idle, cmd: null, used: true };

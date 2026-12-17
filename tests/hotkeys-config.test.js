@@ -133,14 +133,106 @@ test('temizleme: bilinmeyen, geçersiz, ayrılmış, yinelenen ve varsayılanla 
 
 test('çakışma: yalnız aynı yerde çalışan eylemler arasında', () => {
   assert.deepStrictEqual(HK.conflicts({}), [], 'varsayılanlar çakışmıyor');
-  // Panel ve çıkış penceresi ayrı yer: Ctrl+K hem aramada hem kurtarmada olabilir
-  assert.strictEqual(HK.owner('Ctrl+K', {}, 'rescue'), null);
+  // Panel ve çıkış penceresi ayrı yer: Ctrl+F hem aramada hem kurtarmada olabilir
+  assert.strictEqual(HK.owner('Ctrl+F', {}, 'rescue'), null);
   // Her yerde çalışan eylem paneldekiyle çakışır
   assert.strictEqual(HK.owner('Ctrl+K', {}, 'blackout'), 'searchAll');
   assert.strictEqual(HK.owner('Escape', {}, 'snapshot'), 'closeOutput');
   assert.strictEqual(HK.owner('F1', {}, 'mdNext'), 'liveCue1');
   const ov = HK.addChord({}, 'mdNext', 'Ctrl+K');
-  assert.deepStrictEqual(HK.conflicts(ov), [{ chord: 'Ctrl+K', ids: ['searchAll', 'mdNext'] }]);
+  assert.deepStrictEqual(HK.conflicts(ov), [
+    { chord: 'Ctrl+K', ids: ['searchAll', 'mdNext'] },
+    { chord: 'Ctrl+K', ids: ['mdSpriteClear', 'mdNext'] },
+  ]);
+  // Düzenleyiciler yalnız kendi içinde: zaman çizelgesinin Ctrl+K'si aramayla çakışmaz
+  assert.strictEqual(HK.owner('Ctrl+K', {}, 'tlUndo'), 'tlSplit');
+  assert.strictEqual(HK.owner('Ctrl+K', {}, 'leUndo'), null);
+  assert.strictEqual(HK.owner('Ctrl+F', {}, 'tlUndo'), null);
+  assert.strictEqual(HK.owner('Ctrl+A', {}, 'shCopy'), 'shSelectAll');
+});
+
+test('düzenleyici kısayolları: kayıt boşken eski tuşlar aynı eylemi tetikler', () => {
+  const rows = [
+    // Zaman çizelgesi (timeline-panel onEditorKey, timeline-audio key)
+    [{ key: ' ' }, 'timeline', 'tlTogglePlay'], [{ key: 'Enter' }, 'timeline', 'tlGo'],
+    [{ key: 'j' }, 'timeline', 'tlShuttleBack'], [{ key: 'k' }, 'timeline', 'tlShuttleStop'], [{ key: 'l' }, 'timeline', 'tlShuttleFwd'],
+    [{ key: 'L', shiftKey: true }, 'timeline', 'tlLoop'], [{ key: 'Home' }, 'timeline', 'tlStart'], [{ key: 'End' }, 'timeline', 'tlEnd'],
+    [{ key: 'z', ctrlKey: true }, 'timeline', 'tlUndo'], [{ key: 'y', ctrlKey: true }, 'timeline', 'tlRedo'], [{ key: 'Z', ctrlKey: true, shiftKey: true }, 'timeline', 'tlRedo'],
+    [{ key: 'd', ctrlKey: true }, 'timeline', 'tlDuplicate'], [{ key: 'c', metaKey: true }, 'timeline', 'tlCopy'], [{ key: 'x', ctrlKey: true }, 'timeline', 'tlCut'], [{ key: 'v', ctrlKey: true }, 'timeline', 'tlPaste'],
+    [{ key: 's' }, 'timeline', 'tlSplit'], [{ key: 'k', ctrlKey: true }, 'timeline', 'tlSplit'],
+    [{ key: 'Delete' }, 'timeline', 'tlDelete'], [{ key: 'Backspace' }, 'timeline', 'tlDelete'], [{ key: 'Delete', shiftKey: true }, 'timeline', 'tlRippleDelete'],
+    [{ key: 'ArrowLeft' }, 'timeline', 'tlNudgeLeft'], [{ key: 'ArrowRight' }, 'timeline', 'tlNudgeRight'],
+    [{ key: 'ArrowLeft', shiftKey: true }, 'timeline', 'tlBarLeft'], [{ key: 'ArrowRight', altKey: true }, 'timeline', 'tlFrameRight'],
+    [{ key: 'ArrowUp' }, 'timeline', 'tlTrackUp'], [{ key: 'ArrowDown' }, 'timeline', 'tlTrackDown'],
+    [{ key: '+', shiftKey: true }, 'timeline', 'tlZoomIn'], [{ key: '=' }, 'timeline', 'tlZoomIn'], [{ key: '-' }, 'timeline', 'tlZoomOut'], [{ key: '_', shiftKey: true }, 'timeline', 'tlZoomOut'],
+    [{ key: '0' }, 'timeline', 'tlFit'], [{ key: 'Z', shiftKey: true }, 'timeline', 'tlFit'], [{ key: 'z' }, 'timeline', 'tlZoomSel'],
+    [{ key: 'm' }, 'timeline', 'tlMarker'], [{ key: 'i' }, 'timeline', 'tlLoopIn'], [{ key: 'o' }, 'timeline', 'tlLoopOut'],
+    [{ key: 'a', ctrlKey: true }, 'timeline', 'tlSelectAll'], [{ key: 'r' }, 'timeline', 'tlRecord'], [{ key: 'f' }, 'timeline', 'tlFull'], [{ key: '?', shiftKey: true }, 'timeline', 'tlHelp'],
+    // Düzen editörü
+    [{ key: 'F1' }, 'layout', 'leKeys'], [{ key: 'a', ctrlKey: true }, 'layout', 'leSelectAll'], [{ key: 'z', ctrlKey: true }, 'layout', 'leUndo'],
+    [{ key: 'y', ctrlKey: true }, 'layout', 'leRedo'], [{ key: 'Z', ctrlKey: true, shiftKey: true }, 'layout', 'leRedo'],
+    [{ key: '+', shiftKey: true }, 'layout', 'leGrow'], [{ key: '=' }, 'layout', 'leGrow'], [{ key: '-' }, 'layout', 'leShrink'], [{ key: '_', shiftKey: true }, 'layout', 'leShrink'],
+    [{ key: 'h' }, 'layout', 'leHide'], [{ key: 'l' }, 'layout', 'leLock'],
+    // Şekil listesi
+    [{ key: 'Delete' }, 'shape', 'shDelete'], [{ key: 'Backspace' }, 'shape', 'shDelete'], [{ key: 'c', ctrlKey: true }, 'shape', 'shCopy'],
+    [{ key: 'v', ctrlKey: true }, 'shape', 'shPaste'], [{ key: 'D', ctrlKey: true }, 'shape', 'shDuplicate'], [{ key: 'g', ctrlKey: true }, 'shape', 'shGroup'],
+    [{ key: 'G', ctrlKey: true, shiftKey: true }, 'shape', 'shUngroup'], [{ key: 'a', ctrlKey: true }, 'shape', 'shSelectAll'],
+    // MilkDrop sprite kipi (çıkış penceresi)
+    [{ key: 'k' }, 'output', 'mdSpriteLaunchMode'], [{ key: 'K', shiftKey: true }, 'output', 'mdSpriteKillMode'], [{ key: 'k', ctrlKey: true }, 'output', 'mdSpriteClear'],
+  ];
+  for (const [input, scope, want] of rows) assert.strictEqual(HK.match(input, {}, scope), want, scope + ' ' + JSON.stringify(input));
+  // Düzenleyici tuşları panelde ve başka düzenleyicide çalışmaz
+  assert.strictEqual(HK.match({ key: 'm' }, {}, 'panel'), null);
+  assert.strictEqual(HK.match({ key: 'h' }, {}, 'timeline'), null);
+  assert.strictEqual(HK.match({ key: 'k' }, {}, 'panel'), null);
+  // Değiştirilen tuş eskisinin yerine geçer; kaldırılan tuş çalışmaz
+  const ov = HK.setKeys(HK.setKeys({}, 'tlSplit', ['B']), 'leHide', []);
+  assert.strictEqual(HK.match({ key: 'b' }, ov, 'timeline'), 'tlSplit');
+  assert.strictEqual(HK.match({ key: 's' }, ov, 'timeline'), null);
+  assert.strictEqual(HK.match({ key: 'h' }, ov, 'layout'), null);
+  // Düzenleyici listeleri etkin tuşları gösterir; ? penceresi onları ayrıca listelemez
+  const rowsTl = HK.rows('timeline', ov, false, (x) => x);
+  assert.ok(rowsTl.some((r) => r[2] === 'tlSplit' && r[0] === 'B'));
+  assert.ok(!HK.rows('layout', ov, false, (x) => x).some((r) => r[2] === 'leHide'));
+  assert.ok(!HK.groups({}, false).some((g) => /Zaman Çizelgesi|Düzen Editörü|Şekil Düzenleyici/.test(g.title)));
+});
+
+test('sprite kipi atanan tuşla açılır, kipin içinde rakam rakamdır', () => {
+  const S = require('../src/shared/milkdrop-sprites.js');
+  const go = (st, e, ov) => S.spriteKey(st, { key: e.key, shift: !!e.shiftKey, ctrl: !!e.ctrlKey, act: HK.match(e, ov, 'output') });
+  let r = go({}, { key: 'k' }, {});
+  assert.deepStrictEqual(r.st, { mode: 'launch', digits: '' });
+  r = go(r.st, { key: '0' }, {});
+  r = go(r.st, { key: '7' }, {});
+  assert.deepStrictEqual(r.cmd, { op: 'launch', num: '07' });
+  const ov = HK.setKeys({}, 'mdSpriteLaunchMode', ['5']);
+  assert.strictEqual(go({}, { key: 'k' }, ov).used, false, 'eski tuş artık kip açmıyor');
+  r = go({}, { key: '5' }, ov);
+  assert.strictEqual(r.st.mode, 'launch');
+  r = go(r.st, { key: '5' }, ov);
+  assert.strictEqual(r.st.digits, '5', 'kipin içinde 5 rakamdır, kipi yeniden açmaz');
+  assert.strictEqual(go({}, { key: 'Escape' }, {}).used, false, 'kip kapalıyken Esc pencerenin');
+  // Kayıt yoksa (eski çağrı) MilkDrop'un K tuşları
+  assert.strictEqual(S.spriteKey({}, { key: 'K', shift: true }).st.mode, 'kill');
+  const vis = read('src/visualizer/visualizer.js');
+  assert.match(vis, /const act = H \? H\.match\(e, hotkeysOf \? hotkeysOf\(\) : null, 'output'\) : undefined;/);
+  assert.match(read('src/visualizer/index.html'), /<script src="\.\.\/shared\/hotkeys\.js"><\/script>\s*<script src="\.\.\/shared\/milkdrop-sprites\.js">/);
+});
+
+test('düzenleyiciler kayıttan okur', () => {
+  const tl = read('src/admin/timeline-panel.js');
+  assert.match(tl, /const act = H && !H\.capturing \? H\.match\(e, hotkeyOv\(\), 'timeline'\) : null;/);
+  assert.match(tl, /AU\.key\(e, act\)/);
+  assert.ok(!/low === 'j'|low === 'k'|low === 'm'/.test(tl), 'zaman çizelgesinde sabit harf kalmadı');
+  const au = read('src/admin/timeline-audio.js');
+  assert.match(au, /function key\(e, act\)/);
+  const le = read('src/admin/layout-editor.js');
+  assert.match(le, /H\.match\(e, hotkeyOv\(\), 'layout'\)/);
+  assert.match(le, /shortcutRows\(\)\.map/);
+  const sp = read('src/admin/scene-panels.js');
+  assert.match(sp, /HK\.match\(e, hotkeyOv\(\), 'shape'\)/);
+  const panel = read('src/admin/hotkeys-panel.js');
+  for (const g of ['Zaman Çizelgesi', 'Düzen Editörü', 'Şekil Düzenleyici']) assert.ok(panel.includes("'" + g + "':"), g);
 });
 
 test('panel izinleri bileşime göre', () => {
@@ -196,7 +288,7 @@ test('kısayol listesi değiştirilen tuşları gösterir', () => {
 test('her metin çevrilmiş', () => {
   const i18n = read('src/shared/i18n.js');
   const has = (s) => i18n.includes("'" + s.replace(/'/g, "\\'") + "':");
-  const same = new Set(['Panel', 'Tab, Shift+Tab', 'Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z', 'Alt+F4, Alt+Tab, Ctrl+Alt+Delete, Ctrl+Shift+Esc', 'K 0…9 0…9']);
+  const same = new Set(['Panel', 'Tab, Shift+Tab', 'Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z', 'Alt+F4, Alt+Tab, Ctrl+Alt+Delete, Ctrl+Shift+Esc', '0…9, *, Delete', 'Tab, Esc']);
   const texts = new Set();
   HK.ACTIONS.forEach((a) => { texts.add(a.text); texts.add(a.group); if (a.label) texts.add(a.label); });
   HK.FIXED.forEach((f) => { texts.add(f.keys); texts.add(f.text); });

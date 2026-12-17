@@ -369,7 +369,7 @@ test('dokunma: kaba işaretçide geniş isabet payı; uzun basma süresi sabit',
 test('ses bölümü kendi keydown dinleyicisini kurmuyor (tek kapı: panel)', () => {
   const ui = read('src/admin/timeline-audio.js');
   assert.ok(!/addEventListener\('keydown'/.test(ui));
-  assert.match(read('src/admin/timeline-panel.js'), /AU\.key\(e\)/);
+  assert.match(read('src/admin/timeline-panel.js'), /AU\.key\(e, act\)/);
 });
 
 // ------------------------------------------------------------------ kilit: seçilemez (görsel ve ses)

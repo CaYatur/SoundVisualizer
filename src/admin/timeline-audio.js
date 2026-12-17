@@ -902,21 +902,27 @@
   /* Kısayollar: zaman çizelgesinin TEK klavye kapısından (timeline-panel onEditorKey)
      çağrılır; ses seçimi etkinken düzenleme kısayolları ses kliplerine uygulanır.
      Geri al / yinele, oynat, yakınlaştırma … panelde kalır (aynı geçmiş). Döner: işlendi mi. */
-  function key(e) {
+  function key(e, act) {
     if (!active()) return false;
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName || '')) return false;
-    const mod = e.ctrlKey || e.metaKey;
-    const k = e.key;
-    const low = typeof k === 'string' && k.length === 1 ? k.toLowerCase() : k;
-    if (k === 'Delete' || k === 'Backspace') { removeSel(e.shiftKey); return true; }
-    if (mod && low === 'c') { copySel(); return true; }
-    if (mod && low === 'x') { cutSel(); return true; }
-    if (mod && low === 'd') { duplicateSel(); return true; }
-    if (mod && low === 'a') { selectAll(); return true; }
-    if ((!mod && low === 's') || (mod && low === 'k')) { splitAtHead(); return true; }
-    if ((k === 'ArrowLeft' || k === 'ArrowRight') && !mod && picked().length) { nudge(k === 'ArrowLeft' ? -1 : 1, e.altKey && !e.shiftKey, e.shiftKey && !e.altKey); return true; }
-    if ((k === 'ArrowUp' || k === 'ArrowDown') && !mod && picked().length) { moveLane(k === 'ArrowUp' ? -1 : 1); return true; }
-    if (k === 'Escape') return clearSel();
+    /* Eylem çizelgenin kapısından gelir (aynı kayıt, kapsam 'timeline'); doğrudan
+       çağrılırsa burada bulunur. */
+    let a = act;
+    if (a === undefined) {
+      const H = window.SVHotkeys || (typeof module !== 'undefined' && typeof require === 'function' ? require('../shared/hotkeys.js') : null);
+      const c = window.SVPanel && window.SVPanel.cfg && window.SVPanel.cfg();
+      a = H ? H.match(e, c && c.hotkeys, 'timeline') : null;
+    }
+    const d = /Left$/.test(a || '') ? -1 : 1;
+    if (a === 'tlDelete' || a === 'tlRippleDelete') { removeSel(a === 'tlRippleDelete'); return true; }
+    if (a === 'tlCopy') { copySel(); return true; }
+    if (a === 'tlCut') { cutSel(); return true; }
+    if (a === 'tlDuplicate') { duplicateSel(); return true; }
+    if (a === 'tlSelectAll') { selectAll(); return true; }
+    if (a === 'tlSplit') { splitAtHead(); return true; }
+    if (/^tl(Nudge|Bar|Frame)(Left|Right)$/.test(a || '') && picked().length) { nudge(d, /^tlFrame/.test(a), /^tlBar/.test(a)); return true; }
+    if ((a === 'tlTrackUp' || a === 'tlTrackDown') && picked().length) { moveLane(a === 'tlTrackUp' ? -1 : 1); return true; }
+    if (e.key === 'Escape') return clearSel();
     return false;
   }
   let noteTimer = 0;

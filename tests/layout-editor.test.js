@@ -78,8 +78,8 @@ test('boyutlandırma tutamacı: köşeden sürükleme ve +/− tuşları, yalnı
   assert.match(ED, /h\.addEventListener\('pointerdown', \(ev\) => \{ if \(ev\.button != null && ev\.button !== 0\) return; ev\.stopPropagation\(\); startResize\(ev, e\.id, b\); \}\)/);
   // Katman her yazımda kimliğiyle bulunur (sürükleme sırasında liste yeniden kurulmuş olabilir)
   assert.match(ED, /LY\(\)\.resizeBy\(now\.layer, P\(\)\.cfg\(\), startBox, startVals, k\)/);
-  assert.match(ED, /ev\.key === '\+' \|\| ev\.key === '='/);
-  assert.match(ED, /if \(resizeKey\(e, boxId\)\) return;/);
+  // Büyüt / küçült tuşları kayıttan (shared/hotkeys.js leGrow / leShrink; varsayılan + ve −)
+  assert.match(ED, /if \(a === 'leGrow' \|\| a === 'leShrink'\) \{ resizeKey\(e, boxId, a === 'leGrow' \? 1 : -1\); return; \}/);
   assert.match(PAGES, /\.lay-handle \{[^}]*cursor: nwse-resize/);
   const i18n = read('src/shared/i18n.js');
   ["'+ ve − ile boyutlandırın':", "'Boyutlandırmak için sürükleyin':", "'Boyut: kutunun sağ alt köşesinden"]
@@ -105,8 +105,10 @@ test('tuşlar tek yerde ve arkadaki panele sızmıyor; geri al, yinele, tümün�
   assert.ok(ask > 0 && stop > ask);
   assert.match(ED, /document\.addEventListener\('keydown', st\.onKey, true\)/);
   assert.match(key, /if \(typing \|\| st\.drag\) return;/, 'yazı kutusunun kendi geri alması bozulmuyor');
-  assert.match(key, /history\(k === 'y' \|\| e\.shiftKey \? 'redo' : 'undo'\)/);
-  assert.match(key, /k === 'a'\) \{ e\.preventDefault\(\); selectAll\(\); return; \}/);
+  // Tuşlar kayıttan (kapsam 'layout'; Ayarlar, Kısayollar'dan değişebilir)
+  assert.match(key, /const a = H && !H\.capturing \? H\.match\(e, hotkeyOv\(\), 'layout'\) : null;/);
+  assert.match(key, /history\(a === 'leRedo' \? 'redo' : 'undo'\)/);
+  assert.match(key, /if \(a === 'leSelectAll'\) \{ e\.preventDefault\(\); selectAll\(\); return; \}/);
   // Tek harfli kısayollar yalnız kutu odaktayken (WCAG 2.1.4)
   assert.match(key, /const boxId = t && t\.classList && t\.classList\.contains\('lay-box'\) \? t\.dataset\.id : null;\s*if \(!boxId\) return;/);
 });

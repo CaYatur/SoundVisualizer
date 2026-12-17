@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5402%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5416%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -2637,7 +2637,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5402 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5416 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 
@@ -2745,7 +2745,8 @@ kapatmıyor.
 Bunlar varsayılan tuşlar. **Ayarlar → Uygulama → Kısayollar** her eylemi tuşlarıyla listeliyor:
 tuş eklenebiliyor, kaldırılabiliyor ya da eylem varsayılanına döndürülebiliyor. Aynı yerden MIDI,
 OSC ve telefonun kullandığı eylemlere de (sonraki preset, sonraki sahne, çıkışı dondur…) tuş
-bağlanıyor; bunların varsayılan tuşu yok. Seçilen tuş aynı yerde başka bir eylemdeyse uygulama
+bağlanıyor; bunların varsayılan tuşu yok. Zaman çizelgesinin, düzen editörünün, şekil
+düzenleyicinin ve MilkDrop sprite kipinin (varsayılan `K`) tuşları da aynı sayfada. Seçilen tuş aynı yerde başka bir eylemdeyse uygulama
 taşımadan önce soruyor. Kurtarmanın son tuşu (varsayılan `Ctrl` + `Shift` + `Q`) kaldırılamıyor.
 Tab, denetimlerin içindeki ok tuşları, yazı düzenleme tuşları ve işletim sisteminin yakaladığı
 tuşlar orada gerekçeleriyle değiştirilemez olarak listeleniyor.

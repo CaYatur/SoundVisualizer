@@ -3191,6 +3191,53 @@
     'Noktayı sil': 'Delete point',
     'Noktaları temizle': 'Clear points',
     'Kısayollar': 'Shortcuts',
+    'MilkDrop sprite başlatma kipi (ardından iki rakam)': 'MilkDrop sprite launch mode (then two digits)',
+    'MilkDrop sprite silme kipi (ardından iki rakam)': 'MilkDrop sprite kill mode (then two digits)',
+    'Ekrandaki bütün MilkDrop sprite görsellerini sil': 'Remove every MilkDrop sprite on screen',
+    'Geri oynat (tekrar: 2×, 4×)': 'Play backward (again: 2×, 4×)',
+    'Oynatmayı durdur': 'Stop playback',
+    'İleri oynat (tekrar: 2×, 4×)': 'Play forward (again: 2×, 4×)',
+    'Başa git': 'Go to start',
+    'Sona git': 'Go to end',
+    'Seçili klibi ya da kafayı bir ızgara adımı sola kaydır': 'Move the selected clip or the playhead one grid step left',
+    'Seçili klibi ya da kafayı bir ızgara adımı sağa kaydır': 'Move the selected clip or the playhead one grid step right',
+    'Bir ölçü sola kaydır': 'Move one bar left',
+    'Bir ölçü sağa kaydır': 'Move one bar right',
+    'Seçili klibi bir kare sola kaydır; klip seçili değilse önceki işarete git': 'Move the selected clip one frame left; with no clip selected, go to the previous marker',
+    'Seçili klibi bir kare sağa kaydır; klip seçili değilse sonraki işarete git': 'Move the selected clip one frame right; with no clip selected, go to the next marker',
+    'Seçili klibi üst klip parçasına taşı': 'Move the selected clip to the clip track above',
+    'Seçili klibi alt klip parçasına taşı': 'Move the selected clip to the clip track below',
+    'Kafaya yapıştır': 'Paste at playhead',
+    'Döngü girişi kafada': 'Loop in at playhead',
+    'Döngü çıkışı kafada': 'Loop out at playhead',
+    'Odaktaki öğeyi büyütür (Shift: on kat)': 'Enlarges the focused item (Shift: ten times)',
+    'Odaktaki öğeyi küçültür (Shift: on kat)': 'Shrinks the focused item (Shift: ten times)',
+    'Kısayol listesini açar ya da kapatır': 'Shows or hides the shortcut list',
+    'Şekil Düzenleyici': 'Shape Editor',
+    'Seçili şekilleri siler': 'Deletes the selected shapes',
+    'Seçili şekilleri kopyalar': 'Copies the selected shapes',
+    'Şekilleri yapıştırır': 'Pastes shapes',
+    'Seçili şekilleri çoğaltır': 'Duplicates the selected shapes',
+    'Seçili şekilleri gruplar': 'Groups the selected shapes',
+    'Grubu çözer': 'Ungroups',
+    'Bütün şekilleri seçer': 'Selects all shapes',
+    'MilkDrop sprite kipinin içindeki tuşlar (iki rakam, rakamları temizle, sprite sil); MilkDrop\'un kendi tuş dili.': 'Keys inside MilkDrop sprite mode (two digits, clear digits, remove sprite); MilkDrop\'s own key language.',
+    'Zaman çizelgesinde Tab işaretler arasında gezer, Esc tam pencereden çıkar ya da seçimi bırakır; düzen editöründe Tab pencerenin içinde döner, Esc sürüklemeyi iptal eder ya da editörü kapatır.': 'In the timeline, Tab moves between markers and Esc leaves full window or clears the selection; in the layout editor, Tab cycles inside the window and Esc cancels a drag or closes the editor.',
+    'Ok tuşları (düzen editörü)': 'Arrow keys (layout editor)',
+    'Seçimi kaydırır; Shift on kat, Ctrl ince adım.': 'Moves the selection; Shift ten times, Ctrl a fine step.',
+    'Ok tuşları ve Enter (klip destesi)': 'Arrow keys and Enter (clip deck)',
+    'Destenin ızgarasında gezinme ve satırı başlatma; ızgaranın kendi klavye düzeni.': 'Moving around the deck grid and starting a row; the grid\'s own keyboard layout.',
+    'Ok tuşları (şekil düzenleyici)': 'Arrow keys (shape editor)',
+    'Seçili şekilleri kaydırır; Shift büyük adım.': 'Moves the selected shapes; Shift a large step.',
+    '1…9, A…P, Enter, Esc (performans görünümü)': '1…9, A…P, Enter, Esc (perform view)',
+    'Satır ve yuva tuşları ızgaranın yerleşimini izler (soldan sağa, yukarıdan aşağı); ızgaranın kendi klavye düzeni.': 'Row and slot keys follow the grid layout (left to right, top to bottom); the grid\'s own keyboard layout.',
+    'Zaman çizelgesi ve düzen editörünün kendi kısayolları kendi panellerinde listelenir; hepsi Ayarlar, Kısayollar bölümünden değiştirilebilir.': 'The timeline and layout editor list their own shortcuts in their panels; all of them can be changed in Settings, Shortcuts.',
+    'Zaman sayfasında, bir yazı alanında değilken çalışır; orada panel kısayollarından önce gelir.': 'Works on the Time page when you are not typing in a field; there it takes priority over panel shortcuts.',
+    'Düzen editörü açıkken çalışır.': 'Works while the layout editor is open.',
+    'Şekil listesi odaktayken çalışır.': 'Works while the shape list has focus.',
+    'İşaret seçiliyken sonraki / önceki işarete geç': 'With a marker selected, go to the next / previous marker',
+    'Tam pencereden çık; değilse seçimi bırak': 'Leave full window; otherwise clear the selection',
+    'Ctrl ya da Shift ile birden çok şekil seçin. Ok tuşları kaydırır; kopyala, yapıştır, çoğalt, grupla ve sil tuşları Ayarlar, Kısayollar bölümünde.': 'Select several shapes with Ctrl or Shift. Arrow keys move them; the copy, paste, duplicate, group and delete keys are in Settings, Shortcuts.',
     // ---- Kısayol ayarları (shared/hotkeys.js, admin/hotkeys-panel.js) ----
     'Sayfaya git: Sahne': 'Go to page: Scene',
     'Sayfaya git: Canlı': 'Go to page: Live',
@@ -6477,8 +6524,12 @@
       ;
   }
 
+  /* Klavye tuşunun adı çevrilmez: sözlükte "Alt" Türkçe sözcük olarak "Bottom" karşılığını
+     taşıyor ve kısayol listelerinde Alt tuşu "Bottom" görünüyordu. */
+  const KEY_NAME = /^\s*(Alt|Ctrl|Shift|Cmd|Option|Esc|Enter|Tab|Home|End|Delete|Del|Backspace|F\d{1,2})\s*$/;
   function translateNode(node) {
     if (node.nodeType === Node.TEXT_NODE) {
+      if (node.parentNode && node.parentNode.nodeName === 'KBD' && KEY_NAME.test(node.nodeValue)) return;
       const next = translate(node.nodeValue);
       if (next !== node.nodeValue) node.nodeValue = next;
       return;

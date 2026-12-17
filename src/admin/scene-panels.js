@@ -1752,16 +1752,20 @@
       const put = add(cloneAll(clean, same ? 0.03 : 0));
       if (put.length && P().toast) P().toast(tr('Şekiller yapıştırıldı:') + ' ' + put.length, 'ok');
     };
+    // Tuşlar shared/hotkeys.js kaydında (kapsam 'shape'); Ayarlar, Kısayollar'dan değişebilir
+    const HK = window.SVHotkeys || (typeof module !== 'undefined' && typeof require === 'function' ? require('../shared/hotkeys.js') : null);
+    const hotkeyOv = () => { const c = P().cfg && P().cfg(); return c ? c.hotkeys : null; };
     const onListKey = (e) => {
-      const mod = e.ctrlKey || e.metaKey;
       const k = e.key;
+      const a = HK && !HK.capturing ? HK.match(e, hotkeyOv(), 'shape') : null;
       let done = true;
-      if (k === 'Delete' || k === 'Backspace') deleteSel();
-      else if (mod && (k === 'd' || k === 'D')) duplicateSel();
-      else if (mod && (k === 'c' || k === 'C')) copySel();
-      else if (mod && (k === 'v' || k === 'V')) pasteShapes();
-      else if (mod && (k === 'g' || k === 'G')) { if (e.shiftKey) ungroupSel(); else groupSel(); }
-      else if (mod && (k === 'a' || k === 'A')) { selectOnly(items.map((s) => s.id), items[sel] && items[sel].id); keepFocus(); rerender(); }
+      if (a === 'shDelete') deleteSel();
+      else if (a === 'shDuplicate') duplicateSel();
+      else if (a === 'shCopy') copySel();
+      else if (a === 'shPaste') pasteShapes();
+      else if (a === 'shGroup') groupSel();
+      else if (a === 'shUngroup') ungroupSel();
+      else if (a === 'shSelectAll') { selectOnly(items.map((s) => s.id), items[sel] && items[sel].id); keepFocus(); rerender(); }
       else if (k.startsWith('Arrow') && items.length) {
         const st = e.shiftKey ? 0.02 : 0.005;
         const dx = k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0;
@@ -1774,7 +1778,7 @@
 
     // ---- Şekil listesi ----
     const listBox = el('div', { class: 'shape-list', role: 'listbox', 'aria-label': tr('Şekiller'), 'aria-multiselectable': 'true', tabindex: '0',
-      title: tr('Ctrl ya da Shift ile birden çok şekil seçin. Ok tuşları kaydırır; Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+G, Sil.') });
+      title: tr('Ctrl ya da Shift ile birden çok şekil seçin. Ok tuşları kaydırır; kopyala, yapıştır, çoğalt, grupla ve sil tuşları Ayarlar, Kısayollar bölümünde.') });
     listBox.addEventListener('keydown', onListKey);
     if (!items.length) {
       listBox.appendChild(el('div', { class: 'shape-empty' }, [

@@ -142,8 +142,10 @@ test('panel: kısmanın tüm ayarları, otomasyona işleme, LUFS ve Z kısayolu 
   assert.ok(ui.includes('duckGainCurve('), 'şeritte kısma eğrisi çiziliyor');
   assert.ok(ui.includes('LoudnessMeter'), 'ana çıkış gürlüğü ortak ölçerle');
   const panel = read('src/admin/timeline-panel.js');
-  assert.ok(/\['Z', 'Seçime yakınlaştır'\]/.test(panel));
-  assert.ok(/\['Shift\+Del', /.test(panel));
+  // Tuşlar kısayol kaydında (shared/hotkeys.js, kapsam 'timeline')
+  const hk = read('src/shared/hotkeys.js');
+  assert.ok(hk.includes("{ id: 'tlZoomSel', keys: ['Z'], text: 'Seçime yakınlaştır' }"));
+  assert.ok(hk.includes("{ id: 'tlRippleDelete', keys: ['Shift+Delete', 'Shift+Backspace'],"));
   assert.ok(panel.includes('zoomToSelection'));
   const i18n = read('src/shared/i18n.js');
   for (const k of ['Kısma eşiği (dB)', 'Saldırı (ms)', 'Bırakma (ms)', 'Tutma (ms)', 'Otomasyona İşle', 'Seçime yakınlaştır']) assert.ok(i18n.includes("'" + k + "':"), 'çeviri: ' + k);
