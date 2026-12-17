@@ -511,6 +511,18 @@
     'vec2 mdMax(float a, vec2 b){ return max(b, a); }',
     'vec3 mdMax(float a, vec3 b){ return max(b, a); }',
     'vec4 mdMax(float a, vec4 b){ return max(b, a); }',
+    /* 0/0 = 0 (milkdrop-hlsl.js safeDiv). Pay sıfırsa payın kendisi (±0) döner; başka her
+       durumda olağan bölme. mix'in bool sürümü seçim yapar, aritmetik değil: NaN taşımaz. */
+    'float mdDiv(float a, float b){ return a == 0.0 ? a : a / b; }',
+    'vec2 mdDiv(vec2 a, vec2 b){ return mix(a / b, a, equal(a, vec2(0.0))); }',
+    'vec3 mdDiv(vec3 a, vec3 b){ return mix(a / b, a, equal(a, vec3(0.0))); }',
+    'vec4 mdDiv(vec4 a, vec4 b){ return mix(a / b, a, equal(a, vec4(0.0))); }',
+    'vec2 mdDiv(vec2 a, float b){ return mdDiv(a, vec2(b)); }',
+    'vec3 mdDiv(vec3 a, float b){ return mdDiv(a, vec3(b)); }',
+    'vec4 mdDiv(vec4 a, float b){ return mdDiv(a, vec4(b)); }',
+    'vec2 mdDiv(float a, vec2 b){ return mdDiv(vec2(a), b); }',
+    'vec3 mdDiv(float a, vec3 b){ return mdDiv(vec3(a), b); }',
+    'vec4 mdDiv(float a, vec4 b){ return mdDiv(vec4(a), b); }',
     'float atan2(float y, float x){ return atan(y, x); }',
     /* HLSL'in atan2'si genType: presetler vektör geçiyor. Gerçek koddan
        `ang1 = atan2(uvx,uvy)` — ikisi de float3. Yalnız skaler sürüm varken
