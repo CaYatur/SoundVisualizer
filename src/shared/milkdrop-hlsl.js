@@ -251,6 +251,12 @@
         return BY_WIDTH[node.name.length] || 'unknown';
       }
       case 'call': {
+        // Bölme sarmalayıcısı (safeDiv): skaler yayılır, sonuç vektör tarafın tipi
+        if (node.name === 'mdDiv' && node.args.length === 2) {
+          const a = typeOf(node.args[0], env);
+          const b = typeOf(node.args[1], env);
+          return (WIDTH[a] || 0) >= (WIDTH[b] || 0) ? a : b;
+        }
         const r = FN[node.name];
         /* PRESETİN KENDİ FONKSİYONU. Yerleşik çizelgede yok; çağıran taraf
            imzaları `fn <ad>` anahtarıyla ortama koyuyor.
@@ -552,6 +558,60 @@
       if (next === out) break;
       out = next;
     }
+    return safeDiv(out, env);
+  }
+
+  /* SIFIR BÖLÜ SIFIR (#1342). `a / b` -> `mdDiv(a, b)`; mdDiv pay sıfırken payı döndürür,
+     yoksa olağan bölme (milkdrop-shader.js HELPERS).
+
+     Neden: MilkDrop 3 presetlerinden ikisi (`3*q22/cross`, q22 ve cross sıfır) GLSL'de her
+     pikselde 0/0 = NaN üretiyor ve kare kapkara kalıyordu. MilkDrop 3'te aynı presetler
+     görünüyor (arada siyah kareyle titreyerek); görünen kareleri bölenin korunduğu sürümle
+     aynı. Pay sıfırken sonuç zaten sıfır: kural yalnız 0/0'ı (NaN) değiştiriyor, başka hiçbir
+     değeri değil.
+
+     Yalnız float/vec2/vec3/vec4 işlenenler: tam sayı bölmesi (döngü sayacı), matris ve
+     tipi bilinmeyen ifade olduğu gibi kalıyor. Bileşik atama (`x /= y`) deyim düzeyinde,
+     buraya gelmiyor. İç içe bölmeler içten dışa, geçiş başına bir katman. */
+  const DIV_TYPES = { float: 1, vec2: 1, vec3: 1, vec4: 1 };
+  function safeDiv(text, env) {
+    let out = text;
+    for (let pass = 0; pass < 8; pass++) {
+      if (!out || out.indexOf('/') < 0) return out;
+      let root;
+      try { root = parse(tokenize(out)); } catch (e) { return out; }
+      if (!root) return out;
+      const patches = [];
+      const walk = (n) => {
+        if (!n || typeof n !== 'object') return;
+        // Sıfır olmayan sabit bölen 0/0 veremez: sarılmıyor (gölgelendirici yalın kalsın)
+        let d = n.b;
+        while (d && d.k === 'paren') d = d.a;
+        const litDiv = !!(d && d.k === 'num' && Number(out.slice(d.s, d.e).replace(/[fFhH]$/, '')) !== 0);
+        if (n.k === 'bin' && n.op === '/' && n.a && n.b && !litDiv) {
+          const ta = typeOf(n.a, env);
+          const tb = typeOf(n.b, env);
+          if (DIV_TYPES[ta] && DIV_TYPES[tb] && (ta === tb || ta === 'float' || tb === 'float')) {
+            patches.push({ s: n.s, e: n.e, a: [n.a.s, n.a.e], b: [n.b.s, n.b.e] });
+          }
+        }
+        for (const key of ['a', 'b', 'c', 'i']) if (n[key]) walk(n[key]);
+        if (n.args) n.args.forEach(walk);
+      };
+      try { walk(root); } catch (e) { return out; }
+      if (!patches.length) return out;
+      patches.sort((x, y) => y.s - x.s || y.e - x.e);
+      let next = out;
+      let lastS = Infinity;
+      for (const p of patches) {
+        if (p.e > lastS) continue; // dıştaki bölme sonraki geçişte
+        const rep = 'mdDiv(' + next.slice(p.a[0], p.a[1]) + ', ' + next.slice(p.b[0], p.b[1]) + ')';
+        next = next.slice(0, p.s) + rep + next.slice(p.e);
+        lastS = p.s;
+      }
+      if (next === out) return out;
+      out = next;
+    }
     return out;
   }
 
@@ -599,7 +659,7 @@
     return out;
   }
 
-  const api = { tokenize, parse, typeOf, narrowExpr, noiseTex, FN, WIDTH };
+  const api = { tokenize, parse, typeOf, narrowExpr, safeDiv, noiseTex, FN, WIDTH };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVMilkdropHLSL = api;
 })();

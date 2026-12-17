@@ -143,3 +143,36 @@ test('iç içe dönüşümlerin ikisi de uygulanır', () => {
   assert.match(r, /rad == 0\.0/);
   assert.match(r, /float\(/);
 });
+
+// ------------------------------------------------------- sıfır bölü sıfır (#1342)
+
+/* `3*q22/cross` gibi bölmeler pay ve bölen sıfırken her pikselde NaN üretip
+   kareyi karartıyordu. mdDiv pay sıfırsa payı döndürür; başka her değer aynı. */
+test('float ve vektör bölmesi mdDiv ile sarılır', () => {
+  assert.strictEqual(N('3*q1/rad'), 'mdDiv(3*q1, rad)');
+  assert.strictEqual(N('ret/rad'), 'mdDiv(ret, rad)');
+  assert.strictEqual(N('rad/uv'), 'mdDiv(rad, uv)');
+});
+
+test('sıfır olmayan sabit bölen ve tipi bilinmeyen bölme dokunulmadan kalır', () => {
+  assert.strictEqual(N('ret/2.0'), 'ret/2.0');
+  assert.strictEqual(N('rad/(0.5)'), 'rad/(0.5)');
+  assert.strictEqual(N('bilinmeyen/rad'), 'bilinmeyen/rad');
+  assert.strictEqual(N('i/2', { i: 'int' }), 'i/2');
+});
+
+test('sıfır sabit bölen de sarılır', () => {
+  assert.strictEqual(N('rad/0.0'), 'mdDiv(rad, 0.0)');
+});
+
+test('iç içe bölmelerin hepsi sarılır', () => {
+  const r = N('(rad/q1)/(ang/time)');
+  assert.strictEqual(r, 'mdDiv((mdDiv(rad, q1)), (mdDiv(ang, time)))');
+});
+
+test('mdDiv sonucunun tipi geniş operanddan gelir', () => {
+  const T = (s) => H.typeOf(H.parse(H.tokenize(s)), env());
+  assert.strictEqual(T('mdDiv(ret, rad)'), 'vec3');
+  assert.strictEqual(T('mdDiv(rad, uv)'), 'vec2');
+  assert.strictEqual(T('mdDiv(rad, q1)'), 'float');
+});
