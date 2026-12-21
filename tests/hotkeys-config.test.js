@@ -336,3 +336,10 @@ test('bağlantılar: ana süreç, panel, ayar ve önizleme', () => {
     assert.ok(/HK\.capturing/.test(read(f)), 'kayıt sırasında susmuyor: ' + f);
   }
 });
+
+test('tuş kaydı: başka yere tıklamak kaydı bitirir', () => {
+  // Arama kutusuna tıklayıp yazınca ilk harf eyleme atanıyordu
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/admin/hotkeys-panel.js'), 'utf8');
+  assert.match(src, /window\.addEventListener\('pointerdown', away, true\)/);
+  assert.match(src, /window\.removeEventListener\('pointerdown', capture\.away, true\)/);
+});
