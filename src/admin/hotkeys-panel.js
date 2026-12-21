@@ -43,6 +43,7 @@
   function stopCapture() {
     if (!capture) return;
     window.removeEventListener('keydown', capture.listener, true);
+    window.removeEventListener('pointerdown', capture.away, true);
     capture = null;
     HK().capturing = false;
     if (window.api && window.api.hotkeyCapture) window.api.hotkeyCapture(false);
@@ -90,10 +91,20 @@
       stopCapture();
       take(target, chord).then(() => paint());
     };
-    capture = { id, listener };
+    /* Kayıt sürerken başka bir yere tıklamak kaydı bitirir: arama kutusuna tıklayıp
+       yazmaya başlayınca ilk harf eyleme atanıyordu. */
+    const away = (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('.hk-row.capturing')) return;
+      stopCapture();
+      // Çizim tıklamadan SONRA: hemen çizilirse tıklanan düğme yok olur, tıklama kaybolur
+      window.addEventListener('pointerup', () => setTimeout(paint, 0), { once: true });
+    };
+    capture = { id, listener, away };
     H.capturing = true;
     if (window.api && window.api.hotkeyCapture) window.api.hotkeyCapture(true);
     window.addEventListener('keydown', listener, true);
+    window.addEventListener('pointerdown', away, true);
     paint();
   }
 

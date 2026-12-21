@@ -38,6 +38,7 @@
   const FEATURES = [
     ['output', 'stream', (c) => !!(c.stream && c.stream.enabled)],
     ['output', 'textureShare', (c) => !!(c.textureShare && c.textureShare.enabled)],
+    ['output', 'virtualCamera', (c) => !!(c.virtualCamera && c.virtualCamera.enabled)],
     ['control', 'phoneLink', (c) => !!(c.phoneLink && c.phoneLink.enabled === true)],
     ['control', 'midi', (c) => !!(c.control && c.control.midi && c.control.midi.enabled)],
     ['control', 'osc', (c) => !!(c.control && c.control.osc && c.control.osc.enabled)],
@@ -340,6 +341,7 @@
   const TITLES = {
     stream: 'Yayın Çıkışı (OBS / Web)',
     textureShare: 'Spout / Syphon Çıkışı',
+    virtualCamera: 'Sanal Kamera',
     phoneLink: 'Telefon Bağlantısı',
     midi: 'MIDI Denetleyici',
     osc: 'OSC Girişi',

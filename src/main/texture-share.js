@@ -19,6 +19,11 @@
  * ekranlarına ait ve kapatılabilir. Spout çıkışının, hiçbir ekranda pencere
  * açık olmasa bile çalışması gerekiyor.
  *
+ * Aynı pencere sanal kameraya da görüntü verir (setCamera): ikisi birden
+ * açıkken sahne iki kez çizilmez. Pencere, ikisinden biri istedikçe yaşar;
+ * boyutu Spout açıksa Spout'unki, değilse kameranınkidir (kamera kendi
+ * boyutuna ekran kartında küçültür).
+ *
  * Linux'ta YOKTUR. Spout bir Windows, Syphon bir macOS teknolojisi;
  * texture-bridge'in Linux ikilisi yok ve Linux'ta yerleşik bir eşdeğeri de
  * yok. Orada modül hiç yüklenmez ve arayüz seçeneği hiç göstermez —
@@ -60,6 +65,10 @@ let win = null;
 let sender = null;
 let senderSize = { width: 0, height: 0 };
 let wanted = false;
+/* { width, height, fps, wants(), push(ntHandle) → Promise, inUse() } ya da null */
+let camera = null;
+let spoutFps = 60;
+const CAMERA_IDLE_FPS = 2; // kamerayı kullanan yokken
 
 let state = {
   running: false,
@@ -127,8 +136,10 @@ function destroySender() {
 function onPaint(e) {
   const tex = e && e.texture;
   if (!tex) return;
+  let held = null; // kamera dokuyu işini bitirene kadar tutar
   try {
-    if (!sender && !wanted) return;
+    held = paintCamera(tex);
+    if (!wanted) return;
     const ti = tex.textureInfo || {};
     if (!ST.formatSupported(ti.pixelFormat)) {
       state = Object.assign({}, state, { dropped: state.dropped + 1, error: 'UNSUPPORTED_FORMAT:' + ti.pixelFormat });
@@ -147,8 +158,29 @@ function onPaint(e) {
   } catch (err) {
     state = Object.assign({}, state, { dropped: state.dropped + 1, error: err.message });
   } finally {
-    try { tex.release(); } catch {}
+    const release = () => { try { tex.release(); } catch {} };
+    if (held) held.then(release, release);
+    else release();
   }
+}
+
+function paintCamera(tex) {
+  if (!camera || !camera.wants()) return null;
+  const ti = tex.textureInfo || {};
+  if (!ST.formatSupported(ti.pixelFormat)) return null;
+  const h = ST.extractHandle(ti);
+  return h.error || h.kind !== 'nt' ? null : camera.push(h.ntHandle);
+}
+
+/* Pencerenin kare hızı: açık çıkışların en hızlısı. */
+function frameRate() {
+  const cam = camera ? (camera.inUse() ? camera.fps : CAMERA_IDLE_FPS) : 0;
+  return Math.max(1, Math.min(60, Math.max(wanted ? spoutFps : 0, cam)));
+}
+function applyRate() {
+  if (!win || win.isDestroyed()) return;
+  const r = frameRate();
+  try { if (win.webContents.getFrameRate() !== r) win.webContents.setFrameRate(r); } catch {}
 }
 
 /* Pencere boyutunu istenene çeker. Pencere kurulurken işletim sistemi onu
@@ -182,25 +214,29 @@ function start(cfg, hooks) {
   const targetH = Math.max(64, Number(c.height) || DEFAULTS.height);
 
   wanted = true;
+  spoutFps = Math.max(1, Math.min(60, Number(c.fps) || 60));
   state = Object.assign({}, state, {
     supported: true, protocol: av.protocol, reason: null,
-    name: c.name || DEFAULTS.name, width: targetW, height: targetH, frames: 0, dropped: 0, error: null,
+    name: c.name || DEFAULTS.name, width: targetW, height: targetH, frames: 0, dropped: 0, error: null, running: true,
   });
+  return openWindow(targetW, targetH, hks).then(() => snapshot());
+}
 
+/* Pencereyi açar ya da yeni boyuta ve hıza getirir. */
+function openWindow(targetW, targetH, hks) {
   if (win && !win.isDestroyed()) {
     if (fitSize(win, targetW, targetH)) destroySender();
     try {
       win.webContents.setBackgroundThrottling(false);
-      win.webContents.setFrameRate(Math.max(1, Math.min(60, Number(c.fps) || 60)));
+      win.webContents.setFrameRate(frameRate());
       if (typeof win.webContents.startPainting === 'function' && (!win.webContents.isPainting || !win.webContents.isPainting())) {
         win.webContents.startPainting();
       }
     } catch {}
-    state = Object.assign({}, state, { running: true });
     if (typeof hks.onReady === 'function') {
       try { hks.onReady(win); } catch {}
     }
-    return Promise.resolve(snapshot());
+    return Promise.resolve();
   }
 
   /* Görselleştirici sayfası ekran kimliğine göre projeksiyon haritalaması
@@ -233,13 +269,17 @@ function start(cfg, hooks) {
     state = Object.assign({}, state, { running: false });
   });
   try { win.webContents.setBackgroundThrottling(false); } catch {}
-  win.webContents.setFrameRate(Math.max(1, Math.min(60, Number(c.fps) || 60)));
+  win.webContents.setFrameRate(frameRate());
   if (typeof win.webContents.startPainting === 'function') {
     try { win.webContents.startPainting(); } catch {}
   }
 
-  win.webContents.on('did-finish-load', () => {
-    if (fitSize(win, targetW, targetH)) destroySender();
+  const w = win;
+  w.webContents.on('did-finish-load', () => {
+    if (win !== w) return;
+    // Yüklenirken öteki çıkış açılıp boyutu değiştirmiş olabilir
+    const [nowW, nowH] = windowSize();
+    if (fitSize(win, nowW, nowH)) destroySender();
     if (typeof win.webContents.startPainting === 'function') {
       try { win.webContents.startPainting(); } catch {}
     }
@@ -250,17 +290,33 @@ function start(cfg, hooks) {
   });
 
   const p = win.loadFile(path.join(__dirname, '..', 'visualizer', 'index.html'));
-  state = Object.assign({}, state, { running: true });
-  return p.then(() => snapshot()).catch((e) => {
-    state = Object.assign({}, state, { error: e.message });
-    return snapshot();
+  return p.catch((e) => {
+    if (wanted) state = Object.assign({}, state, { error: e.message });
   });
+}
+
+function windowSize() {
+  if (wanted || !camera) return [state.width || DEFAULTS.width, state.height || DEFAULTS.height];
+  return [camera.width, camera.height];
+}
+
+/* Sanal kamera çıkışını bağlar (virtual-camera.js) ya da `null` ile söker. */
+function setCamera(sink, hooks) {
+  camera = sink || null;
+  if (camera) return openWindow(...windowSize(), hooks || {});
+  if (!wanted) return stop().then(() => {});
+  applyRate();
+  return Promise.resolve();
 }
 
 function stop() {
   wanted = false;
   destroySender();
-  if (win && !win.isDestroyed()) {
+  if (camera && win && !win.isDestroyed()) {
+    // Pencere kameraya hizmet etmeyi sürdürür
+    fitSize(win, camera.width, camera.height);
+    applyRate();
+  } else if (win && !win.isDestroyed()) {
     try {
       if (typeof win.webContents.stopPainting === 'function') win.webContents.stopPainting();
     } catch {}
@@ -297,4 +353,4 @@ function listSenders() {
   try { return b.listSenders(); } catch { return []; }
 }
 
-module.exports = { start, stop, status, available, listSenders, window: window_, DEFAULTS, bridge: loadBridge, _fitSize: fitSize };
+module.exports = { start, stop, setCamera, applyRate, status, available, listSenders, window: window_, DEFAULTS, bridge: loadBridge, _fitSize: fitSize };

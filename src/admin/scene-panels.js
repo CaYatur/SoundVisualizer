@@ -1349,7 +1349,8 @@
       return Promise.resolve();
     }
     return md.enumerateDevices().then((all) => {
-      mediaCameras = (all || []).filter((d) => d && d.kind === 'videoinput').map((d) => ({
+      // Uygulamanın kendi sanal kamerası listelenmez: görüntü kendi içine dönerdi
+      mediaCameras = (all || []).filter((d) => d && d.kind === 'videoinput' && d.label !== 'CaYaDev SoundVisualizer').map((d) => ({
         id: d.deviceId,
         label: d.label || '',
       }));

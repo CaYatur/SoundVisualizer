@@ -12,7 +12,7 @@
    şey yolluyor ya da gerçek bir aygıtı sürüyor: ışıklar, ağ, kayıt, MCP. */
 /* dynamicTheme: çalan parça değişince paleti değiştiriyor; yalıtılmış profil işletim sisteminin
    parça bilgisini yine alıyor. Altın ölçüde müzik dinlerken rastgele bir durum farklı çıkıyordu. */
-const OUTSIDE = ['lighting', 'openrgb', 'artnet', 'oscOut', 'osc', 'stream', 'mcp', 'bridge', 'redundancy', 'textureShare', 'recording', 'dynamicTheme'];
+const OUTSIDE = ['lighting', 'openrgb', 'artnet', 'oscOut', 'osc', 'stream', 'mcp', 'bridge', 'redundancy', 'textureShare', 'virtualCamera', 'recording', 'dynamicTheme'];
 
 // Gerçek ayar klasöründen: sahneler ve kütüphane yanındaki dosyalarda olabilir (#905)
 function readSettingsFile(file) {

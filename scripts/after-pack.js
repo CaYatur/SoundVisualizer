@@ -44,7 +44,11 @@ function requiredFiles(platform) {
      modülü kullanıyor. macOS'ta modül yanındaki Syphon.framework'ü
      @loader_path ile yüklüyor; framework eksikse modül açılmaz ve Syphon
      sessizce yok olur. Linux'ta modül yok. */
-  if (platform === 'win32') list.push(path.join(nm, '@napolab', 'texture-bridge-win32-x64-msvc'));
+  if (platform === 'win32') {
+    list.push(path.join(nm, '@napolab', 'texture-bridge-win32-x64-msvc'));
+    // Sanal kamera (scripts/prepare-virtual-camera.js)
+    for (const f of ['virtual_camera.node', 'svcam64.dll', 'svcam32.dll']) list.push(path.join('runtime', 'virtual-camera', f));
+  }
   return list;
 }
 

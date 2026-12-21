@@ -8,6 +8,7 @@ assets/logo-256.png
 .claude
 .caya-agent/
 native/dynamic-lighting/build/
+native/virtual-camera/build/
 native/smtc-helper/bin/
 native/smtc-helper/obj/
 native/app-audio-helper/bin/

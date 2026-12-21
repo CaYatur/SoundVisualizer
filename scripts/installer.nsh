@@ -33,6 +33,16 @@
 !macroend
 
 !macro customUnInstall
+  ; Sanal kamera kullanıcı bazında kayıtlıdır (src/main/virtual-camera.js).
+  ; Açık bırakıldıysa uygulama ilk açılışta yeniden kaydeder (güncelleme).
+  DetailPrint "Removing the virtual camera..."
+  SetRegView 64
+  DeleteRegKey HKCU "Software\Classes\CLSID\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\Instance\{7B6F4E1C-3C0B-4C0E-9B0D-5C1A7E52D9A4}"
+  DeleteRegKey HKCU "Software\Classes\CLSID\{7B6F4E1C-3C0B-4C0E-9B0D-5C1A7E52D9A4}"
+  SetRegView 32
+  DeleteRegKey HKCU "Software\Classes\CLSID\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\Instance\{7B6F4E1C-3C0B-4C0E-9B0D-5C1A7E52D9A4}"
+  DeleteRegKey HKCU "Software\Classes\CLSID\{7B6F4E1C-3C0B-4C0E-9B0D-5C1A7E52D9A4}"
+  SetRegView 64
   !insertmacro svRemoveWindowsShortcuts
   DetailPrint "Removing CaYaDev SoundVisualizer Dynamic Lighting identity..."
   nsExec::ExecToLog 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\identity\uninstall-identity.ps1"'

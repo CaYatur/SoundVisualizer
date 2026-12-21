@@ -46,6 +46,7 @@
     display: ['multiDisplay'],
     stream: ['localServer'],
     textureShare: ['textureShare'],
+    virtualCamera: ['virtualCamera'],
     export: ['videoExport'],
     record: ['recordSave'],
     // Gösteri

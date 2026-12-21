@@ -194,7 +194,7 @@
     isBlackout: 'blackout', 'transition.blackoutType': 'blackout', 'transition.blackoutDuration': 'blackout',
     master: 'blackout',
     export: 'export', recording: 'export',
-    display: 'output', mapping: 'output', textureShare: 'output', aspect: 'output', floating: 'output',
+    display: 'output', mapping: 'output', textureShare: 'output', virtualCamera: 'output', aspect: 'output', floating: 'output',
     power: 'output', lighting: 'output', openrgb: 'output', artnet: 'output', sacn: 'output', wled: 'output', wledSync: 'output', oscOut: 'output',
     // Panelin arayüz teması (#770): uygulama ayarı, power ile aynı izin
     ui: 'output',
