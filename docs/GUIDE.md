@@ -214,6 +214,8 @@ On the **Output** page:
   stream.
 - **Spout / Syphon Output** hands the picture to another program on the same computer through the
   GPU.
+- **Virtual Camera** (Windows, from the next release after v4.0.1) offers the picture as a webcam
+  named **CaYaDev SoundVisualizer** to apps that take a camera.
 - **Recording & Snapshot** records what is on screen as it happens.
 - The profiles under **To a File** (YouTube, Reels / Shorts / TikTok, Instagram, GIF loop and more)
   open **Video Export**: choose an audio file and the scene is drawn frame by frame for the whole

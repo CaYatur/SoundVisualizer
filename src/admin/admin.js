@@ -1002,6 +1002,8 @@
         return window.SVOpenRGBPanel ? window.SVOpenRGBPanel.panel() : null;
       case 'texturepanel':
         return window.SVTexturePanel ? window.SVTexturePanel.panel() : null;
+      case 'vcampanel':
+        return window.SVVirtualCameraPanel ? window.SVVirtualCameraPanel.panel() : null;
       case 'autovjpanel':
         return window.SVAutoVJ ? window.SVAutoVJ.panel() : null;
       case 'timelinepanel':
@@ -3409,6 +3411,18 @@
         controls: [{ type: 'texturepanel' }],
       },
       {
+        /* Yalnız Windows: başka sistemde kart da liste satırı da yok. */
+        id: 'virtualCamera',
+        category: 'output',
+        icon: 'camera',
+        wide: true,
+        show: isWindows,
+        title: 'Sanal Kamera',
+        desc: 'Görüntüyü bir web kamerası gibi sunar: Zoom, Discord, Teams, OBS ve tarayıcılarda kamera olarak seçilir.',
+        roots: ['virtualCamera'],
+        controls: [{ type: 'vcampanel' }],
+      },
+      {
         /* Windows'ta Dynamic Lighting'in YERINE degil YANINA: LampArray
            yalniz Windows'un tanidigi aygitlari surer, OpenRGB cok daha
            fazlasini. macOS ve Linux'ta RGB'nin tek yolu budur. */
@@ -4974,7 +4988,7 @@
      çiziliyor: uzun kaydırma kalkıyor, gizli kartların zamanlayıcıları da çalışmıyor. Öz test
      bütün kartları tek sayfada tarıyor (`allSections`). */
   const SECTION_PAGES = {
-    output: ['display', 'stream', 'textureShare', 'record', 'export', 'mapping', 'aspect', 'power'],
+    output: ['display', 'stream', 'textureShare', 'virtualCamera', 'record', 'export', 'mapping', 'aspect', 'power'],
     studio: ['studio', 'mdedit', 'scenegen', 'mdgen'],
     // Kurulum: bölümler ağaçta, şema sırasıyla
     audio: [], lighting: [], show: [], control: [], library: [], settings: [],
@@ -5030,12 +5044,13 @@
   /* ÇIKTI LİSTESİ: görüntü nereye gidiyor? Canlı çıkışlar ve dosya profilleri aynı listede; profil
      seçmek ayarları dolduruyor, bir alan elle değişince liste "Özel"i gösteriyor. */
   const OUTPUT_GROUPS = [
-    ['Canlı', ['display', 'stream', 'textureShare', 'record']],
+    ['Canlı', ['display', 'stream', 'textureShare', 'virtualCamera', 'record']],
     ['Uyarlama', ['mapping', 'aspect', 'power']],
   ];
   function outputRunning(id) {
     if (id === 'stream') return !!(cfg.stream && cfg.stream.enabled);
     if (id === 'textureShare') return !!(cfg.textureShare && cfg.textureShare.enabled);
+    if (id === 'virtualCamera') return !!(cfg.virtualCamera && cfg.virtualCamera.enabled);
     if (id === 'mapping') return !!(cfg.mapping && cfg.mapping.enabled);
     return false;
   }

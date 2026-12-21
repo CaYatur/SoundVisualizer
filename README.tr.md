@@ -1472,6 +1472,22 @@ verilebiliyor: pencere yakalama yok, CPU kopyası yok.
 - **Linux'ta yok**; orada yerleşik bir karşılığı yok. Panel bunu söylüyor ve her yerde çalışan OBS
   tarayıcı kaynağını gösteriyor.
 
+**Sanal kamera (Windows).** Görüntü **CaYaDev SoundVisualizer** adlı bir web kamerası olarak
+görünür; kamera kabul eden bir uygulama onu arada OBS olmadan gösterebilir. v4.0.1'de yok, sonraki
+sürümle geliyor.
+
+- **Çıktı → Sanal Kamera** kartından açın; çözünürlüğü (yatay, 4:3 ya da dikey) ve kare hızını
+  seçin. Yalnız sizin Windows hesabınıza kaydedilir, bu yüzden yönetici izni gerekmez; kapatınca
+  kamera listesinden çıkar.
+- O sırada açık olan bir uygulama kamerayı listelemek için yeniden başlatılmak isteyebilir.
+- Kamerayı kullanan uygulama yokken gizli penceresi saniyede 2 kareye iner.
+- Uygulamayı kamera açıkken kapatırsanız kamera sade bir bekleme görüntüsü gösterir; uygulama
+  yeniden açılınca görüntü geri gelir.
+- Yalnız görüntü taşır; ses ve saydamlık yok. Bir DirectShow kamerasıdır; yalnız yeni Windows
+  kamera türünü listeleyen uygulamalar, örneğin bazı Microsoft Store uygulamaları, onu
+  göstermeyebilir.
+- macOS'ta, Linux'ta ve web sürümünde yok; orada kart gösterilmez.
+
 ---
 
 ### Sahne: projeksiyon haritalama ve basıklık düzeltme

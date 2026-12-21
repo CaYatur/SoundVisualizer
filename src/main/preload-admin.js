@@ -120,6 +120,10 @@ contextBridge.exposeInMainWorld('api', {
   textureSync: () => ipcRenderer.invoke('texture:sync'),
   textureSenders: () => ipcRenderer.invoke('texture:senders'),
   onTextureStatus: (cb) => ipcRenderer.on('texture-share-status', (e, d) => cb(d)),
+  // Sanal kamera (Windows, src/main/virtual-camera.js)
+  virtualCameraStatus: () => ipcRenderer.invoke('vcam:status'),
+  virtualCameraRetry: () => ipcRenderer.invoke('vcam:retry'),
+  onVirtualCameraStatus: (cb) => ipcRenderer.on('virtual-camera-status', (e, d) => cb(d)),
   onOpenRgbStatus: (cb) => ipcRenderer.on('openrgb-status', (e, d) => cb(d)),
   applyLighting: (lighting) => ipcRenderer.invoke('lighting:apply', lighting),
   getLightingIdentityStatus: () => ipcRenderer.invoke('lighting:identity-status'),

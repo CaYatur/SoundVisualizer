@@ -439,7 +439,7 @@
           return;
         }
         const constraints = { audio: false, video: cfg.deviceId ? { deviceId: { exact: cfg.deviceId } } : true };
-        userMedia(constraints)
+        cameraMedia(constraints)
           .then((stream) => {
             if (this.key !== key) {
               if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -1195,6 +1195,23 @@
 
   function userMedia(constraints) {
     return navigator.mediaDevices.getUserMedia(constraints);
+  }
+
+  /* "Varsayılan kamera" uygulamanın kendi sanal kamerası olabilir (başka kamera
+     yoksa ya da listede ilkse): görüntü kendi içine dönerdi. Başka bir kamera
+     aranır; yoksa "kamera yok" sayılır. */
+  const OWN_CAMERA = 'CaYaDev SoundVisualizer';
+  function cameraMedia(constraints) {
+    return userMedia(constraints).then((stream) => {
+      const track = stream && typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+      if (!track || track.label !== OWN_CAMERA) return stream;
+      stream.getTracks().forEach((t) => t.stop());
+      return navigator.mediaDevices.enumerateDevices().then((all) => {
+        const other = all.find((d) => d.kind === 'videoinput' && d.label !== OWN_CAMERA);
+        if (!other) throw Object.assign(new Error('no other camera'), { name: 'NotFoundError' });
+        return userMedia({ audio: false, video: { deviceId: { exact: other.deviceId } } });
+      });
+    });
   }
 
   // Ekran kaynağının kare hızı sınırı: 0 (Chromium varsayılanı, 30 fps) ya da 5..60

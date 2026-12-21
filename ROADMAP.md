@@ -4226,6 +4226,18 @@ change with its pull request; this section keeps what was measured and what is s
   emulators; on Android 14 the emulator's WebView 113 is too old and the app asks for a WebView
   update, as designed.
 
+## After v4.0.1 — in `main`, not released yet
+
+- **Virtual camera (Windows).** The hidden window that feeds Spout also feeds a webcam named
+  "CaYaDev SoundVisualizer". Frames are scaled and converted to NV12 on the GPU, written to shared
+  memory, and read there by a DirectShow source in the receiving app (64-bit and 32-bit).
+  - It is registered in the user's own registry hive, so it needs no administrator permission and
+    also works from the portable build. Turning it off or uninstalling removes the registration.
+  - Checked with a Chromium receiver and an FFmpeg receiver: every offered landscape and portrait
+    size, 30 and 60 fps, and closing and reopening the app while a receiver stayed connected.
+  - macOS, Linux and the web version do not show it. Apps that list only the newer Windows camera
+    type are not expected to see it; that would need the Windows 11 virtual camera API.
+
 ## After v4.0.0 — Music video studio · planned
 
 The aim is a single path from one song to a finished video,

@@ -35,6 +35,7 @@ const oscQuery = require('./osc-query');
 const oscTree = require('../shared/osc-tree');
 const openrgb = require('./openrgb');
 const textureShare = require('./texture-share');
+const virtualCamera = require('./virtual-camera');
 const layerSourcesLib = require('./layer-sources');
 let layerSources = null; // Spout/Syphon girişi ve web katmanı (app hazır olunca)
 const presetsStore = require('./presets-store');
@@ -1007,6 +1008,8 @@ const hotkeyOverrides = () => (currentConfig && currentConfig.hotkeys) || null;
 let hotkeyCapture = false;
 ipcMain.on('hotkeys:capture', (e, on) => { hotkeyCapture = !!on; });
 function watchZoomKeys(win) {
+  // Tuş kaydı sürerken sayfa yeniden yüklendiyse (çökme kurtarması) bayrak açık kalmasın
+  win.webContents.on('did-finish-load', () => { hotkeyCapture = false; });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || hotkeyCapture) return;
     const a = hotkeys.match(input, hotkeyOverrides(), 'panel');
@@ -2995,6 +2998,7 @@ function closeVisualizer(displayId) {
    Panel kapandığında gösteri biter — closeVisualizer() de aynı yerde çağrılıyor —
    bu yüzden bunların ayakta kalması için bir sebep yok. */
 function closeHelperWindows() {
+  stopVirtualCamera(); // önce: kamera açıkken textureShare.stop() ortak pencereyi kapatmaz
   textureShare.stop().catch(() => {});
   stopMqtt().catch(() => {});
   /* Yarım kalan dışa aktarmayı düzgün sonlandırır: ffmpeg'i öldürür, pencereyi
@@ -4756,6 +4760,7 @@ function applyIncomingConfig(config, opts) {
     syncArtnetIn();
     syncTextureShare();
     syncLayerSources();
+    syncVirtualCamera();
     syncRemotePeers();
     syncMqtt();
   }
@@ -9065,22 +9070,82 @@ function syncTextureShare() {
     return Promise.resolve(textureShare.status());
   }
   textureShareKey = key;
-  return textureShare.start(t, {
-    onReady: (w) => {
-      if (!w || w.isDestroyed()) return;
-      if (currentConfig) w.webContents.send('config', configForTextureShare(rendererConfig(currentConfig)));
-      if (showClockAnchor) w.webContents.send('show-clock', showClockAnchor);
-      ensureLyricsClock();
-      if (lyricsClockAnchor) w.webContents.send('lyrics-clock', lyricsClockAnchor);
-      if (shownNowPlaying().has) w.webContents.send('now-playing', shownNowPlaying());
-      w.webContents.send('lyrics-lib', lyricsSnapshot());
-    },
-  }).then((st) => {
+  return textureShare.start(t, { onReady: feedHiddenOutput }).then((st) => {
     notifyAdmin('texture-share-status', st);
     /* Pencere yeni açıldıysa yakalama gerekiyor olabilir. */
     syncCapture();
     return st;
   });
+}
+
+// Gizli çıkış penceresi (Spout/Syphon ve sanal kamera) yüklenince ilk durumunu alır
+function feedHiddenOutput(w) {
+  if (!w || w.isDestroyed()) return;
+  if (currentConfig) w.webContents.send('config', configForTextureShare(rendererConfig(currentConfig)));
+  if (showClockAnchor) w.webContents.send('show-clock', showClockAnchor);
+  ensureLyricsClock();
+  if (lyricsClockAnchor) w.webContents.send('lyrics-clock', lyricsClockAnchor);
+  if (shownNowPlaying().has) w.webContents.send('now-playing', shownNowPlaying());
+  w.webContents.send('lyrics-lib', lyricsSnapshot());
+}
+
+/* SANAL KAMERA (yalnız Windows). Görüntü Spout'la aynı gizli pencereden gelir.
+   Her ayar gönderiminde çağrılır: ayar aynıysa hiçbir şey yapmaz. Açma ve
+   kapama sıraya girer; sıradaki iş o anki isteği okur. Ayar başka bir
+   sistemden taşınmış olabilir: karar burada, arayüzde değil. */
+let virtualCameraKey = 'off';
+let virtualCameraQueue = Promise.resolve();
+let virtualCameraBooted = false;
+function virtualCameraWant() {
+  const c = currentConfig && currentConfig.virtualCamera;
+  if (process.platform !== 'win32' || HW_OFF || BRIDGE_ONLY || quitting) return null;
+  return c && c.enabled === true ? virtualCamera.normalize(c) : null;
+}
+function syncVirtualCamera(force) {
+  const want = virtualCameraWant();
+  const key = want ? JSON.stringify(want) : 'off';
+  /* Kapalı başlarken: ayar başka yerden (yedek, içe aktarma) kapandıysa eski
+     kayıt listede kalmış olabilir; bir kez bakılır. */
+  const sweep = !want && !virtualCameraBooted && process.platform === 'win32' && !HW_OFF && !BRIDGE_ONLY
+    && fs.existsSync(path.join(app.getPath('userData'), 'virtual-camera'));
+  virtualCameraBooted = true;
+  if (key === virtualCameraKey && !force && !sweep) return virtualCameraQueue;
+  virtualCameraKey = key;
+  virtualCameraQueue = virtualCameraQueue.then(applyVirtualCamera).catch((e) => {
+    console.error('[vcam] ' + (e && e.message));
+    return virtualCamera.status();
+  });
+  return virtualCameraQueue;
+}
+async function applyVirtualCamera() {
+  if (quitting) return virtualCamera.status();
+  const want = virtualCameraWant();
+  let st;
+  if (want) {
+    st = await virtualCamera.start(want, {
+      userData: app.getPath('userData'),
+      onChange: (s) => { textureShare.applyRate(); notifyAdmin('virtual-camera-status', s); },
+    });
+  } else {
+    await textureShare.setCamera(null);
+    st = await virtualCamera.stop({ unregister: true });
+  }
+  if (quitting) return st;
+  if (want) {
+    await textureShare.setCamera(st.running ? {
+      width: want.width, height: want.height, fps: want.fps,
+      wants: () => virtualCamera.wants(), push: virtualCamera.push, inUse: () => virtualCamera.status().inUse,
+    } : null, { onReady: feedHiddenOutput });
+  }
+  notifyAdmin('virtual-camera-status', st);
+  syncCapture();
+  return st;
+}
+/* Kapanış: kayıt durur (alıcının kamera seçimi bozulmasın), görüntü biter. */
+function stopVirtualCamera() {
+  virtualCameraKey = 'off';
+  textureShare.setCamera(null).catch(() => {});
+  virtualCamera.stop().catch(() => {});
 }
 
 /* OpenRGB bağlantısı yalnız açılınca ya da adres veya port değişince
@@ -9407,6 +9472,8 @@ ipcMain.handle('openrgb:rescan', () => {
 ipcMain.handle('texture:status', () => textureShare.status());
 ipcMain.handle('texture:sync', () => syncTextureShare());
 ipcMain.handle('texture:senders', () => textureShare.listSenders());
+ipcMain.handle('vcam:status', () => virtualCamera.status());
+ipcMain.handle('vcam:retry', () => syncVirtualCamera(true));
 
 // ----------------------------------------------------------------------------
 // MilkDrop doku paketi (#560 madde 2)
@@ -12323,6 +12390,7 @@ app.whenReady().then(async () => {
   syncArtnetIn().catch(() => {});
   syncTextureShare().catch(() => {});
   syncLayerSources();
+  syncVirtualCamera().catch(() => {});
   syncMqtt();
   }
 
@@ -15289,6 +15357,7 @@ function shutdownCleanup() {
   dynamicLighting.stop().catch(() => {});
   openrgb.stop().catch(() => {});
   if (artnetInRx) artnetInRx.stop().catch(() => {});
+  stopVirtualCamera();
   textureShare.stop().catch(() => {});
   if (layerSources) layerSources.shutdown(); // web katmanının görünmez sayfaları
   mediaSession.stop();

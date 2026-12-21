@@ -44,6 +44,7 @@
     clipdeck: ['klip', 'clip', 'deste', 'deck', 'launcher', 'ızgara', 'grid'],
     tempo: ['bpm', 'tap', 'tempoya vur', 'auto vj', 'otomatik vj', 'vuruş', 'beat'],
     textureShare: ['spout', 'syphon', 'doku paylaşımı', 'texture share', 'resolume', 'touchdesigner', 'vj yazılımı'],
+    virtualCamera: ['webcam', 'web kamerası', 'sanal webcam', 'virtual webcam', 'virtual camera', 'kamera çıkışı', 'zoom', 'discord', 'teams', 'meet', 'skype', 'görüntülü görüşme', 'video call'],
     openrgb: ['rgb', 'led', 'anakart', 'motherboard', 'ram ışığı', 'fan'],
     artnet: ['dmx', 'art-net', 'artnet', 'ışık masası', 'lighting desk', 'led şerit', 'led strip', 'matris', 'matrix', 'piksel', 'pixel'],
     sacn: ['dmx', 'e1.31', 'sacn', 'matris', 'matrix'],

@@ -1190,6 +1190,11 @@
       fps: 60,
     },
 
+    // Sanal kamera: görüntü Zoom, Discord, Teams ve tarayıcıların kamera
+    // listesine girer. YALNIZ Windows (src/main/virtual-camera.js); başka
+    // sistemde ve web sürümünde ayar durur, kart çizilmez, hiçbir şey açılmaz.
+    virtualCamera: { enabled: false, width: 1280, height: 720, fps: 30 },
+
     // OpenRGB: ayrı çalışan bir sunucuya bağlanır (kullanıcı kurar ve
     // Settings > General > Enable SDK Server ile açar). Windows Dynamic
     // Lighting'in YERİNE geçmez, yanına eklenir — LampArray'in tanımadığı

@@ -1462,6 +1462,22 @@ machine over the GPU: no window capture, no CPU copy.
 - **Not available on Linux**, which has no built-in equivalent. The panel says so and points at the
   OBS browser source, which works everywhere.
 
+**Virtual camera (Windows).** The picture appears as a webcam named **CaYaDev SoundVisualizer**, so
+an app that takes a camera can show it without OBS in between. It is not in v4.0.1; it comes with
+the next release.
+
+- Turn it on in **Output → Virtual Camera** and choose the resolution (landscape, 4:3 or portrait)
+  and frame rate. It is registered for your Windows account only, so no administrator permission is
+  needed, and it leaves the camera list when you turn it off.
+- An app that was already open may need a restart before it lists the camera.
+- While no app is using the camera, its hidden window drops to 2 frames a second.
+- If you close the app while it is on, the camera shows a plain placeholder and the picture returns
+  when the app is open again.
+- It carries the picture only, with no sound and no transparency. It is a DirectShow camera, so
+  apps that list only the newer Windows camera type, such as some Microsoft Store apps, may not
+  show it.
+- Not available on macOS, Linux or in the web version, where the card is not shown.
+
 ---
 
 ### Stage: projection mapping and aspect correction
