@@ -114,6 +114,10 @@ A **scene** is a named snapshot of the whole look. Press the save icon in the in
 **Save** on the Live page) and type a name. Saved scenes appear on the **Scene** shelf, on the Live
 page's grid and on the phone remote.
 
+**Export** on the Scene shelf asks which scenes to write and whether to put them in one file or one
+file each; the export icon on a row writes only that scene. **Import** accepts several files at
+once, lets you pick the scenes you want, and asks what to do when a scene with the same name exists.
+
 On a new install the Live page offers **Add example scenes**. It adds eight scenes built from the
 ready-made presets, without changing what is currently on screen. They are a quick way to try the
 Live page before you have made scenes of your own.

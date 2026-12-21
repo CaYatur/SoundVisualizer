@@ -1755,6 +1755,7 @@
       name.addEventListener('change', () => actions.renameScene(sc.id, name.value));
       const applyBtn = el('button', { class: 'btn small', text: 'Uygula', onclick: () => actions.applyScene(sc.id) });
       const updBtn = el('button', { class: 'btn ghost small', icon: 'refresh', text: 'Güncelle', title: 'Mevcut görünümle güncelle', onclick: () => confirmUpdateScene(sc.id) });
+      const expBtn = el('button', { class: 'btn ghost small', icon: 'export', title: 'Bu sahneyi dışa aktar', 'aria-label': 'Bu sahneyi dışa aktar', onclick: () => actions.exportScenes([sc.id]) });
       const delBtn = el('button', { class: 'btn ghost small danger', icon: 'trash', title: 'Sil', onclick: () => actions.deleteScene(sc.id) });
       list.appendChild(
         el('div', { class: 'up-item' + (sc.id === activeSceneId ? ' active' : '') }, [
@@ -1763,7 +1764,7 @@
           el('div', { class: 'up-main' }, [
             name,
             el('div', { class: 'scene-meta', text: sceneSummary(sc) }),
-            el('div', { class: 'up-actions' }, [applyBtn, updBtn, delBtn]),
+            el('div', { class: 'up-actions' }, [applyBtn, updBtn, expBtn, delBtn]),
           ]),
         ])
       );
@@ -7686,29 +7687,21 @@
     renderScenes();
   };
 
-  actions.exportScenes = async () => {
-    const arr = ensureScenes();
+  /* Taşıma pencereleri scene-io.js'te. `ids` verilirse yalnız o sahneler (satırdaki düğme). */
+  const sceneIoHost = () => ({
+    el, toast: svToast, uid: () => uid('sc_'), summary: sceneSummary, swatch: sceneGradient,
+    migrate: (data) => window.SVMigrateV4.migrateScene(data),
+  });
+  actions.exportScenes = async (ids) => {
+    const arr = ensureScenes().filter((s) => !Array.isArray(ids) || ids.includes(s.id));
     if (!arr.length) { svToast('Dışa aktarılacak sahne yok.', 'warn'); return; }
-    await window.api.exportJson('sahneler.json', { type: 'sv-scenes', version: 1, scenes: arr });
+    await window.SVSceneIO.runExport(arr, sceneIoHost());
   };
 
   actions.importScenes = async () => {
-    const r = await window.api.importJson('Sahneleri İçe Aktar');
-    if (!r || !r.ok) { if (r && r.error) svToast('İçe aktarılamadı: ' + r.error, 'err'); return; }
-    const incoming = Array.isArray(r.data) ? r.data : (r.data && r.data.scenes) || [];
-    if (!Array.isArray(incoming) || !incoming.length) { svToast('Dosyada sahne bulunamadı.', 'warn'); return; }
-    const arr = ensureScenes();
-    incoming.forEach((s) => {
-      if (!s || !s.data) return;
-      // Eski sürümden gelen sahne de katman listesi olsun (#905)
-      window.SVMigrateV4.migrateScene(s.data);
-      arr.push({
-        id: uid('sc_'),
-        name: (s.name || 'İçe Aktarılan').toString(),
-        createdAt: s.createdAt || Date.now(),
-        data: s.data,
-      });
-    });
+    const list = await window.SVSceneIO.runImport(ensureScenes(), sceneIoHost());
+    if (!list) return;
+    cfg.scenes = list;
     push(true);
     render();
     renderScenes();
@@ -7809,6 +7802,7 @@
           el('div', { class: 'scene-main' }, [name, el('div', { class: 'scene-meta', text: sceneSummary(sc) })]),
           el('div', { class: 'scene-acts' }, [
             el('button', { class: 'icon-btn small', type: 'button', icon: 'refresh', title: tr('Mevcut görünümle güncelle'), onclick: () => confirmUpdateScene(sc.id) }),
+            el('button', { class: 'icon-btn small', type: 'button', icon: 'export', title: tr('Bu sahneyi dışa aktar'), 'aria-label': tr('Bu sahneyi dışa aktar'), onclick: () => actions.exportScenes([sc.id]) }),
             el('button', { class: 'icon-btn small', type: 'button', icon: 'trash', title: tr('Sil'), onclick: () => actions.deleteScene(sc.id) }),
             el('button', { class: 'icon-btn small sv-tl-add', type: 'button', icon: 'plus', title: tr('Oynatma kafasına ekle'), 'aria-label': tr('Oynatma kafasına ekle'),
               onclick: (e) => { e.stopPropagation(); if (window.SVTimelinePanel) window.SVTimelinePanel.addSceneAtHead(sc.id); } }),
