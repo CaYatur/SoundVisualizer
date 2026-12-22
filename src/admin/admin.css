@@ -1439,10 +1439,11 @@ input[type=color].tl-swatch.big { width: 34px; height: 24px; }
 }
 .tl-panel input.txt:focus { border-color: var(--accent); }
 .tl-insp-head { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.tl-insp-head > .svi + * { margin-left: 6px; }
 .tl-insp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 18px; }
 .tl-keys { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
 .tl-keys summary { cursor: pointer; }
-.tl-keys-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; padding: 8px 2px; }
+.tl-keys-list { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 8px 2px; }
 .tl-keys kbd {
   font: 600 11px ui-monospace, monospace; color: var(--text); background: var(--card2);
   border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; justify-self: start;
