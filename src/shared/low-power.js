@@ -54,7 +54,20 @@
     return out;
   }
 
-  const api = { active, apply };
+/* ÇIKIŞ BAŞINA SINIR (#429): cfg.power.outputs[ekran kimliği] = { h, fps }; 0 ya da yok = sınır
+     yok. Genel ayarın üstüne biner: hiçbir zaman ondan yüksek olmaz. */
+  function outputCap(cfg, id) {
+    const p = (cfg && cfg.power) || {}, own = id != null && p.outputs ? p.outputs[id] : null;
+    const all = Number(p.fpsCap) > 0 ? Number(p.fpsCap) : 0, fps = own && Number(own.fps) >= 10 ? Number(own.fps) : 0;
+    return fps && all ? Math.min(fps, all) : fps || all;
+  }
+  // Pencerenin gerçek piksel yüksekliğine göre çizim ölçeği (0,1–1)
+  function outputScale(cfg, id, pixelHeight) {
+    const outs = cfg && cfg.power && cfg.power.outputs, h = id != null && outs && outs[id] ? Number(outs[id].h) : 0;
+    return h >= 240 && pixelHeight > h ? Math.max(0.1, h / pixelHeight) : 1;
+  }
+
+  const api = { outputCap, outputScale, active, apply };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVLowPower = api;
 })();

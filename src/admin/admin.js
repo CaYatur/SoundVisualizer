@@ -1017,6 +1017,8 @@
         return window.SVAnalysisPanel ? window.SVAnalysisPanel.panel() : null;
       case 'transitionpanel':
         return window.SVTransitionPanel ? window.SVTransitionPanel.panel() : null;
+      case 'outputlimits':
+        return window.SVOutputLimits ? window.SVOutputLimits.panel() : null;
       case 'perfpanel':
         return window.SVPerfPanel ? window.SVPerfPanel.panel() : null;
       case 'aspectpanel':
@@ -3734,6 +3736,7 @@
           },
           { type: 'toggle', path: 'power.pauseOnSilence', label: 'Sessizlikte Duraklat', group: 'Davranış', advanced: true },
           { type: 'toggle', path: 'power.hideCursor', label: 'İmleci Gizle', group: 'Davranış', advanced: true },
+          { type: 'outputlimits' },
           { type: 'perfpanel' },
         ],
       },

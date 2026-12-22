@@ -73,7 +73,7 @@ test('uzun aralık (gizli pencere) ve bozuk değer ölçülmez; reset başa dön
 
 test('çıkış penceresi: ölçek kullanıcının ölçeğiyle çarpılır, kapatılınca 1e döner', () => {
   const v = read('src/visualizer/visualizer.js');
-  assert.match(v, /const rs = clamp\(clamp\(cfg\.power\.renderScale, 0\.4, 1\) \* autoScale, 0\.4, 1\);/);
+  assert.match(v, /const rs = clamp\(clamp\(cfg\.power\.renderScale, 0\.4, 1\) \* autoScale, 0\.4, 1\) \* window\.SVLowPower\.outputScale\(cfg, displayId, h \* dpr\);/);
   assert.match(v, /if \(cfg\.power\.adaptiveScale === false\) \{\s*if \(autoScale !== 1\) \{ adaptive\.reset\(\); autoScale = 1; resize\(\); \}/);
   assert.match(v, /adaptiveOpts\.minPeriod = cap > 0 \? 1000 \/ cap : 0;\s*adaptiveOpts\.floor = cfg\.power\.adaptiveFloor;\s*const next = adaptive\.tick\(rafDt, adaptiveOpts\);\s*if \(next != null\) \{ autoScale = next; resize\(\); \}/);
   for (const page of ['src/visualizer/index.html', 'src/web/overlay.html']) {

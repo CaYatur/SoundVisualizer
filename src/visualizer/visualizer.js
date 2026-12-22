@@ -302,7 +302,7 @@
     const w = window.innerWidth;
     const h = window.innerHeight;
     // Arkaplan çözünürlük ölçeği katman yığınının tamamına uygulanır
-    const rs = clamp(clamp(cfg.power.renderScale, 0.4, 1) * autoScale, 0.4, 1);
+    const rs = clamp(clamp(cfg.power.renderScale, 0.4, 1) * autoScale, 0.4, 1) * window.SVLowPower.outputScale(cfg, displayId, h * dpr);
     const fw = Math.round(w * dpr * rs);
     const fh = Math.round(h * dpr * rs);
 
@@ -546,7 +546,7 @@
     // hedefin çok altına düşer (75 Hz ekranda 60 sınırı => 37.5 FPS).
     // Bunun yerine artan bir sayaç kullanılır: uzun vadeli ortalama tam olarak
     // istenen kare hızına oturur (75 Hz'de 60 için 5 tikin 4'ünde çizilir).
-    const cap = cfg.power.fpsCap;
+    const cap = window.SVLowPower.outputCap(cfg, displayId);
     const rafDt = lastRaf ? now - lastRaf : 16.7;
     lastRaf = now;
     if (strainMeter) strainMeter.tick(rafDt, cap > 0 ? 1000 / cap : 0);
@@ -682,7 +682,7 @@
       if (now - perfAt > 500) {
         perfAt = now;
         const rep = perf.report();
-        if (rep) window.api.sendMessage({ type: 'perf', disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID), w: stack.width, h: stack.height, cap: cfg.power.fpsCap || 0, rep });
+        if (rep) window.api.sendMessage({ type: 'perf', disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID), w: stack.width, h: stack.height, cap, rep });
       }
     }
     lastSilent = silent;
@@ -758,7 +758,7 @@
         // İlk ölçüm bitene kadar null: denetim açılıştaki ilk saniyeyi "0 fps" sanıyordu
         fps: fpsMeasured ? drawFps : null,
         paused: lastSilent,
-        fpsCap: cfg.power.fpsCap || 0,
+        fpsCap: window.SVLowPower.outputCap(cfg, displayId),
         // Panel önizlemesi (Otomatik): kaçan kare oranı ve Uyarlanır Çözünürlük ölçeği
         strain: strainMeter ? strainMeter.ratio() : null,
         autoScale,

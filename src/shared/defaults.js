@@ -448,6 +448,7 @@
       renderScale: 1.0, // arkaplan çözünürlük ölçeği (0.5..1)
       adaptiveScale: true, // kare kaçıyorsa çözünürlüğü kendiliğinden düşür (#453)
       adaptiveFloor: 0.5, // uyarlanır çözünürlüğün inebileceği en düşük ölçek
+      outputs: {}, // çıkış başına sınır (#429): ekran kimliği → { h: en çok yükseklik, fps }
       pauseOnSilence: false,
       hideCursor: true,
       // Görselleştirme penceresini her zaman diğer pencerelerin üstünde tut.
