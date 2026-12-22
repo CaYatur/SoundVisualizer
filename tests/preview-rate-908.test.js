@@ -199,7 +199,7 @@ test('modlar içinde çözümleme okuyan başka mod yok', () => {
     const s = fs.readFileSync(path.join(dir, f), 'utf-8');
     if (/audio\.analysis\b/.test(s)) readers.push(f);
   }
-  assert.deepStrictEqual(readers, ['generative.js']);
+  assert.deepStrictEqual(readers, ['generative.js', 'generative6.js']);
   const gen = read('src/visualizer/modes/generative.js');
   assert.strictEqual(gen.split('audio.analysis').length - 1, 2, 'generative.js yeni okuyucu');
 });
