@@ -224,3 +224,16 @@ test('panel desteler: ＋ yeni deste açıyor, sekme geçiyor, çoğaltma ve sil
   assert.strictEqual(cfg.clipdeck.decks.length, 2);
   assert.ok(cfg.clipdeck.decks.some((d) => d.id === cfg.clipdeck.activeDeck));
 });
+
+test('panel: çizelge kullanımdayken kapalı destenin paneli kendini yeniden çizdirmiyor', () => {
+  // withManual paneli yeniden çizer; geri verilecek geçiş yokken çağrılırsa döngü olur
+  let manual = 0;
+  const prev = window.SVTimelineTarget;
+  window.SVTimelineTarget = { withManual: (fn) => { manual++; return fn(); } };
+  try {
+    const c = JSON.parse(JSON.stringify(SV.DEFAULT_CONFIG));
+    c.clipdeck = Object.assign({}, c.clipdeck, { enabled: false });
+    mount(c);
+  } finally { window.SVTimelineTarget = prev; }
+  assert.strictEqual(manual, 0);
+});

@@ -5462,6 +5462,7 @@
     'Önizlemenin en-boy oranı': 'Preview aspect ratio',
     'Güvenli alan': 'Safe area',
     'Tam ekran önizleme': 'Fullscreen preview',
+    'Tam ekran açılamadı; tarayıcı izin vermedi.': 'Full screen could not open; the browser did not allow it.',
     'Efekt Ekle': 'Add Effect',
     'Hazır Tema': 'Color Preset',
     'Preset Üretici': 'Preset Generator',
