@@ -73,7 +73,7 @@
         ? `hsla(${(t * 30) % 360},80%,65%,0.5)`
         : (colorMode === 'theme' ? window.SV.sampleThemeColor(cfg, 0.5) : hexA(v.color, 0.45));
       ctx.beginPath();
-      ctx.arc(0, 0, baseR - 4, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0, baseR - 4), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 

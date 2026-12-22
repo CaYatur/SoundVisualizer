@@ -227,7 +227,7 @@
         ctx.lineWidth = lw;
         ctx.beginPath();
         for (let i = 0; i < pts; i++) {
-          const u = i / (pts - 1);
+          const u = i / Math.max(1, pts - 1);
           const y = mid - clamp(((d[Math.round(u * (len - 1))] - 128) / 128) * sens * amp, -H * 0.24, H * 0.24);
           if (i) ctx.lineTo(u * W, y);
           else ctx.moveTo(0, y);

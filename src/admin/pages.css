@@ -470,6 +470,9 @@ body[data-page='time'] #dockScenes .scene-view { display: none; }
 body[data-page='time'] #dockScenes .scene-toolbar { display: none; }
 body[data-page='time'] #dockScenes .scene-list { padding: 0 6px; display: block; }
 body[data-page='time'] #dockScenes .scene-item { margin: 0 0 1px; padding: 4px 8px; min-height: 38px; border: 0; border-radius: 8px; background: none; box-shadow: none; }
+/* Dar yan sütun: düğmeli satırda etiket üste geçer, düğmeler panelden taşmaz */
+body[data-page='time'] #svTimeSide .row > .tl-inline { grid-column: 1 / -1; min-width: 0; }
+body[data-page='time'] #svTimeSide .row > .tl-inline > input[type='number'] { flex: 1 1 40%; width: auto; min-width: 0; }
 body[data-page='time'] #dockScenes .scene-item:hover { background: rgb(var(--fg-rgb) / .05); }
 body[data-page='time'] #dockScenes .scene-item.active { background: rgb(var(--accent-rgb) / .15); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / .6); }
 body[data-page='time'] #dockScenes .scene-item.active:hover { background: rgb(var(--accent-rgb) / .2); }
@@ -711,6 +714,7 @@ body[data-page='live'] #svStageTools { display: none; }
 .scene-toolbar { gap: 6px; }
 .scene-toolbar .btn { flex: 1 1 0; }
 .scene-name.scene-name { border: 0; background: none; height: 22px; min-height: 22px; padding: 0 3px; font-weight: 550; color: var(--text-strong); }
+.scene-name.scene-name:not(:focus) { text-overflow: ellipsis; }
 .scene-name.scene-name:hover { background: rgb(var(--fg-rgb) / .06); }
 .scene-name.scene-name:focus { border: 0; background: rgb(var(--fg-rgb) / .1); box-shadow: var(--sv-focus); }
 
