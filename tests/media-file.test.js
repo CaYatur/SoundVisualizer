@@ -91,6 +91,12 @@ test('katman dosyası seçilmiş sayılır, listede olmayan yol sayılmaz', () =
   assert.strictEqual(isConfiguredMedia(cfg, path.join(DIR, 'klasik.mp4'), mediaUrl), true);
   assert.strictEqual(isConfiguredMedia(cfg, path.join(DIR, 'gizli.mp4'), mediaUrl), false);
   assert.strictEqual(isConfiguredMedia(cfg, '', mediaUrl), false);
+  // Uygulanmamış sahne ve klip kopyası: çizelge onları doğrudan çizer
+  const layer = (n) => ({ layers: [{ kind: 'media', settings: { media: { file: mediaUrl.toMediaUrl(path.join(DIR, n)) } } }] });
+  const saved = { layers: [], scenes: [null, { data: layer('sahne.mp4') }], timeline: { tracks: [{ clips: [{ type: 'scene', ref: 'x', local: { data: layer('kopya.mp4') } }] }] } };
+  assert.strictEqual(isConfiguredMedia(saved, path.join(DIR, 'sahne.mp4'), mediaUrl), true);
+  assert.strictEqual(isConfiguredMedia(saved, path.join(DIR, 'kopya.mp4'), mediaUrl), true);
+  assert.strictEqual(isConfiguredMedia(saved, path.join(DIR, 'gizli.mp4'), mediaUrl), false);
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
   assert.match(main, /scheme: 'sv-media', privileges: \{[^}]*corsEnabled: true/);
   const mediaJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'visualizer', 'modes', 'media.js'), 'utf8');

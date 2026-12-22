@@ -128,13 +128,19 @@ function configuredMediaPaths(cfg, fromMediaUrl) {
     const p = from(f || '');
     if (p) out.push(p);
   };
-  if (cfg && cfg.media) add(cfg.media.file);
-  if (cfg && Array.isArray(cfg.layers)) {
-    for (const l of cfg.layers) {
+  // Bir görünümün (canlı, kayıtlı sahne, klip kopyası) dosyaları
+  const look = (d) => {
+    if (!d || typeof d !== 'object') return;
+    if (d.media) add(d.media.file);
+    for (const l of Array.isArray(d.layers) ? d.layers : []) {
       const m = l && l.settings && l.settings.media;
       if (m) add(m.file);
     }
-  }
+  };
+  look(cfg);
+  /* Kayıtlı sahneler: çizelgedeki sahne klibi ve geçişler sahneyi canlıya uygulamadan
+     çizer; yalnız canlı katmanlara bakılınca o videolar siyah kalıyordu. */
+  for (const s of cfg && Array.isArray(cfg.scenes) ? cfg.scenes : []) look(s && s.data);
   /* Çizelge ses klipleri (#1171) ve görsel parçalardaki video klipleri (#1175: klip sesi
      paneldeki ses öğesiyle çalar, sesi ve dalga biçimi bu yoldan okunur). Etkin çizelge
      ve bankadaki diğer çizelgeler: dışa aktarma bankadan bir çizelge seçebilir. */
@@ -146,7 +152,10 @@ function configuredMediaPaths(cfg, fromMediaUrl) {
   for (const tl of tls) {
     for (const t of Array.isArray(tl.audioTracks) ? tl.audioTracks : []) for (const c of (t && Array.isArray(t.clips) ? t.clips : [])) if (c) add(c.src);
     for (const t of Array.isArray(tl.tracks) ? tl.tracks : []) {
-      for (const c of (t && Array.isArray(t.clips) ? t.clips : [])) if (c && c.type === 'video' && typeof c.ref === 'string') add(c.ref);
+      for (const c of (t && Array.isArray(t.clips) ? t.clips : [])) {
+        if (c && c.type === 'video' && typeof c.ref === 'string') add(c.ref);
+        if (c && c.local) look(c.local.data);
+      }
     }
   }
   return out;

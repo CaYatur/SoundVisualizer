@@ -225,4 +225,5 @@ async function silence(ff, seconds) {
 }
 
 module.exports = {
+  tempo,
   hasAudioStream, peaks, mixdown, silence, cleanup, sweepStale, isDiskFull, TEMP_PREFIX, PEAK_RATE, isTemp: (f) => !!(tempDir && f && path.resolve(f).startsWith(path.resolve(tempDir))) };
