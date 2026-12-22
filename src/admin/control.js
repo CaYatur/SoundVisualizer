@@ -188,7 +188,7 @@
 
   /* Dönüş true: eylem sahneyi kendisi uyguladı ve gönderdi; çağıran yeniden
      göndermez (göndermek etkin sahne işaretini silerdi). */
-  function runAction(action, cfg) {
+  function runAction(action, cfg, quiet) {
     /* Önizleme modu (#1167): kısayol, MIDI, uzak eylem ve klip destesi Program'ı sürer. */
     const panel = P();
     /* Önizleme gönderimi ve çıkış dondurma (#1168): telefon, MCP, kısayol ve MIDI aynı yoldan.
@@ -207,7 +207,7 @@
     }
     if (panel && panel.draftOn && panel.draftOn() && panel.cfg() === cfg) {
       panel.onProgram(() => { if (runAction(action, panel.cfg()) !== true) panel.push(true); });
-      panel.rerender();
+      if (!quiet) panel.rerender(); // vuruşla gelen eylemde panel yeniden kurulmaz
       return true;
     }
     const editor = window.SVTimelineTarget;

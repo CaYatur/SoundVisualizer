@@ -1115,6 +1115,8 @@
         { name: '', value: 0 }, { name: '', value: 0 },
         { name: '', value: 0 }, { name: '', value: 0 },
       ],
+      // Sayaçlar (count1..2): tetik başına bir adım (modulation.js)
+      counters: [{ source: 'onsetTrig', steps: 4 }, { source: 'onsetTrig', steps: 8 }],
       random: { rate: 1, sync: false, division: '1/1' },
     },
 
@@ -1189,6 +1191,10 @@
       picks: { scenes: [], visualizers: [], palettes: [] },
       paletteSource: 'both', // 'both' | 'builtin' | 'user'
       visualizerTargets: 'all', // 'all' | 'first' — kaç katman değişsin
+      /* Tetikli eylemler (#268): { id, enabled, source, every, gap, action }. Otomatik VJ'nin
+         kendisi kapalıyken de çalışır. Sahnede değil gösteride durur: sahneye konsaydı
+         "sonraki sahne" eylemi ilk çalışmasında kendi kuralını silerdi. */
+      triggers: [],
     },
 
     // ------------------------------------------------------------------

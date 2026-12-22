@@ -444,6 +444,7 @@
 
     /* Yetkisizken ölçü sayılmaz (#815): tempo izlerken akıyor; sayaç
        birikseydi devralma ya da geri verme anında hemen geçiş yapılırdı. */
+    if (window.SVTriggerPanel) window.SVTriggerPanel.tick(audio, cfg, now, held);
     if (held) { barsSince = 0; lastSwitch = now; return; }
     if (!a.enabled) return;
 
@@ -724,6 +725,7 @@
       ]));
     }
 
+    if (window.SVTriggerPanel) nodes.push(window.SVTriggerPanel.panel());
     return el('div', { class: 'autovj-panel' }, nodes);
   }
 

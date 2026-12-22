@@ -7470,10 +7470,12 @@
   }
 
   actions.applyScene = (id, opts) => {
-    const sc = ensureScenes().find((x) => x.id === id);
+    // data: kayıtlı olmayan görünüm (iki sahnenin arası, #448); etkin sahne işareti kalkar
+    const given = opts && opts.data ? { data: opts.data } : null;
+    const sc = given || ensureScenes().find((x) => x.id === id);
     if (!sc || !sc.data) return;
     // Önizleme kipinde Program'a uygulanan sahnenin küçük resmi önizlemeden (taslak) alınmaz
-    if (!(draft && draft.armed() && !draft.active())) grabSceneThumb(id);
+    if (!given && !(draft && draft.armed() && !draft.active())) grabSceneThumb(id);
     /* Yuvanın geçişi yalnız bu gönderim için. Görüntü sahne anahtarlarından
        ÖNCE alınır: sahnede geçiş yoksa anahtarlar varsayılanı (0.7 sn)
        yazar ve sonraki görüntü kullanıcının süresini kaybederdi. */
@@ -7586,14 +7588,14 @@
        sayaç artıyor ve imzaya giriyor. Zaman çizelgesi (light) kendi geçişini yönetiyor,
        saymıyor: canlı ve dışa aktarım aynı kalıyor. Etkin sahneyi yeniden uygulamak da saymıyor:
        ayarları geri alır, motorları yeniden kurmaz. */
-    if (!(opts && opts.light) && cfg._activeSceneId !== id) cfg._sceneSeq = ((cfg._sceneSeq | 0) + 1) % 1000000000;
+    if (!given && !(opts && opts.light) && cfg._activeSceneId !== id) cfg._sceneSeq = ((cfg._sceneSeq | 0) + 1) % 1000000000;
     sceneActionInFlight = true;
     activeSceneId = id;
     cfg._activeSceneId = id;
     /* quiet: vurgunun bu gönderimde silinmemesi için bayrak açık kalır.
        Çağıran push'tan sonra releaseSceneAction ile kapatır. */
     if (opts && opts.quiet) return; // çağıran gönderiyor; üstüne yazma o gönderimde geçerli
-    push(true);
+    push(!(opts && opts.dragging));
     restoreTransition();
     sceneActionInFlight = false;
     /* Elle sahne seçimi (light değil): çizelge aynı klipteyken eski sahneyi
