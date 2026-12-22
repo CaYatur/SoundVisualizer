@@ -50,7 +50,7 @@
         const grad = ctx.createLinearGradient(-baseR, -baseR, baseR, baseR);
         const themeCols = (cfg.background && cfg.background.gradient && cfg.background.gradient.colors) || ['#5b4be0', '#3aa6ff', '#37e0c8', '#7be07b', '#d24bff'];
         for (let s = 0; s < themeCols.length; s++) {
-          grad.addColorStop(s / (themeCols.length - 1), themeCols[s]);
+          grad.addColorStop(s / Math.max(1, themeCols.length - 1), themeCols[s]);
         }
         ctx.strokeStyle = grad;
       } else if (colorMode === 'rainbow') {

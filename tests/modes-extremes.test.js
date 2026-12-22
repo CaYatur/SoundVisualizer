@@ -68,8 +68,8 @@ function feed(level, i) {
   audio.ingestFrame({ freq, time, left, right, sampleRate: 48000 });
   audio.update(1 / 60);
 }
-const VMIN = { barCount: 1, gap: 0, thickness: 0, lineWidth: 0, sensitivity: 0, glow: 0, minFreq: 20, maxFreq: 21 };
-const VMAX = { barCount: 256, gap: 0.95, thickness: 1, lineWidth: 12, sensitivity: 3, glow: 1, minFreq: 20, maxFreq: 22000, mirror: true };
+const VMIN = { barCount: 1, colorMode: 'theme', gap: 0, thickness: 0, lineWidth: 0, sensitivity: 0, glow: 0, minFreq: 20, maxFreq: 21 };
+const VMAX = { barCount: 255, gap: 0.95, thickness: 1, lineWidth: 12, sensitivity: 3, glow: 1, minFreq: 20, maxFreq: 22000, mirror: true };
 
 for (const kind of ['visualizer', 'background']) {
   test(`${kind}: uç ayarlarda geçerli çizim`, () => {
@@ -84,6 +84,7 @@ for (const kind of ['visualizer', 'background']) {
         for (const [w, h] of [[160, 90], [1, 1]]) {
           note = (s) => bad.add(`${id} ${w}x${h} ${edge}: ${s}`.slice(0, 160));
           const cfg = JSON.parse(defaults);
+          if (edge === 'en az') cfg.background.gradient.colors = ['#3aa6ff']; // tek renkli tema
           if (kind === 'visualizer') Object.assign(cfg.visualizer, { type: id }, edge === 'en az' ? VMIN : edge === 'en çok' ? VMAX : {});
           else {
             cfg.background.type = id;
