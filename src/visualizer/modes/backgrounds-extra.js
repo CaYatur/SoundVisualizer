@@ -200,7 +200,8 @@
 
       ctx.save();
       for (const p of this.items) {
-        const z = 1 + (p.z - 1) * m.depth;
+        // Derinlik 1,33'ü geçince en uzak tane negatife düşüyor, arc() hata atıyordu
+        const z = Math.max(0.08, 1 + (p.z - 1) * m.depth);
         p.y += speed * z * step;
         if (p.y > 1.05) { p.y -= 1.1; p.x = (p.x + 0.37) % 1; }
         const x = (p.x + Math.sin(t * 0.7 * m.sway + p.ph) * 0.02 * m.sway) * W;
