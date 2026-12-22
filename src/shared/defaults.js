@@ -1015,6 +1015,7 @@
     mapping: {
       enabled: false,
       outputs: {},
+      presets: [], // adlı mekân düzenleri: { id, name, outputs } (#384), sahneden bağımsız
     },
 
     // ------------------------------------------------------------------
@@ -1422,6 +1423,7 @@
       timelineId: '', // boş: iş eklenirken etkin çizelgenin kimliği alınır
       chapters: false, // zaman çizelgesi işaretçilerinden bölümlere ayır (#527)
       chapterList: false, // işaretçilerden YouTube bölüm listesi .txt (#837)
+      mapping: '', // videoya uygulanan haritalama: '' yok, 'default' ya da ekran kimliği (#386)
       analysis: false, // ses analizini videonun yanına yaz: JSON, CSV, MIDI
       loop: false, // kusursuz döngü: son başa çapraz geçişle bağlanır, sessiz (#840)
       loopCrossfade: 0.5, // döngü geçişi, saniye

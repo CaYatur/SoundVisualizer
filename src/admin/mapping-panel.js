@@ -18,6 +18,7 @@
 (function () {
   const P = () => window.SVPanel;
   const SP = () => window.SVScenePanels;
+  const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
 
   const PATTERN_LABELS = [
     ['none', 'Yok'],
@@ -309,6 +310,8 @@
       return el('div', { class: 'map-panel' }, nodes);
     }
 
+    nodes.push(SP().foldable('Mekân Düzenleri', () => [presetBox(m, rerender)]));
+
     // Hangi çıkış düzenleniyor
     const opts = [{ value: 'default', label: 'Tüm Ekranlar (varsayılan)' }];
     for (const d of displays) {
@@ -484,6 +487,64 @@
     return el('div', { class: 'map-panel' }, nodes);
   }
 
+  /* Mekân düzenleri (#384): bütün ekranların haritalaması tek adla saklanır, sahne değişse de
+     aynı kalır. Adı aynı olan düzenin üstüne yazılır. */
+  function presetBox(m, rerender) {
+    const el = P().el;
+    const Wp = window.SVWarp;
+    const list = Array.isArray(m.presets) ? m.presets : [];
+    const active = Wp.activePreset(m);
+    const name = el('input', { class: 'p-in', type: 'text', maxlength: '60', placeholder: tr('Örn. Salon A'), 'aria-label': tr('Düzen adı') });
+    const save = async () => {
+      const n = name.value.trim();
+      if (!n) { name.focus(); return; }
+      const had = list.find((p) => String(p.name).toLocaleLowerCase('tr') === n.toLocaleLowerCase('tr'));
+      if (had && had.id !== active && !(await P().confirm('“' + had.name + '” ' + tr('düzeninin üstüne yazılsın mı?'), { okText: 'Üstüne Yaz' }))) return;
+      if (!Wp.savePreset(m, n)) { P().toast(tr('En çok 50 düzen saklanabilir.'), 'warn'); return; }
+      P().toast(tr('Düzen kaydedildi') + ': ' + n, 'ok');
+      rerender();
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    const rows = list.map((p) => el('div', { class: 'map-preset' + (p.id === active ? ' active' : '') }, [
+      el('span', { class: 'map-preset-name', text: p.name, title: p.name, translate: 'no' }),
+      p.id === active ? el('span', { class: 'map-preset-on', text: 'Yüklü' }) : el('button', {
+        class: 'btn ghost tiny', type: 'button', text: 'Yükle',
+        onclick: async () => {
+          // Kaydedilmemiş hizalama sessizce gitmesin
+          if (active == null && Object.values(m.outputs || {}).some((o) => !Wp.isIdentity(o))
+            && !(await P().confirm('Şu anki haritalama kaydedilmemiş ve bu düzenle değişecek.', { danger: true, okText: 'Yükle' }))) return;
+          Wp.loadPreset(m, p.id);
+          rerender();
+        },
+      }),
+      el('button', {
+        class: 'icon-btn small', type: 'button', icon: 'trash', title: tr('Düzeni Sil'), 'aria-label': tr('Düzeni Sil') + ': ' + p.name,
+        onclick: async () => {
+          if (!(await P().confirm('“' + p.name + '” ' + tr('düzeni silinsin mi? Ekrandaki haritalama değişmez.'), { danger: true, okText: 'Sil' }))) return;
+          m.presets = m.presets.filter((x) => x.id !== p.id);
+          rerender();
+        },
+      }),
+    ]));
+    return el('div', { class: 'map-presets' }, [
+      el('div', { class: 'map-preset-new' }, [name, el('button', { class: 'btn ghost small', type: 'button', icon: 'save', text: 'Düzeni Kaydet', onclick: save })]),
+      ...rows,
+      el('div', { class: 'studio-note dim-hint', text: 'Bir düzen bütün ekranların haritalamasını saklar. Sahne değişse de aynı kalır; mekân değişince tek tıkla yüklenir.' }),
+    ]);
+  }
+
+  // Dışa aktarma formundaki seçenekler (#386)
+  function exportTargets(cfg) {
+    const outs = (cfg.mapping && cfg.mapping.outputs) || {};
+    const list = [{ value: '', label: 'Haritalama Yok' }];
+    const cur = cfg.export && cfg.export.mapping;
+    for (const k of new Set(Object.keys(outs).filter((k) => outs[k]).concat(cur || []))) {
+      const d = displays.find((x) => String(x.id) === k);
+      list.push({ value: k, label: k === 'default' ? 'Tüm Ekranlar (varsayılan)' : (d && d.label) || tr('Ekran') + ' ' + k });
+    }
+    return list;
+  }
+
   function numInput(pair, idx, onChange) {
     return P().el('input', {
       class: 'p-in tiny', type: 'number', step: '0.001',
@@ -502,5 +563,5 @@
     window.api.getDisplays().then((list) => { displays = list || []; }).catch(() => {});
   }
 
-  window.SVMappingPanel = { panel, init };
+  window.SVMappingPanel = { panel, init, exportTargets };
 })();

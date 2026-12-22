@@ -15,11 +15,9 @@
    homografi çözümü ve kenar harmanlama eğrisi gibi şeylerin sayısal olarak
    doğrulanabilmesi; tests/warp.test.js bunu doğrudan yapıyor.
 
-   DIŞA AKTARIMDA HENÜZ KULLANILMIYOR. Burada eskiden "aynı matematik hem
-   canlı pencerede hem çevrimdışı dışa aktarımda kullanılıyor" yazıyordu ve
-   bu doğru değildi: src/exporter/index.html bu dosyayı yüklüyor ama
-   exporter.js onu hiç çağırmıyor. Dolayısıyla dışa aktarılan video, bir
-   projektöre haritalanmış canlı çıkışla EŞLEŞMEZ. Eksik olan iş #386'da. */
+   Dışa aktarımda da aynı bükücü çalışır, ama yalnız istenirse
+   (export.mapping, bkz. exportOutput): video çoğu zaman projektöre değil
+   izleyiciye gider ve orada bükülmüş görüntü istenmez (#386). */
 (function () {
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -266,11 +264,57 @@
     return true;
   }
 
+  /* Videoya uygulanacak çıkış (#386): canlı pencerenin seçtiği gibi, o ekranın kendi tanımı
+     yoksa ortak tanım. Projektör eğitilirken açılan hizalama deseni videoya girmez. */
+  function exportOutput(mapping, target) {
+    if (!target || !mapping) return null;
+    const outs = mapping.outputs || {};
+    const own = outs[target] || outs.default;
+    if (!own) return null;
+    const out = Object.assign({}, own, { enabled: true, testPattern: 'none' });
+    return isIdentity(out) ? null : out;
+  }
+
+  /* Mekân düzenleri (#384). Adı aynı olan düzenin üstüne yazılır; dizi yerinde değişir. */
+  const PRESET_MAX = 50;
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  function savePreset(mapping, name, id) {
+    const n = String(name || '').trim().slice(0, 60);
+    if (!n) return null;
+    const list = Array.isArray(mapping.presets) ? mapping.presets : (mapping.presets = []);
+    const same = list.find((p) => p && String(p.name).toLocaleLowerCase('tr') === n.toLocaleLowerCase('tr'));
+    if (same) { same.name = n; same.outputs = copy(mapping.outputs || {}); return same; }
+    if (list.length >= PRESET_MAX) return null;
+    const p = { id: id || 'map_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n, outputs: copy(mapping.outputs || {}) };
+    list.push(p);
+    return p;
+  }
+  function loadPreset(mapping, id) {
+    const p = (Array.isArray(mapping.presets) ? mapping.presets : []).find((x) => x && x.id === id);
+    if (!p) return false;
+    mapping.outputs = copy(p.outputs || {});
+    return true;
+  }
+  /* Yüklü düzen hâlâ kaydedildiği gibi mi (panelde işaretlemek için). Panel bir ekranı seçince
+     ona boş bir tanım açar; görüntüyü değiştirmeyen tanımlar sayılmaz. Ortak tanım bükülüyse
+     ekranın boş tanımı onu ezer, o zaman fark gerçektir. */
+  function outputsKey(outputs) {
+    const o = outputs || {};
+    const dflt = !isIdentity(o.default);
+    return JSON.stringify(Object.keys(o).sort().filter((k) => !isIdentity(o[k]) || (dflt && o[k])).map((k) => [k, isIdentity(o[k]) ? 0 : o[k]]));
+  }
+  function activePreset(mapping) {
+    const now = outputsKey(mapping.outputs);
+    const p = (Array.isArray(mapping.presets) ? mapping.presets : []).find((x) => x && outputsKey(x.outputs) === now);
+    return p ? p.id : null;
+  }
+
   const api = {
     homography, applyHomography, solve,
     catmullRom, meshPoint, identityGrid, resampleGrid,
     edgeBlend, blendAt, pointInPolygon,
-    defaultOutput, isIdentity,
+    defaultOutput, isIdentity, exportOutput,
+    savePreset, loadPreset, activePreset, PRESET_MAX,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVWarp = api;

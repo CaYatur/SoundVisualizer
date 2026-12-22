@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5455%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5468%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -939,6 +939,10 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
 </div>
 
 - Canlı önizlemeli, hata satırını bildiren ve sürgülerini sizin tanımladığınız bir **GLSL düzenleyici**.
+- **Koddan sürgü, hazır parçalar ve kendi düzenleyiciniz** (v4.0.1'den sonra).
+  `uniform float uZoom; // 0..4 = 1.5 Yakınlık` yazınca sürgü çıkıyor; `vec3` renk, `bool` anahtar
+  veriyor. **Hazır Kod Ekle**, 21 küçük işlevi (gürültü, uzaklık şekilleri, renk, yumuşatma) gereken
+  işlevlerle birlikte ekliyor. **Dosyayı İzle**, başka bir düzenleyici dosyayı kaydettikçe yeniden derliyor.
 - Yerel çeviricilerle **Shadertoy ve ISF içe aktarma**. Hiçbir hizmete bağlanılmıyor.
 - Shader'lar `sv_resolution`, `sv_time`, `sv_level`, `sv_bass`, `sv_mid`, `sv_treble`, `sv_beat`,
   `sv_spec(x)`, `sv_waveAt(x)`, sahne paleti için `sv_col(x)`, kamera ya da video katmanı için
@@ -1518,6 +1522,9 @@ sürümle geliyor.
   sınanıyor.
 - **Çıkış başına kırpma, renk düzeltme ve Bézier çokgen maskeleri**; artı hizalama ızgaraları,
   artılar, renk çubukları ve odak halkaları; sürükleme, ok tuşuyla dürtme ve tam sayısal giriş.
+- **Mekân düzenleri ve haritalanmış video** (v4.0.1'den sonra). Bütün ekranların haritalamasını bir
+  adla saklayın, sonraki mekânda tek tıkla yükleyin. Video dışa aktarımı aynı haritalamayı hizalama
+  deseni olmadan uygulayabiliyor.
 
 **Basıklık düzeltme.** Bir ekranın bildirdiği çözünürlük her zaman fiziksel şekliyle uyuşmuyor.
 1920×1080 sürülen ama gerçekte yaklaşık 3:1 olan bir panel — bir sahne LED duvarı, bir bar ekranı,
@@ -2667,7 +2674,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5455 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5468 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 
