@@ -99,9 +99,36 @@ you give it, and a control in the panel:
 | Color | `vec3` | 0..1 per channel |
 | Switch | `bool` | |
 
-Use the name directly in your code; do not declare the uniform yourself. The built-in presets use a
-`u` prefix (`uScale`, `uSpeed`, `uWarp`), which keeps parameters easy to spot. The icon next to a
-slider edits its definition: name, range, step and default.
+Use the name directly in your code. The built-in presets use a `u` prefix (`uScale`, `uSpeed`,
+`uWarp`), which keeps parameters easy to spot. The icon next to a slider edits its definition: name,
+range, step and default.
+
+You can also declare the uniform in your code, and Studio makes the control for you:
+
+```glsl
+uniform float uSpeed;                       // a 0..1 slider
+uniform float uZoom;   // 0..4 = 1.5 / 0.1 Zoom
+uniform vec3  uTint;   // = #ff8800 Tint
+uniform bool  uInvert; // = true Invert
+```
+
+The comment is optional: a range, `=` default, `/` step and a label. Without a label, the name is
+used (`uFogDepth` becomes "Fog Depth"). Values you set in the panel stay until you change that line,
+and deleting the line removes the control. Other types (`int`, `vec2`, samplers) do not make a
+control.
+
+## Ready-made functions
+
+**Insert Snippet** above the code adds small GLSL functions: random numbers and noise, rotation and
+kaleidoscope folds, distance shapes, color conversion, easing and a spectrum band average. A
+function brings the ones it needs, and one your code already has is not added twice. In a multi-pass
+shader they go into the common part.
+
+## Writing in your own editor
+
+On the desktop, **Write to File and Watch** saves the code to a file you choose, and **Watch File**
+opens an existing one. Every time you save that file in your own editor, Studio takes the new code and
+compiles it. Edits you make in Studio are not written back to the file. **Save** still stores the preset.
 
 ## Feedback
 

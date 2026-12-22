@@ -4018,6 +4018,13 @@
             ],
           },
           {
+            /* Haritalama videoya (#386): yalnız kayıtlı bir çıkış düzeni varken görünür. */
+            type: 'select', path: 'export.mapping', label: 'Haritalamayı Uygula',
+            hint: 'Projektöre giden bükme, kırpma, kenar harmanlama ve maskeler videoya da işlenir. Hizalama deseni yazılmaz.',
+            show: () => !!(cfg.export && cfg.export.mapping) || Object.keys((cfg.mapping && cfg.mapping.outputs) || {}).length > 0,
+            options: () => (window.SVMappingPanel ? window.SVMappingPanel.exportTargets(cfg) : [{ value: '', label: 'Haritalama Yok' }]),
+          },
+          {
             type: 'select', path: 'export.fps', label: 'Kare Hızı (FPS)', numeric: true, rebuild: true,
             options: () => {
               const f = exportFormat();
@@ -4070,7 +4077,7 @@
   /* Dışa aktarma formu: ne giriyor, ne çıkıyor, nasıl kodlanıyor, yanına ne yazılıyor. */
   const EXPORT_GROUPS = [
     ['Girdi', ['export.duration.mode', 'export.duration.seconds', 'export.duration.bars', 'export.duration.bpm', 'export.includeTimeline', 'export.timelineId']],
-    ['Görüntü', ['export.profile', 'export.format', 'export.resolution', 'export.fps']],
+    ['Görüntü', ['export.profile', 'export.format', 'export.resolution', 'export.fps', 'export.mapping']],
     ['Kodlama', ['export.encoder', 'export.quality', 'export.speed']],
     ['Ek Çıktılar', ['export.chapters', 'export.chapterList', 'export.loop', 'export.loopCrossfade', 'export.analysis']],
   ];

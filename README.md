@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5455%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5468%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -932,6 +932,10 @@ Any parameter of any effect can be driven by the modulation matrix.
 </div>
 
 - **A GLSL editor** with live preview, error line reporting and sliders you declare yourself.
+- **Sliders from the code, ready snippets and your own editor** (after v4.0.1). Write
+  `uniform float uZoom; // 0..4 = 1.5 Zoom` and the slider appears; `vec3` gives a colour, `bool` a
+  switch. **Insert Snippet** adds 21 small functions (noise, distance shapes, colour, easing) with
+  the ones they need. **Watch File** recompiles whenever another editor saves the file.
 - **Shadertoy and ISF import** through local converters. No service is contacted.
 - Shaders receive `sv_resolution`, `sv_time`, `sv_level`, `sv_bass`, `sv_mid`, `sv_treble`,
   `sv_beat`, `sv_spec(x)`, `sv_waveAt(x)`, `sv_col(x)` for the scene palette, and `sv_media` for the
@@ -1508,6 +1512,9 @@ the next release.
   the overlap.
 - **Per-output crop, colour correction and Bézier polygon masks**, plus alignment grids, crosses,
   colour bars and focus rings, with drag, arrow-key nudge and exact numeric entry.
+- **Venue layouts and mapped video** (after v4.0.1). Save the mapping of every screen under a name
+  and load it with one click at the next venue. Video export can apply the same mapping, without the
+  alignment pattern.
 
 **Aspect correction.** A display's reported resolution does not always match its physical shape. A
 panel driven at 1920×1080 that is really about 3:1 — a stage LED wall, a bar display, an anamorphic
@@ -2653,7 +2660,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5455 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5468 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

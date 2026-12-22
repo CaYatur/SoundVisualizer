@@ -66,6 +66,8 @@
   // render belirlenimli kalır (aynı iş -> bit bazında aynı video).
   const modulator = new window.SVModulation.Modulator();
   let postfx = null;
+  let mapper = null; // haritalama (#386): yalnız iş isterse kurulur
+  let mapOut = null;
   let sprites = null;
   let logo = null;
 
@@ -250,6 +252,13 @@
       postfx.setChain(cfg.postfx);
       postfx.resize(width, height);
       if (!postfx.hasWork()) postfx = null;
+    }
+
+    /* Projeksiyon haritalama (#386): canlı pencereyle aynı bükücü, efektlerden sonra. */
+    mapOut = window.SVWarp.exportOutput(cfg.mapping, cfg.export && cfg.export.mapping);
+    if (mapOut) {
+      mapper = new window.SVMapper.Mapper();
+      mapper.resize(width, height);
     }
 
     audio.applyConfig(cfg.audio);
@@ -541,6 +550,16 @@
       compCtx.globalCompositeOperation = 'copy';
       compCtx.globalAlpha = 1;
       compCtx.drawImage(postfx.canvas, 0, 0, width, height);
+      compCtx.globalCompositeOperation = 'source-over';
+    }
+
+    if (mapper) {
+      // Bükülmemiş kareyle sürüp yanlış video yazmaktansa iş açıkça durur
+      if (!mapper.render(comp, mapOut, alpha || window.SVLayers.seeThrough(base)) || mapper.contextLost()) throw new Error('Haritalama videoya uygulanamadı (WebGL2).');
+      compCtx.setTransform(1, 0, 0, 1, 0, 0);
+      compCtx.globalAlpha = 1;
+      compCtx.globalCompositeOperation = 'copy';
+      compCtx.drawImage(mapper.canvas, 0, 0, width, height);
       compCtx.globalCompositeOperation = 'source-over';
     }
 

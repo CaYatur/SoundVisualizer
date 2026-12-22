@@ -1106,7 +1106,7 @@ function createAdminWindow() {
      durumda bundan sonra gelir, bırakma onu silemez. */
   const dropAppMeters = () => { adminWantsAppMeters = false; syncAppMeters(); };
   adminWin.webContents.on('did-start-navigation', (details) => {
-    if (details && details.isMainFrame && !details.isSameDocument) { dropAppMeters(); latencySession.release(); }
+    if (details && details.isMainFrame && !details.isSameDocument) { dropAppMeters(); latencySession.release(); shaderFile.stop(); }
   });
   // Panel gidince yeniden yüklenir; abonelikler yeni sayfayla yeniden kurulur (#1290)
   adminWin.webContents.on('render-process-gone', dropAppMeters);
@@ -1116,6 +1116,7 @@ function createAdminWindow() {
     adminWin = null;
     previewSubscribed = false; // panel gitti, önizleme kare akışı da biter
     latencySession.release(); // yarım kalan gecikme testi hariç tutmayı geri verir
+    shaderFile.stop();
     adminWantsAppMeters = false; // ölçer yardımcısı da kapanır
     syncAppMeters();
     /* Panel gitti: onun için ayakta tutulan medya oturumu okuması da bitsin.
@@ -5499,6 +5500,31 @@ ipcMain.handle('presets:import-text', async () => {
     return { ok: false, error: err.message };
   }
 });
+
+/* Studio kodunu dışarıdaki bir düzenleyicide yazma (#408). `seed` verilirse kod önce seçilen
+   yeni dosyaya yazılır, verilmezse var olan bir dosya açılır; ikisinde de dosya izlenir. */
+const shaderFile = require('./shader-file').createWatcher({
+  send: (d) => { if (adminWin && !adminWin.isDestroyed()) adminWin.webContents.send('studio-file', d); },
+});
+ipcMain.handle('studio:watch-file', async (e, seed) => {
+  const filters = [
+    { name: trUi('GLSL shader', 'GLSL Shader'), extensions: ['glsl', 'frag', 'fs', 'txt'] },
+    { name: trUi('Tümü', 'All Files'), extensions: ['*'] },
+  ];
+  if (seed && typeof seed.text === 'string') {
+    const r = await dialog.showSaveDialog(adminWin, {
+      title: trUi('Shader Kodunu Dosyaya Yaz ve İzle', 'Write Shader Code to a File and Watch It'),
+      defaultPath: String(seed.name || 'shader').replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim().slice(0, 60) + '.glsl',
+      filters,
+    });
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    return shaderFile.start(r.filePath, seed.text);
+  }
+  const r = await dialog.showOpenDialog(adminWin, { title: trUi('İzlenecek Shader Dosyası', 'Shader File to Watch'), properties: ['openFile'], filters });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  return shaderFile.start(r.filePaths[0]);
+});
+ipcMain.handle('studio:unwatch-file', () => { shaderFile.stop(); return true; });
 
 // ----------------------------------------------------------------------------
 // Yayın sunucusu (OBS tarayıcı kaynağı + mobil kumanda)

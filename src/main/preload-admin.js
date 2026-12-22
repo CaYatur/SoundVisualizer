@@ -232,6 +232,10 @@ contextBridge.exposeInMainWorld('api', {
   savePresets: (list) => ipcRenderer.invoke('presets:save-many', list),
   openPresetsFolder: () => ipcRenderer.invoke('presets:open-folder'),
   importShaderText: () => ipcRenderer.invoke('presets:import-text'),
+  // Studio kodu dışarıdaki bir dosyadan (#408): yol ana süreçte kalır, panel yalnız adı ve metni görür
+  shaderFileWatch: (seed) => ipcRenderer.invoke('studio:watch-file', seed),
+  shaderFileUnwatch: () => ipcRenderer.invoke('studio:unwatch-file'),
+  onShaderFile: (cb) => ipcRenderer.on('studio-file', (e, d) => cb(d)),
   onPresets: (cb) => ipcRenderer.on('presets', (e, list) => cb(list)),
   // Değişiklik yayını ve toplu kaydın ilerlemesi (#574)
   onPresetsDelta: (cb) => ipcRenderer.on('presets-delta', (e, d) => cb(d)),
