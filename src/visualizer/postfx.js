@@ -614,6 +614,9 @@ void main(){
       const over = bass - (this._beatAvg * 1.25 + 0.03);
       if (over > 0) this._beat = Math.min(1, Math.max(this._beat, over * 4 + 0.25));
 
+      const M = this.perfOf ? this.perfOf() : null; // süre ölçümü (#455)
+      const perf = M && M.on ? M : null;
+      const up = perf ? perf.begin('fxin', '', '', gl) : null;
       // kaynağı dokuya yükle (saydam modda ön-çarpımlı; yukarıya bkz.)
       gl.bindTexture(gl.TEXTURE_2D, this.srcTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -624,8 +627,9 @@ void main(){
       };
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-      } catch { unpack(); return false; }
+      } catch { unpack(); if (up) perf.end(up); return false; }
       unpack();
+      if (up) perf.end(up);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this._quad);
       gl.enableVertexAttribArray(0);
@@ -648,6 +652,7 @@ void main(){
         const def = EFFECTS[fx.type];
         const entry = this.programs[fx.type];
         const last = i === n - 1;
+        const tm = perf ? perf.begin('fx', String(fx.id || fx.type + i), fx.type, gl) : null;
 
         gl.useProgram(entry.prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, last && toScreen ? null : this.fbo[write]);
@@ -681,6 +686,7 @@ void main(){
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (tm) perf.end(tm);
 
         if (!last || !toScreen) {
           inputTex = this.tex[write];

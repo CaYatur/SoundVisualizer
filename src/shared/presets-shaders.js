@@ -843,6 +843,42 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord){
   c = c / (1.0 + c * 0.6);
   fragColor = vec4(c * uGain, 1.0);
 }`),
+    // ===================== KÖŞE AŞAMASI (#402) =====================
+    SH('sh_silk_sheet', 'İpek Örtü', 'visualizer',
+      'Köşe aşaması: gerçek bir ağ spektrumla kabarıyor, ışık kıvrımlardan geçiyor.',
+      [s('uHeight', 'Yükseklik', 0, 1.5, 0.01, 0.6), s('uTilt', 'Eğim', 0, 1.4, 0.01, 0.85),
+        s('uSpeed', 'Hız', 0, 2, 0.02, 0.5), s('uFold', 'Kıvrım', 0, 1, 0.01, 0.5)],
+      `void mainImage(out vec4 fragColor, in vec2 fragCoord){
+  vec2 uv = fragCoord / sv_resolution;
+  // Yüzey yönü köşe aşamasının yüksekliğinden: ekran türevleri
+  vec3 p = vec3(sv_vary.xy, sv_vary.z);
+  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+  if (n.y < 0.0) n = -n;
+  float light = 0.25 + 0.75 * max(0.0, dot(n, normalize(vec3(0.4, 0.8, -0.3))));
+  float rim = pow(1.0 - abs(n.y), 2.0);
+  vec3 col = sv_col(clamp(sv_vary.w * 1.4 + uv.x * 0.35, 0.0, 1.0)) * light;
+  col += sv_col(0.9) * rim * (0.25 + 0.5 * sv_beat);
+  float edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x) * smoothstep(1.0, 0.8, uv.y);
+  fragColor = vec4(col, edge);
+}
+
+//@vertex grid=160
+void mainVertex(inout vec4 position, inout vec2 uv){
+  float t = sv_time * uSpeed;
+  float x = position.x;
+  float z = uv.y;
+  float band = sv_spec(abs(x) * 0.7 + 0.02);
+  float h = band * (1.0 - z * 0.6) + uFold * 0.22 * sin(x * 5.0 + t + z * 4.0) + uFold * 0.14 * sin(z * 11.0 - t * 1.7 + x * 2.0);
+  h *= uHeight;
+  // Dünya konumu, sonra kameraya eğim ve bakış
+  vec3 w = vec3(x * 2.2, h, z * 3.0);
+  float ca = cos(uTilt * 0.6), sa = sin(uTilt * 0.6);
+  vec3 v = vec3(w.x, w.y - 0.9, w.z + 0.9);
+  v.yz = vec2(v.y * ca + v.z * sa, v.z * ca - v.y * sa);
+  float asp = sv_resolution.x / sv_resolution.y;
+  position = vec4(v.x * 1.9 / max(asp, 1.0), v.y * 2.4 + v.z * 0.25, v.z * 0.6 - 0.2, v.z);
+  sv_vary = vec4(w, band);
+}`),
   ];
 
   P.registerBuiltin(LIST.map((p) => Object.assign({ builtin: true, engine: 'shader', author: 'CAYADEV' }, p)));

@@ -330,6 +330,8 @@
     const extra = under && (under.length || under.topOpacity != null) ? { under } : {};
     const dp = window.SVClipDeckPanel;
     if (!dp) return;
+    // Eylemin geçişi yok; çizelge desteyi de ateşleyebilir (#502)
+    if (clip.type === 'action') { if (dp.applyRef) dp.applyRef('action', clip.ref, undefined, { light: true, deck: true }); return; }
     // Hedef medya klipleri için (#637 CD-3 ile aynı biçim); diğer türler yok sayıyor
     // light: Zaman sayfası baştan kurulmasın (çizelge bir an kayboluyordu)
     /* Klibin kendi geçişi (#957): süre, tür, yumuşatma; boş olan sahnenin
@@ -4368,10 +4370,10 @@
       const list = (type === 'background' ? (MC && MC.BACKGROUNDS) : (MC && MC.VISUALIZERS)) || [];
       return list.filter((m) => m && m.id && m.id !== 'none').map((m) => [m.id, m.label || m.id]);
     }
-    // Eylemler destenin listesinden (MIDI/OSC eylemleri, deste eylemleri hariç)
+    // Eylemler MIDI/OSC listesinden; deste açıkken yuva ve satır ateşleme de var (#502)
     if (type === 'action') {
       const dp = window.SVClipDeckPanel;
-      return dp && dp.refOptions ? dp.refOptions('action') : [];
+      return dp && dp.refOptions ? dp.refOptions('timelineAction') : [];
     }
     if (type === 'logo') {
       ensureLogoLib();

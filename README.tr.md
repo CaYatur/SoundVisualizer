@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5515%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5543%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -62,7 +62,7 @@ altta presetler, görseller, arkaplanlar, şablonlar ve kayıtlı sahneler tek t
 
 | **111** görselleştirici modu | **65** arkaplan | **46** GPU efekti | **18** sahne geçişi |
 |:---:|:---:|:---:|:---:|
-| **83** hazır sahne | **98** formül + **13** 3B katı cisim | **43** yerleşik GLSL shader | **58** renk paleti |
+| **83** hazır sahne | **98** formül + **13** 3B katı cisim | **44** yerleşik GLSL shader | **58** renk paleti |
 | **10.347** MilkDrop presetiyle sınandı | Yapay zekâ ajanları için **106** MCP aracı | **17** katman karışım kipi | **2** dil (TR / EN) |
 | **12** video dışa aktarma biçimi | **60** CaYaDev MilkDrop preseti | **7** arayüz teması | Çökmede sıcak yedeğe **0,4–0,5 sn**'de geçiş |
 
@@ -341,8 +341,8 @@ uygulama yeni sürüm çıkınca haber verir.
   çözünürlük değişiminden etkilenmiyor. Çok tamponlu shader kodu geçiş geçiş yapıştırılabiliyor,
   `PASSES` içeren ISF dosyaları gerçek geçişler olarak geliyor; yerleşik **Mürekkep Akışı** tek
   geçişin yapamadığını gösteriyor. [→ Studio](#studio--kendi-shaderınızı-yazın)
-- **Vuruşa göre oynayan video.** Video katmanında hız (0,25–4×), giriş ve çıkış noktaları, 1–16
-  vuruşluk **vuruşa kilitli döngü** ve her çıkışta canlı sarma yapan konum kaydırıcısı var. Dışa
+- **Vuruşa göre oynayan video.** Video katmanında hız (0,25–4×), giriş ve çıkış noktaları, 1–32
+  vuruşluk **vuruşa kilitli döngü** (bölümü o kadar vuruşa sığdıran hızla) ve her çıkışta canlı sarma yapan konum kaydırıcısı var. Dışa
   aktarım kare kare aynı kalıyor. [→ Medya katmanı](#logo-görseller-ve-medya-katmanı)
 - **Uyarlanır çözünürlük.** Ağır bir sahne ekrana yetişemeyince çizim çözünürlüğü biraz iniyor,
   pay olunca geri çıkıyor. Ölçüldü (sekiz katmanlı sahne, 2560×1600, 75 Hz ekran): **kapalı 56,4 fps,
@@ -354,7 +354,7 @@ uygulama yeni sürüm çıkınca haber verir.
   listesinden kilitleme ve gizleme, Shift ile tek eksende sürükleme ve F1'de kısayol listesi.
   [→ Düzen editörü](#yayın-düzeni-editörü)
 - **Başlamak için daha çok şey.** 71 görselleştirici modu ve 51 arkaplan (19'u yeni), 60 CaYaDev
-  MilkDrop preseti (4'ü yeni), 43 yerleşik GLSL shader; her mod seçicide gerçekten çizilmiş bir
+  MilkDrop preseti (4'ü yeni), 44 yerleşik GLSL shader; her mod seçicide gerçekten çizilmiş bir
   önizleme var.
 - **İlk açılışta hazır.** Boş Canlı sayfasındaki tek düğme sekiz örnek sahne kuruyor (F1–F8); siz
   daha hiçbir şey kaydetmeden sahne ızgarası, AL, T-bar ve Otomatik VJ çalışıyor.
@@ -384,8 +384,8 @@ uygulama yeni sürüm çıkınca haber verir.
   [→ Şarkı sözü](#metin-şarkı-sözü-ve-çalan-parça)
 - **Taşınabilen ve toparlanabilen bir gösteri.** Sahneleri ve kullandıkları her dosyayı taşıyan bir
   **tam yedek** (`.svbackup`), bir gösterinin kullanabileceği her videoyu ve MilkDrop dokusunu alan bir
-  yedek makine, çökmeden sonra bozuk ayar dosyasını onaran dönen anlık kopyalar, ve boşta ekran
-  koruyucu.
+  yedek makine, çökmeden sonra bozuk ayar dosyasını onaran dönen anlık kopyalar, dönebileceğiniz son
+  12 oturumun kapanış hâli, ve boşta ekran koruyucu.
   [→ Gösteri güvencesi](#gösteri-güvencesi-gösteri-öncesi-denetim-yedeklilik-ve-ses-köprüsü)
 - **Varsayılan olarak daha güvenli.** Başka bir site kumanda sayfasını çerçeveye alamıyor, sayfa
   çerezi HttpOnly, ve yayın sunucusu video aralıklarını uygulamanın kendi oynatıcısıyla aynı kurallarla
@@ -965,15 +965,17 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   çizilen tamponların bu karesini okuyor (`sv_bufA`…`sv_bufD`), `channels=` `iChannel0`–`3`'ü bağlıyor;
   çok tamponlu kod geçiş geçiş yapıştırılabiliyor. Tamponlar GPU izin veriyorsa yarım kayan noktalı
   ve çözünürlük değişiminde korunuyor. ISF `PASSES` gerçek geçişler olarak geliyor.
-- **43 yerleşik shader**, hepsi öz testte gerçek GPU'da derleniyor:
+- **Köşe aşaması.** `//@vertex` bölümü görüntüyü bir ağa çiziyor ve kodun ağın noktalarını sesle,
+  derinlikli olarak taşımasını sağlıyor. **+ Köşe Aşaması** değişiklik yapmayan bir başlangıç ekliyor.
+- **44 yerleşik shader**, hepsi öz testte gerçek GPU'da derleniyor:
   - **Arkaplanlar (26)** — Bulut Katmanları · Kıvrım Akışı · Lav Lambası · Mürekkep Yayılması · Duman
     Halkaları · Petek Akışı · Bükülmüş Izgara · Truchet Örgü · Moiré Girişimi · Kristal Mağara ·
     Mandelbrot Yakınlaşması · Julia Kümesi · Yanan Gemi · Apollonius Çemberleri · Kaleydoskopik IFS ·
     Menger Süngeri · Mandelbulb · Işık Tüneli · Yıldız Sıçraması · Kutup Perdesi · Sıvı Metal · Neon
     Yağmur · Reaksiyon Deseni · Su Kostikleri · Prizma Işıması · Mürekkep Akışı (iki geçiş)
-  - **Görselleştiriciler (11)** — Işıyan Barlar · Spektrum Halkası · Dalga Alanı · Vuruş Patlaması ·
+  - **Görselleştiriciler (12)** — Işıyan Barlar · Spektrum Halkası · Dalga Alanı · Vuruş Patlaması ·
     Parlayan Osiloskop · Frekans Ağı · Nota Çemberi · Parçacık Akışı · Kaleydoskop Spektrum · Nabız
-    Izgarası · Sıvı Barlar
+    Izgarası · Sıvı Barlar · İpek Örtü (köşe aşaması)
   - **Altı eski preset** — Plazma Deniz, Frekans Halkaları, Sıvı Metal, Yıldız Geçidi, Dalga Perdesi,
     Bas Küresi
 - **MilkDrop Preset Üretici ve Düzenleyici** de burada — bkz. [MilkDrop](#milkdrop).
@@ -1086,7 +1088,8 @@ durunca ikisi de sistemin parçasına döner.
 
 **Metin.** Karakter başına tepkili (ölçek, titreme, yükselme) sese duyarlı tipografi · yazı tipi,
 kalınlık, boyut, hizalama, konum, opaklık, dış çizgi ve gölge · canlandırma kalıpları · kayan yazı ve
-haber bandı · karaoke vurgusu.
+haber bandı · karaoke vurgusu · harfleri yay, çember, dalga ya da formül kitaplığının 30 düzlem
+eğrisinden herhangi biri boyunca dizme.
 
 **Şarkı sözleri.**
 
@@ -1338,8 +1341,16 @@ gösteriyi oynatıyor.
   satırı başlatır.
 - **Medya ve eylem yuvaları** — video, görsel ve shader yuvaları seçilen bir katmana
   uygulanıyor; eylem yuvaları MIDI ve OSC eşlemeleriyle aynı eylemleri çalıştırıyor.
+- Dolu her yuva **içindekinin resmini** gösteriyor: sahne, preset, mod, video karesi ya da palet.
+  **Şu Anki Görüntüyü Kaydet** ekrandakini boş bir yuvaya sahne olarak koyuyor.
+- Çizelgenin eylem klipleri yuva ve satır ateşleyebiliyor; hazır bir gösteri desteyi de sürüyor.
 - Ateşlenen yuvalar **zaman çizelgesine kaydedilebiliyor**; doğaçlanan bir set düzenlenebilir bir
   gösteriye dönüşüyor.
+
+**Gösteri listesi.** Canlı sayfasında adları ve notları olan sıralı adımlar var. Bir adım sahneye
+geçiyor, klip satırı başlatıyor, çizelgeyi sürüyor ya da yalnız notunu gösteriyor. Sıradaki adım tek
+düğmeyle, tuşla, MIDI pedalıyla, OSC'yle ya da telefon bağlantısıyla geliyor; liste sonda duruyor, başa
+sarmıyor, ve kalınan yer uygulama yeniden açılınca korunuyor.
 
 **Tempo ve Otomatik VJ.** Parçanın temposu bulunuyor ve **Otomatik VJ** sahneleri, görselleştirici
 modlarını ya da renkleri ölçüye hizalı olarak kendiliğinden değiştiriyor. Hangi sahnelerin, modların
@@ -1347,7 +1358,7 @@ ya da paletlerin döneceğini tam olarak seçin (ya da hepsi için boş bırakı
 katmanına kendi modunu verin, ve neyin değiştiğini, sıradakini ve bir kaynak boşsa neden hiçbir şey
 olamayacağını söyleyen bir durum satırını okuyun.
 
-**Tetikli Eylemler** bir vuruşun, tempo vuruşunun, ölçünün ya da frekans bandının bir eylemi
+**Tetikli Eylemler** algılanan bas davulun, trampetin, hi-hat'in ya da genel vuruşun bir eylemi
 çalıştırmasını sağlıyor: sonraki mod, sahne, palet, MilkDrop preseti ya da bir klip destesi satırı.
 Her kuralın kendi sayısı (1 ile 64'te bir) ve en kısa aralığı var.
 
@@ -2015,6 +2026,12 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
   parçacıklar basamakta baştan başlamıyor. Ölçüldü (sekiz katmanlı sahne, 2560×1600, 75 Hz ekran):
   kapalı 56,4 fps, açık 72,4 fps. Varsayılan açık, Performans altında kapatılabiliyor; video dışa
   aktarma ve OBS kaynağına hiç uygulanmıyor.
+- **Çıkış başına sınır** — her ekranın çıkışına kendi en yüksek çözünürlüğü ve kare hızı verilebiliyor;
+  4K projektör ile 1080p izleme ekranı ağır olanın ayarını paylaşmadan yan yana çalışıyor.
+- **Performans ölçümü** — Çıktı, Güç / Performans altında: kare hızı, kare bütçesine göre grafik ve her
+  katmanın, her efektin işlemci ve ekran kartı süresi; en pahalı efekti adıyla söyleyen bir uyarı.
+  Yalnız bölüm açıkken açık çıkışı (yoksa önizlemeyi) ölçüyor. 2B tuvale çizen katmanların ekran
+  kartı süresi okunamıyor.
 
 ---
 
@@ -2699,7 +2716,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5515 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5543 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

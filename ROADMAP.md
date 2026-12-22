@@ -76,7 +76,7 @@ changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 | Aspect correction | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.3. Corrects panels whose pixels are not square: the scene is drawn on a canvas matching the display's real shape and squeezed into the framebuffer, so nothing is cropped and every layer is corrected together. Calibrated by eye. Works on all three platforms |
 | MilkDrop | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Baseline in v3.1.2 (#559). Phase 2 and the fidelity work in v3.1.4 (#560): 16,346 of 16,346 shader stages compile and ~98% of presets render a live image. v3.1.5 adds MilkDrop 3 `.milk2`, a library with thumbnails and ZIP import, a live editor, a generator and show control (#583). v3.1.6: 55 CaYaDev presets under CC BY 4.0, ten of them for MilkDrop 3, and the engine fixes found while making them |
 | Live shader editor | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | GLSL, live preview, error line, custom sliders. v4: multi-pass shaders with buffers A–D, ISF `PASSES` imported as passes |
-| Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **43** | All compile on the GPU in the self-test |
+| Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **44** | All compile on the GPU in the self-test |
 | Shadertoy / ISF import | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Local converters; no service is contacted |
 | Scene templates | ❌ | ❌ | ❌ | **72** | **72** | **72** | **72** | **72** | **72** | **81** | **83** | **83** | **83** | **83** | Ten groups, each verified not to damage a working setup. v3.1.5 adds the Music Video cards and the Music Backdrop group. v3.1.6 adds Title Card and End Card |
 | Text and lyrics | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Audio-reactive typography, LRC/SRT import, timing editor. v3.1.5: a lyrics library that follows the playing track. v4: a karaoke fill by the word, held syllables, timing tools and an optional lookup that sends nothing until you add a provider. v4.0.1: imported TTF, OTF, WOFF and WOFF2 fonts and the computer's installed fonts, also on the OBS page and in the show package |
@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5515 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5543 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4253,7 +4253,22 @@ change with its pull request; this section keeps what was measured and what is s
   copy only while a route uses them (#423).
 - **DMX light profiles.** RGBW, amber, UV, dimmer and strobe layouts, or a typed channel order, for Art-Net
   and sACN (#439).
-- **Actions from the music.** A hit, beat, bar or band can run an action (#268), two counters and hit
+- **Session history.** The closing state of the last 12 sessions is kept on the computer and can be brought back;
+  the state you leave is added to the list first (#452).
+- **Vertex stage in Studio.** `//@vertex` draws the picture on a mesh with depth; Silk Sheet is the built-in
+  example (#402).
+- **Text along a formula curve.** Any of the 30 plane curves, with size and drift (#415).
+- **Setlist.** Ordered cues with names and notes on the Live page, stepped by a key, a MIDI pedal, OSC or the
+  phone link (#371).
+- **Clip deck pictures.** Slots show what they hold (#370), the current picture can be saved into a slot
+  (#375), and timeline action clips can fire the deck (#502).
+- **Clips on the beat.** A video section can be fitted to 1–32 beats (#374), and a numbered PNG or JPEG
+  sequence becomes a library video with its transparency (#418).
+- **Performance measurement.** CPU and GPU time of every layer and effect with a frame budget graph
+  (#454, #455), and a resolution and frame rate limit for each display (#429).
+- **Leak check in the self-test.** All 172 modes that cycle and all 47 effects are drawn twice; the number of
+  live GPU objects and the heap must not grow (#460).
+- **Actions from the music.** A kick, snare, hi-hat or onset can run an action (#268), two counters and hit
   sharpness join the modulation sources (#282), and one slider blends two saved scenes (#448).
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
   (#291), Crystal Growth (#292), Triangle Mesh (#294), Audio Landscape (#306), 3D Waterfall (#309), Piano

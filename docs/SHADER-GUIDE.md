@@ -183,6 +183,38 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
 Code without markers is a single pass, exactly as before.
 
+## Moving the geometry: the vertex stage
+
+A shader normally paints one flat, full-screen surface. Add a `//@vertex` section and the picture is
+drawn on a mesh instead, whose points you move:
+
+```glsl
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+  vec2 uv = fragCoord / sv_resolution;                  // follows the mesh, not the screen
+  fragColor = vec4(sv_col(uv.x) * (0.4 + sv_vary.x), 1.0);
+}
+
+//@vertex grid=64
+void mainVertex(inout vec4 position, inout vec2 uv) {
+  float h = sv_spec(uv.x);
+  position.y = position.y * 0.6 + h * 0.4;
+  sv_vary = vec4(h);                                    // handed to mainImage
+}
+```
+
+- **+ Vertex Stage** above the code adds a pass-through version to start from; it changes nothing
+  until you edit it.
+- `position` starts at the point's place on screen, -1..1 with `w` = 1. Write a perspective `w` for
+  depth. `uv` is 0..1 and decides which part of the picture lands on that point.
+- `grid=` is the number of cells along each side, 1 to 256 (64 when left out).
+- `sv_vary` is a `vec4` carried from the points to the pixels, blended in between.
+- All `sv_*` inputs, your sliders and `//@common` work in this stage too. Derivatives (`dFdx`) and
+  `gl_FragCoord` do not.
+- Nearer parts hide the ones behind them. Places the mesh does not cover stay transparent.
+- With several passes, the vertex stage belongs to `//@pass image`.
+
+The built-in **Silk Sheet** is a complete example.
+
 ## Bringing code in
 
 **Import** in Studio's preset list reads a file and converts it on your computer. No service is

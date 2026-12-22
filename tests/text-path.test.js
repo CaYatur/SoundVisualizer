@@ -20,7 +20,30 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) < (e || 1e-9), a + ' ≠ ' +
 test('bilinmeyen ya da boş yol: null (düz yazı)', () => {
   for (const k of [undefined, '', 'none', 'spiral', 'ARC']) assert.strictEqual(Text.pathLayout(k, [10, 10], {}), null);
   assert.strictEqual(Text.pathLayout('arc', [], {}), null);
-  assert.deepStrictEqual(Text.PATHS, ['arc', 'circle', 'wave']);
+  assert.deepStrictEqual(Text.PATHS, ['arc', 'circle', 'wave', 'curve']);
+});
+
+test('formül eğrisi: her düzlem eğrisinde sonlu, harfler eğri boyunca yazı genişliğinde', () => {
+  const F = require('../src/shared/formulas.js');
+  require('../src/shared/formulas-extra.js');
+  global.window.SVFormulas = F;
+  const w = new Array(30).fill(10);
+  let n = 0;
+  for (const key in F.CURVES_2D) {
+    const p = Text.pathLayout('curve', w, { size: 14, curve: key, box: 600 });
+    assert.ok(p && p.length === 30, key);
+    for (const q of p) assert.ok(Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.a), key);
+    // Komşu harflerin arası yay uzunluğunu aşamaz (açık eğrinin ucu yok: yazı ortada)
+    for (let i = 1; i < p.length; i++) assert.ok(Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y) <= 10.2, key + ' ' + i);
+    n++;
+  }
+  assert.ok(n >= 30);
+  assert.strictEqual(Text.pathLayout('curve', w, { curve: 'yok' }), null);
+  // Büyüklük ve kayma
+  const span = (o) => { const p = Text.pathLayout('curve', w, Object.assign({ size: 14, curve: 'lemniscate' }, o)); return Math.max(...p.map((q) => Math.abs(q.x))); };
+  assert.ok(span({ box: 900, spread: 1 }) > span({ box: 900, spread: 0.1 }) * 1.2);
+  const a = Text.pathLayout('curve', w, { curve: 'lemniscate' }), b = Text.pathLayout('curve', w, { curve: 'lemniscate', phase: 2 * Math.PI });
+  near(a[3].x, b[3].x, 1e-6);
 });
 
 test('yay: ortadaki harf tepede ve düz, uçlar simetrik aşağıda; açıklık bend·π', () => {

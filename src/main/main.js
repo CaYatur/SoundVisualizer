@@ -4102,6 +4102,8 @@ ipcMain.on('momentary-fx', (e, list) => {
   sendToVisualizers('momentary-fx', held);
   if (streamServer.overlayCount() > 0) streamServer.broadcast({ type: 'momentary-fx', list: held }, 'overlay');
 });
+/* Performans Ölçümü (#454): panel kartı açıkken birkaç saniyede bir yenilenen istek */
+ipcMain.on('perf-watch', () => sendToVisualizers('perf-watch'));
 /* T-bar (#905): elle sürülen sahne geçişi. Ayara ve kayda yazılmaz; sahnenin kendisi her
    zamanki yapılandırma yoluyla gidiyor, bu ileti yalnız geçişin ilerlemesini taşıyor. Sıra
    korunuyor: kurulum, sahneden önce her pencereye ulaşıyor. */
@@ -9472,6 +9474,17 @@ ipcMain.handle('recovery:status', () => {
   recoveryNotice = n ? Object.assign({}, n, { shown: true }) : null;
   return n && !n.shown ? n : null;
 });
+ipcMain.handle('session-history:list', async () => (recovery ? recovery.history() : []));
+ipcMain.handle('session-history:get', async (e, id) => {
+  // Yedek rolünde ayarlar birincilin gösterisiyle karışırdı
+  if (red.isolated) return { ok: false, error: 'REDUNDANCY_ROLE' };
+  const cfg = recovery ? await recovery.historyConfig(String(id || '')) : null;
+  if (!cfg) return { ok: false };
+  // Kaydedilemezse dönülmez: şu anki hâl kaybolurdu
+  try { await recovery.keep(currentConfig); } catch { return { ok: false, error: 'WRITE' }; }
+  sanitizeLoaded(migrateLoaded(cfg)); // kopya eski sürümden olabilir
+  return { ok: true, settings: cfg };
+});
 ipcMain.handle('remote-peers:status', () => peerRelay.status());
 ipcMain.handle('artnet:status', () => artnet.status());
 ipcMain.handle('artnet:sync', () => syncArtnet());
@@ -10537,6 +10550,38 @@ ipcMain.handle('media-lib:list', () => {
     return Object.assign({}, it, { url: info ? mediaUrl.toMediaUrl(info.file) : '' });
   });
 });
+/* Kare dizisi (#418): kareler videoya çevrilir, video kitaplığa girer */
+let imageSeqJob = null;
+ipcMain.handle('image-seq:build', async (e, fps) => {
+  if (imageSeqJob) return { ok: false, error: 'busy' };
+  const seqLib = require('./image-sequence');
+  const r = await dialog.showOpenDialog(adminWin, {
+    title: trUi('Dizinin Bir Karesini Seç', 'Choose One Frame of the Sequence'),
+    properties: ['openFile'],
+    filters: [{ name: trUi('Numaralı Kareler', 'Numbered Frames'), extensions: ['png', 'jpg', 'jpeg'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  if (imageSeqJob) return { ok: false, error: 'busy' };
+  const out = path.join(require('os').tmpdir(), 'sv-seq-' + process.pid + '-' + Date.now() + '.webm');
+  try {
+    const seq = seqLib.scan(r.filePaths[0]);
+    if (!seq) return { ok: false, error: 'not-numbered' };
+    imageSeqJob = seqLib.build({ ffmpeg: resolveFfmpeg(), seq, fps, out, onProgress: (p) => notifyAdmin('image-seq-progress', p) });
+    const done = await imageSeqJob.promise;
+    const one = await mediaLibrary.importFileAsync(mediaLibDir(), out, seq.name + '.webm');
+    const info = one && one.item ? mediaLibrary.fileInfo(mediaLibDir(), one.item.id) : null;
+    if (!info) return { ok: false, error: (one && one.error) || 'failed' };
+    return { ok: true, id: one.item.id, name: one.item.name, url: mediaUrl.toMediaUrl(info.file), frames: done.frames, fps: done.fps, gaps: done.gaps };
+  } catch (x) {
+    if (x && x.log) console.warn('[image-seq] ' + x.log.slice(-600));
+    return { ok: false, error: (x && x.code) || 'failed' };
+  } finally {
+    imageSeqJob = null;
+    fs.unlink(out, () => {});
+  }
+});
+ipcMain.on('image-seq:cancel', () => { if (imageSeqJob) imageSeqJob.cancel(); });
+
 ipcMain.handle('media-lib:remove', (e, id) => mediaLibrary.remove(mediaLibDir(), id));
 ipcMain.handle('media-lib:import', async () => {
   const r = await dialog.showOpenDialog(adminWin, {
@@ -12256,6 +12301,7 @@ app.whenReady().then(async () => {
     try {
       recovery = sessionRecovery.create({ dir: recoveryDir(), keep: 5 });
       const crashed = recovery.begin();
+      recovery.archive().catch(() => {}); // oturum geçmişi (#452)
       if (crashed) {
         const usable = currentConfig && typeof currentConfig === 'object' && !Array.isArray(currentConfig);
         // "Sağlam" yalnız dosya gerçekten okunduysa: silinmiş ya da bozuk dosya varsayılanla açılır
@@ -15378,6 +15424,12 @@ async function runSmoke() {
   console.log('[SMOKE] helper frames without left/right channels = ' + monoFrames);
   if (monoFrames > 0) {
     errors.push('audio: ' + monoFrames + ' helper frames arrived without the left and right channels');
+  }
+  // Kaynak sızıntısı (#460): bütün mod ve efektler iki tur
+  if (adminWin && !adminWin.isDestroyed()) {
+    const leak = require('./smoke-leak');
+    const res = await adminWin.webContents.executeJavaScript(leak.code(70)).catch((e) => { errors.push('resource leak check: ' + (e && e.message)); return null; });
+    if (res) { console.log('[SMOKE] kaynak sızıntısı: ' + JSON.stringify(res)); errors.push(...leak.verdict(res)); }
   }
   // Öz testin küçük resim klasörü geçici (#575)
   closeThumbWin();

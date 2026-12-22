@@ -47,6 +47,7 @@ const LIVE_ONLY = {
   'src/shared/low-power.js': 'düşük güç kipi yalnız canlı çizim; video aynı kalıyor',
   'src/shared/adaptive-scale.js': 'uyarlanır çözünürlük yalnız canlı çıkış penceresi; video hep tam çözünürlükte',
   'src/shared/frame-strain.js': 'kaçan kare ölçümü panel önizlemesinin Otomatik kipi için; dışa aktarım kare saatiyle çizer',
+  'src/shared/perf-meter.js': 'canlı çıkışın ve önizlemenin süre ölçeri (#454); video dışa aktarımı ölçülmez',
   'src/shared/hotkeys.js': 'çıkış penceresinin sprite kipi tuşları (Ayarlar, Kısayollar); dışa aktarımda tuş yok',
   'src/shared/matrix-picture.js': 'DDP matris örneklemesi yalnız canlı ışık ölçerinde; video karesi ışık paketi üretmez',
 };
@@ -161,6 +162,6 @@ test('eşlik ölçümü durumları: karışımların hepsi, açılış, dönüş
   assert.strictEqual(P.baseConfig().isBlackout, false, 'düz siyah + görselleştirici yok karartma sayılırdı');
   assert.strictEqual(P.baseConfig().power.pauseOnSilence, true, 'sayfanın döngüsü durmalı');
   assert.match(read('scripts/parity.js'), /single: !!st\._surface/, 'tek yüzeye inen canlı yol yakalanır');
-  assert.match(read('src/visualizer/layers.js'), /if \(!reuse\) this\._drawEntry\(e, audio, cfg, t, dt, l\);/);
+  assert.match(read('src/visualizer/layers.js'), /if \(!reuse\) this\._timed\(e, l, \(\) => this\._drawEntry\(e, audio, cfg, t, dt, l\)\);/);
   assert.match(read('package.json'), /"parity": "node scripts\/parity\.js"/);
 });

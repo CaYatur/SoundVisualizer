@@ -135,6 +135,7 @@ contextBridge.exposeInMainWorld('api', {
   // Gecikme testi (main/latency-session.js): yakalama test süresince testin aygıtına alınır, ayar değişmez
   latencyStreamInfo: () => ipcRenderer.invoke('latency:stream-info'),
   latencySession: (on, sources) => ipcRenderer.invoke('latency:session', !!on, Array.isArray(sources) ? sources : []),
+  perfWatch: () => ipcRenderer.send('perf-watch'),
   sendMomentaryFx: (list) => ipcRenderer.send('momentary-fx', list),
   // Video sarma (#905): anlık, ayara yazılmıyor
   sendMediaScrub: (m) => ipcRenderer.send('media-scrub', m),
@@ -362,6 +363,13 @@ contextBridge.exposeInMainWorld('api', {
   onUpdatesStatus: (cb) => ipcRenderer.on('updates:status', (e, s) => cb(s)),
 
   // Medya katmanı
+  // Oturum geçmişi (#452)
+  sessionHistory: () => ipcRenderer.invoke('session-history:list'),
+  sessionHistoryGet: (id) => ipcRenderer.invoke('session-history:get', id),
+  // Kare dizisi (#418)
+  imageSeqBuild: (fps) => ipcRenderer.invoke('image-seq:build', fps),
+  imageSeqCancel: () => ipcRenderer.send('image-seq:cancel'),
+  onImageSeqProgress: (cb) => ipcRenderer.on('image-seq-progress', (e, p) => cb(p)),
   pickVideo: () => ipcRenderer.invoke('media:pick-video'),
   screenSources: () => ipcRenderer.invoke('media:screen-sources'),
   /* Dış kaynak katmanları (layer-sources.js): Spout/Syphon girişi ve web

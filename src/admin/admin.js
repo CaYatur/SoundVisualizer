@@ -802,6 +802,7 @@
        Karartma açıkken kopyanın sahneyi doğrudan yazması, sahnedeki
        karartmayı kaldırırdı. */
     /* Önizleme modunda Canlı sayfası Program'ı sürer; diğer sayfalar taslağı (#1169). */
+    pushList: () => pushSceneList(), // yalnız liste değişti: etkin sahnenin işareti silinmez
     applyScene: (id, opts) => (draftOn() && activeCategory === 'live' ? onProgram(() => actions.applyScene(id, opts)) : actions.applyScene(id, opts)),
     // Önizleme / Program (#1167)
     draftOn: () => draftOn(),
@@ -1016,6 +1017,10 @@
         return window.SVAnalysisPanel ? window.SVAnalysisPanel.panel() : null;
       case 'transitionpanel':
         return window.SVTransitionPanel ? window.SVTransitionPanel.panel() : null;
+      case 'outputlimits':
+        return window.SVOutputLimits ? window.SVOutputLimits.panel() : null;
+      case 'perfpanel':
+        return window.SVPerfPanel ? window.SVPerfPanel.panel() : null;
       case 'aspectpanel':
         return window.SVAspectPanel ? window.SVAspectPanel.panel() : null;
       case 'mappingpanel':
@@ -1666,6 +1671,30 @@
       el('div', { class: 'lbl backup-head', text: 'Yalnız Ayarlar', style: 'margin-top:14px;' }),
       el('div', { class: 'settings-io-note', text: 'Ses, görünüm, Dynamic Lighting, performans, logo, görsel nesneler ve video dışa aktarma ayarlarını JSON dosyasına kaydeder. Renk şablonlarınız, sahneleriniz ve kitaplık dosyaları bu dosyaya girmez ve içe aktarma sırasında korunur.' }),
       el('div', { class: 'up-toolbar' }, [expBtn, impBtn]),
+      sessionHistoryBox(),
+    ]);
+  }
+
+  /* OTURUM GEÇMİŞİ (#452): önceki oturumların bittiği hâl. Liste ana süreçten gelir
+     (session-recovery.js); dönmeden önce şu anki hâl de listeye eklenir. */
+  function sessionHistoryBox() {
+    const caps = window.SV_PLATFORM || {};
+    if (!window.api || !window.api.sessionHistory || caps.isWeb || caps.isAndroid) return null;
+    const list = el('div', { class: 'hist-list' }, [el('div', { class: 'studio-note dim-hint', text: 'Henüz önceki bir oturum yok. Uygulama her açıldığında bir önceki oturumun son hâli buraya eklenir.' })]);
+    window.api.sessionHistory().then((items) => {
+      if (!items || !items.length) return;
+      list.replaceChildren(...items.map((h) => el('div', { class: 'hist-row' }, [
+        el('div', { class: 'hist-main', 'data-no-i18n': '' }, [
+          el('span', { class: 'hist-at', text: h.at ? new Date(h.at).toLocaleString() : '?' }),
+          el('span', { class: 'dim-hint', text: [h.name ? tr(h.name) : '', h.scenes + ' ' + tr('Sahne'), h.layers + ' ' + tr('Katman')].filter(Boolean).join(' · ') }),
+        ]),
+        el('button', { class: 'btn ghost small', type: 'button', icon: 'undo', text: 'Bu Oturuma Dön', onclick: () => actions.restoreSession(h) }),
+      ])));
+    }).catch(() => {});
+    return el('div', {}, [
+      el('div', { class: 'lbl backup-head', text: 'Oturum Geçmişi', style: 'margin-top:14px;' }),
+      el('div', { class: 'settings-io-note', text: 'Son 12 oturumun kapanıştaki hâli bu bilgisayarda saklanır: ayarlar, sahneler ve zaman çizelgesi. Kurtarma kopyaları kapalıysa yeni kayıt eklenmez.' }),
+      list,
     ]);
   }
 
@@ -3731,6 +3760,8 @@
           },
           { type: 'toggle', path: 'power.pauseOnSilence', label: 'Sessizlikte Duraklat', group: 'Davranış', advanced: true },
           { type: 'toggle', path: 'power.hideCursor', label: 'İmleci Gizle', group: 'Davranış', advanced: true },
+          { type: 'outputlimits' },
+          { type: 'perfpanel' },
         ],
       },
       {
@@ -7960,6 +7991,16 @@
       .replace('{v}', String(r.videos)).replace('{y}', String(r.lyrics)).replace('{t}', String(r.textures)).replace('{b}', backupBytes(r.bytes));
     if (statusEl) statusEl.textContent = line + (r.fonts > 0 ? ' · ' + r.fonts + ' ' + tr('yazı tipi') : '');
     svToast(tr('Tam yedek kaydedildi.') + (r.videosLeftOut ? ' ' + tr('{n} video yedeğe alınmadı.').replace('{n}', String(r.videosLeftOut)) : ''), 'ok');
+  };
+
+  actions.restoreSession = async (h) => {
+    const when = h.at ? new Date(h.at).toLocaleString() : '?';
+    const ok = await svConfirm(tr('Ayarlarınız, sahneleriniz ve zaman çizelgeniz şu oturumun kapandığı hâle döner:') + ' ' + when + '\n\n' + tr('Şu anki hâliniz de listeye eklenir; istediğiniz zaman geri dönebilirsiniz.'), { okText: tr('Bu Oturuma Dön'), title: tr('Oturum Geçmişi') });
+    if (!ok) return;
+    const r = await window.api.sessionHistoryGet(h.id);
+    if (!r || !r.ok) { svToast(tr('Geri yüklenemedi') + (r && r.error ? ': ' + backupError(r.error) : ''), 'err'); return; }
+    adoptImportedSettings(r.settings, null);
+    svToast(tr('Oturum geri yüklendi.'), 'ok');
   };
 
   actions.restoreFullBackup = async (statusEl) => {

@@ -147,6 +147,7 @@ ones used here. Mode and transition ids come from `src/shared/mode-catalog.js` a
 | `tlPlay`, `tlPause`, `tlStop` | Timeline transport |
 | `tlNextMarker`, `tlPrevMarker` | Jump between timeline markers |
 | `deckStopAll` | Stops every clip deck cell |
+| `setlistNext`, `setlistPrev` | Step through the setlist on the Live page |
 | `mdNext`, `mdPrev`, `mdRandom` | MilkDrop preset navigation |
 | `previewTake` | Preview mode: send the staged draft to the outputs (the panel's transition and beat settings apply; nothing happens while preview mode is off) |
 | `outputFreeze` | Freeze or unfreeze the outputs on their last frame (toggle; not stored in the config) |

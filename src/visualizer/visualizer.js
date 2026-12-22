@@ -182,6 +182,10 @@
 
   const stack = new window.SVLayers.LayerStack(stage, { logoEl: logoImg });
   modulator.motionSource = () => stack.shaderVideo();
+  // Süre ölçümü (#454): panel istedikçe çalışır, istek kesilince birkaç saniyede kendiliğinden durur
+  const perf = window.SVPerfMeter ? new window.SVPerfMeter.Meter() : null;
+  stack.perf = perf;
+  let perfAt = 0;
   stack.setSprites(sprites);
   stack.setMedia(media);
 
@@ -298,7 +302,7 @@
     const w = window.innerWidth;
     const h = window.innerHeight;
     // Arkaplan çözünürlük ölçeği katman yığınının tamamına uygulanır
-    const rs = clamp(clamp(cfg.power.renderScale, 0.4, 1) * autoScale, 0.4, 1);
+    const rs = clamp(clamp(cfg.power.renderScale, 0.4, 1) * autoScale, 0.4, 1) * window.SVLowPower.outputScale(cfg, displayId, h * dpr);
     const fw = Math.round(w * dpr * rs);
     const fh = Math.round(h * dpr * rs);
 
@@ -542,7 +546,7 @@
     // hedefin çok altına düşer (75 Hz ekranda 60 sınırı => 37.5 FPS).
     // Bunun yerine artan bir sayaç kullanılır: uzun vadeli ortalama tam olarak
     // istenen kare hızına oturur (75 Hz'de 60 için 5 tikin 4'ünde çizilir).
-    const cap = cfg.power.fpsCap;
+    const cap = window.SVLowPower.outputCap(cfg, displayId);
     const rafDt = lastRaf ? now - lastRaf : 16.7;
     lastRaf = now;
     if (strainMeter) strainMeter.tick(rafDt, cap > 0 ? 1000 / cap : 0);
@@ -568,6 +572,7 @@
       frameAcc = 0;
     }
 
+    const drawGap = lastDraw ? now - lastDraw : 16.7;
     const dt = lastDraw ? Math.min(0.05, (now - lastDraw) / 1000) : 0.016;
     lastDraw = now;
     /* KARE EŞLEMESİ (#543). Ortak oturum saati varsa (ana süreç her zaman
@@ -579,8 +584,12 @@
     if (window.__svFrameLog && window.__svFrameLog.length < 5000) window.__svFrameLog.push([performance.timeOrigin + now, t]);
 
     // Geçişte eski sahne de çiziliyor; onun göstergesi donmasın
+    const timing = !!(perf && perf.on);
+    if (timing) perf.frame(drawGap);
     audio.setAnalysis(analysisWanted || !!stack.trans);
+    const anTm = timing ? perf.begin('analysis', '', '') : null;
     audio.update(dt);
+    if (anTm) perf.end(anTm);
     const hits = audio.analysis && audio.analysis.hits;
     if (hits) oscHit(hits);
     screensaverTick(cfg, dt);
@@ -664,7 +673,17 @@
       needsPaint = false;
       reportMediaTimes(mcfg);
       drawCount++;
+      const mapTm = timing ? perf.begin('mapping', '', '') : null;
       applyMapping(mcfg);
+      if (mapTm) perf.end(mapTm);
+    }
+    if (timing) {
+      perf.endFrame();
+      if (now - perfAt > 500) {
+        perfAt = now;
+        const rep = perf.report();
+        if (rep) window.api.sendMessage({ type: 'perf', disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID), w: stack.width, h: stack.height, cap, rep });
+      }
     }
     lastSilent = silent;
     if (!fpsT) fpsT = now;
@@ -739,7 +758,7 @@
         // İlk ölçüm bitene kadar null: denetim açılıştaki ilk saniyeyi "0 fps" sanıyordu
         fps: fpsMeasured ? drawFps : null,
         paused: lastSilent,
-        fpsCap: cfg.power.fpsCap || 0,
+        fpsCap: window.SVLowPower.outputCap(cfg, displayId),
         // Panel önizlemesi (Otomatik): kaçan kare oranı ve Uyarlanır Çözünürlük ölçeği
         strain: strainMeter ? strainMeter.ratio() : null,
         autoScale,
@@ -1027,6 +1046,7 @@
       });
     }
     if (window.api.onShowClock) window.api.onShowClock((a) => { showAnchor = a; });
+    if (window.api.onPerfWatch && perf) window.api.onPerfWatch(() => perf.watch());
     if (window.api.onMomentaryFx) window.api.onMomentaryFx((list) => { if (stack) stack.setMomentary(list); });
     if (window.api.onMediaScrub) window.api.onMediaScrub((m) => { if (stack && m) stack.scrubMedia(m.layerId, m.frac); });
     if (window.SVTbarHold) window.SVTbarHold.attach(stack);

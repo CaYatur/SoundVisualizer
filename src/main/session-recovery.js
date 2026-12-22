@@ -26,6 +26,9 @@ const path = require('path');
 
 const PREFIX = 'session-';
 const MARKER = 'running.json';
+const HISTORY = 'history';
+const HISTORY_KEEP = 12;
+const stampAt = (f) => { const m = /^session-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z\.json$/.exec(f); return m ? Date.parse(m[1] + 'T' + m[2] + ':' + m[3] + ':' + m[4] + '.' + m[5] + 'Z') : 0; };
 
 function list(dir) {
   try {
@@ -157,6 +160,47 @@ function create(opts) {
       try { fs.unlinkSync(path.join(dir, MARKER)); } catch { /* */ }
     },
     files() { return list(dir); },
+    /* OTURUM GEÇMİŞİ (#452): önceki oturumun son kopyası history/ altında kalır, son 12 oturum.
+       Açılışta bir kez, açılışı bekletmeden çağrılır. */
+    async archive() {
+      const last = list(dir)[0];
+      if (!last) return false;
+      const h = path.join(dir, HISTORY);
+      try {
+        await fsp.mkdir(h, { recursive: true });
+        await fsp.copyFile(path.join(dir, last), path.join(h, last), fs.constants.COPYFILE_EXCL);
+      } catch { return false; } // zaten var ya da yazılamadı
+      await Promise.all(list(h).slice(HISTORY_KEEP).map((f) => fsp.unlink(path.join(h, f)).catch(() => {})));
+      return true;
+    },
+    // Şu anki hâl: önceki oturuma dönmeden önce listeye girer
+    async keep(cfg) {
+      const h = path.join(dir, HISTORY), file = path.join(h, path.basename(stamped()));
+      await fsp.mkdir(h, { recursive: true });
+      await fsp.writeFile(file, JSON.stringify(cfg), 'utf-8');
+      await Promise.all(list(h).slice(HISTORY_KEEP).map((f) => fsp.unlink(path.join(h, f)).catch(() => {})));
+    },
+    // { id, at, scenes, layers, name }: yeniden eskiye; okunamayan kopya listeye girmez
+    async history() {
+      const out = [];
+      for (const f of list(path.join(dir, HISTORY))) {
+        const cfg = await api.historyConfig(f);
+        if (!cfg) continue;
+        const scenes = Array.isArray(cfg.scenes) ? cfg.scenes : [];
+        const on = scenes.find((s) => s && s.id && s.id === cfg._activeSceneId);
+        out.push({ id: f, at: stampAt(f), scenes: scenes.length, layers: Array.isArray(cfg.layers) ? cfg.layers.length : 0, name: on ? String(on.name || '') : '' });
+      }
+      return out;
+    },
+    // Kimlik panelden gelir: yalnız listedeki dosya açılır
+    async historyConfig(id) {
+      const h = path.join(dir, HISTORY);
+      if (!list(h).includes(id)) return null;
+      try {
+        const cfg = JSON.parse(await fsp.readFile(path.join(h, id), 'utf-8'));
+        return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : null;
+      } catch { return null; }
+    },
   };
   return api;
 }

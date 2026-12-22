@@ -159,11 +159,19 @@
     if (t.marquee) out.push(U.slider({ label: 'Kayma Hızı', min: 0.02, max: 0.6, step: 0.01, value: t.marqueeSpeed || 0.12, def: 0.12, onInput: (v) => put('marqueeSpeed', v) }));
     // Yol üstünde yazı (#415, masaüstüyle aynı): kayan yazı kapalıyken
     if (!t.marquee) {
-      out.push(U.select({ label: 'Yazı Yolu', options: [['', 'Düz Satır'], ['arc', 'Yay'], ['circle', 'Çember'], ['wave', 'Dalga']], value: t.textPath || '', def: '', onChange: (v) => { put('textPath', v); redo(); } }));
+      out.push(U.select({ label: 'Yazı Yolu', options: [['', 'Düz Satır'], ['arc', 'Yay'], ['circle', 'Çember'], ['wave', 'Dalga'], ['curve', 'Formül Eğrisi']], value: t.textPath || '', def: '', onChange: (v) => { put('textPath', v); redo(); } }));
       if (t.textPath === 'arc' || t.textPath === 'wave') {
         out.push(U.slider({ label: t.textPath === 'arc' ? 'Yay Açıklığı' : 'Dalga Yüksekliği', min: 0.05, max: 1, step: 0.01, percent: true, value: t.pathBend == null ? 0.5 : t.pathBend, def: 0.5, onInput: (v) => put('pathBend', v) }));
       }
-      if (t.textPath === 'circle' || t.textPath === 'wave') {
+      if (t.textPath === 'curve') {
+        // Telefonda kısa liste; masaüstünden gelen başka bir eğri seçili kalır
+        const curves = [['lemniscate', 'Lemniskat (Bernoulli)'], ['lissajous', 'Lissajous'], ['rose', 'Gül Eğrisi (Rhodonea)']];
+        const now = t.pathCurve || 'lemniscate';
+        if (!curves.some((c) => c[0] === now)) curves.push([now, now]);
+        out.push(U.select({ label: 'Eğri', options: curves, value: now, def: 'lemniscate', onChange: (v) => put('pathCurve', v) }));
+        out.push(U.slider({ label: 'Eğri Boyutu', min: 0.1, max: 2, step: 0.01, percent: true, value: t.pathSize == null ? 0.75 : t.pathSize, def: 0.75, onInput: (v) => put('pathSize', v) }));
+      }
+      if (t.textPath === 'circle' || t.textPath === 'wave' || t.textPath === 'curve') {
         out.push(U.slider({ label: 'Yolda Dönüş', min: -2, max: 2, step: 0.05, value: t.pathSpeed == null ? 0 : t.pathSpeed, def: 0, onInput: (v) => put('pathSpeed', v) }));
       }
     }

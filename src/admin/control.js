@@ -34,6 +34,8 @@
     { action: 'nextBackground', label: 'Eylem · Sonraki Arkaplan' },
     { action: 'nextScene', label: 'Eylem · Sonraki Sahne' },
     { action: 'nextPalette', label: 'Eylem · Sonraki Renk Şablonu' },
+    { action: 'setlistNext', label: 'Gösteri Listesi · Sonraki Adım' },
+    { action: 'setlistPrev', label: 'Gösteri Listesi · Önceki Adım' },
     { action: 'blackout', label: 'Eylem · Karart (aç/kapa)' },
     { action: 'previewTake', label: 'Eylem · Önizlemeyi Sahneye Gönder' },
     { action: 'outputFreeze', label: 'Eylem · Çıkışı Dondur (aç/kapa)' },
@@ -258,6 +260,8 @@
       if (!list.length) return;
       const idx = (runAction._pal = ((runAction._pal || 0) + 1) % list.length);
       cfg.background.gradient.colors = list[idx].colors.slice();
+    } else if (action === 'setlistNext' || action === 'setlistPrev') {
+      return window.SVSetlist ? window.SVSetlist.step(action === 'setlistNext' ? 1 : -1, cfg) : true;
     } else if (action === 'blackout') {
       if (P().toggleBlackout) {
         P().toggleBlackout();

@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5515%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5543%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -61,7 +61,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 | **111** visualizer modes | **65** backgrounds | **46** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
-| **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
+| **83** ready-made scenes | **98** formulas + **13** 3D solids | **44** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
 | **12** video export formats | **60** CaYaDev MilkDrop presets | **7** interface themes | **0.4–0.5 s** hot-standby takeover after a crash |
 
@@ -345,7 +345,7 @@ WebView; the app tells you when a new version is out.
   real passes, and the built-in **Ink Flow** shows what a single pass cannot do.
   [→ Studio](#studio--write-your-own-shader)
 - **Video that plays to the beat.** A video layer has speed (0.25–4×), in and out points, a
-  **beat-locked loop** of 1–16 beats and a position slider that scrubs every output live. Exports
+  **beat-locked loop** of 1–32 beats and a position slider that scrubs every output live. Exports
   stay frame-exact. [→ Media layer](#logo-images-and-the-media-layer)
 - **Adaptive resolution.** When a heavy scene cannot keep up with the display, the drawing
   resolution steps down a little and comes back when there is headroom. Measured on an eight-layer
@@ -358,7 +358,7 @@ WebView; the app tells you when a new version is out.
   from the element list, Shift-constrained drags and a shortcut list on F1.
   [→ Layout editor](#broadcast-layout-editor)
 - **More to start from.** 71 visualizer modes and 51 backgrounds (19 new), 60 CaYaDev MilkDrop
-  presets (4 new), 43 built-in GLSL shaders, and every mode picker shows a real rendered preview.
+  presets (4 new), 44 built-in GLSL shaders, and every mode picker shows a real rendered preview.
 - **Ready on first launch.** One button on the empty Live page sets up eight example scenes (F1–F8),
   so the scene grid, TAKE, the T-bar and Auto VJ work before you have saved anything.
 - **MilkDrop layers that run on their own.** Each MilkDrop layer can keep its own preset and advance
@@ -385,7 +385,8 @@ WebView; the app tells you when a new version is out.
   before any provider you add. [→ Lyrics](#text-lyrics-and-now-playing)
 - **A show you can move and recover.** A **full backup** (`.svbackup`) with the scenes and every file
   they use, a backup machine that receives every video and MilkDrop texture a show can use, rotating
-  settings snapshots that repair a damaged file after a crash, and an idle screensaver.
+  settings snapshots that repair a damaged file after a crash, the closing state of your last 12
+  sessions to return to, and an idle screensaver.
   [→ Show safety](#show-safety-pre-show-check-redundancy-and-the-audio-bridge)
 - **Safer by default.** Another website cannot frame the remote page, the page cookie is HttpOnly,
   and the streaming server answers video ranges with the same rules as the app's own player.
@@ -958,15 +959,17 @@ Any parameter of any effect can be driven by the modulation matrix.
   current frame of the buffers drawn before it (`sv_bufA`…`sv_bufD`) and `channels=` wires
   `iChannel0`–`3`, so multi-buffer code can be pasted pass by pass. Buffers are half-float where the
   GPU allows and survive a resolution change. ISF `PASSES` import as real passes.
-- **43 built-in shaders**, all compiled on a real GPU by the self-test:
+- **Vertex stage.** A `//@vertex` section draws the picture on a mesh and lets the code move its points
+  with the sound, with depth. **+ Vertex Stage** adds a pass-through version to start from.
+- **44 built-in shaders**, all compiled on a real GPU by the self-test:
   - **Backgrounds (26)** — Cloud Layers · Curl Flow · Lava Lamp · Ink Bleed · Smoke Rings · Hex Flow
     · Warped Grid · Truchet Weave · Moiré Interference · Crystal Cave · Mandelbrot Zoom · Julia Set ·
     Burning Ship · Apollonian Gasket · Kaleidoscopic IFS · Menger Sponge · Mandelbulb · Light Tunnel
     · Star Warp · Aurora Curtain · Liquid Metal · Neon Rain · Reaction Pattern · Water Caustics ·
     Prism Glow · Ink Flow (two passes)
-  - **Visualizers (11)** — Glowing Bars · Spectrum Ring · Wave Field · Beat Burst · Glowing
+  - **Visualizers (12)** — Glowing Bars · Spectrum Ring · Wave Field · Beat Burst · Glowing
     Oscilloscope · Frequency Mesh · Note Ring · Particle Flow · Kaleidoscope Spectrum · Pulse Grid ·
-    Liquid Bars
+    Liquid Bars · Silk Sheet (vertex stage)
   - **Six earlier presets** — Plasma Sea, Frequency Rings, Liquid Metal, Star Gate, Wave Curtain,
     Bass Sphere
 - **MilkDrop Preset Generator and Editor** live here too — see [MilkDrop](#milkdrop).
@@ -1080,7 +1083,8 @@ Playing Track* is on. When the timeline stops, both fall back to the system trac
 
 **Text.** Audio-reactive typography with per-character response (scale, jitter, lift) · font,
 weight, size, alignment, position, opacity, outline and shadow · animation presets · marquee and
-ticker · karaoke highlighting.
+ticker · karaoke highlighting · letters along an arc, a circle, a wave or any of the 30 plane curves of
+the formula library.
 
 **Lyrics.**
 
@@ -1120,10 +1124,11 @@ ticker · karaoke highlighting.
 - **Media layer** — a webcam, a video file, or a **screen or window** of this computer, in front of or behind the visualizer, with fit (cover,
   contain, stretch), mirror, kaleidoscope with 3–12 slices, hue shift, saturation, blend mode,
   opacity, and audio-driven zoom and opacity. The same frame is readable inside Studio shaders as
-  `sv_media`. A slow **Ken Burns** zoom and pan (strength and cycle length) and a
+  `sv_media`. An **image sequence** (numbered PNG or JPEG files) is turned into a library video; PNG
+  transparency is kept. A slow **Ken Burns** zoom and pan (strength and cycle length) and a
   short **beat pulse** follow the draw clock, so an export shows the same motion as the screen.
-  A video file has **speed** (0.25–4×), **in and out points**, a **beat-locked loop** of 1–16 beats
-  on the app's tempo, and a **position** slider that scrubs every output live; the export follows
+  A video file has **speed** (0.25–4×), **in and out points**, a **beat-locked loop** of 1–32 beats
+  on the app's tempo (**Fit Speed to the Beat** plays the whole section in exactly that many beats), and a **position** slider that scrubs every output live; the export follows
   the same formula frame by frame. A **color key** makes a chosen color (a green screen) or the dark
   or bright side of the picture transparent, with threshold and softness, so the layer underneath
   shows through; **spill suppression** reduces the screen color left on hair and edges, and an
@@ -1328,14 +1333,22 @@ one playhead drives every screen together, and offline export plays the same sho
   the row.
 - **Media and action slots** — video, image and shader slots apply to a chosen layer;
   action slots run the same actions as MIDI and OSC mappings.
+- Every filled slot shows **a picture of what it holds**: the scene, the preset, the mode, a video frame or
+  the palette. **Save Current Picture** puts what is on screen into an empty slot as a scene.
+- Timeline action clips can fire slots and rows, so a planned show can drive the deck.
 - Fired slots can be **recorded to the timeline**, so an improvised set becomes an editable show.
+
+**Setlist.** The Live page has an ordered list of cues with names and notes. A cue switches to a scene,
+launches a clip row, drives the timeline or only shows its note. One button, a key, a MIDI pedal, OSC or
+the phone link moves to the next cue; the list stops at the end instead of wrapping, and the position
+survives a restart.
 
 **Tempo and Auto VJ.** The track's tempo is detected and **Auto VJ** changes scenes, visualizer
 modes or colours by itself, aligned to the bar. Pick exactly which scenes, modes or palettes cycle
 (or leave it empty for all), give each visualizer layer its own mode, and read a status line that
 says what changed, what comes next, and why nothing can happen when a source is empty.
 
-**Trigger Actions** make a hit, beat, bar or frequency band run an action: next mode, scene, palette,
+**Trigger Actions** make a detected kick, snare, hi-hat or onset run an action: next mode, scene, palette,
 MilkDrop preset, or a clip deck row. Each rule has its own count (every 1 to 64) and shortest gap.
 
 **Between Two Scenes** blends the numbers and colours of two saved scenes with one slider, and saves
@@ -1999,6 +2012,12 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
   trails and particles carry across a step instead of restarting. Measured on an eight-layer scene at
   2560×1600 on a 75 Hz display: 56.4 fps off, 72.4 fps on. On by default, off under Performance;
   never applied to video export or the OBS source.
+- **Limit per output** — each display's output can have its own highest resolution and frame rate, so a 4K
+  projector and a 1080p monitor can run side by side without sharing the heavier setting.
+- **Performance measurement** — under Output, Power and Performance: frame rate, a graph against the frame
+  budget, and the processor and graphics card time of every layer and effect, with a warning that names the
+  most expensive effect. It measures the open output (or the preview) only while the section is open. The
+  graphics card time of 2D canvas layers cannot be read.
 
 ---
 
@@ -2684,7 +2703,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5515 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5543 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

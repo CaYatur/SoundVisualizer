@@ -60,6 +60,7 @@
         if (!c) {
           c = { stack: this.env.stack(), sig: null, modulator: typeof window !== 'undefined' && window.SVModulation ? new window.SVModulation.Modulator() : null };
           this.children.set(u.id, c);
+          c.stack.perf = this.perf; // süre ölçümü (#454)
           if (c.modulator) { const own = c.stack; c.modulator.motionSource = () => (own.shaderVideo ? own.shaderVideo() : null); }
           // Korunan oynatıcılar aynı klibin yeni yığınına: aynı kaynak anahtarıyla syncMedia yeniden açmaz
           keep = kept && kept.get(u.id);

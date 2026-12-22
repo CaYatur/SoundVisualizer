@@ -25,7 +25,7 @@
 const Schema = require('../shared/schema.js');
 
 const EDIT_KEYS = Object.freeze(Schema.SCENE_KEYS.concat([
-  'timeline', 'clipdeck', 'autovj', 'tempoSync', 'dynamicTheme', 'master', 'userPresets', 'nowplaying',
+  'timeline', 'clipdeck', 'setlist', 'autovj', 'tempoSync', 'dynamicTheme', 'master', 'userPresets', 'nowplaying',
   'milkdropControl', '_activeSceneId',
 ]));
 // Tam düzey: çıkışlar, ses kaynağı, ışık, güç, kayıt ve dışa aktarma ayarları

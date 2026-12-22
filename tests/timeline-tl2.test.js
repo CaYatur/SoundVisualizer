@@ -141,7 +141,7 @@ function setup(cfg) {
     resolveTarget: (t, target) => target || 'vis',
     mediaPicker: () => el('div', { class: 'picker', text: 'seçici' }),
     slotLabel: (s) => (s.type === 'image' ? 'Görsel' : s.ref),
-    refOptions: (t) => (t === 'action' ? [['nextScene', 'Sonraki Sahne']] : null),
+    refOptions: (t) => (t === 'timelineAction' ? [['nextScene', 'Sonraki Sahne']] : null),
   };
 }
 

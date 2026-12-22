@@ -56,6 +56,7 @@
   // modüle edilmiş yapılandırmayı görmeli, yoksa panel yalan söyler
   const modulator = new window.SVModulation.Modulator();
   modulator.motionSource = () => (stack ? stack.shaderVideo() : null);
+  const perf = window.SVPerfMeter ? new window.SVPerfMeter.Meter() : null; // çıkış kapalıyken ölçülen (#454)
 
   let raf = 0;
   let lastDraw = 0;
@@ -329,8 +330,11 @@
     modulator.update(base, audio, t, sceneDt);
     const mcfg = modulator.apply(base, sceneDt);
     if (modulator.touches('postfx')) stack.setPostFX(mcfg.postfx);
+    stack.perf = perf;
+    if (perf && perf.on) perf.frame(dt * 1000);
     stack.draw(audio, mcfg, t, sceneDt);
     reportMdLive(now);
+    if (perf && perf.on) perf.endFrame();
     if (frameTap) frameTap(now);
     if (nextTaps.length) nextTaps.splice(0).forEach((fn) => fn());
 
@@ -536,6 +540,9 @@
       if (was !== strainThrottled && cfg.power && cfg.power.previewRate === 'smart') resize(true);
     },
     previewThrottled: () => previewThrottled(),
+    // Performans Ölçümü (#454): çıkış kapalıyken önizlemenin ölçümü
+    perfWatch: () => { if (perf) perf.watch(); },
+    perfReport: () => { const rep = perf && perf.on ? perf.report() : null; return rep && { w: stack ? stack.width : 0, h: stack ? stack.height : 0, cap: sceneFps(), rep }; },
     getLevels,
     // Yalnız web dışa aktarımı: [w, h] ya da null (bkz. forcedSize)
     setRenderSize: (w, h) => {

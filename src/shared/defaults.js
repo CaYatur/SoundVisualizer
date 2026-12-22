@@ -448,6 +448,7 @@
       renderScale: 1.0, // arkaplan çözünürlük ölçeği (0.5..1)
       adaptiveScale: true, // kare kaçıyorsa çözünürlüğü kendiliğinden düşür (#453)
       adaptiveFloor: 0.5, // uyarlanır çözünürlüğün inebileceği en düşük ölçek
+      outputs: {}, // çıkış başına sınır (#429): ekran kimliği → { h: en çok yükseklik, fps }
       pauseOnSilence: false,
       hideCursor: true,
       // Görselleştirme penceresini her zaman diğer pencerelerin üstünde tut.
@@ -1158,6 +1159,12 @@
     },
 
     /* ------------------------------------------------------------------
+       Gösteri listesi (#371): sıralı adımlar { id, name, note, action }.
+       action '' (yalnız not), 'scene:<kimlik>' ya da control.js eylemi.
+       ------------------------------------------------------------------ */
+    setlist: { items: [] },
+
+    /* ------------------------------------------------------------------
        Klip destesi. Zaman çizelgesiyle AYNI saati ve niceleyiciyi kullanır.
        Boş yuvalar saklanmaz; 8x8 bir deste tek klip içeriyorsa dosyada tek
        kayıt olur (bkz. shared/clipdeck.js).
@@ -1366,6 +1373,7 @@
       inPoint: 0,
       outPoint: 0,
       loopBeats: 0,
+      loopFit: false, // vuruş döngüsünde bölümün tamamını o kadar vuruşa sığdıran hız (#374)
       /* Videonun sesi (#1175): varsayılan KAPALI (eski davranış). Açıkken ses yalnız
          denetim panelinden çalar ve ilk çıkış penceresinin video konumunu izler; çıkış
          pencereleri sessiz kalır (birden çok ekran sesi katlamaz). */
