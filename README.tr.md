@@ -341,8 +341,8 @@ uygulama yeni sürüm çıkınca haber verir.
   çözünürlük değişiminden etkilenmiyor. Çok tamponlu shader kodu geçiş geçiş yapıştırılabiliyor,
   `PASSES` içeren ISF dosyaları gerçek geçişler olarak geliyor; yerleşik **Mürekkep Akışı** tek
   geçişin yapamadığını gösteriyor. [→ Studio](#studio--kendi-shaderınızı-yazın)
-- **Vuruşa göre oynayan video.** Video katmanında hız (0,25–4×), giriş ve çıkış noktaları, 1–16
-  vuruşluk **vuruşa kilitli döngü** ve her çıkışta canlı sarma yapan konum kaydırıcısı var. Dışa
+- **Vuruşa göre oynayan video.** Video katmanında hız (0,25–4×), giriş ve çıkış noktaları, 1–32
+  vuruşluk **vuruşa kilitli döngü** (bölümü o kadar vuruşa sığdıran hızla) ve her çıkışta canlı sarma yapan konum kaydırıcısı var. Dışa
   aktarım kare kare aynı kalıyor. [→ Medya katmanı](#logo-görseller-ve-medya-katmanı)
 - **Uyarlanır çözünürlük.** Ağır bir sahne ekrana yetişemeyince çizim çözünürlüğü biraz iniyor,
   pay olunca geri çıkıyor. Ölçüldü (sekiz katmanlı sahne, 2560×1600, 75 Hz ekran): **kapalı 56,4 fps,
@@ -1338,8 +1338,16 @@ gösteriyi oynatıyor.
   satırı başlatır.
 - **Medya ve eylem yuvaları** — video, görsel ve shader yuvaları seçilen bir katmana
   uygulanıyor; eylem yuvaları MIDI ve OSC eşlemeleriyle aynı eylemleri çalıştırıyor.
+- Dolu her yuva **içindekinin resmini** gösteriyor: sahne, preset, mod, video karesi ya da palet.
+  **Şu Anki Görüntüyü Kaydet** ekrandakini boş bir yuvaya sahne olarak koyuyor.
+- Çizelgenin eylem klipleri yuva ve satır ateşleyebiliyor; hazır bir gösteri desteyi de sürüyor.
 - Ateşlenen yuvalar **zaman çizelgesine kaydedilebiliyor**; doğaçlanan bir set düzenlenebilir bir
   gösteriye dönüşüyor.
+
+**Gösteri listesi.** Canlı sayfasında adları ve notları olan sıralı adımlar var. Bir adım sahneye
+geçiyor, klip satırı başlatıyor, çizelgeyi sürüyor ya da yalnız notunu gösteriyor. Sıradaki adım tek
+düğmeyle, tuşla, MIDI pedalıyla, OSC'yle ya da telefon bağlantısıyla geliyor; liste sonda duruyor, başa
+sarmıyor, ve kalınan yer uygulama yeniden açılınca korunuyor.
 
 **Tempo ve Otomatik VJ.** Parçanın temposu bulunuyor ve **Otomatik VJ** sahneleri, görselleştirici
 modlarını ya da renkleri ölçüye hizalı olarak kendiliğinden değiştiriyor. Hangi sahnelerin, modların
@@ -1347,7 +1355,7 @@ ya da paletlerin döneceğini tam olarak seçin (ya da hepsi için boş bırakı
 katmanına kendi modunu verin, ve neyin değiştiğini, sıradakini ve bir kaynak boşsa neden hiçbir şey
 olamayacağını söyleyen bir durum satırını okuyun.
 
-**Tetikli Eylemler** bir vuruşun, tempo vuruşunun, ölçünün ya da frekans bandının bir eylemi
+**Tetikli Eylemler** algılanan bas davulun, trampetin, hi-hat'in ya da genel vuruşun bir eylemi
 çalıştırmasını sağlıyor: sonraki mod, sahne, palet, MilkDrop preseti ya da bir klip destesi satırı.
 Her kuralın kendi sayısı (1 ile 64'te bir) ve en kısa aralığı var.
 
@@ -2015,6 +2023,12 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
   parçacıklar basamakta baştan başlamıyor. Ölçüldü (sekiz katmanlı sahne, 2560×1600, 75 Hz ekran):
   kapalı 56,4 fps, açık 72,4 fps. Varsayılan açık, Performans altında kapatılabiliyor; video dışa
   aktarma ve OBS kaynağına hiç uygulanmıyor.
+- **Çıkış başına sınır** — her ekranın çıkışına kendi en yüksek çözünürlüğü ve kare hızı verilebiliyor;
+  4K projektör ile 1080p izleme ekranı ağır olanın ayarını paylaşmadan yan yana çalışıyor.
+- **Performans ölçümü** — Çıktı, Güç / Performans altında: kare hızı, kare bütçesine göre grafik ve her
+  katmanın, her efektin işlemci ve ekran kartı süresi; en pahalı efekti adıyla söyleyen bir uyarı.
+  Yalnız bölüm açıkken açık çıkışı (yoksa önizlemeyi) ölçüyor. 2B tuvale çizen katmanların ekran
+  kartı süresi okunamıyor.
 
 ---
 

@@ -345,7 +345,7 @@ WebView; the app tells you when a new version is out.
   real passes, and the built-in **Ink Flow** shows what a single pass cannot do.
   [→ Studio](#studio--write-your-own-shader)
 - **Video that plays to the beat.** A video layer has speed (0.25–4×), in and out points, a
-  **beat-locked loop** of 1–16 beats and a position slider that scrubs every output live. Exports
+  **beat-locked loop** of 1–32 beats and a position slider that scrubs every output live. Exports
   stay frame-exact. [→ Media layer](#logo-images-and-the-media-layer)
 - **Adaptive resolution.** When a heavy scene cannot keep up with the display, the drawing
   resolution steps down a little and comes back when there is headroom. Measured on an eight-layer
@@ -1120,10 +1120,11 @@ ticker · karaoke highlighting.
 - **Media layer** — a webcam, a video file, or a **screen or window** of this computer, in front of or behind the visualizer, with fit (cover,
   contain, stretch), mirror, kaleidoscope with 3–12 slices, hue shift, saturation, blend mode,
   opacity, and audio-driven zoom and opacity. The same frame is readable inside Studio shaders as
-  `sv_media`. A slow **Ken Burns** zoom and pan (strength and cycle length) and a
+  `sv_media`. An **image sequence** (numbered PNG or JPEG files) is turned into a library video; PNG
+  transparency is kept. A slow **Ken Burns** zoom and pan (strength and cycle length) and a
   short **beat pulse** follow the draw clock, so an export shows the same motion as the screen.
-  A video file has **speed** (0.25–4×), **in and out points**, a **beat-locked loop** of 1–16 beats
-  on the app's tempo, and a **position** slider that scrubs every output live; the export follows
+  A video file has **speed** (0.25–4×), **in and out points**, a **beat-locked loop** of 1–32 beats
+  on the app's tempo (**Fit Speed to the Beat** plays the whole section in exactly that many beats), and a **position** slider that scrubs every output live; the export follows
   the same formula frame by frame. A **color key** makes a chosen color (a green screen) or the dark
   or bright side of the picture transparent, with threshold and softness, so the layer underneath
   shows through; **spill suppression** reduces the screen color left on hair and edges, and an
@@ -1328,14 +1329,22 @@ one playhead drives every screen together, and offline export plays the same sho
   the row.
 - **Media and action slots** — video, image and shader slots apply to a chosen layer;
   action slots run the same actions as MIDI and OSC mappings.
+- Every filled slot shows **a picture of what it holds**: the scene, the preset, the mode, a video frame or
+  the palette. **Save Current Picture** puts what is on screen into an empty slot as a scene.
+- Timeline action clips can fire slots and rows, so a planned show can drive the deck.
 - Fired slots can be **recorded to the timeline**, so an improvised set becomes an editable show.
+
+**Setlist.** The Live page has an ordered list of cues with names and notes. A cue switches to a scene,
+launches a clip row, drives the timeline or only shows its note. One button, a key, a MIDI pedal, OSC or
+the phone link moves to the next cue; the list stops at the end instead of wrapping, and the position
+survives a restart.
 
 **Tempo and Auto VJ.** The track's tempo is detected and **Auto VJ** changes scenes, visualizer
 modes or colours by itself, aligned to the bar. Pick exactly which scenes, modes or palettes cycle
 (or leave it empty for all), give each visualizer layer its own mode, and read a status line that
 says what changed, what comes next, and why nothing can happen when a source is empty.
 
-**Trigger Actions** make a hit, beat, bar or frequency band run an action: next mode, scene, palette,
+**Trigger Actions** make a detected kick, snare, hi-hat or onset run an action: next mode, scene, palette,
 MilkDrop preset, or a clip deck row. Each rule has its own count (every 1 to 64) and shortest gap.
 
 **Between Two Scenes** blends the numbers and colours of two saved scenes with one slider, and saves
@@ -1999,6 +2008,12 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
   trails and particles carry across a step instead of restarting. Measured on an eight-layer scene at
   2560×1600 on a 75 Hz display: 56.4 fps off, 72.4 fps on. On by default, off under Performance;
   never applied to video export or the OBS source.
+- **Limit per output** — each display's output can have its own highest resolution and frame rate, so a 4K
+  projector and a 1080p monitor can run side by side without sharing the heavier setting.
+- **Performance measurement** — under Output, Power and Performance: frame rate, a graph against the frame
+  budget, and the processor and graphics card time of every layer and effect, with a warning that names the
+  most expensive effect. It measures the open output (or the preview) only while the section is open. The
+  graphics card time of 2D canvas layers cannot be read.
 
 ---
 

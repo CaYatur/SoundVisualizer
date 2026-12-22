@@ -4253,7 +4253,17 @@ change with its pull request; this section keeps what was measured and what is s
   copy only while a route uses them (#423).
 - **DMX light profiles.** RGBW, amber, UV, dimmer and strobe layouts, or a typed channel order, for Art-Net
   and sACN (#439).
-- **Actions from the music.** A hit, beat, bar or band can run an action (#268), two counters and hit
+- **Setlist.** Ordered cues with names and notes on the Live page, stepped by a key, a MIDI pedal, OSC or the
+  phone link (#371).
+- **Clip deck pictures.** Slots show what they hold (#370), the current picture can be saved into a slot
+  (#375), and timeline action clips can fire the deck (#502).
+- **Clips on the beat.** A video section can be fitted to 1–32 beats (#374), and a numbered PNG or JPEG
+  sequence becomes a library video with its transparency (#418).
+- **Performance measurement.** CPU and GPU time of every layer and effect with a frame budget graph
+  (#454, #455), and a resolution and frame rate limit for each display (#429).
+- **Leak check in the self-test.** All 172 modes that cycle and all 47 effects are drawn twice; the number of
+  live GPU objects and the heap must not grow (#460).
+- **Actions from the music.** A kick, snare, hi-hat or onset can run an action (#268), two counters and hit
   sharpness join the modulation sources (#282), and one slider blends two saved scenes (#448).
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
   (#291), Crystal Growth (#292), Triangle Mesh (#294), Audio Landscape (#306), 3D Waterfall (#309), Piano
