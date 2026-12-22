@@ -5684,6 +5684,14 @@
     'Çalan parçanın albüm kapağı diski doldurur; parça yokken disk boş kalır.': 'The playing track’s album art fills the disc; with no track playing the disc stays empty.',
     'Işık Şeritleri': 'Light Strips',
     'Işıklı Damlalar': 'Lit Blobs',
+    // Sade modlar (classics.js)
+    'Yatay Barlar': 'Horizontal Bars',
+    'Kenar Barları': 'Edge Bars',
+    '10 Bant Ekolayzer': '10-Band Equalizer',
+    'Ses Kaydı': 'Voice Recorder',
+    'Stereo Dalga': 'Stereo Wave',
+    'Çizgi Tayf': 'Line Spectrum',
+    'LED Halka': 'LED Ring',
     // GPU sahneleri (generative5.js, backgrounds-gen4.js)
     '3B Bar Halkası': '3D Bar Ring',
     'Mücevher': 'Gemstone',

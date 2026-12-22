@@ -8,7 +8,7 @@
 
 Bilgisayarınızda ne çalıyorsa — Spotify, YouTube, bir DAW, bir DJ seti, bir oyun — bir ekranda ya
 da on ekranda sese tepki veren görsellere dönüştürür. **60 kendi presetiyle** gerçek bir
-**MilkDrop** motoru, **81 görselleştirici modu**, katmanlar ve **46 GPU efekti**, bir **OBS
+**MilkDrop** motoru, **88 görselleştirici modu**, katmanlar ve **46 GPU efekti**, bir **OBS
 katmanı**, giriş ve çıkış olarak **Spout / Syphon**, **projeksiyon haritalama**, **RGB aydınlatma**,
 canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde video dışa aktarma**, bir
 **yayın düzeni editörü**, **sıcak yedek** ikinci bir makine ve **MCP üzerinden yapay zekâ
@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5446%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5451%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -60,7 +60,7 @@ altta presetler, görseller, arkaplanlar, şablonlar ve kayıtlı sahneler tek t
 
 <div align="center">
 
-| **81** görselleştirici modu | **55** arkaplan | **46** GPU efekti | **18** sahne geçişi |
+| **88** görselleştirici modu | **55** arkaplan | **46** GPU efekti | **18** sahne geçişi |
 |:---:|:---:|:---:|:---:|
 | **83** hazır sahne | **98** formül + **13** 3B katı cisim | **43** yerleşik GLSL shader | **58** renk paleti |
 | **10.347** MilkDrop presetiyle sınandı | Yapay zekâ ajanları için **106** MCP aracı | **17** katman karışım kipi | **2** dil (TR / EN) |
@@ -663,7 +663,7 @@ paylaştığı bir BPM kilidiyle.
 
 <div align="center">
 
-**81 görselleştirici modunun hepsi**
+**88 görselleştirici modunun hepsi**
 
 ![Tüm görselleştirici modları](docs/screenshots/modes-visualizer.jpg)
 
@@ -678,16 +678,18 @@ Bu iki pafta doğrudan mod kataloğundan üretiliyor; yeni bir mod, ekran görü
 Her görselleştirici her arkaplanın üzerinde durabilir; katmanlarla her birinden istediğiniz kadar
 üst üste koyabilirsiniz.
 
-**Görselleştirici modları — 81**
+**Görselleştirici modları — 88**
 
 - **Temel** — Barlar · Merkez · Segment (LED ekolayzer) · Nokta Matris · Şehir Silüeti (pencereleri
   yanan binalar) · Kapsül Dalga (ortadan açılan yuvarlak uçlu çubuklar; konuşma ve podcast için) ·
   Sahne Ekolayzeri (perspektifli zeminde barlar ve yansımaları) · Altıgen Tayf (bant başına yanan petek)
+  · Yatay Barlar · Kenar Barları (üst ve alt kenardan uzanır, orta boş kalır) · 10 Bant Ekolayzer
+  (31 Hz – 16 kHz, yazılı) · Ses Kaydı (akan seviye çubukları)
 - **Dalga formu** — Dalga (osiloskop) · Şerit (dalga geçmişi) · 3B Dalga (perspektifte yığılmış geçmiş)
-  · Lissajous (XY osiloskop) · Teller (her tel kendi bandıyla titrer) · Arazi (perspektif tel kafes
+  · Stereo Dalga (sol ve sağ kanal) · Çizgi Tayf · Lissajous (XY osiloskop) · Teller (her tel kendi bandıyla titrer) · Arazi (perspektif tel kafes
   manzara) · Sırt Çizgileri · DJ Dalga Formu · Sıvı Tayf (dolgulu, yumuşak eğri ve yansıması) · Nokta
   Dalgası (tayf geçmişini taşıyan perspektifli nokta örtüsü) · Işık İpeği (ince ışık tellerinden üç kumaş)
-- **Dairesel** — Çember · Dairesel Dalga · Işın · Yaylar (bant başına bir yay) · Fırıldak · Mandala
+- **Dairesel** — Çember · Dairesel Dalga · LED Halka · Işın · Yaylar (bant başına bir yay) · Fırıldak · Mandala
   (kutupsal gül eğrisi) · Kaleydoskop · Girdap · Helis · Tünel · Küre · Radar Grafiği · Neon Halkalar (bant başına
   bir halka) · Güneş Tacı (saydam çekirdeğin çevresinde aynalı yapraklar) · Sarmal Tayf · 3B Bar
   Halkası (cilalı zeminde ışıklı sütunlar) · Mücevher (ışığı kıran ve renklere ayıran kesme taş) · Krom
@@ -2660,7 +2662,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5446 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5451 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 
