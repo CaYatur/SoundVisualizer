@@ -49,8 +49,14 @@
     /* Çizilen (ya da hazır) yolun dışında / içinde barlar: üçgen, yamuk, serbest çizim */
     V('pathviz', 'Çizim Yolu', 'Temel', { bands: true, gap: true, wave: true }),
     V('hexspectrum', 'Altıgen Tayf', 'Temel', { bands: true, gap: true }),
+    V('sidebars', 'Yatay Barlar', 'Temel', { bands: true, gap: true }),
+    V('edgebars', 'Kenar Barları', 'Temel', { bands: true, gap: true }),
+    V('eq10', '10 Bant Ekolayzer', 'Temel', { gap: true }),
+    V('recorder', 'Ses Kaydı', 'Temel', { gap: true, thick: true }),
 
     V('wave', 'Dalga', 'Dalga Formu', { wave: true, thick: true, color2: true }),
+    V('stereowave', 'Stereo Dalga', 'Dalga Formu', { wave: true, thick: true, color2: true }),
+    V('linespectrum', 'Çizgi Tayf', 'Dalga Formu', { bands: true, wave: true, thick: true, color2: true }),
     V('ribbon', 'Şerit', 'Dalga Formu', { wave: true, thick: true, color2: true }),
     V('wave3d', '3B Dalga', 'Dalga Formu', { wave: true, thick: true, color2: true }),
     V('lissajous', 'Lissajous', 'Dalga Formu', { wave: true, thick: true }),
@@ -64,6 +70,7 @@
 
     V('circular', 'Çember', 'Dairesel', { bands: true, gap: true }),
     V('radialWave', 'Dairesel Dalga', 'Dairesel', { wave: true, thick: true, color2: true }),
+    V('ledring', 'LED Halka', 'Dairesel', { bands: true, gap: true }),
     V('starburst', 'Işın', 'Dairesel', { bands: true, gap: true }),
     V('arcs', 'Yaylar', 'Dairesel', { bands: true, gap: true }),
     V('pinwheel', 'Fırıldak', 'Dairesel', { bands: true }),
