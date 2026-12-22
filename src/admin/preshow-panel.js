@@ -367,6 +367,8 @@
     const sorted = r.items.slice().sort((a, b) => Number(a.exists) - Number(b.exists) || a.name.localeCompare(b.name));
     for (const it of sorted) {
       const row = el('div', { class: 'mr-row' + (it.exists ? '' : ' missing') }, [
+        // Küçük resim: videonun bir karesi (dosya zaten yerel, yalnız başı okunur)
+        it.exists && it.kind === 'video' && it.id ? Object.assign(el('video', { class: 'mr-thumb', src: it.id + '#t=1', preload: 'metadata', 'aria-hidden': 'true' }), { muted: true }) : el('span', { class: 'mr-thumb' }),
         el('span', { class: 'mr-kind', text: tr(KIND[it.kind] || it.kind) }),
         el('span', { class: 'mr-name', text: it.name, title: it.path, 'data-user-text': '' }),
         el('span', { class: 'mr-size', text: it.exists ? fmtBytes(it.size) : tr('eksik') }),

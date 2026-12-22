@@ -9474,6 +9474,17 @@ ipcMain.handle('recovery:status', () => {
   recoveryNotice = n ? Object.assign({}, n, { shown: true }) : null;
   return n && !n.shown ? n : null;
 });
+ipcMain.handle('session-history:list', async () => (recovery ? recovery.history() : []));
+ipcMain.handle('session-history:get', async (e, id) => {
+  // Yedek rolünde ayarlar birincilin gösterisiyle karışırdı
+  if (red.isolated) return { ok: false, error: 'REDUNDANCY_ROLE' };
+  const cfg = recovery ? await recovery.historyConfig(String(id || '')) : null;
+  if (!cfg) return { ok: false };
+  // Kaydedilemezse dönülmez: şu anki hâl kaybolurdu
+  try { await recovery.keep(currentConfig); } catch { return { ok: false, error: 'WRITE' }; }
+  sanitizeLoaded(migrateLoaded(cfg)); // kopya eski sürümden olabilir
+  return { ok: true, settings: cfg };
+});
 ipcMain.handle('remote-peers:status', () => peerRelay.status());
 ipcMain.handle('artnet:status', () => artnet.status());
 ipcMain.handle('artnet:sync', () => syncArtnet());
@@ -12290,6 +12301,7 @@ app.whenReady().then(async () => {
     try {
       recovery = sessionRecovery.create({ dir: recoveryDir(), keep: 5 });
       const crashed = recovery.begin();
+      recovery.archive().catch(() => {}); // oturum geçmişi (#452)
       if (crashed) {
         const usable = currentConfig && typeof currentConfig === 'object' && !Array.isArray(currentConfig);
         // "Sağlam" yalnız dosya gerçekten okunduysa: silinmiş ya da bozuk dosya varsayılanla açılır

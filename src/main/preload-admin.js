@@ -363,6 +363,9 @@ contextBridge.exposeInMainWorld('api', {
   onUpdatesStatus: (cb) => ipcRenderer.on('updates:status', (e, s) => cb(s)),
 
   // Medya katmanı
+  // Oturum geçmişi (#452)
+  sessionHistory: () => ipcRenderer.invoke('session-history:list'),
+  sessionHistoryGet: (id) => ipcRenderer.invoke('session-history:get', id),
   // Kare dizisi (#418)
   imageSeqBuild: (fps) => ipcRenderer.invoke('image-seq:build', fps),
   imageSeqCancel: () => ipcRenderer.send('image-seq:cancel'),
