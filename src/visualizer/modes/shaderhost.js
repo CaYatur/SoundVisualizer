@@ -293,6 +293,13 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       return p;
     }
 
+    /* Kullanıcı denetimini kodda da bildirebilir (#406); bildirimi önsöz yazdığı için
+       koddaki kopya derlemeden önce boşlukla örtülür, satır numaraları kaymaz. */
+    _ownCode(userCode, controls) {
+      const L = window.SVShaderLib;
+      return L ? L.blankDeclared(userCode, controls) : userCode;
+    }
+
     // Kullanıcı kontrollerinden uniform bildirimleri üretir
     _paramDecls(controls) {
       let out = '';
@@ -310,6 +317,7 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
     setSource(userCode, controls) {
       const gl = this.gl;
       if (!gl) return { ok: false, error: this.error };
+      userCode = this._ownCode(userCode, controls);
       const mp = splitPasses(userCode);
       if (mp) return this._setMulti(mp, controls);
       const decls = this._paramDecls(controls);
@@ -365,6 +373,7 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       if (!gl) return { ok: false, error: this.error };
       const L = window.SVGlLink;
       if (!L || !L.canWait(gl)) return this.setSource(userCode, controls);
+      userCode = this._ownCode(userCode, controls);
       const mp = splitPasses(userCode);
       if (mp) {
         if (mp.error) { this._dropJob(); this.error = mp.error; return { ok: false, error: mp.error }; }

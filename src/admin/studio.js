@@ -31,6 +31,7 @@
   let previewRaf = 0;
   let compileState = { ok: true, message: '', line: 0 };
   let compileTimer = null;
+  let watching = null; // izlenen dış dosyanın adı (#408)
 
   /* Şablonun başlık yorumu kullanıcının düzenleyeceği koda giriyor; içe aktarılan
      açıklamalar gibi (#759) oluşturulurken arayüz dilinde yazılıyor. Satırlar
@@ -164,6 +165,20 @@
     const wrap = el('div', { class: 'code-editor' }, [gutter, el('div', { class: 'code-body' }, [errLine, pre, ta])]);
     sync();
     wrap.refresh = sync;
+    /* Metni ekler ve eklenen yeri gösterir. execCommand geri alma geçmişini koruyor;
+       olmazsa değer doğrudan yazılır. */
+    wrap.insert = (r) => {
+      const piece = r.text.slice(r.at, r.text.length - (ta.value.length - r.at));
+      ta.focus();
+      ta.setSelectionRange(r.at, r.at);
+      let ok = false;
+      try { ok = document.execCommand('insertText', false, piece); } catch { /* aşağıda */ }
+      if (!ok || ta.value !== r.text) { ta.value = r.text; sync(); onChange(ta.value); }
+      ta.setSelectionRange(r.start, r.end);
+      const lineH = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+      ta.scrollTop = Math.max(0, (r.text.slice(0, r.start).split('\n').length - 3) * lineH);
+      scroll();
+    };
     wrap.textarea = ta;
     return wrap;
   }
@@ -221,8 +236,22 @@
     return out;
   }
 
+  /* Kodda yazılan uniform'lar kaydırıcı olur (#406). Yerleşik presetlerin kodu bildirim
+     içermez, onlarda bir şey değişmez. */
+  function syncDeclared() {
+    const L = window.SVShaderLib;
+    if (!L || !draft) return;
+    const r = L.syncControls(draft.shader, draft.controls);
+    if (!r.changed) return;
+    draft.controls = r.controls;
+    // Yalnız parametre listesi yenilenir; koddaki imleç yerinde kalır
+    const old = document.querySelector('.studio-params');
+    if (old) old.replaceWith(paramsEditor());
+  }
+
   function compileNow() {
     if (!draft || draft.engine !== 'shader') { compileState = { ok: true, message: '', line: 0 }; return; }
+    syncDeclared();
     const h = ensureHost();
     if (!h) { compileState = { ok: false, message: 'WebGL2 kullanılamıyor.', line: 0, noGl: true }; return; }
     h.resize(64, 64);
@@ -284,7 +313,46 @@
     if (S && typeof S.applyDelta === 'function') S.applyDelta(delta);
   }
 
+  function stopWatching() {
+    if (!watching) return;
+    watching = null;
+    if (window.api.shaderFileUnwatch) window.api.shaderFileUnwatch();
+  }
+
+  async function watchFile(write) {
+    if (!draft) return;
+    const target = draft;
+    const r = await window.api.shaderFileWatch(write ? { name: draft.name, text: draft.shader } : null);
+    if (!r || !r.ok) {
+      if (r && r.error) P().toast(r.error === 'FILE_TOO_LARGE' ? 'Dosya çok büyük (2 MB üstü).' : trStudio('Dosya açılamadı') + ': ' + r.error, 'err');
+      return;
+    }
+    if (draft !== target) { window.api.shaderFileUnwatch(); return; } // pencere açıkken başka presete geçilmiş
+    watching = r.name;
+    if (r.text !== draft.shader) { draft.shader = r.text; markDirty(); compileNow(); }
+    P().rerender();
+  }
+
+  function fileChanged(d) {
+    if (!watching || !draft || draft.engine !== 'shader' || !d) return;
+    if (d.error) {
+      const n = document.getElementById('studioWatch');
+      if (n) { n.classList.add('err'); n.textContent = trStudio('Dosya okunamıyor, geri gelmesi bekleniyor') + ': ' + watching; }
+      return;
+    }
+    const n = document.getElementById('studioWatch');
+    if (n) { n.classList.remove('err'); n.textContent = trStudio('İzleniyor') + ': ' + watching; }
+    if (d.text === draft.shader) return;
+    draft.shader = d.text;
+    markDirty();
+    const ed = document.getElementById('studioCode');
+    if (ed && ed.textarea) ed.textarea.value = d.text;
+    scheduleCompile(0);
+  }
+  if (window.api && window.api.onShaderFile) window.api.onShaderFile(fileChanged);
+
   function selectPreset(id) {
+    stopWatching();
     const p = IS().get(id);
     const sb = document.querySelector('.studio-sidebar');
     if (sb) sidebarScroll = sb.scrollTop;
@@ -696,6 +764,8 @@
 
       /* Üstte asıl iş: değeri kaydırıp önizlemede görmek. Tanım (uniform adı, tür, sınırlar) ayrıntıda. */
       const field = (cap, node) => el('label', { class: 'sp-f' }, [el('span', { text: trStudio(cap) }), node]);
+      const inCode = c.decl != null; // adı ve türü kod belirliyor
+      nameIn.disabled = typeSel.disabled = inCode;
       const fields = [field('Uniform', nameIn), field('Etiket', labelIn), field('Tür', typeSel)];
       let value;
       if (c.type === 'slider' || !c.type) {
@@ -737,7 +807,7 @@
             onclick: () => { if (row.classList.toggle('open')) openParams.add(c.name); else openParams.delete(c.name); },
           }),
         ]),
-        el('div', { class: 'sp-detail' }, [...fields, del]),
+        el('div', { class: 'sp-detail' }, [...fields, inCode ? el('div', { class: 'studio-note', text: trStudio('Bu parametre kodda bildirilmiş; kaldırmak için koddaki uniform satırını silin.') }) : del]),
       ]);
       host.appendChild(row);
     });
@@ -767,7 +837,7 @@
     if (b) b.classList.add('primary');
   }
 
-  function scheduleCompile() {
+  function scheduleCompile(wait) {
     clearTimeout(compileTimer);
     compileTimer = setTimeout(() => {
       compileNow();
@@ -782,7 +852,49 @@
       }
       const ed = document.getElementById('studioCode');
       if (ed && ed.refresh) ed.refresh();
-    }, 350);
+    }, wait == null ? 350 : wait);
+  }
+
+  // Kodun üstündeki araçlar: hazır parçalar (#407) ve dış dosya (#408)
+  function codeTools() {
+    const el = P().el;
+    const L = window.SVShaderLib;
+    const kids = [];
+    if (L) {
+      const sel = el('select', { class: 'p-in', 'aria-label': trStudio('Hazır Kod Ekle'), title: trStudio('Hazır bir GLSL işlevini, gerektirdikleriyle birlikte koda ekler') });
+      sel.appendChild(el('option', { value: '', text: trStudio('Hazır Kod Ekle') }));
+      let group = null;
+      for (const s of L.SNIPPETS) {
+        if (!group || group.dataset.g !== s.group) {
+          group = el('optgroup', { label: trStudio(s.group) });
+          group.dataset.g = s.group;
+          sel.appendChild(group);
+        }
+        group.appendChild(el('option', { value: s.id, text: trStudio(s.label) }));
+      }
+      sel.addEventListener('change', () => {
+        const id = sel.value;
+        sel.value = '';
+        const ed = document.getElementById('studioCode');
+        if (!id || !ed || !ed.textarea) return;
+        const r = L.insertSnippet(ed.textarea.value, id, trStudio);
+        if (!r.added.length) { P().toast(trStudio('Bu işlev kodda zaten var') + ': ' + id, 'warn'); return; }
+        ed.insert(r);
+        P().toast(trStudio('Eklendi') + ': ' + r.added.join(', '), 'ok');
+      });
+      kids.push(sel);
+    }
+    if (window.api.shaderFileWatch && (!window.SVCaps || window.SVCaps.has('desktopApp'))) {
+      kids.push(el('span', { class: 'studio-tools-gap' }));
+      if (watching) {
+        kids.push(el('span', { id: 'studioWatch', class: 'studio-watch', text: trStudio('İzleniyor') + ': ' + watching }));
+        kids.push(el('button', { class: 'btn ghost small', type: 'button', icon: 'x', text: 'İzlemeyi Bırak', onclick: () => { stopWatching(); P().rerender(); } }));
+      } else {
+        kids.push(el('button', { class: 'btn ghost small', type: 'button', icon: 'folder', text: 'Dosyayı İzle', title: trStudio('Kodu başka bir düzenleyicide yaz: dosya her kaydedildiğinde buradaki kod yenilenir'), onclick: () => watchFile(false) }));
+        kids.push(el('button', { class: 'btn ghost small', type: 'button', icon: 'export', text: 'Dosyaya Yaz ve İzle', title: trStudio('Bu kodu yeni bir dosyaya yazar ve dosyayı izler'), onclick: () => watchFile(true) }));
+      }
+    }
+    return el('div', { class: 'studio-tools' }, kids);
   }
 
   function editor() {
@@ -866,7 +978,7 @@
 
       rows.push(
         el('div', { class: 'studio-editor-grid' }, [
-          el('div', { class: 'sv-card studio-code-col' }, [ed, status]),
+          el('div', { class: 'sv-card studio-code-col' }, [codeTools(), ed, status]),
           el('div', { class: 'studio-side-col', 'data-studio-side': '1' }, [preview, el('div', { class: 'studio-group', text: trStudio('Parametreler') }), paramsEditor()]),
         ])
       );
