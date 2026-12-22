@@ -162,6 +162,9 @@ contextBridge.exposeInMainWorld('api', {
   // JSON içe/dışa aktarma (şablonlar, arkaplan ve tüm uygulama ayarları)
   exportJson: (name, data) => ipcRenderer.invoke('file:export-json', name, data),
   importJson: (title) => ipcRenderer.invoke('file:import-json', title),
+  // Birden çok dosya: seçilen klasöre yazar / birden çok dosya okur (sahneler)
+  exportJsonMany: (files) => ipcRenderer.invoke('file:export-json-many', files),
+  importJsonMany: (title) => ipcRenderer.invoke('file:import-json-many', title),
   // Tam yedek (full-backup.js): arşiv yolu panele hiç gelmez, jetonla
   backupPlan: () => ipcRenderer.invoke('backup:plan'),
   backupExport: (opts) => ipcRenderer.invoke('backup:export', opts || {}),

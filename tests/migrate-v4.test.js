@@ -86,7 +86,7 @@ test('yeni kurulum çevrilmiyor; ana süreç önce yedekliyor ve yedeğin üstü
   const html = read('src/admin/index.html');
   assert.ok(html.indexOf('../visualizer/layers.js') < html.indexOf('../shared/migrate-v4.js'));
   const admin = read('src/admin/admin.js');
-  assert.match(admin, /SVMigrateV4\.migrateScene\(s\.data\)/);
+  assert.match(admin, /migrate: \(data\) => window\.SVMigrateV4\.migrateScene\(data\)/);
   // Ayar yedeği ve tam yedek aynı yoldan: önce çevrilir, sonra varsayılanlarla birleşir
   assert.match(admin, /function adoptImportedSettings\(incoming, keep\) \{\s*window\.SVMigrateV4\.migrate\(incoming\);/);
   assert.match(admin, /adoptImportedSettings\(cloneWithoutUserContent\(incoming\),/);

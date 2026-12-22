@@ -4885,6 +4885,52 @@ ipcMain.handle('file:import-json', async (e, title) => {
   }
 });
 
+/* Her sahne ayrı dosyaya: klasör sorulur. Klasörde aynı adlı dosya varsa
+   üzerine yazılmaz, numaralı ad alır. */
+ipcMain.handle('file:export-json-many', async (e, files) => {
+  try {
+    const list = (Array.isArray(files) ? files : []).slice(0, 500);
+    if (!list.length) return { ok: false, error: 'EMPTY' };
+    const r = await dialog.showOpenDialog(adminWin, {
+      title: trUi('Dışa Aktarılacak Klasör', 'Export Folder'),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+    for (const f of list) {
+      const base = path.basename(String(f && f.name || 'sahne.json')).replace(/\.json$/i, '');
+      const text = JSON.stringify(f && f.data, null, 2);
+      for (let n = 1; ; n++) {
+        try {
+          fs.writeFileSync(path.join(r.filePaths[0], base + (n > 1 ? ' (' + n + ')' : '') + '.json'), text, { encoding: 'utf-8', flag: 'wx' });
+          break;
+        } catch (err) { if (err.code !== 'EEXIST' || n > 999) throw err; }
+      }
+    }
+    return { ok: true, path: r.filePaths[0], count: list.length };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('file:import-json-many', async (e, title) => {
+  try {
+    const r = await dialog.showOpenDialog(adminWin, {
+      title: appLocale() === 'tr' ? (title || 'İçe Aktar') : ({ 'Sahneleri İçe Aktar': 'Import Scenes' }[title] || 'Import'),
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+    // Bozuk bir dosya ötekileri düşürmesin: her biri kendi sonucunu taşır
+    const files = r.filePaths.map((file) => {
+      const name = path.basename(file);
+      try { return { name, ok: true, data: JSON.parse(fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '')) }; } catch (err) { return { name, ok: false, error: err.message }; }
+    });
+    return { ok: true, files };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 // Görselleştirici -> admin (ses seviyesi göstergesi vb.)
 // Yalnızca ilk pencerenin karesi dinlenir: her ekran ayrı kare gönderirse
 // Dynamic Lighting ekran sayısı kadar hızlı güncellenir ve efektler bozulur.
