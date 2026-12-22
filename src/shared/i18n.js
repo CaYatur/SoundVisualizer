@@ -1391,7 +1391,7 @@
     'Radar Grafiği': 'Radar Chart',
     'Sarkaç Dalgası': 'Pendulum Wave',
     'VU Metre': 'VU Meter',
-    'Damla Boyutu': 'Blob Size',
+    'Damla Boyutu': 'Drop Size',
     'Alçak Poligon': 'Low Poly',
     'Kıpırtı': 'Shimmer',
     'Nokta Sıklığı': 'Dot Density',

@@ -214,6 +214,8 @@ body[data-single] .sv-form > .card > .group:not(:has(> .group-label)) { padding-
 .sv-insp .ctrl > .row > span:has(> .btn) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 /* Dar başlık ve yedekleme */
 .sv-insp .studio-subheading { padding-inline: 0; margin-inline: var(--sv-inset); }
+/* Geçiş kartı zaten içeriden başlar: alt başlık satır etiketleriyle aynı hizada */
+.sv-insp .tr-panel .studio-subheading { margin-inline: 0; margin-top: 6px; }
 .settings-io-panel { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 
 /* Telefon bağlantısı (#1054): eşleşme QR'ı, kod, cihaz satırları. QR siyah-beyaz SVG'nin kendisinde. */

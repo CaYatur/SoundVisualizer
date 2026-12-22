@@ -653,7 +653,7 @@
   class Sand {
     constructor() {
       this.rand = rng(0x9c22);
-      this.N = 900;
+      this.N = 2400;
       this.x = new Float32Array(this.N);
       this.y = new Float32Array(this.N);
       this.v = new Float32Array(this.N);
@@ -673,20 +673,46 @@
       ctx.fillStyle = rgba([bg[0] * 0.2 | 0, bg[1] * 0.2 | 0, bg[2] * 0.2 | 0], 1);
       ctx.fillRect(0, 0, W, H);
       const lvl = audio.level * g.react;
+      const bass = audio.bass * g.react;
       const layers = Math.max(2, Math.round(m.layers));
-
-      for (let i = 0; i < this.N; i++) {
-        const band = ((this.h[i] * layers) | 0) / layers;
-        const dir = (Math.floor(this.h[i] * layers) % 2 === 0) ? 1 : -1;
-        this.x[i] += step * this.v[i] * dir * (0.05 + lvl * 0.14) * g.speed * m.flow;
-        if (this.x[i] > 1.02) this.x[i] = -0.02;
-        if (this.x[i] < -0.02) this.x[i] = 1.02;
-        const c = lerpColor(cfg, band + 0.06);
-        const y = (band + 0.5 / layers) * H + Math.sin(this.x[i] * 12 + t + i) * H * 0.02;
-        ctx.fillStyle = rgba(c, (0.12 + this.v[i] * 0.35) * g.bright);
-        const s = Math.max(1, Math.min(W, H) * 0.0018 * m.grain);
-        ctx.fillRect(this.x[i] * W, y, s, s);
+      const gap = H / layers;
+      const T = t * g.speed * m.flow;
+      const tm = Number.isFinite(T) ? T : 0;
+      // Katmanın sırtı: iki yavaş dalga, bas kabartır
+      const ridge = (l, x) => (l + 0.32) * gap
+        + (Math.sin(x * 5.2 + l * 1.9 + tm * 0.35) + Math.sin(x * 11.3 - l * 2.7 - tm * 0.22) * 0.4) * gap * (0.16 + bass * 0.10);
+      for (let l = 0; l < layers; l++) {
+        const c = lerpColor(cfg, (l + 0.5) / layers);
+        const y0 = (l + 0.05) * gap;
+        const gr = ctx.createLinearGradient(0, y0, 0, y0 + gap * 1.5);
+        gr.addColorStop(0, rgba(c, Math.min(1, 0.34 * g.bright)));
+        gr.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.moveTo(0, y0 + gap * 1.5);
+        for (let i = 0; i <= 48; i++) ctx.lineTo((i / 48) * W, ridge(l, i / 48));
+        ctx.lineTo(W, y0 + gap * 1.5);
+        ctx.closePath();
+        ctx.fill();
       }
+      /* Taneler sırtın altında sıklaşıp aşağı doğru seyrelir. Katman katman çizilir:
+         renk katman başına bir kez kurulur. */
+      const s = Math.max(1, Math.min(W, H) * 0.0024 * m.grain);
+      for (let l = 0; l < layers; l++) {
+        ctx.fillStyle = rgba(lerpColor(cfg, (l + 0.5) / layers), 1);
+        const dir = l % 2 === 0 ? 1 : -1;
+        for (let i = l; i < this.N; i += layers) {
+          this.x[i] += step * this.v[i] * dir * (0.05 + lvl * 0.14) * g.speed * m.flow;
+          if (this.x[i] > 1.02) this.x[i] = -0.02;
+          if (this.x[i] < -0.02) this.x[i] = 1.02;
+          const dep = this.y[i] * this.y[i];
+          const y = ridge(l, this.x[i]) + dep * gap * 0.9 - this.h[i] * lvl * gap * 0.12;
+          ctx.globalAlpha = Math.min(1, (0.25 + this.v[i] * 0.6) * (1 - dep * 0.85) * g.bright);
+          const z = s * (0.6 + this.h[i] * 0.9);
+          ctx.fillRect(this.x[i] * W, y, z, z);
+        }
+      }
+      ctx.globalAlpha = 1;
       vignette(ctx, W, H, g.vignette);
     }
     palette(cfg) { return basePalette(cfg); }
