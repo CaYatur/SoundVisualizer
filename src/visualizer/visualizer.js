@@ -181,6 +181,7 @@
   }
 
   const stack = new window.SVLayers.LayerStack(stage, { logoEl: logoImg });
+  modulator.motionSource = () => stack.shaderVideo();
   stack.setSprites(sprites);
   stack.setMedia(media);
 

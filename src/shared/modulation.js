@@ -245,6 +245,8 @@
     for (let i = 0; i < COUNTERS; i++) {
       out.push({ id: 'count' + (i + 1), label: 'Sayaç ' + (i + 1), group: 'Sayaç' });
     }
+    out.push({ id: 'mvLevel', label: 'Hareket Miktarı', group: 'Kamera Hareketi' }, { id: 'mvX', label: 'Hareket Yatay Konumu', group: 'Kamera Hareketi' }, { id: 'mvY', label: 'Hareket Dikey Konumu', group: 'Kamera Hareketi' });
+    for (let i = 1; i < 10; i++) out.push({ id: 'mvZone' + i, label: 'Hareket Bölgesi ' + i, group: 'Kamera Hareketi' });
     // Derin çözümleme kaynakları
     const AN = [
       ['anLoudness', 'Gürlük'], ['anLufs', 'Gürlük (LUFS)'], ['anPeak', 'Tepe'], ['anDynamics', 'Dinamik'],
@@ -449,6 +451,16 @@
       // --- adım sıralayıcılar ---
       for (let i = 0; i < SEQUENCERS; i++) {
         v['seq' + (i + 1)] = sequencerValue(sequencer(m, i), t || 0, bpm);
+      }
+
+      // --- kamera hareketi (#423): kaynak veren sayfa `motionSource` işlevini bağlar ---
+      const MV = typeof window !== 'undefined' && window.SVMotion;
+      if (MV && this.motionSource && MV.wanted(m)) {
+        if (!this.motion) this.motion = new MV.Meter();
+        Object.assign(v, this.motion.step(this.motionSource(), step));
+      } else if (this.motion) {
+        this.motion = null;
+        for (const k of MV.IDS) v[k] = 0;
       }
 
       // --- zarf takipçileri ---

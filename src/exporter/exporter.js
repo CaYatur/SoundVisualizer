@@ -65,6 +65,7 @@
   // Modülasyon matrisi. Kaynaklar kare saatinden beslendiği için çevrimdışı
   // render belirlenimli kalır (aynı iş -> bit bazında aynı video).
   const modulator = new window.SVModulation.Modulator();
+  modulator.motionSource = () => (stack ? stack.shaderVideo() : null);
   let postfx = null;
   let mapper = null; // haritalama (#386): yalnız iş isterse kurulur
   let mapOut = null;
