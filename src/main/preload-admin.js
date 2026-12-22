@@ -363,6 +363,12 @@ contextBridge.exposeInMainWorld('api', {
   onUpdatesStatus: (cb) => ipcRenderer.on('updates:status', (e, s) => cb(s)),
 
   // Medya katmanı
+  // Ses klibinin temposu (#373)
+  timelineAudioTempo: (src) => ipcRenderer.invoke('timeline-audio:tempo', src),
+  // Dosyalarıyla sahne paketi (#449)
+  scenePackPlan: (scenes) => ipcRenderer.invoke('scene-pack:plan', scenes),
+  scenePackExport: (opts) => ipcRenderer.invoke('scene-pack:export', opts),
+  scenePackRestore: (token) => ipcRenderer.invoke('scene-pack:restore', token),
   // Oturum geçmişi (#452)
   sessionHistory: () => ipcRenderer.invoke('session-history:list'),
   sessionHistoryGet: (id) => ipcRenderer.invoke('session-history:get', id),

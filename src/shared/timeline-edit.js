@@ -174,6 +174,35 @@
     return list;
   }
 
+  /* TEMPOYU PARÇAYA OTURT (#373). start..end arası (ses klibi) `bpm` olur ve `down` anına bir
+     ölçü başı düşer. Izgara baştan sayıldığı için klibin başından ölçü başına kadar olan kısa
+     giriş, arası tam ölçü tutacak tempoyu alır. Klibin dışındaki tempo değişimleri kalır;
+     klipten sonra başka değişim yoksa yeni tempo sürer. */
+  function alignTempo(map, start, end, down, bpm) {
+    const src = tempoList(map);
+    const bar = src[tempoIndexAt(src, start)].beatsPerBar;
+    const barSec = (60 / bpm) * bar;
+    // Vuruş sayısı, haritadaki kuralla aynı
+    const beatAt = (t) => {
+      let b = 0;
+      for (let i = 0; i < src.length && src[i].t < t; i++) b += ((Math.min(t, i + 1 < src.length ? src[i + 1].t : t) - src[i].t) * src[i].bpm) / 60;
+      return b;
+    };
+    let d = down;
+    while (d - barSec >= start + 1e-6) d -= barSec;
+    while (d < start - 1e-6) d += barSec;
+    const keep = src.filter((e) => e.t < start - 1e-6);
+    const after = src.filter((e) => e.t > end + 1e-6);
+    const b0 = beatAt(start);
+    const whole = Math.abs(b0 / bar - Math.round(b0 / bar)) < 1e-4;
+    if (d - start < 1e-4 && whole) return keep.concat([{ t: start, bpm, beatsPerBar: bar }], after);
+    // Giriş en az yarım ölçü: çok kısa aralık aşırı bir tempo isterdi
+    if (d - start < barSec / 2) d += barSec;
+    const target = Math.max(Math.floor(b0 / bar) + 1, Math.round((b0 + ((d - start) * bpm) / 60) / bar)) * bar;
+    const lead = ((target - b0) * 60) / (d - start);
+    return keep.concat([{ t: start, bpm: lead, beatsPerBar: bar }, { t: d, bpm, beatsPerBar: bar }], after);
+  }
+
   // ==========================================================================
   // Klip işlemleri
   // ==========================================================================
@@ -601,7 +630,7 @@
     TEMPO_GAP,
     tempoList,
     tempoIndexAt,
-    addTempoChange,
+    alignTempo, addTempoChange,
     moveTempoChange,
     removeTempoChange,
     setTempo,

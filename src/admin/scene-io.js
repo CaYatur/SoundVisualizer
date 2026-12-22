@@ -40,10 +40,12 @@
       const list = Array.isArray(d) ? d : d && Array.isArray(d.scenes) ? d.scenes : d && d.data && typeof d.data === 'object' ? [d] : [];
       const good = list.filter((s) => s && s.data && typeof s.data === 'object' && !Array.isArray(s.data));
       if (!good.length) { bad.push((f && f.name) || '?'); continue; }
-      for (const s of good) found.push({ file: f.name || '', scene: s });
+      for (const s of good) found.push({ file: f.name || '', scene: s, pack: f.pack || '' });
     }
     return { found, bad };
   }
+
+  const size = (n) => (n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB');
 
   function uniqueName(name, taken) {
     let out = name;
@@ -149,25 +151,33 @@
   /* host: { el, scenes(), toast, summary(scene), swatch(scene), uid, migrate } */
   async function runExport(scenes, host) {
     let list = scenes;
-    let each = false;
-    if (scenes.length > 1) {
+    let mode = 'one';
+    // Sahneler dosya kullanıyorsa onlarla birlikte paketlenebilir (#449)
+    let plan = null;
+    try { plan = window.api.scenePackPlan ? await window.api.scenePackPlan(scenes) : null; } catch { plan = null; }
+    const canPack = !!(plan && plan.ok && plan.files > 0);
+    if (scenes.length > 1 || canPack) {
       const r = await pick(host.el, {
         title: tr('Sahneleri Dışa Aktar'),
         items: scenes.map((s) => ({ label: tr(s.name || 'Sahne'), meta: host.summary(s), swatch: host.swatch(s) })),
         okText: (n) => fill('Dışa Aktar ({n})', { n }),
         choiceTitle: tr('Dosyalar'),
         choices: [
-          ['one', tr('Tek dosya'), tr('Seçilen sahneler bir dosyada')],
-          ['each', tr('Her sahne ayrı dosya'), tr('Seçtiğiniz klasöre, sahnenin adıyla')],
-        ],
-        choiceNeeds: (on) => on.filter(Boolean).length > 1,
+          ['one', tr('Tek dosya'), tr(canPack ? 'Yalnız sahne ayarları; kullandıkları dosyalar girmez' : 'Seçilen sahneler bir dosyada')],
+          scenes.length > 1 ? ['each', tr('Her sahne ayrı dosya'), tr('Seçtiğiniz klasöre, sahnenin adıyla')] : null,
+          canPack ? ['pack', tr('Dosyalarıyla paket'), fill('Videolar, logolar, presetler, yazı tipleri ve dokular da pakette; başka bilgisayarda eksiksiz açılır. En çok {s}', { s: size(plan.bytes) })] : null,
+        ].filter(Boolean),
+        choiceNeeds: (on) => canPack || on.filter(Boolean).length > 1,
       });
       if (!r) return;
       list = r.picked.map((i) => scenes[i]);
-      each = r.choice === 'each' && list.length > 1;
+      mode = r.choice === 'each' && list.length < 2 ? 'one' : r.choice;
     }
     let res;
-    if (each) {
+    if (mode === 'pack') {
+      host.toast(tr('Paket hazırlanıyor…'), 'info');
+      res = await window.api.scenePackExport({ scenes: list, name: list.length === 1 ? fileName(tr(list[0].name || 'Sahne')) : 'sahneler' });
+    } else if (mode === 'each') {
       const taken = new Set();
       res = await window.api.exportJsonMany(list.map((s) => ({ name: fileName(tr(s.name || 'Sahne'), taken), data: pack([s]) })));
     } else {
@@ -185,7 +195,8 @@
     if (!r || r.canceled) return null;
     if (!r.ok) { host.toast(tr('İçe aktarılamadı:') + ' ' + (r.error || ''), 'err'); return null; }
     const { found, bad } = collect(r.files);
-    const badText = bad.length ? tr('Sahne bulunamayan dosyalar:') + ' ' + bad.slice(0, 4).join(', ') + (bad.length > 4 ? ' …' : '') : '';
+    const newer = r.files.some((f) => f && f.newer);
+    const badText = newer ? tr('Bu paket daha yeni bir sürümle hazırlanmış. Açmak için uygulamayı güncelleyin.') : bad.length ? tr('Sahne bulunamayan dosyalar:') + ' ' + bad.slice(0, 4).join(', ') + (bad.length > 4 ? ' …' : '') : '';
     if (!found.length) { host.toast(badText || tr('Dosyada sahne bulunamadı.'), 'warn'); return null; }
     // Eski sürümden gelen sahne de katman listesi olsun (#905); özet de bundan sonra doğru
     found.forEach((x) => host.migrate(x.scene.data));
@@ -214,6 +225,15 @@
       if (!c) return null;
       picked = c.picked.map((i) => found[i].scene);
       if (c.picked.some((i) => clash[i])) mode = c.choice;
+    }
+    // Seçilen sahnelerin paketleri: dosyalar kitaplıklara, sahneler bu makinenin yollarıyla
+    for (const token of new Set(found.filter((x) => x.pack && picked.includes(x.scene)).map((x) => x.pack))) {
+      host.toast(tr('Paketin dosyaları açılıyor…'), 'info');
+      const p = await window.api.scenePackRestore(token);
+      if (!p || !p.ok) { host.toast(tr('İçe aktarılamadı:') + ' ' + ((p && p.error) || ''), 'err'); return null; }
+      const local = found.filter((x) => x.pack === token);
+      local.forEach((x, i) => { const s = p.scenes[i]; if (s && s.data) { host.migrate(s.data); x.scene.data = s.data; } });
+      if (p.counts && p.counts.skipped) host.toast(fill('{n} öğe okunamadı ve atlandı.', { n: p.counts.skipped }), 'warn');
     }
     const m = merge(host.scenes(), picked, { mode, uid: host.uid, now: Date.now(), fallbackName: tr('İçe Aktarılan') });
     const parts = [];

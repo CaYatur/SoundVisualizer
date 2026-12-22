@@ -817,6 +817,20 @@
     clearSide();
     return true;
   }
+  /* Şarkının temposu (#373): dosyanın tamamı ana süreçte çözümlenir, çizelgenin tempo
+     haritası klibin vuruşlarına oturur. Vuruşu belirsiz parçada bir şey değişmez. */
+  async function findTempo(c, b) {
+    if (b) { b.disabled = true; b.textContent = tr('Aranıyor…'); }
+    let r = null;
+    try { r = await window.api.timelineAudioTempo(c.src); } catch {}
+    if (b && b.isConnected) { b.disabled = false; b.textContent = tr('Tempoyu Bul'); }
+    if (!r || !(r.bpm > 0) || r.confidence < window.SVBeatGrid.WEAK) {
+      note(tr('Bu parçada düzenli bir vuruş bulunamadı; tempo değiştirilmedi.'));
+      return;
+    }
+    P().alignTempo(c.start, c.start + c.dur, c.start + r.downbeat - c.in, r.bpm);
+    window.SVPanel.toast(tr('Tempo bulundu, ızgara vuruşlara oturdu:') + ' ' + r.bpm + ' BPM', 'ok');
+  }
   function resetFades() {
     const list = A().normalize(clone());
     const s = findSel(list);
@@ -1091,6 +1105,7 @@
         btn('Böl', 'Oynatma kafasında böl (S)', splitAtHead),
         btn('Birleştir', 'Seçili klibi aynı kaynaktan bitişik sonraki klibe ekle', joinSel),
         btn('Solmaları Sıfırla', 'Giriş ve çıkış solmasını kaldır', resetFades),
+        window.api && window.api.timelineAudioTempo ? btn('Tempoyu Bul', 'Şarkının temposunu bulur ve çizelgenin ızgarasını vuruşlarına oturtur', (e) => findTempo(c, e.currentTarget)) : null,
         btn('Sil', 'Seçili klibi sil (Delete; Shift+Delete boşluğu kapatır)', () => removeSel(false), 'danger'),
       ]));
       sideShown = 'clip:' + c.id;

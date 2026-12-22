@@ -13,6 +13,7 @@ const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
 const A = require('../shared/timeline-audio.js');
+const BeatGrid = require('../shared/beat-grid.js');
 
 const PEAK_RATE = 100; // saniyede tepe sayısı
 const DECODE_RATE = 8000;
@@ -63,6 +64,34 @@ function peaks(ff, file) {
     });
   }).finally(() => pending.delete(key));
   pending.set(key, job);
+  return job;
+}
+
+/* Dosyanın temposu ve vuruş ızgarası (#373, beat-grid.js). En çok 20 dakikası okunur. */
+const tempoCache = new Map();
+function tempo(ff, file) {
+  let key;
+  try { key = keyOf(file); } catch { return Promise.resolve(null); }
+  if (tempoCache.has(key)) return tempoCache.get(key);
+  const job = new Promise((resolve) => {
+    const env = BeatGrid.createEnvelope();
+    let carry = null;
+    let p;
+    try {
+      p = spawn(ff, ['-hide_banner', '-v', 'error', '-t', '1200', '-i', file, '-vn', '-ac', '1', '-ar', String(BeatGrid.RATE), '-f', 's16le', '-'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch { return resolve(null); }
+    p.stdout.on('data', (buf) => {
+      let b = buf;
+      if (carry) { b = Buffer.concat([carry, buf]); carry = null; }
+      const len = b.length - (b.length % 2);
+      if (len < b.length) carry = b.subarray(len);
+      for (let i = 0; i < len; i += 2) env.push(b.readInt16LE(i) / 32768);
+    });
+    p.on('error', () => resolve(null));
+    p.on('close', () => { try { resolve(BeatGrid.detect(env.finish())); } catch { resolve(null); } });
+  });
+  if (tempoCache.size > 24) tempoCache.delete(tempoCache.keys().next().value);
+  tempoCache.set(key, job);
   return job;
 }
 
