@@ -334,6 +334,11 @@
       orbFillAlpha: 1, // disk opaklığı; 0 = ortası boş halka
       orbLogoScale: 1, // logonun diskteki boyutu
       tunnelSides: 6, // Neon Tünel halkalarının kenar sayısı 3..12
+      lifeRule: 'life', // Yaşam Oyunu kuralı: 'life' | 'highlife' | 'daynight' | 'seeds'
+      meshStyle: 'both', // Üçgen Ağ: 'both' | 'fill' | 'wire'
+      waterDepth: 4, // 3B Şelale Tayfı: görünen süre (sn) 1..8
+      burstText: 'BASS BEAT DROP', // Uçan Sözler: boşlukla ayrılan kelimeler
+      burstUnit: 'word', // 'word' | 'letter'
 
       /* Bar yerleşimi (yayın/müzik videosu düzenleri için).
          null = eski davranış: tam genişlik, position alanının verdiği taban

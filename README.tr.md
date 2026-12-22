@@ -8,7 +8,7 @@
 
 Bilgisayarınızda ne çalıyorsa — Spotify, YouTube, bir DAW, bir DJ seti, bir oyun — bir ekranda ya
 da on ekranda sese tepki veren görsellere dönüştürür. **60 kendi presetiyle** gerçek bir
-**MilkDrop** motoru, **100 görselleştirici modu**, katmanlar ve **46 GPU efekti**, bir **OBS
+**MilkDrop** motoru, **111 görselleştirici modu**, katmanlar ve **46 GPU efekti**, bir **OBS
 katmanı**, giriş ve çıkış olarak **Spout / Syphon**, **projeksiyon haritalama**, **RGB aydınlatma**,
 canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde video dışa aktarma**, bir
 **yayın düzeni editörü**, **sıcak yedek** ikinci bir makine ve **MCP üzerinden yapay zekâ
@@ -60,7 +60,7 @@ altta presetler, görseller, arkaplanlar, şablonlar ve kayıtlı sahneler tek t
 
 <div align="center">
 
-| **100** görselleştirici modu | **65** arkaplan | **46** GPU efekti | **18** sahne geçişi |
+| **111** görselleştirici modu | **65** arkaplan | **46** GPU efekti | **18** sahne geçişi |
 |:---:|:---:|:---:|:---:|
 | **83** hazır sahne | **98** formül + **13** 3B katı cisim | **43** yerleşik GLSL shader | **58** renk paleti |
 | **10.347** MilkDrop presetiyle sınandı | Yapay zekâ ajanları için **106** MCP aracı | **17** katman karışım kipi | **2** dil (TR / EN) |
@@ -663,7 +663,7 @@ paylaştığı bir BPM kilidiyle.
 
 <div align="center">
 
-**100 görselleştirici modunun hepsi**
+**111 görselleştirici modunun hepsi**
 
 ![Tüm görselleştirici modları](docs/screenshots/modes-visualizer.jpg)
 
@@ -678,7 +678,7 @@ Bu iki pafta doğrudan mod kataloğundan üretiliyor; yeni bir mod, ekran görü
 Her görselleştirici her arkaplanın üzerinde durabilir; katmanlarla her birinden istediğiniz kadar
 üst üste koyabilirsiniz.
 
-**Görselleştirici modları — 100**
+**Görselleştirici modları — 111**
 
 - **Temel** — Barlar · Merkez · Segment (LED ekolayzer) · Nokta Matris · Şehir Silüeti (pencereleri
   yanan binalar) · Kapsül Dalga (ortadan açılan yuvarlak uçlu çubuklar; konuşma ve podcast için) ·
@@ -706,10 +706,14 @@ Her görselleştirici her arkaplanın üzerinde durabilir; katmanlarla her birin
   boid'ler) · Voronoi · Truchet · Moiré · Dalga Girişimi · İpler (vuruşlarla itilen verlet fiziği) ·
   Galaksi · DNA Sarmalı · İzometrik Şehir · Çekici Alanı (formül kitaplığından iki parametresi sese
   bağlı ayrık haritalar) · Sarkaç Dalgası · Kardioid · Reaksiyon-Difüzyon (küçük bir ızgarada basın
-  beslediği mercan gibi büyüme)
+  beslediği mercan gibi büyüme) · Akışkan Boya (bantların ittiği, vuruşların sıçrattığı GPU akışkanı) ·
+  Yaşam Oyunu (dört kural, vuruş yeni hücre eker) · Dallanan Ağaç (L-sistemi) · Kristal Büyümesi
+  (kümeye yapışan tanecikler) · Üçgen Ağ (tayfın aydınlattığı Delaunay yüzleri)
 - **Müzik videosu** — Çizim Yolu (hazır bir şeklin ya da elle çizdiğiniz yolun boyunca bar, diken,
   nokta ya da dalga) · Logo Topu (kenarı bir bantla şişen top, içinde logonuz ya da albüm kapağı) ·
-  Işık Şeritleri · Neon Tünel · Diken Tacı · Işıklı Damlalar · Alev (dilleri tayf yükseltir)
+  Işık Şeritleri · Neon Tünel · Diken Tacı · Işıklı Damlalar · Alev (dilleri tayf yükseltir) · Uçan
+  Sözler (kelimeleriniz vuruşta uçar) · Neon Tüp Izgarası · Ses Arazisi (sesin son saniyeleri üstünde
+  uçuş) · 3B Şelale Tayfı (zaman ve frekans yüzeyi) · Piyano Rulosu · Ferrosıvı (mıknatıslı sıvı)
 - **Metin** — Metin / Şarkı Sözü · Çalan Parça
 - **Ölçüm** — Osiloskop (XY) · Gonyometre (stereo faz ölçer) · Kroma Çemberi (beşli çember sırasında
   perde sınıfları, algılanan akorun kökü vurgulu) · VU Metre · Seviye Ölçer (PPM)

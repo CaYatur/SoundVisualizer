@@ -19,6 +19,8 @@
    sabit kalıyor. Çevrimdışı işte (dışa aktarım) sınır dört katı; hız orada önemsiz. */
 (function () {
   const BANDS = 64;
+  const ROWS = 256; // tayf geçmişi: saniyede HIST_RATE satır, halka tampon
+  const HIST_RATE = 30;
   const VERT = '#version 300 es\nin vec2 aPos;\nvoid main(){ gl_Position = vec4(aPos, 0.0, 1.0); }';
   const HEAD = `#version 300 es
 precision highp float;
@@ -34,6 +36,13 @@ uniform float uP[8];
 uniform vec3 uPal[5];
 uniform sampler2D uSpec;
 float spec(float x){ return texture(uSpec, vec2(clamp(x, 0.0, 1.0) * ${((BANDS - 1) / BANDS).toFixed(6)} + ${(0.5 / BANDS).toFixed(6)}, 0.5)).r * 1.3; }
+// Geçmiş tayf: yaş, satır cinsinden (0 = şimdi). Son yazılan satırdan ilerisi okunmaz
+uniform sampler2D uHist;
+uniform float uHead;
+float hist(float x, float age){
+  float row = min(uHead - min(age, ${(ROWS - 3).toFixed(1)}), floor(uHead));
+  return texture(uHist, vec2(clamp(x, 0.0, 1.0) * ${((BANDS - 1) / BANDS).toFixed(6)} + ${(0.5 / BANDS).toFixed(6)}, (row + 0.5) / ${ROWS.toFixed(1)})).r * 1.3;
+}
 vec3 pal(float x){
   x = clamp(x, 0.0, 1.0) * 4.0;
   int i = int(min(floor(x), 3.0));
@@ -69,6 +78,8 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
   let failed = false; // WebGL2 hiç yok
   let lostDraws = 0;
   let specTex = null;
+  let histTex = null;
+  let gen = 0; // bağlam her kurulduğunda artar: ödünç alan (fluid.js) kaynaklarını yeniler
   let quad = null;
   let progs = new Map();
   const bytes = new Uint8Array(BANDS);
@@ -85,6 +96,13 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, BANDS, 1, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    histTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, histTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, BANDS, ROWS, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gen++;
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     progs = new Map();
@@ -119,7 +137,7 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
       if (r.ok) {
         p.prog = r.prog;
         p.loc = {};
-        for (const u of ['uRes', 'uT', 'uBass', 'uMid', 'uTreble', 'uLevel', 'uP', 'uPal', 'uSpec']) p.loc[u] = gl.getUniformLocation(r.prog, u);
+        for (const u of ['uRes', 'uT', 'uBass', 'uMid', 'uTreble', 'uLevel', 'uP', 'uPal', 'uSpec', 'uHist', 'uHead']) p.loc[u] = gl.getUniformLocation(r.prog, u);
       } else {
         p.bad = true;
         console.warn('[gpu-scene] ' + spec.id + ': ' + r.log);
@@ -161,6 +179,14 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
     gl.uniform1fv(L.uP, s.p);
     gl.uniform3fv(L.uPal, s.pal);
     gl.uniform1i(L.uSpec, 0);
+    if (L.uHist && s.hist) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, histTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, BANDS, ROWS, gl.RED, gl.UNSIGNED_BYTE, s.hist);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(L.uHist, 1);
+      gl.uniform1f(L.uHead, s.head + s.frac);
+    }
     // Bekleyen eski hata bu sahneye yazılmasın
     if (!p.drawn) for (let i = 0; i < 4 && gl.getError(); i++);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -174,6 +200,16 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, W, H);
     return 'ok';
+  }
+
+  /* Ortak bağlamı ödünç ver: kendi dokuları ve geçişleri olan modlar (fluid.js) yeni bir
+     WebGL bağlamı açmasın. Alan, işi bitince etkin doku birimini 0'a ve çerçeve tamponunu
+     tuvale geri bırakır. */
+  function borrow(w, h) {
+    if (!context() || gl.isContextLost()) return null;
+    if (canvas.width < w) canvas.width = w;
+    if (canvas.height < h) canvas.height = h;
+    return { gl, canvas, gen, quad };
   }
 
   const fin = (v) => (Number.isFinite(v) ? v : 0);
@@ -203,8 +239,20 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
       }
       return d;
     }
+    /* Tayf geçmişini ilerlet: satırlar geçen süreye bağlı, kare hızına değil. */
+    record(d) {
+      if (!this.hist) { this.hist = new Uint8Array(BANDS * ROWS); this.head = 0; this.frac = 0; this.rows = 0; }
+      this.frac += d * HIST_RATE;
+      while (this.frac >= 1) {
+        this.frac -= 1;
+        this.head = (this.head + 1) % ROWS;
+        this.rows++;
+        const at = this.head * BANDS;
+        for (let i = 0; i < BANDS; i++) this.hist[at + i] = Math.max(0, Math.min(255, (this.bands[i] / 1.3) * 255)) | 0;
+      }
+    }
     color(i, c) { this.pal[i * 3] = c[0] / 255; this.pal[i * 3 + 1] = c[1] / 255; this.pal[i * 3 + 2] = c[2] / 255; }
   }
 
-  window.SVGpuScene = { draw, State, BANDS };
+  window.SVGpuScene = { draw, State, BANDS, HIST_RATE, borrow };
 })();

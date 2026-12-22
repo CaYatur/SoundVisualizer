@@ -15,7 +15,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
-const VIS = ['barring', 'gemstone', 'chromedrops', 'lightsilk', 'blackhole', 'plasmaball', 'flame', 'fractalorb', 'liquidtubes'];
+const VIS = ['barring', 'gemstone', 'chromedrops', 'lightsilk', 'blackhole', 'plasmaball', 'flame', 'fractalorb', 'liquidtubes', 'soundscape', 'waterfall3d', 'ferrofluid'];
 const BG = ['cloudsea', 'opensea', 'iridescent', 'rainglass', 'fjord', 'polarnight', 'mistforest', 'fractalhall', 'flutedglass', 'discoball'];
 
 function mock2d(ops) {

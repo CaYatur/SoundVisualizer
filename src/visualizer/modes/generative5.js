@@ -550,7 +550,176 @@ void main(){
   fragOut = vec4(c, clamp(max(a, max(c.r, max(c.g, c.b))), 0.0, 1.0));
 }` };
 
-  function make(spec, speed, push, bounds) {
+  // ---------------------------------------------------------------- SES ARAZİSİ (#306)
+  /* Yükseklik alanı, tayfın geçmişi: ufukta beliren ses kameraya doğru akar. Ortada vadi. */
+  const SCAPE = { id: 'soundscape', maxPx: 420000, frag: `
+const float FAR = 11.0;
+float ground(vec2 q){
+  float side = abs(q.x) / 5.2, age = (FAR - q.y) * 19.0;
+  // Üç satırın ortalaması: satır araları kırık çizgi gibi görünmesin
+  float f = pow(clamp(side, 0.0, 1.0), 1.15);
+  age = max(age, 0.0);
+  float e = hist(f, age) * 0.4 + (hist(f, age + 2.0) + hist(f, max(age - 2.0, 0.0))) * 0.3;
+  float w = q.y + uP[0];
+  float rough = noise2(vec2(q.x * 1.7, w * 1.7)) * 0.62 + noise2(vec2(q.x * 4.3 + 9.0, w * 4.3)) * 0.26;
+  float valley = smoothstep(0.02, 0.24, side);
+  return valley * (rough * 0.42 + e * (0.65 + rough * 1.25)) + 0.03 * rough;
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - vec2(0.5, 0.60) * uRes) / min(uRes.x, uRes.y);
+  vec3 ro = vec3(sin(uT * 0.23) * 0.22, 0.86 + 0.05 * sin(uT * 0.4), 0.0);
+  uv *= rot(sin(uT * 0.19) * 0.035);
+  vec3 rd = normalize(vec3(uv.x, uv.y - 0.05, 0.92));
+  float t = 0.25, best = 1e3, tb = 0.0, px = 1.4 / min(uRes.x, uRes.y);
+  bool hit = false;
+  for (int i = 0; i < 96; i++) {
+    vec3 p = ro + rd * t;
+    if (p.z > FAR || p.y > 2.6) break;
+    float d = p.y - ground(p.xz);
+    if (d / t < best) { best = d / t; tb = t; }
+    if (d < 0.0012 * t) { hit = true; break; }
+    t += clamp(d * 0.42, 0.012, 0.5);
+  }
+  float cov = hit ? 1.0 : clamp(1.0 - best / px, 0.0, 1.0);
+  // Ufuk ışığı: arkaplanın üstüne hafif biner
+  float hy = uv.y - 0.05;
+  vec3 sky = mix(pal(0.85), pal(0.5), smoothstep(0.0, 0.3, hy)) * exp(-abs(hy) * 9.0) * (0.30 + uBass * 0.55);
+  vec3 c = vec3(0);
+  float a = 0.0;
+  if (cov > 0.0) {
+    vec3 p = ro + rd * (hit ? t : tb);
+    float h = ground(p.xz), e = 0.012 + 0.004 * p.z;
+    vec3 n = normalize(vec3(h - ground(p.xz + vec2(e, 0)), e, h - ground(p.xz + vec2(0, e))));
+    vec3 base = pal(clamp(abs(p.x) / 5.2 * 0.75 + h * 0.18, 0.0, 1.0));
+    float sun = max(dot(n, normalize(vec3(-0.35, 0.55, -0.6))), 0.0), back = max(dot(n, normalize(vec3(0.1, 0.35, 0.9))), 0.0);
+    c = base * (0.05 + 0.42 * sun) + pal(0.85) * back * (0.25 + uBass * 0.55);
+    // Işıklı ağ: uzakta kalınlaşıp sönmesin diye çizgi genişliği uzaklıkla büyür
+    vec2 g = vec2(p.x * 3.2, (p.z + uP[0]) * 3.2), w = vec2(0.02 + 0.014 * p.z);
+    vec2 l = smoothstep(w * 1.6, w * 0.4, abs(fract(g) - 0.5) * 1.0);
+    float net = max(l.x, l.y) * exp(-p.z * 0.16);
+    c += base * net * (0.35 + smoothstep(0.1, 1.2, h) * 1.4 + uLevel * 0.4);
+    c += mix(base, vec3(1), 0.4) * smoothstep(0.85, 1.7, h) * 0.45;
+    float fog = smoothstep(FAR * 0.42, FAR * 0.97, p.z);
+    c = mix(c, sky * 1.1, fog);
+    a = cov * (1.0 - smoothstep(FAR * 0.82, FAR, p.z));
+  }
+  c = tone(c * 1.9) * a + sky * (1.0 - a);
+  fragOut = vec4(dither(c), clamp(max(a, max(c.r, max(c.g, c.b))), 0.0, 1.0));
+}` };
+
+  // ---------------------------------------------------------------- ŞELALE TAYFI (#309)
+  /* Zaman–frekans yüzeyi: en yeni tayf önde dolu bir kesit, geçmişi arkaya akar. */
+  const FALL = { id: 'waterfall3d', maxPx: 460000, frag: `
+const float WX = 1.55, WZ = 2.1;
+float surf(vec2 q){ return hist(q.x / (2.0 * WX) + 0.5, (q.y + WZ * 0.5) / WZ * uP[0]) * 0.72; }
+void main(){
+  float S = min(uRes.x, uRes.y * 1.62);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / S;
+  float yaw = sin(uT * 0.21) * 0.16;
+  vec3 ro = vec3(0.0, 1.85, -3.95);
+  vec3 f = normalize(vec3(0.0, 0.12, 0.0) - ro), r = normalize(cross(vec3(0, 1, 0), f)), u = cross(f, r);
+  vec3 rd = normalize(f * 1.02 + r * uv.x + u * uv.y);
+  ro.xz *= rot(yaw); rd.xz *= rot(yaw);
+  // Kutuyla kesişim: yüzey yalnız burada
+  vec3 lo = vec3(-WX, -0.03, -WZ * 0.5), hi = vec3(WX, 0.98, WZ * 0.5);
+  vec3 ta = (lo - ro) / rd, tb = (hi - ro) / rd, mn = min(ta, tb), mx = max(ta, tb);
+  float t0 = max(mn.x, max(mn.y, mn.z)), t1 = min(mx.x, min(mx.y, mx.z));
+  if (t0 >= t1) { fragOut = vec4(0); return; }
+  float t = t0 + 1e-4, best = 1e3, tn = t0, px = 1.2 / S;
+  bool hit = false;
+  for (int i = 0; i < 110 && t < t1; i++) {
+    vec3 p = ro + rd * t;
+    float d = p.y - surf(p.xz);
+    if (d / t < best) { best = d / t; tn = t; }
+    if (d < 0.0009) { hit = true; break; }
+    t += clamp(d * 0.4, 0.004, 0.09);
+  }
+  vec3 c = vec3(0);
+  float a = 0.0;
+  float cov = hit ? 1.0 : clamp(1.0 - best / px, 0.0, 1.0);
+  if (cov > 0.0) {
+    vec3 p = ro + rd * (hit ? t : tn);
+    float back = (p.z + WZ * 0.5) / WZ, e = surf(p.xz) / 0.72;
+    vec3 base = pal(clamp(pow(e, 0.8) * 1.02, 0.0, 1.0));
+    bool front = hit && p.z < lo.z + 0.004;
+    if (front) {
+      // Ön kesit: yukarı doğru parlayan dolgu
+      float k = clamp((p.y + 0.03) / max(surf(p.xz) + 0.03, 0.02), 0.0, 1.0);
+      c = pal(clamp(p.y / 0.72, 0.0, 1.0)) * (0.10 + 0.55 * k * k);
+      a = 0.55 + 0.45 * k;
+      c += mix(base, vec3(1), 0.5) * smoothstep(0.045, 0.0, surf(p.xz) - p.y) * 1.2;
+    } else {
+      vec2 q = vec2(0.012, 0.0);
+      float h = surf(p.xz);
+      vec3 n = normalize(vec3(h - surf(p.xz + q.xy), q.x, h - surf(p.xz + q.yx)));
+      float l = max(dot(n, normalize(vec3(-0.5, 0.75, -0.45))), 0.0);
+      float sp = pow(max(dot(reflect(rd, n), normalize(vec3(0.3, 0.7, 0.6))), 0.0), 24.0);
+      c = base * (0.22 + 0.62 * l + e * 0.75) + vec3(1) * sp * 0.22 * (0.3 + e);
+      // Zaman çizgileri yüzeyle birlikte akar, frekans çizgileri durur
+      float row = (back * uP[0] - uP[1]) / 6.0, w = 0.07 + back * 0.10;
+      float tl = smoothstep(w * 1.6, w * 0.5, abs(fract(row) - 0.5));
+      float fl = smoothstep(0.05, 0.018, abs(fract((p.x / (2.0 * WX) + 0.5) * 16.0 + 0.5) - 0.5));
+      c += mix(base, vec3(1), 0.25) * tl * (0.10 + e * 0.75) + base * fl * 0.10;
+      c *= mix(1.0, 0.45, back);
+      a = 1.0;
+    }
+    a *= cov * (1.0 - smoothstep(0.78, 1.0, back)) * smoothstep(0.0, 0.02, WX - abs(p.x));
+  }
+  c = tone(c * 1.7) * a;
+  fragOut = vec4(c, a);
+}` };
+
+  // ---------------------------------------------------------------- FERROSIVI (#315)
+  /* Mıknatıslı sıvı: küre yüzeyinde yirmi yüzlünün simetrisine oturan dikenler. Yön temel
+     bölgeye katlanır, üç köşe yönüne açısal uzaklık bütün dikenleri verir. */
+  const FERRO = { id: 'ferrofluid', maxPx: 340000, frag: ENV + `
+const vec3 NC = vec3(-0.5, -0.809017, 0.309017);
+vec3 fold(vec3 p){
+  for (int i = 0; i < 5; i++) { p.xy = abs(p.xy); p -= 2.0 * min(0.0, dot(p, NC)) * NC; }
+  return p;
+}
+float cone(vec3 n, vec3 v, float k){ float a = acos(clamp(dot(n, v), -1.0, 1.0)); return exp(-k * sqrt(a * a + 0.0012)); }
+float radius(vec3 n){
+  float e = spec(0.04 + 0.62 * (0.5 + 0.5 * sin(n.y * 2.6 + n.x * 1.7 + uT * 0.5)));
+  float pull = 0.5 + 0.5 * sin(dot(n, vec3(1.3, 2.1, -1.7)) * 2.0 - uT * 1.3);
+  float h = 0.10 + uBass * 0.26 + e * 0.62 * (0.45 + 0.55 * pull);
+  vec3 q = fold(n);
+  float s = cone(q, normalize(vec3(0, 0, 1)), 7.5) + 0.85 * cone(q, normalize(vec3(0.309017, 0, 0.5)), 8.5) + 0.75 * cone(q, normalize(vec3(0, 0.309017, 0.809017)), 9.0);
+  return 0.70 + uLevel * 0.07 + h * s + 0.012 * sin(n.x * 11.0 + uT * 2.0) * sin(n.y * 9.0 - uT * 1.6) * (1.0 + uTreble * 2.0);
+}
+mat3 R;
+float map(vec3 p){ vec3 q = R * p; float l = length(q); return l - radius(q / max(l, 1e-4)); }
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  float a = uT * 0.34, b = 0.5 + 0.3 * sin(uT * 0.21), ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
+  R = mat3(ca, 0, -sa, 0, 1, 0, sa, 0, ca) * mat3(1, 0, 0, 0, cb, sb, 0, -sb, cb);
+  vec3 ro = vec3(0, 0, 4.4), rd = normalize(vec3(uv, -1.42));
+  float bb = dot(ro, rd), disc = bb * bb - dot(ro, ro) + 2.4;
+  if (disc < 0.0) { fragOut = vec4(0); return; }
+  float t = -bb - sqrt(disc), far = -bb + sqrt(disc), px = 1.3 / min(uRes.x, uRes.y), best = 1e3, tb = t;
+  for (int i = 0; i < 92; i++) {
+    float d = map(ro + rd * t);
+    if (d / t < best) { best = d / t; tb = t; }
+    if (d < 0.0006 || t > far) break;
+    t += d * 0.40;
+  }
+  float cov = clamp(1.0 - best / px, 0.0, 1.0);
+  if (cov <= 0.0) { fragOut = vec4(0); return; }
+  vec3 p = ro + rd * tb;
+  vec2 e = vec2(0.004, -0.004);
+  vec3 n = normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
+  vec3 r = reflect(rd, n);
+  float f = pow(1.0 - max(dot(n, -rd), 0.0), 3.0), l = length(p), tip = smoothstep(0.75, 1.35, l);
+  float ao = smoothstep(0.62, 1.02, l) * 0.75 + 0.25;
+  // Siyah sıvı: gövde koyu, bütün görüntü yansımada; uçlara doğru renk toplanır
+  vec3 c = env(r) * (0.46 + 0.75 * f) * ao;
+  c += palLoop(l * 0.55 + n.y * 0.2) * (tip * (0.45 + uLevel * 0.7) + f * 0.6) * ao;
+  c += pow(max(dot(r, normalize(vec3(-0.45, 0.8, 0.5))), 0.0), 60.0) * 1.6;
+  c += pow(max(dot(r, normalize(vec3(0.7, 0.1, 0.6))), 0.0), 40.0) * pal(0.9) * 1.1;
+  fragOut = vec4(tone(c * 1.35) * cov, cov);
+}` };
+
+  function make(spec, speed, push, bounds, prep) {
     return class {
       constructor(canvas) {
         this.canvas = canvas;
@@ -569,6 +738,7 @@ void main(){
         const s = this.s;
         const d = s.step(audio, dt, v.sensitivity || 1, v);
         s.t += d * (speed + s.level * push);
+        if (prep) prep(s, d, v);
         const time = Number.isFinite(t) ? t : 0;
         for (let i = 0; i < 5; i++) s.color(i, tone(v, cfg, i / 4.001, time));
         const r = window.SVGpuScene.draw(ctx, spec, s, W, H);
@@ -613,6 +783,16 @@ void main(){
   const FractalOrb = make(BULB, 0.55, 0.9, 0.95);
   const LiquidTubes = make(TUBES, 0.6, 0.7, 0);
 
+  const RATE = () => window.SVGpuScene.HIST_RATE;
+  // Arazi yol çizgisi satırlarla aynı hızda akar: 19 satır = 1 birim
+  const Soundscape = make(SCAPE, 0.7, 0.5, 0, (s, d) => { s.record(d); s.p[0] = (s.rows + s.frac) / 19; });
+  const Waterfall3D = make(FALL, 0.6, 0.3, 0, (s, d, v) => {
+    s.record(d);
+    s.p[0] = Math.max(1, Math.min(8, num(v.waterDepth, 4))) * RATE();
+    s.p[1] = (s.rows + s.frac) % 6;
+  });
+  const Ferrofluid = make(FERRO, 0.6, 1.1, 0.96);
+
   window.SVModes = window.SVModes || {};
   Object.assign(window.SVModes, {
     chromedrops: ChromeDrops,
@@ -624,5 +804,8 @@ void main(){
     flame: Flame,
     fractalorb: FractalOrb,
     liquidtubes: LiquidTubes,
+    soundscape: Soundscape,
+    waterfall3d: Waterfall3D,
+    ferrofluid: Ferrofluid,
   });
 })();

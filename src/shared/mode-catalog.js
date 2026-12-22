@@ -73,6 +73,8 @@
     V('liquidspectrum', 'Sıvı Tayf', 'Dalga Formu', { bands: true, wave: true, thick: true, color2: true }),
     V('dotwave', 'Nokta Dalgası', 'Dalga Formu', { bands: true, thick: true, color2: true }),
     V('lightsilk', 'Işık İpeği', 'Dalga Formu'),
+    V('soundscape', 'Ses Arazisi', 'Dalga Formu'),
+    V('waterfall3d', '3B Şelale Tayfı', 'Dalga Formu'),
 
     V('circular', 'Çember', 'Dairesel', { bands: true, gap: true }),
     V('radialWave', 'Dairesel Dalga', 'Dairesel', { wave: true, thick: true, color2: true }),
@@ -103,6 +105,7 @@
     V('blackhole', 'Kara Delik', 'Dairesel'),
     V('plasmaball', 'Plazma Küresi', 'Dairesel'),
     V('fractalorb', 'Fraktal Küre', 'Dairesel'),
+    V('ferrofluid', 'Ferrosıvı', 'Dairesel'),
 
     V('particles', 'Parçacık', 'Parçacık ve Olay'),
     V('fireworks', 'Havai Fişek', 'Parçacık ve Olay', { wave: true }),
@@ -120,8 +123,16 @@
     V('lightstrips', 'Işık Şeritleri', 'Parçacık ve Olay', { bands: true }),
     V('litblobs', 'Işıklı Damlalar', 'Parçacık ve Olay'),
     V('flame', 'Alev', 'Parçacık ve Olay'),
+    V('pianoroll', 'Piyano Rulosu', 'Parçacık ve Olay'),
+    V('tubegrid', 'Neon Tüp Izgarası', 'Parçacık ve Olay', { bands: true, wave: true }),
+    V('typeburst', 'Uçan Sözler', 'Parçacık ve Olay'),
 
     V('flowfield', 'Akış Alanı', 'Üretken Sistemler'),
+    V('fluid', 'Akışkan Boya', 'Üretken Sistemler'),
+    V('lifegrid', 'Yaşam Oyunu', 'Üretken Sistemler'),
+    V('ltree', 'Dallanan Ağaç', 'Üretken Sistemler', { wave: true }),
+    V('dendrite', 'Kristal Büyümesi', 'Üretken Sistemler', { bands: true, wave: true }),
+    V('trimesh', 'Üçgen Ağ', 'Üretken Sistemler', { bands: true, wave: true }),
     V('flock', 'Sürü', 'Üretken Sistemler'),
     V('voronoi', 'Voronoi', 'Üretken Sistemler'),
     V('truchet', 'Truchet', 'Üretken Sistemler'),

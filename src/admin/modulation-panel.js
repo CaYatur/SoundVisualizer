@@ -193,6 +193,7 @@
     'visualizer.pathOutline': ['Yol Çizgisi', 0, 1],
     'visualizer.pathSmooth': ['Köşe Yumuşatma', 0, 1],
     'visualizer.tunnelSides': ['Kenar Sayısı', 3, 12],
+    'visualizer.waterDepth': ['Görünen Süre', 1, 8],
     // Logo Topu (logoorb)
     'visualizer.orbSize': ['Boyut', 0.05, 1.5],
     'visualizer.orbLength': ['Kabarma', 0, 2],
