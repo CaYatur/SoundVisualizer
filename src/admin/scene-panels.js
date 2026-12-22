@@ -4145,15 +4145,15 @@
       },
     });
     const nf = (n) => Number(n).toLocaleString(window.SVI18n && window.SVI18n.isEnglish && window.SVI18n.isEnglish() ? 'en' : 'tr');
-    return el('div', { class: 'ctrl' }, [
+    return el('div', { class: 'ctrl geo-model' }, [
       el('label', { class: 'lbl', text: tr('Model Dosyası') }),
-      el('div', { class: 'row sv-btn-row' }, [
-        el('span', { class: 'val', 'data-no-i18n': '', text: m ? m.name + ' · ' + nf(m.tris) + ' ' + tr('üçgen') : tr('Model yüklenmedi') }),
+      el('div', { class: 'geo-model-name', 'data-no-i18n': '', text: m ? m.name + ' · ' + nf(m.tris) + ' ' + tr('üçgen') : tr('Model yüklenmedi') }),
+      el('div', { class: 'geo-model-btns' }, [
         input,
         el('button', { class: 'btn small', type: 'button', text: tr('OBJ Yükle'), onclick: () => input.click() }),
         m ? el('button', { class: 'btn ghost small', type: 'button', text: tr('Kaldır'), onclick: () => { g.model = null; rerender(); } }) : null,
       ].filter(Boolean)),
-      m && m.source > m.tris ? el('div', { class: 'studio-note dim-hint', text: 'Model akıcı çizilsin diye sadeleştirildi.' }) : null,
+      m && m.source > O.MAX_TRIS ? el('div', { class: 'studio-note dim-hint', text: 'Model akıcı çizilsin diye sadeleştirildi.' }) : null,
     ].filter(Boolean));
   }
 

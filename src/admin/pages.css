@@ -815,6 +815,11 @@ body[data-page='live'] #svStageTools { display: none; }
 .fold-body { padding-left: 0; border-left: 0; }
 /* Yan yana düğmeler arasında nefes payı */
 .sv-btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 3B model dosyası: ad kendi satırında, uzunsa kısalır; altta düğmeler */
+.ctrl.geo-model { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.geo-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.ctrl.geo-model .geo-model-btns { display: flex; flex-direction: row; gap: 8px; }
+.ctrl.geo-model .geo-model-btns .btn { flex: 1 1 0; min-width: 0; min-height: 32px; }
 .sv-shelf-mode, .sv-sm { gap: 4px; }
 .tl-group { gap: 4px; }
 .sv-hud .dock-head-actions, #previewTools { gap: 4px; }
