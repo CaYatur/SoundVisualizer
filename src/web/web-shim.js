@@ -21,6 +21,10 @@
   const kind = params.get('kind') || (location.pathname.indexOf('/remote') === 0 ? 'remote' : 'overlay');
   // ?transparent=0 -> arkaplanı da göster (tam sahne olarak kullanmak için)
   const forceOpaque = params.get('transparent') === '0';
+  // ?scene= / ?layers= (#430): bu sayfanın kendi görünümü (shared/stream-view.js)
+  const V = window.SVStreamView;
+  const view = kind === 'overlay' && V ? V.parse(params) : { scene: '', layers: [] };
+  let viewScene = null;
   const fpsOverride = parseInt(params.get('fps') || '', 10);
   const scaleOverride = parseFloat(params.get('scale') || '');
 
@@ -122,6 +126,7 @@
     const e = endpoints[i] || endpoints[0];
     const q = new URLSearchParams({ kind });
     if (e.token) q.set('token', e.token);
+    if (view.scene) q.set('scene', view.scene);
     return `${e.ws}?${q.toString()}`;
   }
   function wsUrl() { return urlFor(cur); }
@@ -156,6 +161,9 @@
     // dönüşümleri yalnızca yayın katmanı içindir. Aksi halde telefonda
     // arkaplan türü 'transparent' görünür ve hiçbir sahne eşleşmez.
     if (kind !== 'overlay') return cfg;
+    if (viewScene || view.layers.length) {
+      cfg = V.apply(cfg, view, viewScene, { keys: window.SVSchema.SCENE_KEYS, defaults: window.SV.defaultConfig(), merge: window.SV.deepMerge, clone: window.SV.clone });
+    }
     const c = JSON.parse(JSON.stringify(cfg));
     if (c.isBlackout) {
       /* karartma: şeffaflığa dokunma, siyah kalsın */
@@ -231,6 +239,14 @@
             isMac: os === 'darwin',
             isLinux: os === 'linux',
           };
+        }
+      } else if (msg.type === 'view-scene') {
+        // Bulunamayan ya da silinen sahne: sayfa canlı görüntüye döner
+        viewScene = msg.scene && msg.scene.data ? msg.scene : null;
+        status.viewScene = view.scene ? (viewScene ? String(viewScene.name || viewScene.id) : '?') : '';
+        if (lastRawConfig && firstConfig) {
+          const again = transform(lastRawConfig);
+          handlers.config.forEach((h) => h(again));
         }
       } else if (msg.type === 'config' || msg.type === 'config-patch') {
         let raw;

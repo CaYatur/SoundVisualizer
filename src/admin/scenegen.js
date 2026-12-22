@@ -66,6 +66,61 @@
     P().rerender();
   }
 
+  /* İKİ SAHNE ARASI (#448). Görünüm sahne yükleyicisinden geçer (applyScene, data): karartma,
+     şeffaf arkaplan ve çıkış ayarları korunur. Sürüklerken karede en çok bir kez uygulanır. */
+  const morph = { a: '', b: '', p: 0, raf: 0 };
+  // Sahnede olmayan alanlar varsayılandan: eksik alan ortada değil baştan aynı olsun
+  function sceneFull(id) {
+    const sc = P().scenes().find((s) => s.id === id);
+    if (!sc || !sc.data) return null;
+    const out = {}, def = window.SV.DEFAULT_CONFIG;
+    for (const k of window.SVSchema.SCENE_KEYS) {
+      const d = sc.data[k];
+      const v = d === undefined ? def[k] : d && typeof d === 'object' && !Array.isArray(d) ? window.SV.deepMerge(window.SV.clone(def[k] || {}), window.SV.clone(d)) : d;
+      if (v !== undefined) out[k] = window.SV.clone(v);
+    }
+    return out;
+  }
+  let morphPair = null; // sürükleme boyunca iki uç
+  function morphApply(dragging) {
+    morph.raf = 0;
+    if (!morphPair) morphPair = [sceneFull(morph.a), sceneFull(morph.b)];
+    const [a, b] = morphPair;
+    if (!a || !b) { morphPair = null; return; }
+    if (!dragging && (morph.p === 0 || morph.p === 1)) P().applyScene(morph.p ? morph.b : morph.a, { noRender: true });
+    else P().applyScene(null, { data: window.SVSceneMorph.morph(a, b, morph.p, window.SVSchema), noRender: true, dragging });
+    if (!dragging) morphPair = null;
+  }
+  function morphSection() {
+    const el = P().el;
+    const T = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+    const list = P().scenes().filter((s) => s && s.id && s.data);
+    const kids = [el('div', { class: 'studio-note dim-hint', text: list.length < 2 ? 'Bunun için en az iki kayıtlı sahne gerekir.' : 'Sayılar ve renkler iki sahne arasında akar; mod türü gibi ayarlar tam ortada değişir.' })];
+    if (list.length >= 2) {
+      if (!list.some((s) => s.id === morph.a)) morph.a = list[0].id;
+      if (!list.some((s) => s.id === morph.b) || morph.b === morph.a) morph.b = list.find((s) => s.id !== morph.a).id;
+      const pick = (label, key) => {
+        const sel = el('select', { class: 'p-in', 'aria-label': T(label), onchange: (e) => { morph[key] = e.target.value; morph.p = 0; morphPair = null; P().rerender(); } },
+          list.map((s) => el('option', { value: s.id, 'data-no-i18n': '', text: s.name || s.id })));
+        sel.value = morph[key];
+        return el('div', { class: 'ctrl' }, [el('label', { class: 'lbl', text: label }), sel]);
+      };
+      const val = el('span', { class: 'val', text: Math.round(morph.p * 100) + '%' });
+      const bar = el('input', {
+        type: 'range', min: 0, max: 1, step: 0.005, value: morph.p, 'aria-label': T('Sahneler Arası Konum'),
+        oninput: (e) => {
+          morph.p = parseFloat(e.target.value);
+          val.textContent = Math.round(morph.p * 100) + '%';
+          if (!morph.raf) morph.raf = requestAnimationFrame(() => morphApply(true));
+        },
+        onchange: () => { if (morph.raf) cancelAnimationFrame(morph.raf); morphApply(false); },
+      });
+      kids.push(pick('Birinci Sahne', 'a'), pick('İkinci Sahne', 'b'),
+        el('div', { class: 'ctrl' }, [el('div', { class: 'row' }, [el('label', { class: 'lbl', text: 'Sahneler Arası Konum' }), val]), bar]));
+    }
+    return window.SVScenePanels.foldable('İki Sahne Arası', () => kids);
+  }
+
   // Anahtar kelime -> eksen ağırlıkları. Eksenler -1..1 arası birikir.
   // [enerji, sıcaklık, karanlık, organiklik]
   const LEXICON = [
@@ -374,6 +429,7 @@
       ]));
       nodes.push(el('div', { class: 'studio-note dim-hint', text: 'Arkaplan, görselleştirici, geri besleme ve 3B ayarları aralıkları içinde oynar; renklerin tonu birlikte döner. Mod türü, ses, yazı, logo ve çıkış ayarları değişmez.' }));
     }
+    if (window.SVSceneMorph && window.SVScenePanels) nodes.push(morphSection());
 
     if (lastResult) {
       const sw = el('div', { class: 'gen-swatch' });

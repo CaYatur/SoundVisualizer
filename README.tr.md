@@ -8,7 +8,7 @@
 
 Bilgisayarınızda ne çalıyorsa — Spotify, YouTube, bir DAW, bir DJ seti, bir oyun — bir ekranda ya
 da on ekranda sese tepki veren görsellere dönüştürür. **60 kendi presetiyle** gerçek bir
-**MilkDrop** motoru, **111 görselleştirici modu**, katmanlar ve **46 GPU efekti**, bir **OBS
+**MilkDrop** motoru, **111 görselleştirici modu**, katmanlar ve **47 GPU efekti**, bir **OBS
 katmanı**, giriş ve çıkış olarak **Spout / Syphon**, **projeksiyon haritalama**, **RGB aydınlatma**,
 canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde video dışa aktarma**, bir
 **yayın düzeni editörü**, **sıcak yedek** ikinci bir makine ve **MCP üzerinden yapay zekâ
@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5478%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5515%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -412,7 +412,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
   düzenleyin ya da yenilerini üretin. Kendi yaptığımız **60 CaYaDev preseti** yerleşik geliyor;
   CC BY 4.0 ile her MilkDrop oynatıcısında ücretsiz kullanılabilir. [→ MilkDrop](#milkdrop)
 - **Tek bir efekt değil, bir birleştirici.** Sınırsız katman, 17 karışım kipi, maskeler, A/B
-  geçiş sürgüsü, katman başına ya da tüm kareye 46 GPU efekti, ve LFO'ları, zarfları ve canlı ses
+  geçiş sürgüsü, katman başına ya da tüm kareye 47 GPU efekti, ve LFO'ları, zarfları ve canlı ses
   çözümlemesini herhangi bir ayara yönlendiren bir modülasyon matrisi.
   [→ Katmanlar](#katmanlar-maskeler-ve-efektler)
 - **Başka uygulamaları ve web'i içeri alın.** **Spout / Syphon girişi** TouchDesigner, Resolume, OBS
@@ -850,7 +850,7 @@ sürgüleri, dört dalga biçimi, ve klasik sonsuz tünel için basla sürülen 
 - **Bozuk bir katman artık bütün kareyi götürmüyor**, ve opak bir MilkDrop katmanının
   altında kalan katmanlar hiç çizilmiyor.
 
-**Son işlem — 46 GPU efekti**; sıralanabilir, her birinin kendi opaklığı var, açılıp kapanabilir, hem
+**Son işlem — 47 GPU efekti**; sıralanabilir, her birinin kendi opaklığı var, açılıp kapanabilir, hem
 katman başına hem de birleştirilmiş görüntüde kullanılabilir. Tek bir katmandaki efekt o katmanın
 saydamlığını koruyor; alttaki katmanlar görünür kalıyor.
 
@@ -862,7 +862,7 @@ saydamlığını koruyor; alttaki katmanlar görünür kalıyor.
 - **Analog ve hasar** — Film Greni · CRT / Tarama Çizgileri · VHS / Analog Bant · Glitch (Dilim Kayması)
   · Datamosh (Blok Kayması) · Bozuk Sinyal · Renk Sapması (Kromatik)
 - **Bozulma** — Lens Bozunumu · Burgu · Kutupsal Dönüşüm · Dalga Bozulması · Yarık Tarama ·
-  Kaleydoskop · Ayna
+  Kaleydoskop · Ayna · Katmandan Bükme (başka bir katmanın parlaklığı görüntüyü iter ya da kırar)
 - **Renk ve ışık** — Gradyan Eşleme · Seviyeler ve Eğri · Işık Huzmeleri · Yıldız Süzgeci · Ton
   Eşleme (ACES / AgX) · 3B LUT (.cube)
 - **Canlı vuruşlar** — Flaş · Strobe (Canlı sayfasından basılı tutulan anlık efekt olarak da) · Ses Vurgusu · Anlık Karartma.
@@ -886,7 +886,10 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   Hz aralığı ve dB penceresi sizin seçtiğiniz dört serbest bant · LFO'lar ·
   zarf izleyiciler · örnekle-ve-tut · rastgele · vuruş saati · makro düğmeleri · iki **adım
   sıralayıcı** (nota bölümünde 4, 8 ya da 16 adım, kaymalı) · ve her derin çözümleme ölçümü (ton,
-  akor, perde, ses yüksekliği ve LUFS, davul bantları…).
+  akor, perde, ses yüksekliği ve LUFS, davul bantları, vuruşun başlangıç sertliği…) · her n'inci
+  vuruşta, tempoda ya da ölçüde bir adım atan iki **sayaç** · **kamera hareketi**: kamera, ekran ya da video
+  katmanında ne kadar hareket olduğu, nerede olduğu ve dokuz bölge. Görüntü yalnız bellekte önceki
+  kareyle karşılaştırılır; saklanmaz, hiçbir yere gönderilmez.
 - **Dışarıdan tempo** — vuruş saati algılanan tempo yerine bir Ableton Link oturumunu (yalnız
   dinleyerek) ya da bir MIDI saatini izleyebiliyor.
 - **Sekiz LFO biçimi** — sinüs, üçgen, yükselen testere, alçalan testere, kare, darbe, rastgele rampa ve
@@ -926,6 +929,12 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   işlev sistemi (Barnsley eğreltisi, Sierpinski dörtyüzlüsü, spiral).
 - Tel kafes, nokta ya da gölgeli çizim; çözünürlük, deformasyon, dönme, renk kipi ve her parametrede ses
   bağlama.
+- **Kendi modeliniz** — bir Wavefront OBJ dosyası yükleyin. Model sahnenin içinde saklanıyor, büyükse
+  16.000 üçgene sadeleştiriliyor; çıkışlar, OBS ve dışa aktarma dosyaya gerek duymadan çiziyor.
+- **Malzemeler** — mat, metal, cam, çizgi film ve ışıyan; yönü ayarlanabilen ışık, kenar ışığı ve
+  sahnenin kendi renklerinden üretilen bir gökyüzünün yansıması.
+- **Kopyalar** — halka, ızgara, çizgi, küre yüzeyi ya da sarmal düzeninde en çok 64; her biri tayfın
+  kendi bandıyla büyüyor. Bütün düzen için **uzaklık sisi** ve **alan derinliği**.
 - **Kendi matris matematiği** — üçüncü taraf 3B kitaplığı yok. **Çerçeveleme bildirilmiyor,
   ölçülüyor**: bir çekicinin ilk yinelemeleri sınır kutusu için yoklanıyor ve bir test her sistemin
   görüş hacminin içine düştüğünü doğruluyor.
@@ -949,8 +958,8 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   işlevlerle birlikte ekliyor. **Dosyayı İzle**, başka bir düzenleyici dosyayı kaydettikçe yeniden derliyor.
 - Yerel çeviricilerle **Shadertoy ve ISF içe aktarma**. Hiçbir hizmete bağlanılmıyor.
 - Shader'lar `sv_resolution`, `sv_time`, `sv_level`, `sv_bass`, `sv_mid`, `sv_treble`, `sv_beat`,
-  `sv_spec(x)`, `sv_waveAt(x)`, sahne paleti için `sv_col(x)`, kamera ya da video katmanı için
-  `sv_media` alıyor.
+  `sv_spec(x)`, `sv_waveAt(x)`, sahne paleti için `sv_col(x)`, kamera ya da video katmanı (ya da
+  **Görüntü Girişi**'nde seçtiğiniz başka bir katman) için `sv_media` alıyor.
 - **Çok geçişli shader'lar.** Kodu `//@pass A` … `//@pass D` (sırayla çizilen, önceki karesini
   saklayan tamponlar) ve `//@pass image` ile bölün; `//@common` ortak. Bir geçiş kendinden önce
   çizilen tamponların bu karesini okuyor (`sv_bufA`…`sv_bufD`), `channels=` `iChannel0`–`3`'ü bağlıyor;
@@ -1338,6 +1347,13 @@ ya da paletlerin döneceğini tam olarak seçin (ya da hepsi için boş bırakı
 katmanına kendi modunu verin, ve neyin değiştiğini, sıradakini ve bir kaynak boşsa neden hiçbir şey
 olamayacağını söyleyen bir durum satırını okuyun.
 
+**Tetikli Eylemler** bir vuruşun, tempo vuruşunun, ölçünün ya da frekans bandının bir eylemi
+çalıştırmasını sağlıyor: sonraki mod, sahne, palet, MilkDrop preseti ya da bir klip destesi satırı.
+Her kuralın kendi sayısı (1 ile 64'te bir) ve en kısa aralığı var.
+
+**İki Sahne Arası** kayıtlı iki sahnenin sayılarını ve renklerini tek kaydırıcıyla karıştırıyor;
+sonuç yeni bir sahne olarak kaydedilebiliyor.
+
 **MIDI.** Bir denetimi öğretin, sonra herhangi bir CC'yi ya da notayı herhangi bir ayara ya da eyleme
 eşleyin — MilkDrop'un sonraki, önceki, rastgele, kes, kilit ve puan eylemleri dahil. Modülasyon saati
 bir MIDI saatini ya da Ableton Link oturumunu izleyebiliyor ve **temposunu MIDI saati olarak**
@@ -1475,6 +1491,9 @@ sunar.
 - Ağ üzerinden çalışıyor: görselleştirici bir makinede, OBS başka bir makinede olabilir.
 - **Saydamlık uygulamanın kendi anahtarı**; tek bir kaynağı zorlamak için adresine `?transparent=0` ya
   da `?transparent=1` ekleyin.
+- **Birden çok kaynak, farklı içerik.** `?scene=Giriş` bir kaynağı kayıtlı bir sahneye (adı ya da
+  kimliğiyle) sabitler, canlı sahne değişmeyi sürdürür; `?layers=Logo,Şarkı` yalnız adını verdiğiniz
+  katmanları çizer. Sahne adresini panel hazırlıyor.
 - **Şarkı sözleri uygulamayı izliyor**; tarayıcı saatini uygulamanın çalıştığı makineye göre düzeltiyor.
 - **Bir tanı kartı** — bağlantıyı, yapılandırmayı, ses kare hızını, tuval boyutunu,
   saydamlığı, uygulama sürümünü ve son hatayı görmek için adrese `?debug=1` ekleyin.
@@ -1573,7 +1592,9 @@ Lighting ile **aynı kipler ve aynı renk matematiğiyle**.
 Art-Net, sACN ve WLED (DDP) armatürleri bir **matris** olarak da sürebiliyor; sol üstten satır satır:
 her sütunun kendi tonu var, alt satır müzik kadar parlak, üstteki satırlar giderek sönüyor. Sütun ve
 satır elle verilir ya da armatür sayısından kareye yakın seçilir; **yılan dizilim** anahtarı, zigzag
-kablolanmış panolar ve katlanmış şeritler için her ikinci satırı ters çevirir.
+kablolanmış panolar ve katlanmış şeritler için her ikinci satırı ters çevirir. Art-Net ve sACN'de
+**ışık profilleri** de var: RGB, RGBW, kehribar ve UV ışıklar, ayrı dimmer ve strobe kanalları ya da
+`D R G B S` gibi elle yazılan kanal sırası. Strobe bas vuruşunda çakabilir.
 
 **sACN (E1.31).** Art-Net ile aynı armatürler ve renk kipleri; evrenin multicast adresine ya da tek bir
 makineye, öncelik ve kaynak adıyla.
@@ -2678,7 +2699,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5478 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5515 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

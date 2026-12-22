@@ -1197,8 +1197,59 @@
         if (this.postfx) this.postfx.setChain([]);
         return;
       }
-      if (!this.postfx && window.SVPostFX) this.postfx = new window.SVPostFX.PostFX();
+      if (!this.postfx && window.SVPostFX) this.postfx = this._newFx();
       if (this.postfx) this.postfx.setChain(list);
+      this._noteWanted();
+    }
+
+    _newFx() {
+      const fx = new window.SVPostFX.PostFX();
+      fx.layerPicture = (id) => this.layerPicture(id);
+      return fx;
+    }
+
+    /* Başka bir katmanın görüntüsünü okuyanlar: Katmandan Bükme efekti (#350) ve Studio
+       shader girişi (#875). Okunan katman üstü örtülse de çizilir. */
+    _noteWanted() {
+      const ids = new Set();
+      const chain = (c) => { for (const f of Array.isArray(c) ? c : []) if (f && f.mapLayer && f.enabled !== false) ids.add(f.mapLayer); };
+      chain(this._fxBase);
+      for (const e of this.entries || []) { chain(e.layer.postfx); if (e.layer.shaderInput) ids.add(e.layer.shaderInput); }
+      this._wanted = ids;
+    }
+
+    /* Katmanın son çizilen görüntüsü (maske ve katman efektiyle). Okuyandan üstteki katman
+       henüz çizilmedi: önceki karesi verilir. WebGL tuvali kareler arasında boşalabildiği
+       için onun kopyası tutulur (_keepPicture). */
+    layerPicture(id) {
+      const e = this.entries.find((x) => x.layer.id === id);
+      if (!e) return null;
+      const pic = e._pic || (e.gl ? null : e.canvas);
+      return drawable(pic) ? pic : null;
+    }
+
+    _keepPicture(e) {
+      if (!this._wanted || !this._wanted.has(e.layer.id)) { e._pic = null; return; }
+      if (!drawable(e.canvas)) return;
+      if (!e._pic) e._pic = document.createElement('canvas');
+      if (e._pic.width !== e.canvas.width || e._pic.height !== e.canvas.height) { e._pic.width = e.canvas.width; e._pic.height = e.canvas.height; }
+      const c = e._pic.getContext('2d');
+      c.globalCompositeOperation = 'copy';
+      c.drawImage(e.canvas, 0, 0);
+    }
+
+    /* Studio shader'ının görüntü girişi (sv_media): katmanda seçilen katman, yoksa alttan ilk
+       medya katmanı. Dışa aktarıcı bindMedia çağırmıyor; giriş orada boş kalıyordu. */
+    _feedShader(e, l) {
+      const host = e.mode && e.mode.host;
+      if (!host || !host.setMedia) return;
+      if (l.shaderInput) {
+        host.setMedia(l.shaderInput === l.id ? null : this.layerPicture(l.shaderInput));
+        e._fed = true;
+      } else if (e._fed || !this._mediaBound) {
+        host.setMedia(this._mediaByLayer && this._mediaByLayer.size ? this.shaderVideo() : null);
+        e._fed = false;
+      }
     }
 
     _ensureComp() {
@@ -1666,6 +1717,7 @@
           this.logoEl.style.display = 'none';
         }
       }
+      this._noteWanted();
       this._applyStatic();
       this._syncGradientWebGLFallback();
     }
@@ -1927,7 +1979,7 @@
     }
 
     _covered(e, i, floor) {
-      if (i >= floor) return false;
+      if (i >= floor || (this._wanted && this._wanted.has(e.layer.id))) return false;
       return !(e.layer.kind === 'background' && this._paletteAt > 0 && performance.now() - this._paletteAt < 1500);
     }
 
@@ -2228,7 +2280,7 @@
       if (this.postfx && this._lostNow(this.postfx, '_fxRevivedAt')) {
         const chain = this.postfx.chain;
         try { this.postfx.dispose(); } catch { /* bağlam zaten gitti */ }
-        this.postfx = new window.SVPostFX.PostFX();
+        this.postfx = this._newFx();
         this.postfx.setChain(chain);
         this.revived = (this.revived || 0) + 1;
       }
@@ -2416,6 +2468,7 @@
          bir adla her karede patlıyordu). Hata tür başına bir kez yazılıyor;
          sessizce yutulsaydı bir sonraki böyle hata hiç görülmezdi. */
       try {
+        if (e.mode && e.mode.host) this._feedShader(e, l);
         this._drawEntryRaw(e, audio, cfg, t, dt, l);
       } catch (err) {
         const key = (l && l.kind) + ':' + (l && l.type);
@@ -2436,6 +2489,7 @@
          katılıyor. Genel zincir sahnenin son hâli olduğu için orada
          `seeThrough(cfg)` doğru soru; burada değil. */
       this._applyLayerFX(e, l, audio, t, dt, true);
+      if (e.gl) this._keepPicture(e);
     }
 
     /* Katmana özel efekt zinciri.
@@ -2451,7 +2505,7 @@
         this.layerFx = null;
         this.revived = (this.revived || 0) + 1;
       }
-      if (!this.layerFx) this.layerFx = new window.SVPostFX.PostFX();
+      if (!this.layerFx) this.layerFx = this._newFx();
       const fx = this.layerFx;
       fx.setChain(chain);
       if (!fx.hasWork()) return;
@@ -2735,8 +2789,9 @@
 
     // Shader tabanlı katmanlara medya görüntüsünü bağla (sv_media / iChannel3)
     bindMedia(videoEl) {
+      this._mediaBound = true;
       for (const e of this.entries) {
-        if (e.mode && e.mode.host && e.mode.host.setMedia) e.mode.host.setMedia(videoEl);
+        if (!e.layer.shaderInput && e.mode && e.mode.host && e.mode.host.setMedia) e.mode.host.setMedia(videoEl);
       }
     }
 

@@ -32,6 +32,7 @@ const net = require('net');
 const os = require('os');
 const mediaUrl = require('../shared/media-url');
 const { leanPreset } = require('../shared/preset-lean');
+const StreamView = require('../shared/stream-view.js');
 const { isConfiguredMedia, parseRange } = require('./media-file');
 
 const ROOT = path.join(__dirname, '..'); // src/
@@ -272,7 +273,26 @@ function setPeerSecret(secret) {
   }
 }
 
+/* Kendi sahnesine sabitlenmiş yayın sayfaları (#430): sahne ancak değiştiyse gider. */
+function viewSceneMessage(client) {
+  const cfg = hooks.getConfig() || {};
+  const sc = StreamView.findScene(cfg.scenes, client.viewScene);
+  return { type: 'view-scene', scene: sc && sc.data ? { id: sc.id, name: sc.name, data: publicConfig(sc.data) } : null };
+}
+function syncViews() {
+  const sent = new Map();
+  for (const c of clients) {
+    if (c.kind !== 'overlay' || !c.viewScene) continue;
+    if (!sent.has(c.viewScene)) { const m = viewSceneMessage(c); sent.set(c.viewScene, [m, JSON.stringify(m)]); }
+    const [msg, key] = sent.get(c.viewScene);
+    if (key === c.viewKey) continue;
+    c.viewKey = key;
+    sendJson(c, msg);
+  }
+}
+
 function broadcast(obj, kind) {
+  if (obj && kind !== 'remote' && (obj.type === 'config' || (obj.type === 'config-patch' && obj.patch && obj.patch.scenes))) syncViews();
   /* serverNow: tarayıcı kendi saatiyle sözü kaydırmasın. Ofset varışta kurulur. */
   if (obj && typeof obj === 'object') obj = Object.assign({ serverNow: Date.now() }, obj);
   if (obj && obj.type === 'config') obj = Object.assign({}, obj, { config: publicConfig(obj.config) });
@@ -939,6 +959,8 @@ function handleUpgrade(req, socket) {
     socket,
     kind,
     since: Date.now(),
+    viewScene: kind === 'overlay' ? String(url.searchParams.get('scene') || '').slice(0, 200) : '',
+    viewKey: '',
     address: socket.remoteAddress || '',
     buf: Buffer.alloc(0),
     fragments: [],
@@ -1006,6 +1028,11 @@ function handleUpgrade(req, socket) {
   // Yayın katmanı sahne listesini çizmiyor, panel gönderimlerinde de almıyor. Kumanda alıyor.
   const openingConfig = client.kind === 'overlay' && typeof hooks.getRendererConfig === 'function'
     ? hooks.getRendererConfig() : hooks.getConfig();
+  if (client.viewScene) {
+    const msg = viewSceneMessage(client);
+    client.viewKey = JSON.stringify(msg);
+    sendJson(client, msg);
+  }
   sendJson(client, { type: 'config', config: publicConfig(openingConfig) });
   sendJson(client, { type: 'presets', presets: publicPresets(hooks.getPresets()) });
   const np = (typeof hooks.getNowPlaying === 'function' ? hooks.getNowPlaying() : null) || lastNowPlaying;

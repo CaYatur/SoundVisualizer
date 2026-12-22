@@ -25,6 +25,7 @@ For scripting from the same computer there is also the HTTP API (MCP tools over 
 | | |
 |---|---|
 | `kind` | `remote` for a controller. `overlay` gets audio frames and never sends commands. Any other value is treated as `overlay`. |
+| `scene` | Only for `overlay`: the id or name of a saved scene. The app then sends `view-scene` with that scene's settings (`scene: { id, name, data }`, or `null` when there is no such scene), first before the opening `config` and again whenever the scene changes. |
 | `token` | The **remote** token, not the overlay token. It can also be sent as the `X-SV-Token` header. With **Token protection** on (`stream.requireToken`) a missing or wrong token closes the connection with `401`. |
 | Host | Must be an IP address, `localhost`, a bare host name, a `.local` name or the computer's own name. Other names get `403` (DNS rebinding guard). |
 | Origin | A browser page must be served from the same host and port. Native apps send no `Origin` and are not affected. |

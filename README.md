@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **111 visualizer modes**, layers and **46 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **111 visualizer modes**, layers and **47 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5478%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5515%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -410,7 +410,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
   or generate new ones. **60 CaYaDev presets** of our own are built in, free for any MilkDrop player
   under CC BY 4.0. [→ MilkDrop](#milkdrop)
 - **A compositor, not a single effect.** Unlimited layers, 17 blend modes, masks, an A/B
-  crossfader, 46 GPU effects per layer or on the whole frame, and a modulation matrix that routes
+  crossfader, 47 GPU effects per layer or on the whole frame, and a modulation matrix that routes
   LFOs, envelopes and live audio analysis to any setting. [→ Layers](#layers-masks-and-effects)
 - **Bring other apps and the web in.** A **Spout / Syphon input** puts TouchDesigner, Resolume, OBS
   or a camera app on a layer over the GPU, and a **web page layer** adds alerts, chat, a scoreboard or
@@ -843,7 +843,7 @@ decay sliders, four wave styles, and bass-driven zoom and rotation for the class
 - **One broken layer no longer takes the frame with it**, and layers hidden under
   an opaque MilkDrop layer are not drawn at all.
 
-**Post-processing — 46 GPU effects**, orderable, each with its own opacity, toggleable, and
+**Post-processing — 47 GPU effects**, orderable, each with its own opacity, toggleable, and
 available per layer as well as on the composite. An effect on a single layer keeps that layer's
 transparency, so the layers below stay visible.
 
@@ -855,7 +855,7 @@ transparency, so the layers below stay visible.
 - **Analogue and damage** — Film Grain · CRT / Scanlines · VHS / Analogue Tape · Glitch (Slice Shift)
   · Datamosh (Block Shift) · Bad Signal · Chromatic Aberration
 - **Distortion** — Lens Distortion · Twirl · Polar Transform · Ripple Distortion · Slit-Scan ·
-  Kaleidoscope · Mirror
+  Kaleidoscope · Mirror · Warp from Layer (another layer's brightness pushes or refracts the picture)
 - **Colour and light** — Gradient Map · Levels & Curve · God Rays · Star Filter · Tonemap (ACES /
   AgX) · 3D LUT (.cube)
 - **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Accent · Instant Black.
@@ -879,7 +879,10 @@ Any parameter of any effect can be driven by the modulation matrix.
   four custom bands with your own Hz range and dB window ·
   LFOs · envelope followers · sample-and-hold · random · the beat clock · macro knobs · two **step
   sequencers** (4, 8 or 16 steps on a note division, with glide) · and every deep-analysis
-  measurement (key, chord, pitch, loudness and LUFS, drum bands…).
+  measurement (key, chord, pitch, loudness and LUFS, drum bands, how sharp a hit starts…) · two
+  **counters** that step on every n-th hit, beat or bar · **camera motion**: how much moves in the
+  camera, screen or video layer, where it moves, and nine zones. The picture is only compared with the
+  previous frame in memory; nothing is stored or sent.
 - **An outside tempo** — the beat clock can follow an Ableton Link session (listen-only) or a MIDI
   clock instead of the detected tempo.
 - **Eight LFO shapes** — sine, triangle, saw up, saw down, square, pulse, random ramp and noise —
@@ -919,6 +922,12 @@ Any parameter of any effect can be driven by the modulation matrix.
   function systems (Barnsley fern, Sierpinski tetrahedron, spiral).
 - Render as wireframe, points or shaded, with resolution, deformation, spin, colour mode and audio
   binding on every parameter.
+- **Your own model** — load a Wavefront OBJ file. It is stored inside the scene, simplified to 16,000
+  triangles when it is larger, so outputs, OBS and exports draw it without the file.
+- **Materials** — matte, metal, glass, toon and emissive, with a light you can aim, rim light and
+  reflections of a sky made from the scene's own colours.
+- **Copies** — up to 64 in a ring, grid, line, sphere or spiral, each growing with its own band of the
+  spectrum. **Distance fog** and **depth of field** for the whole arrangement.
 - **Own matrix maths** — no third-party 3D library. **Framing is measured, not declared**: the first
   iterations of an attractor are probed for their bounding box, and a test asserts every system
   lands inside the view volume.
@@ -943,7 +952,7 @@ Any parameter of any effect can be driven by the modulation matrix.
 - **Shadertoy and ISF import** through local converters. No service is contacted.
 - Shaders receive `sv_resolution`, `sv_time`, `sv_level`, `sv_bass`, `sv_mid`, `sv_treble`,
   `sv_beat`, `sv_spec(x)`, `sv_waveAt(x)`, `sv_col(x)` for the scene palette, and `sv_media` for the
-  camera or video layer.
+  camera or video layer, or for any other layer you pick under **Image Input**.
 - **Multi-pass shaders.** Split the code with `//@pass A` … `//@pass D` (buffers, drawn in order,
   each keeping its previous frame) and `//@pass image`; `//@common` is shared. A pass reads the
   current frame of the buffers drawn before it (`sv_bufA`…`sv_bufD`) and `channels=` wires
@@ -1326,6 +1335,12 @@ modes or colours by itself, aligned to the bar. Pick exactly which scenes, modes
 (or leave it empty for all), give each visualizer layer its own mode, and read a status line that
 says what changed, what comes next, and why nothing can happen when a source is empty.
 
+**Trigger Actions** make a hit, beat, bar or frequency band run an action: next mode, scene, palette,
+MilkDrop preset, or a clip deck row. Each rule has its own count (every 1 to 64) and shortest gap.
+
+**Between Two Scenes** blends the numbers and colours of two saved scenes with one slider, and saves
+the result as a new scene.
+
 **MIDI.** Learn a control, then map any CC or note to any setting or action — including MilkDrop's
 next, previous, random, cut, lock and rating. The modulation clock can follow a MIDI clock or an
 Ableton Link session, and **send its tempo as MIDI clock** (24 pulses per quarter note, start and
@@ -1464,6 +1479,9 @@ application serves an overlay page.
 - Works across the network, so the visualizer can run on one machine and OBS on another.
 - **Transparency is the app's own switch**; add `?transparent=0` or `?transparent=1` to one source's
   address to force it either way.
+- **Several sources, different content.** `?scene=Intro` pins a source to one saved scene (by name or
+  id) while the live scene keeps changing, and `?layers=Logo,Song` draws only the layers you name.
+  The panel builds the scene address for you.
 - **Lyrics follow the app**, and the browser corrects its clock to the machine running the app.
 - **A diagnostics card** — add `?debug=1` to the address to see the connection,
   configuration, audio frame rate, canvas size, transparency, app version and last error.
@@ -1565,6 +1583,8 @@ byte. Art-Net, sACN and WLED (DDP) can also treat the fixtures as a **matrix**, 
 top left: each column has its own hue, the bottom row is as bright as the music and the rows above it
 fall off. Columns and rows are set by hand or chosen as a near-square from the fixture count, and a
 **serpentine** switch reverses every second row for panels and folded strips wired in a zigzag.
+Art-Net and sACN also have **light profiles**: RGB, RGBW, amber and UV lights, separate dimmer and
+strobe channels, or your own channel order typed as `D R G B S`. The strobe can fire on the bass.
 
 **sACN (E1.31).** The same fixtures and colour modes as Art-Net, sent to the universe's multicast
 address or to one host, with priority and a source name.
@@ -2664,7 +2684,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5478 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5515 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

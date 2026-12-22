@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5478 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5515 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4239,6 +4239,22 @@ change with its pull request; this section keeps what was measured and what is s
     type are not expected to see it; that would need the Windows 11 virtual camera API.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
+- **3D geometry: models, materials, copies.** OBJ import stored in the scene (#333); matte, metal, glass,
+  toon and emissive materials with an aimed light (#330) and generated reflections (#331); distance fog
+  and depth of field (#332); up to 64 copies, each on its own spectrum band (#329). The old look stays
+  the default. The last row and column of a surface now deform with the rest, which removes the flat
+  disc seen on a deformed torus.
+- **Layers that read other layers.** Warp from Layer bends the picture by another layer's brightness (#350),
+  and a Studio shader can take any layer as `sv_media`: an input, a web page, a visualizer (#875). The
+  camera or video a shader reads now also reaches video export, where it stayed empty before.
+- **Browser sources of their own.** An overlay address can be pinned to one saved scene or to named layers
+  (#430), so one running app feeds several different OBS sources. Blackout still covers all of them.
+- **Camera motion as a modulation source.** Amount, position and nine zones, measured from a 32×24 grey
+  copy only while a route uses them (#423).
+- **DMX light profiles.** RGBW, amber, UV, dimmer and strobe layouts, or a typed channel order, for Art-Net
+  and sACN (#439).
+- **Actions from the music.** A hit, beat, bar or band can run an action (#268), two counters and hit
+  sharpness join the modulation sources (#282), and one slider blends two saved scenes (#448).
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
   (#291), Crystal Growth (#292), Triangle Mesh (#294), Audio Landscape (#306), 3D Waterfall (#309), Piano
   Roll (#311), Neon Tube Grid (#312), Ferrofluid (#315) and Word Burst (#316). They use

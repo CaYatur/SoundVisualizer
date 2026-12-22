@@ -143,7 +143,7 @@ test('kumanda ve MCP: gönderim ve dondurma izinli, araçlar paneli olmadan düz
   assert.match(html, /data-run="previewTake"/);
   assert.match(html, /data-run="outputFreeze"/);
   const control = read('src/admin/control.js');
-  const at = control.indexOf('function runAction(action, cfg)');
+  const at = control.indexOf('function runAction(action, cfg, quiet)');
   const body = control.slice(at, control.indexOf('function runActionManual', at));
   // Program sarmalayıcısından ÖNCE: gönderim taslağı okur
   assert.ok(body.indexOf("action === 'previewTake'") < body.indexOf('panel.onProgram('));

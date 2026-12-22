@@ -1115,6 +1115,8 @@
         { name: '', value: 0 }, { name: '', value: 0 },
         { name: '', value: 0 }, { name: '', value: 0 },
       ],
+      // Sayaçlar (count1..2): tetik başına bir adım (modulation.js)
+      counters: [{ source: 'onsetTrig', steps: 4 }, { source: 'onsetTrig', steps: 8 }],
       random: { rate: 1, sync: false, division: '1/1' },
     },
 
@@ -1189,6 +1191,10 @@
       picks: { scenes: [], visualizers: [], palettes: [] },
       paletteSource: 'both', // 'both' | 'builtin' | 'user'
       visualizerTargets: 'all', // 'all' | 'first' — kaç katman değişsin
+      /* Tetikli eylemler (#268): { id, enabled, source, every, gap, action }. Otomatik VJ'nin
+         kendisi kapalıyken de çalışır. Sahnede değil gösteride durur: sahneye konsaydı
+         "sonraki sahne" eylemi ilk çalışmasında kendi kuralını silerdi. */
+      triggers: [],
     },
 
     // ------------------------------------------------------------------
@@ -1238,6 +1244,10 @@
       startChannel: 1,
       fixtures: 8,
       channelsPerFixture: 3, // 3 = RGB, 4 = RGBW
+      profile: '', // shared/dmx-profiles.js; boş = yukarıdaki RGB / RGBW, 'custom' = profileLayout
+      profileLayout: '',
+      strobe: 0, // strobe kanalı olan profillerde
+      strobeOnBass: true,
       mode: 'palette', // 'palette' | 'bands' | 'spectrum' | 'single'
       color: '#ff2020', // mode === 'single' için
       brightness: 1,
@@ -1260,6 +1270,10 @@
       startChannel: 1,
       fixtures: 8,
       channelsPerFixture: 3,
+      profile: '', // shared/dmx-profiles.js; boş = yukarıdaki RGB / RGBW, 'custom' = profileLayout
+      profileLayout: '',
+      strobe: 0, // strobe kanalı olan profillerde
+      strobeOnBass: true,
       mode: 'palette', // 'palette' | 'bands' | 'spectrum' | 'single'
       color: '#ff2020',
       brightness: 1,
@@ -1394,6 +1408,23 @@
       alpha: 1,
       attractorPoints: 20000, // çekici nokta sayısı
       attractorStep: 0.006, // integrasyon adımı
+      material: 'classic', // 'classic' | 'matte' | 'metal' | 'glass' | 'toon' | 'emissive'
+      lightYaw: 34, // ışığın yönü (derece, bakışa göre)
+      lightPitch: 44,
+      specPower: 40, // parlaklık noktasının keskinliği
+      rim: 0.25, // kenar ışığı
+      reflect: 0.8, // ortam yansıması
+      fog: 0,
+      dof: 0, // alan derinliği
+      focus: 0.35, // odak: 0 önde, 1 arkada
+      copies: 1,
+      copyLayout: 'ring', // 'ring' | 'grid' | 'line' | 'sphere' | 'spiral'
+      copySpread: 1.6,
+      copyScale: 0.5,
+      copyAudio: 0.6, // her kopya tayfın kendi bandıyla büyür
+      copyTwist: 0,
+      copyHue: 0.5,
+      model: null, // içe aktarılan OBJ (shared/obj-model.js pack)
     },
 
     // MilkDrop ailesi geri besleme (feedback) motoru ayarları

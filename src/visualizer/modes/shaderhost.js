@@ -691,7 +691,8 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
     _uploadMedia() {
       const gl = this.gl;
       const v = this.media;
-      if (!v || v.readyState < 2 || !v.videoWidth) return;
+      // Video, ya da bir katmanın / yayın karesinin tuvali
+      if (!v || v.readyState < 2 || !((v.videoWidth || v.width) > 1)) return;
       gl.bindTexture(gl.TEXTURE_2D, this.texMedia);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       try {

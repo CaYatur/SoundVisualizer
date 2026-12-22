@@ -489,7 +489,13 @@
       map[l.id] = nid;
       l.id = nid;
     }
-    for (const l of layers) if (l.mask && map[l.mask.from]) l.mask.from = map[l.mask.from];
+    const remap = (chain) => { for (const f of Array.isArray(chain) ? chain : []) if (f && map[f.mapLayer]) f.mapLayer = map[f.mapLayer]; };
+    for (const l of layers) {
+      if (l.mask && map[l.mask.from]) l.mask.from = map[l.mask.from];
+      if (map[l.shaderInput]) l.shaderInput = map[l.shaderInput];
+      remap(l.postfx);
+    }
+    remap(clip.local.data && clip.local.data.postfx);
   }
 
   /* Tür/kaynak değişince yerel kopya artık başka kaynağa ait: düşer. */

@@ -1183,7 +1183,7 @@
       out.push(U.card(kids));
     });
     if (!chain.length) out.push(h('div', { class: 'hint', text: emptyHint || 'Bu katmanın efekti yok. Eklenen efektler yalnız bu katmana uygulanır.' }));
-    const ids = F.EFFECT_IDS.filter((k) => !F.EFFECTS[k].lutFile);
+    const ids = F.EFFECT_IDS.filter((k) => !F.EFFECTS[k].lutFile && !F.EFFECTS[k].layerMap);
     out.push(U.card([U.select({
       label: 'Efekt Ekle', options: [['', '—']].concat(ids.map((k) => [k, F.EFFECTS[k].label])), value: '',
       onChange: (v) => { if (!v) return; set((x) => { x.postfx = (x.postfx || []).concat([F.defaultChainEntry(v)]); }); redraw(); },

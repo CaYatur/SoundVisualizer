@@ -104,6 +104,20 @@
     'feedback.waveAmp': ['Dalga Genliği'],
     'feedback.waveThickness': ['Dalga Kalınlığı'],
     'feedback.zoom': ['Yakınlaşma'],
+    'geometry.copies': ['Kopya Sayısı'],
+    'geometry.copyAudio': ['Kendi Bandıyla Büyüme'],
+    'geometry.copyHue': ['Kopya Renk Kayması'],
+    'geometry.copyScale': ['Kopya Boyutu'],
+    'geometry.copySpread': ['Kopya Aralığı'],
+    'geometry.copyTwist': ['Sıralı Dönüş'],
+    'geometry.dof': ['Alan Derinliği'],
+    'geometry.focus': ['Odak (ön → arka)'],
+    'geometry.fog': ['Uzaklık Sisi'],
+    'geometry.lightPitch': ['Işık Yüksekliği'],
+    'geometry.lightYaw': ['Işık Yönü'],
+    'geometry.reflect': ['Ortam Yansıması'],
+    'geometry.rim': ['Kenar Işığı'],
+    'geometry.specPower': ['Parıltı Keskinliği'],
     'lighting.audioAcceleration': ['Sesle Hızlanma', 0, 3],
     'lighting.bandAttack': ['Bant Saldırı Hızı', 0.15, 1],
     'lighting.bandHardness': ['Bant Sertliği', 0, 1],
@@ -465,7 +479,8 @@
     ['scurve', 'S Eğrisi'], ['ease', 'Yumuşak'], ['abs', 'Mutlak'],
   ];
   const MODE_LABELS = [['set', 'Değeri Belirle'], ['add', 'Üstüne Ekle'], ['mul', 'Çarp']];
-  const BAND_LABELS = [['bass', 'Bas'], ['mid', 'Orta'], ['treble', 'Tiz'], ['level', 'Genel']];
+  const BAND_LABELS = [['bass', 'Bas'], ['mid', 'Orta'], ['treble', 'Tiz'], ['level', 'Genel'],
+    ['onsetTrig', 'Vuruş (tetik)'], ['kickTrig', 'Bas Davul (tetik)'], ['snareTrig', 'Trampet (tetik)'], ['hatTrig', 'Hi-Hat (tetik)']];
 
   let meterTimer = 0;
   const meters = []; // { el, source }
@@ -644,6 +659,25 @@
               onclick: () => { sq.values = []; rerender(); },
             }),
           ]),
+        ]));
+      }
+      startMeters();
+      return kids;
+    }));
+    // ------------------------------------------------------------ sayaçlar
+    nodes.push(SP().foldable('Sayaçlar (2)', () => {
+      const MOD = window.SVModulation;
+      const cs = Array.isArray(m.counters) ? m.counters : (m.counters = []);
+      const kids = [el('div', { class: 'studio-note dim-hint', text: 'Her tetikte bir adım ilerler, son adımdan sonra başa döner. Yönlendirmelerde "Sayaç" olarak seçilir.' })];
+      for (let i = 0; i < MOD.COUNTERS; i++) {
+        const c = cs[i] || (cs[i] = {});
+        const meter = el('span', { class: 'mod-meter' }, [el('i')]);
+        meters.push({ el: meter.firstChild, source: 'count' + (i + 1) });
+        kids.push(el('div', { class: 'mod-gen' }, [
+          el('div', { class: 'item-head' }, [el('span', { class: 'item-title', text: (window.SVI18n ? window.SVI18n.t('Sayaç') : 'Sayaç') + ' ' + (i + 1) })]),
+          P().row('Anlık', meter),
+          SP().miniSelect('Tetik', BAND_LABELS.slice(4), () => MOD.counter(m, i).source, (v) => { c.source = v; }),
+          SP().miniSlider('Adım Sayısı', () => MOD.counter(m, i).steps, (v) => { c.steps = Math.round(v); }, { min: 2, max: 32, step: 1, fmt: (v) => String(Math.round(v)) }),
         ]));
       }
       startMeters();

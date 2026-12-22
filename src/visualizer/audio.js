@@ -136,6 +136,7 @@
       const rms = Math.sqrt(sum / t.length);
       const lvl = Math.min(1, rms * 1.8 * sens);
 
+      this.frameNo = (this.frameNo || 0) + 1; // yeni ses karesi (tetikli eylemler sayar)
       const bass = this._bandAvg(20, 160);
       const mid = this._bandAvg(160, 2000);
       const treble = this._bandAvg(2000, 9000);

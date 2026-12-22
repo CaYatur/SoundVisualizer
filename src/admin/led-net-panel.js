@@ -143,10 +143,7 @@
       nodes.push(P().slider('Öncelik', 'sacn.priority', { min: 0, max: 200, step: 1, fmt: (v) => String(Math.round(v)) }));
       nodes.push(P().slider('Başlangıç Kanalı', 'sacn.startChannel', { min: 1, max: 512, step: 1, fmt: (v) => String(Math.round(v)) }));
       nodes.push(P().slider('Aygıt Sayısı', 'sacn.fixtures', { min: 1, max: 64, step: 1, fmt: (v) => String(Math.round(v)) }));
-      nodes.push(P().segment('Aygıt Kanalları', 'sacn.channelsPerFixture', [
-        { value: 3, label: 'RGB' },
-        { value: 4, label: 'RGBW' },
-      ]));
+      window.SVScenePanels.dmxProfileRows(a, 'sacn').forEach((node) => nodes.push(node));
       colorRows(nodes, 'sacn', a);
       nodes.push(P().slider('Gönderim Hızı', 'sacn.fps', { min: 1, max: 44, step: 1, fmt: (v) => Math.round(v) + ' Hz' }));
       nodes.push(el('div', { class: 'studio-note dim-hint', text: 'Adres boşsa paket evrenin multicast adresine (239.255.x.x) gider; tek bir düğüm için IP adresini yazın. Kanal düzeni Art-Net ile aynıdır.' }));

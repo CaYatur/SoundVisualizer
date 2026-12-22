@@ -55,6 +55,7 @@
   // Modülasyon matrisi — önizleme de görselleştirici penceresiyle aynı
   // modüle edilmiş yapılandırmayı görmeli, yoksa panel yalan söyler
   const modulator = new window.SVModulation.Modulator();
+  modulator.motionSource = () => (stack ? stack.shaderVideo() : null);
 
   let raf = 0;
   let lastDraw = 0;

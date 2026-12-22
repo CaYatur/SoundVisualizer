@@ -126,6 +126,18 @@
   const FREE_DB_MIN = -90;
   const FREE_DB_MAX = -18;
 
+  /* Sayaçlar (#268): her tetikte bir adım ilerleyen, sona gelince başa dönen 0..1 değer.
+     Durumu modülatörde; aynı ses her pencerede ve dışa aktarımda aynı adımı verir. */
+  const COUNTERS = 2;
+  const COUNTER_SOURCES = ['onsetTrig', 'kickTrig', 'snareTrig', 'hatTrig'];
+  function counter(m, i) {
+    const c = (m && Array.isArray(m.counters) && m.counters[i]) || {};
+    return {
+      source: COUNTER_SOURCES.includes(c.source) ? c.source : 'onsetTrig',
+      steps: clamp(Math.round(Number(c.steps)) || 4, 2, 32),
+    };
+  }
+
   // Bir serbest bandın etkin ayarı: eksik ya da bozuk alan varsayılana düşer,
   // aralıklar sınırlanır, alt sınır üstten büyükse yer değiştirir
   function freeBand(m, i) {
@@ -230,6 +242,11 @@
       const mc = (m.macros || [])[i];
       out.push({ id: 'macro' + (i + 1), label: (mc && mc.name) || ('Makro ' + (i + 1)), group: 'Makro' });
     }
+    for (let i = 0; i < COUNTERS; i++) {
+      out.push({ id: 'count' + (i + 1), label: 'Sayaç ' + (i + 1), group: 'Sayaç' });
+    }
+    out.push({ id: 'mvLevel', label: 'Hareket Miktarı', group: 'Kamera Hareketi' }, { id: 'mvX', label: 'Hareket Yatay Konumu', group: 'Kamera Hareketi' }, { id: 'mvY', label: 'Hareket Dikey Konumu', group: 'Kamera Hareketi' });
+    for (let i = 1; i < 10; i++) out.push({ id: 'mvZone' + i, label: 'Hareket Bölgesi ' + i, group: 'Kamera Hareketi' });
     // Derin çözümleme kaynakları
     const AN = [
       ['anLoudness', 'Gürlük'], ['anLufs', 'Gürlük (LUFS)'], ['anPeak', 'Tepe'], ['anDynamics', 'Dinamik'],
@@ -241,6 +258,7 @@
       ['anPitch', 'Perde'], ['anChordRoot', 'Akor Kökü'], ['anKeyTonic', 'Tonalite'],
       ['anKeyConf', 'Tonalite Güveni'], ['anChordConf', 'Akor Güveni'],
       ['anKick', 'Bas Davul'], ['anSnare', 'Trampet'], ['anHat', 'Hi-Hat'],
+      ['anSharpness', 'Vuruş Keskinliği'],
     ];
     for (const [id, label] of AN) out.push({ id, label, group: 'Çözümleme' });
     for (let i = 0; i < 12; i++) {
@@ -326,6 +344,7 @@
       this.onset = null;       // paylaşılan vuruş algılayıcısı (varsa)
       this.bars = null;        // spektrum kutusu önbelleği
       this._beatAcc = 0;       // tempo yoksa serbest koşan vuruş fazı
+      this.counts = [0, 0];    // sayaçlar
       this._touched = new Set();
       this.frame = 0;
     }
@@ -335,6 +354,7 @@
       this.smoothed = {};
       this.triggers = {};
       this._beatAcc = 0;
+      this.counts = [0, 0];
       this.frame = 0;
       if (this.onset) this.onset.reset();
     }
@@ -433,6 +453,16 @@
         v['seq' + (i + 1)] = sequencerValue(sequencer(m, i), t || 0, bpm);
       }
 
+      // --- kamera hareketi (#423): kaynak veren sayfa `motionSource` işlevini bağlar ---
+      const MV = typeof window !== 'undefined' && window.SVMotion;
+      if (MV && this.motionSource && MV.wanted(m)) {
+        if (!this.motion) this.motion = new MV.Meter();
+        Object.assign(v, this.motion.step(this.motionSource(), step));
+      } else if (this.motion) {
+        this.motion = null;
+        for (const k of MV.IDS) v[k] = 0;
+      }
+
       // --- zarf takipçileri ---
       const envs = Array.isArray(m.envelopes) ? m.envelopes : [];
       for (let i = 0; i < 2; i++) {
@@ -440,6 +470,8 @@
         const key = 'env' + (i + 1);
         const src = v[e.band || 'bass'] != null ? v[e.band || 'bass'] : v.bass;
         const prev = v[key] || 0;
+        // Tetik yalnız bir kare 1'dir: zarf o karede tam açılır, bırakma ile söner (parlatma)
+        if (src > 0 && COUNTER_SOURCES.includes(e.band)) { v[key] = 1; continue; }
         const rising = src > prev;
         const tau = Math.max(0.001, (rising ? (e.attack == null ? 0.02 : e.attack) : (e.release == null ? 0.35 : e.release)));
         v[key] = prev + (src - prev) * alphaFor(step, tau);
@@ -486,6 +518,14 @@
         this.triggers.kickTrig = 0;
         this.triggers.snareTrig = 0;
         this.triggers.hatTrig = 0;
+        v.kickTrig = v.snareTrig = v.hatTrig = 0;
+      }
+
+      // --- sayaçlar ---
+      for (let i = 0; i < COUNTERS; i++) {
+        const c = counter(m, i);
+        if (this.triggers[c.source] > 0) this.counts[i]++;
+        v['count' + (i + 1)] = (this.counts[i] % c.steps) / (c.steps - 1);
       }
 
       /* Kaynak tablosu karenin ses nesnesinde de (#1177): katmanlar (şekil tepkisi)
@@ -571,6 +611,7 @@
     Modulator, catalog, CURVES, CURVE_IDS, SHAPES, SHAPE_IDS,
     DIVISIONS, divisionBeats, getIn, setIn, routedPath, alphaFor, hashUnit,
     FREE_BANDS, FREE_BAND_DEFAULTS, FREE_HZ_MIN, FREE_HZ_MAX, FREE_DB_MIN, FREE_DB_MAX, freeBand,
+    COUNTERS, COUNTER_SOURCES, counter,
     SEQUENCERS, SEQ_MAX_STEPS, SEQ_LENGTHS, sequencer, sequencerValue, sequencerStep,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

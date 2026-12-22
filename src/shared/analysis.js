@@ -259,6 +259,52 @@
   // LUFS'u 0..1'e taşı (modülasyon kaynağı): -60 LUFS = 0, 0 LUFS = 1
   const lufsUnit = (v) => (isFinite(v) ? clamp01((v + 60) / 60) : 0);
 
+  /* Vuruşun keskinliği (#282): enerji ne kadar sürede yükseldi?
+     2048 örneklik tayf 43 ms'lik bir penceredir, birkaç ms'lik atağı göstermez; ölçüm
+     zaman örneklerinden, 64 örneklik adımlarla yapılır. Yükselişin %10'undan %90'ına
+     geçen süre tepe görülünce kesinleşir ve sonraki vuruşa kadar tutulur.
+     sharpness: 2 ms ve altı 1, 120 ms ve üstü 0 (logaritmik). */
+  const ATTACK_HOP = 64;
+  class AttackMeter {
+    constructor(sampleRate) {
+      this.sampleRate = sampleRate || 48000;
+      this.count = 0; // ölçülen vuruş sayısı
+      this.ms = 0;
+      this.sharpness = 0;
+      this.env = 0;
+      this.n = 0;
+      this.settle(0);
+    }
+    settle(v) { this.low = v; this.top = v; this.sinceTop = 0; this.hist = [v]; }
+    push(time, dt) {
+      if (!time || !time.length || !(dt > 0)) return;
+      const n = Math.min(time.length, Math.round(dt * this.sampleRate));
+      const keep = Math.exp(-1 / (0.04 * this.sampleRate));
+      for (let i = time.length - n; i < time.length; i++) {
+        const x = Math.abs(time[i]) || 0;
+        this.env = x > this.env ? Math.min(x, 4) : this.env * keep;
+        if (++this.n === ATTACK_HOP) { this.n = 0; this.hop(this.env); }
+      }
+    }
+    hop(e) {
+      const hopMs = (ATTACK_HOP / this.sampleRate) * 1000;
+      if (e < this.low) { this.settle(e); return; }
+      this.hist.push(e);
+      if (e > this.top) { this.top = e; this.sinceTop = 0; } else this.sinceTop += hopMs;
+      const risen = this.top > this.low * 1.7 + 0.012;
+      if (!(risen && (e < this.top * 0.7 || this.sinceTop > 40))) {
+        // Yarım saniyede tepe görülmediyse bu bir vuruş değil, yavaş bir yükseliş
+        if (this.hist.length * hopMs > 500 || (!risen && this.sinceTop > 40)) this.settle(e);
+        return;
+      }
+      const at = (k) => this.hist.findIndex((v) => v >= this.low + (this.top - this.low) * k);
+      this.ms = Math.max(1, at(0.9) - at(0.1)) * hopMs;
+      this.sharpness = clamp01(1 - Math.log(Math.max(this.ms, 2) / 2) / Math.log(60));
+      this.count++;
+      this.settle(e);
+    }
+  }
+
   class Analyser {
     /* opts:
          sampleRate — örnekleme hızı (varsayılan 48000)
@@ -304,6 +350,7 @@
 
       this.bands = { kick: 0, snare: 0, hat: 0 };
       this.hits = { kick: 0, snare: 0, hat: 0 };
+      this.attack = new AttackMeter(this.sampleRate); // vuruş keskinliği (#282)
 
       this._prevSpec = null;
       this._hist = [];
@@ -397,6 +444,7 @@
       this._lufs(time, step, stereo);
       this._pitchTrack(time);
       this._drums(spec, step);
+      this.attack.push(time, dt);
       if (stereo) this._stereo(stereo);
       if (this.silent) {
         this.pitch = { hz: 0, note: '—', midi: 0, cents: 0, confidence: 0 };
@@ -996,6 +1044,7 @@
         anKick: this.bands.kick,
         anSnare: this.bands.snare,
         anHat: this.bands.hat,
+        anSharpness: this.attack.sharpness,
       };
     }
   }
@@ -1021,7 +1070,7 @@
   const api = {
     Analyser, NOTE_NAMES, CHORDS, KEY_MAJOR, KEY_MINOR,
     correlate, cosine, median, alphaFor, neededBy,
-    LoudnessMeter, kWeighting, energyToLufs, lufsUnit,
+    LoudnessMeter, AttackMeter, kWeighting, energyToLufs, lufsUnit,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVAnalysis = api;

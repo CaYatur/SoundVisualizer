@@ -76,6 +76,29 @@
     ]);
   }
 
+  /* Sahneye sabit adres (#430): her OBS kaynağı kendi sahnesini gösterebilir. */
+  let pinned = '';
+  function sceneUrlRows(base) {
+    const el = P().el;
+    const scenes = (P().cfg().scenes || []).filter((x) => x && x.id && x.data);
+    if (!base || !scenes.length) return [];
+    if (!scenes.some((x) => x.id === pinned)) pinned = '';
+    const sel = el('select', { class: 'p-in', 'aria-label': 'Sahneye Sabit Adres', onchange: (e) => { pinned = e.target.value; P().rerender(); } });
+    sel.appendChild(el('option', { value: '', text: 'Canlı görüntü' }));
+    for (const x of scenes) {
+      const o = el('option', { value: x.id, text: x.name || x.id, 'data-no-i18n': '' });
+      if (x.id === pinned) o.selected = true;
+      sel.appendChild(o);
+    }
+    const out = [P().row('Sahneye Sabit Adres', sel)];
+    if (pinned) {
+      const u = new URL(base);
+      u.searchParams.set('scene', pinned);
+      out.push(urlRow('Bu Sahnenin Adresi', u.toString(), 'canlı sahne değişse de bu sahne kalır'));
+    }
+    return out;
+  }
+
   function panel() {
     const el = P().el;
     const cfg = P().cfg();
@@ -123,6 +146,7 @@
       // --- adresler ---
       const u = status.urls || {};
       nodes.push(urlRow('OBS Tarayıcı Kaynağı', u.overlay, 'bu adresi OBS\'e yapıştırın'));
+      nodes.push(...sceneUrlRows(u.overlay));
       if (s.remote) nodes.push(urlRow('Mobil Kumanda', u.remote, 'telefondan açın'));
 
       nodes.push(
@@ -136,6 +160,7 @@
             el('li', { text: 'Şeffaf arkaplan uygulama ayarıyla aynıdır: açıksa düz zemin boyanmaz, efektlerin koyu yerleri saydamlaşır; kapalıysa sahne olduğu gibi yayına girer.' }),
           ]),
           el('div', { class: 'dim-hint', text: 'Tek bir kaynak için adrese ?transparent=0 (opak) veya ?transparent=1 (şeffaf) ekleyebilirsiniz; ?fps=30 veya ?scale=0.75 ile o kaynağın yükünü ayrıca düşürebilirsiniz.' }),
+          el('div', { class: 'dim-hint', text: 'Birden çok kaynak farklı içerik gösterebilir: ?scene= ile bir sahneye sabitleyin, ?layers=Logo,Şarkı ile yalnız adı verilen katmanları çizin. Adreste zaten ? varsa & ile ekleyin.' }),
         ])
       );
 

@@ -50,7 +50,7 @@ test('sahne ve şablon aynı push/apply yolundan çıkar (özel şablon yolu yok
   assert.ok(sceneAt > 0);
   const nextAction = ADMIN.indexOf('\n  actions.', sceneAt + 10);
   const sceneBody = ADMIN.slice(sceneAt, nextAction > 0 ? nextAction : sceneAt + 8000);
-  assert.match(sceneBody, /push\(true\)/);
+  assert.match(sceneBody, /push\(!\(opts && opts\.dragging\)\)/);
   assert.match(TPL, /P\(\)\.apply\(\)/);
   const applyAt = ADMIN.indexOf('function applyAll()');
   assert.ok(applyAt > 0);
