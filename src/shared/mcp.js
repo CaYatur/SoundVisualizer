@@ -190,7 +190,7 @@
     // Çoklu kopya kumandası: öbür kopyaların jetonu ve kurulan bağlantı
     'stream.remotePeers': 'streamToken',
     control: 'controlBindings',
-    timeline: 'timeline', clipdeck: 'timeline',
+    timeline: 'timeline', clipdeck: 'timeline', setlist: 'timeline',
     isBlackout: 'blackout', 'transition.blackoutType': 'blackout', 'transition.blackoutDuration': 'blackout',
     master: 'blackout',
     export: 'export', recording: 'export',
