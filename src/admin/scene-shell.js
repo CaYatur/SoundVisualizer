@@ -1725,7 +1725,11 @@
       onclick: () => {
         if (document.fullscreenElement) { document.exitFullscreen(); return; }
         const f = document.getElementById('previewStage');
-        if (f && f.parentElement && f.parentElement.requestFullscreen) f.parentElement.requestFullscreen();
+        if (!f || !f.parentElement || !f.parentElement.requestFullscreen) return;
+        // Tarayıcı reddedebilir (izin yok, gömülü sayfa)
+        Promise.resolve(f.parentElement.requestFullscreen()).catch(() => {
+          if (P().toast) P().toast(tr('Tam ekran açılamadı; tarayıcı izin vermedi.'), 'warn');
+        });
       },
     });
     const pill = document.getElementById('previewSource');

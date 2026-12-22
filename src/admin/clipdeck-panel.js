@@ -238,6 +238,9 @@
   }
 
   function releaseTransition() {
+    /* Geri verilecek bir şey yoksa elle ayar yoluna hiç girilmez: withManual paneli yeniden
+       çiziyor, kapalı destenin paneli de burayı çağırıyor; çizelge açıkken sonsuz döngüydü. */
+    if (!savedTransition) return releaseTransitionManual();
     const editor = window.SVTimelineTarget;
     return editor ? editor.withManual(() => releaseTransitionManual()) : releaseTransitionManual();
   }
