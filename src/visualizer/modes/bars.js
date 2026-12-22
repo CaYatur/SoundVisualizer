@@ -119,8 +119,8 @@
         // ayna: ortadan dışa
         let idx = i;
         if (mirror) {
-          const half = count / 2;
-          idx = i < half ? Math.floor(half - 1 - i) : Math.floor(i - half);
+          // Tek sayıda barda ortadaki bar en bas bandı (eskiden -1'e düşüp çizilmiyordu)
+          idx = Math.floor(Math.abs(i - (count - 1) / 2));
         }
         let val = bars[idx] * v.sensitivity;
         val = Math.min(1, val);
