@@ -19,6 +19,7 @@
    protokolün ihtiyaç duyulan kısmı burada. */
 
 const dgram = require('dgram');
+const Profiles = require('../shared/dmx-profiles.js');
 
 const ART_PORT = 6454;
 const OPCODE_DMX = 0x5000;
@@ -33,7 +34,9 @@ let lastSendAt = 0;
 function buildChannels(cfg, frame) {
   const a = cfg || {};
   const fixtures = Math.max(1, Math.min(170, a.fixtures | 0 || 8));
-  const perFixture = a.channelsPerFixture === 4 ? 4 : 3;
+  const roles = Profiles.rolesOf(a);
+  const perFixture = roles ? roles.length : a.channelsPerFixture === 4 ? 4 : 3;
+  const strobe = roles ? strobeValue(a, frame) : 0;
   const brightness = Math.max(0, Math.min(1, a.brightness == null ? 1 : a.brightness));
   const start = Math.max(1, Math.min(512, a.startChannel | 0 || 1));
   const total = Math.min(512, start - 1 + fixtures * perFixture);
@@ -47,6 +50,10 @@ function buildChannels(cfg, frame) {
 
     const base = start - 1 + i * perFixture;
     if (base + perFixture > data.length) break;
+    if (roles) {
+      Profiles.values(roles, rgb, brightness, strobe).forEach((v, k) => { data[base + k] = clamp255(v * 255); });
+      continue;
+    }
     data[base] = clamp255(r * 255 * brightness);
     data[base + 1] = clamp255(g * 255 * brightness);
     data[base + 2] = clamp255(b * 255 * brightness);
@@ -56,6 +63,12 @@ function buildChannels(cfg, frame) {
     }
   }
   return data;
+}
+
+/* Strobe kanalı: 0 = kapalı. "Yalnız güçlü basta" seçiliyken bas eşiği geçmezse 0. */
+function strobeValue(cfg, frame) {
+  const s = Math.max(0, Math.min(1, Number(cfg.strobe) || 0));
+  return cfg.strobeOnBass && !(frame && frame.bass > 0.6) ? 0 : s;
 }
 
 /* Tek bir aygıtın rengi (0..1 RGB). `f`: aygıtın şeritteki yeri (0..1).

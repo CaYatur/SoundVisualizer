@@ -641,6 +641,74 @@ void main(){
   outColor = vec4(clamp(base + sum * 0.16, 0.0, 1.0), 1.0);
 }`,
     },
+
+    /* Katmandan bükme (#350): seçilen katmanın parlaklığı kareyi kaydırır. "Eğim" 0'da
+       parlak yer verilen yöne kayar, 1'de parlaklığın yokuşu boyunca kırılır (cam, su).
+       Saydam yer siyah sayılır: hiçbir şey kaymaz. Katman yoksa görüntü değişmez. */
+    layerwarp: {
+      label: 'Katmandan Bükme',
+      displaces: true,
+      layerMap: true,
+      hint: 'Seçilen katmanın parlak yerleri görüntüyü kaydırır. Katmanı gizleyip yalnız harita olarak kullanmak için saydamlığını sıfıra indirin.',
+      params: [
+        p('amount', 'Kayma', 0, 0.4, 0.005, 0.08),
+        p('angle', 'Yön (°)', -180, 180, 1, 0),
+        p('slope', 'Kırılma (eğim)', 0, 1, 0.01, 0.5),
+        p('soft', 'Harita Yumuşatma', 0, 1, 0.01, 0.3),
+      ],
+      audio: ['amount', 'slope'],
+      frag: `uniform float amount, angle, slope, soft;
+uniform sampler2D uMap;
+uniform float uMapOn;
+float lum(vec2 uv){ return dot(textureLod(uMap, clamp(uv, 0.0, 1.0), soft * 6.0).rgb, vec3(0.299, 0.587, 0.114)); }
+void main(){
+  vec2 uv = vUV;
+  if (uMapOn > 0.5) {
+    float a = radians(angle), asp = uRes.x / uRes.y;
+    vec2 px = exp2(soft * 6.0) * 1.5 / uRes;
+    vec2 g = vec2(lum(vUV + vec2(px.x, 0.0)) - lum(vUV - vec2(px.x, 0.0)), lum(vUV + vec2(0.0, px.y)) - lum(vUV - vec2(0.0, px.y)));
+    vec2 d = mix(vec2(cos(a), sin(a)) * lum(vUV), g * 2.0, slope) * amount;
+    d.x /= asp;
+    uv = clamp(vUV - d, 0.0, 1.0);
+  }
+  outColor = vec4(texture(uTex, uv).rgb, 1.0);
+}`,
+      bind(gl, owner, fx, u) {
+        const pic = fx.mapLayer && owner.layerPicture ? owner.layerPicture(fx.mapLayer) : null;
+        gl.activeTexture(gl.TEXTURE2);
+        let on = false;
+        if (pic && pic.width > 1 && pic.height > 1) {
+          if (!owner._mapTex) {
+            owner._mapTex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, owner._mapTex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          }
+          gl.bindTexture(gl.TEXTURE_2D, owner._mapTex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+          try {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            on = true;
+          } catch { /* kaynak bu karede okunamadı: görüntü bükülmeden geçer */ }
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(u('uMap'), 2);
+        gl.uniform1f(u('uMapOn'), on ? 1 : 0);
+      },
+      sync(gl, owner, chain) {
+        if (owner._mapTex && !chain.some((fx) => fx.type === 'layerwarp')) { gl.deleteTexture(owner._mapTex); owner._mapTex = null; }
+      },
+      dispose(gl, owner) {
+        if (owner._mapTex) gl.deleteTexture(owner._mapTex);
+        owner._mapTex = null;
+      },
+    },
   });
   /* ---------------------------------------------------------------------
      Renk yönetimi: ton eşleme ve 3B LUT (.cube).

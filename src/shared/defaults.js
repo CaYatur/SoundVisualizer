@@ -1244,6 +1244,10 @@
       startChannel: 1,
       fixtures: 8,
       channelsPerFixture: 3, // 3 = RGB, 4 = RGBW
+      profile: '', // shared/dmx-profiles.js; boş = yukarıdaki RGB / RGBW, 'custom' = profileLayout
+      profileLayout: '',
+      strobe: 0, // strobe kanalı olan profillerde
+      strobeOnBass: true,
       mode: 'palette', // 'palette' | 'bands' | 'spectrum' | 'single'
       color: '#ff2020', // mode === 'single' için
       brightness: 1,
@@ -1266,6 +1270,10 @@
       startChannel: 1,
       fixtures: 8,
       channelsPerFixture: 3,
+      profile: '', // shared/dmx-profiles.js; boş = yukarıdaki RGB / RGBW, 'custom' = profileLayout
+      profileLayout: '',
+      strobe: 0, // strobe kanalı olan profillerde
+      strobeOnBass: true,
       mode: 'palette', // 'palette' | 'bands' | 'spectrum' | 'single'
       color: '#ff2020',
       brightness: 1,

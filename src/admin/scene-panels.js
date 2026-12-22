@@ -3610,6 +3610,12 @@
         } else {
           body.push(el('div', { class: 'studio-note', text: 'Henüz Studio preseti yok.' }));
         }
+        // sv_media / iChannel3 (#875): kamera ve videodan başka her katman da okunabilir
+        const others = otherLayers(l);
+        if (others.length) {
+          body.push(miniSelect('Görüntü Girişi', [['', 'Otomatik (ilk medya katmanı)']].concat(others), () => l.shaderInput || '',
+            (v) => { if (v) l.shaderInput = v; else delete l.shaderInput; }));
+        }
       }
 
       /* Katmanın kendi ayarları.
@@ -3716,6 +3722,7 @@
                 }
                 if (def.hint) out.push(el('div', { class: 'studio-note dim-hint', text: tr(def.hint) }));
                 if (def.lutFile) out.push(lutFileRow(f, rerender));
+                if (def.layerMap) out.push(mapLayerRow(f, l));
                 /* Efekt zinciriyle aynı bağ: motor zaten fx.audio ve audioBand okuyor. */
                 if (def.audio && def.audio.length) {
                   f.audio = f.audio || {};
@@ -3983,6 +3990,18 @@
     badDomain: 'DOMAIN_MIN/MAX satırı okunamadı.',
     domain: 'Yalnız 0..1 giriş aralıklı LUT desteklenir.',
   };
+  // Görüntüsü okunabilecek öteki katmanlar: [id, ad]
+  function otherLayers(self) {
+    const list = P().cfg().layers;
+    return (Array.isArray(list) ? list : []).filter((x) => x && x.id && x !== self && !(self && x.id === self.id)).map((x) => [x.id, x.name || x.kind]);
+  }
+  // Katmandan Bükme'nin harita katmanı (#350)
+  function mapLayerRow(fx, self) {
+    const others = otherLayers(self);
+    if (!others.length) return P().el('div', { class: 'studio-note', text: 'Harita için başka katman yok.' });
+    return miniSelect('Harita Katmanı', [['', '— seç —']].concat(others), () => fx.mapLayer || '', (v) => { if (v) fx.mapLayer = v; else delete fx.mapLayer; });
+  }
+
   function lutFileRow(fx, rerender) {
     const el = P().el;
     const L = window.SVLut;
@@ -4065,6 +4084,7 @@
       if (def.hint) kids.push(el('div', { class: 'studio-note dim-hint', text: tr(def.hint) }));
 
       if (def.lutFile) kids.push(lutFileRow(fx, rerender));
+      if (def.layerMap) kids.push(mapLayerRow(fx, null));
 
       if (def.audio && def.audio.length) {
         kids.push(
@@ -4315,6 +4335,39 @@
   let artnetState = { running: false, error: null, packets: 0 };
   let artnetWatch = false;
 
+  /* Işık profili (#439): Art-Net ve sACN kartlarının ortak satırları. */
+  function dmxProfileRows(a, base) {
+    const el = P().el, D = window.SVDmxProfiles;
+    const out = [];
+    const cur = a.profile || (a.channelsPerFixture === 4 ? 'rgbw' : 'rgb');
+    const opts = D.PROFILES.map((p) => [p.id, p.label]).concat([['custom', 'Özel düzen']]);
+    out.push(miniSelect('Işık Profili', opts, () => cur, (v) => {
+      // RGB ve RGBW eski ayarla aynı veriyi üretir: eski alan da güncel kalır
+      if (v === 'rgb' || v === 'rgbw') a.channelsPerFixture = v === 'rgbw' ? 4 : 3;
+      if (v === 'custom' && !a.profileLayout) { const p = D.PROFILES.find((x) => x.id === cur); a.profileLayout = p ? p.layout : 'R G B'; }
+      a.profile = v;
+    }, () => P().rerender()));
+    if (cur === 'custom') {
+      const check = () => {
+        const r = D.parse(a.profileLayout);
+        return r.bad.length ? tr('Tanınmayan parça:') + ' ' + r.bad.join(' ') : r.tooLong ? tr('En çok 32 kanal kullanılır.') : r.roles.length ? r.roles.length + ' ' + tr('kanal') : tr('Düzen boş; RGB kullanılıyor.');
+      };
+      const note = el('div', { class: 'studio-note', 'data-no-i18n': '', text: check() });
+      out.push(P().row('Kanal Düzeni', el('input', {
+        class: 'p-in wide', type: 'text', value: a.profileLayout || '', placeholder: 'D R G B S', spellcheck: 'false', 'aria-label': tr('Kanal Düzeni'),
+        oninput: (e) => { a.profileLayout = e.target.value.slice(0, 120); note.textContent = check(); P().push(); },
+      })));
+      out.push(note);
+      out.push(el('div', { class: 'studio-note dim-hint', text: 'R, G, B, W (beyaz), A (kehribar), U (UV), D (dimmer), S (strobe) ya da 0–255 arası sabit bir değer yazın; sıra ışığın kılavuzundaki kanal sırasıdır.' }));
+    }
+    const roles = D.rolesOf(a) || [];
+    if (roles.includes('S')) {
+      out.push(P().slider('Strobe', base + '.strobe', { step: 0.01, percent: true }));
+      out.push(miniToggle('Yalnız güçlü basta', () => a.strobeOnBass !== false, (v) => { a.strobeOnBass = v; }, null, { def: true }));
+    }
+    return out;
+  }
+
   function artnetPanel() {
     const el = P().el;
     const cfg = P().cfg();
@@ -4371,12 +4424,7 @@
       nodes.push(P().slider('Evren (Universe)', 'artnet.universe', { step: 1, fmt: (v) => String(Math.round(v)) }));
       nodes.push(P().slider('Başlangıç Kanalı', 'artnet.startChannel', { step: 1, fmt: (v) => String(Math.round(v)) }));
       nodes.push(P().slider('Aygıt Sayısı', 'artnet.fixtures', { step: 1, fmt: (v) => String(Math.round(v)) }));
-      nodes.push(
-        P().segment('Aygıt Kanalları', 'artnet.channelsPerFixture', [
-          { value: 3, label: 'RGB' },
-          { value: 4, label: 'RGBW' },
-        ])
-      );
+      dmxProfileRows(a, 'artnet').forEach((node) => nodes.push(node));
       nodes.push(miniSelect('Renk Kaynağı', ARTNET_MODES, () => a.mode, (v) => { a.mode = v; }, () => P().rerender()));
       if (a.mode === 'single') nodes.push(P().color('Renk', 'artnet.color'));
       if (a.mode === 'matrix') {
@@ -4403,7 +4451,7 @@
     layersPanel, effectsPanel, geometryPanel, artnetPanel,
     // Ortak satır üreticileri — diğer paneller de aynı görünümü kullansın
     miniSlider, miniSelect, miniSegment, miniToggle, foldable, itemHeader, moveItem,
-    matrixDimSliders,
+    matrixDimSliders, dmxProfileRows,
     isWindows: isWindowsPlatform, parseClock, formatClock,
     sourceStatusText, layerSummary, layerFields, openLayerTab, LAYER_KIND_LABELS, typeOptionsFor, addMilkdropLayer,
   };

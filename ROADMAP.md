@@ -4244,6 +4244,9 @@ change with its pull request; this section keeps what was measured and what is s
   and depth of field (#332); up to 64 copies, each on its own spectrum band (#329). The old look stays
   the default. The last row and column of a surface now deform with the rest, which removes the flat
   disc seen on a deformed torus.
+- **Layers that read other layers.** Warp from Layer bends the picture by another layer's brightness (#350),
+  and a Studio shader can take any layer as `sv_media`: an input, a web page, a visualizer (#875). The
+  camera or video a shader reads now also reaches video export, where it stayed empty before.
 - **Actions from the music.** A hit, beat, bar or band can run an action (#268), two counters and hit
   sharpness join the modulation sources (#282), and one slider blends two saved scenes (#448).
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree

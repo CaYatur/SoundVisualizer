@@ -53,7 +53,7 @@
     'blur', 'radialblur', 'motionblur', 'tiltshift', 'dof', 'sharpen', 'emboss',
     'dither', 'halftone', 'ascii', 'hatch', 'paint', 'vhs', 'datamosh', 'slitscan',
     'lens', 'twirl', 'polar', 'gradientmap', 'levels', 'threshold', 'solarize', 'flash', 'strobe',
-    'godrays', 'badtv', 'starfilter', 'tonemap', 'lut3d', 'chop', 'blackhit',
+    'godrays', 'badtv', 'starfilter', 'tonemap', 'lut3d', 'chop', 'blackhit', 'layerwarp',
   ];
   const LAYER_DEFAULTS = {
     id: null, name: '', enabled: true, kind: 'visualizer', type: 'bars', presetId: null,
@@ -968,12 +968,13 @@
   }
   function normalizeFx(raw) {
     const src = raw || {};
-    return {
+    // Ses bağı, LUT tablosu ve harita katmanı da taşınır: eskiden burada düşüyordu
+    return Object.assign(clone(src), {
       id: src.id || uid('fx_'),
       type: String(src.type || ''),
       enabled: src.enabled !== false,
       params: src.params && typeof src.params === 'object' ? clone(src.params) : {},
-    };
+    });
   }
   function normalizeLayer(raw) {
     const src = raw || {};

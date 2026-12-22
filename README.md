@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **111 visualizer modes**, layers and **46 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **111 visualizer modes**, layers and **47 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -410,7 +410,7 @@ Every change since v3.1.7, grouped by area and with its pull request, is in the
   or generate new ones. **60 CaYaDev presets** of our own are built in, free for any MilkDrop player
   under CC BY 4.0. [→ MilkDrop](#milkdrop)
 - **A compositor, not a single effect.** Unlimited layers, 17 blend modes, masks, an A/B
-  crossfader, 46 GPU effects per layer or on the whole frame, and a modulation matrix that routes
+  crossfader, 47 GPU effects per layer or on the whole frame, and a modulation matrix that routes
   LFOs, envelopes and live audio analysis to any setting. [→ Layers](#layers-masks-and-effects)
 - **Bring other apps and the web in.** A **Spout / Syphon input** puts TouchDesigner, Resolume, OBS
   or a camera app on a layer over the GPU, and a **web page layer** adds alerts, chat, a scoreboard or
@@ -843,7 +843,7 @@ decay sliders, four wave styles, and bass-driven zoom and rotation for the class
 - **One broken layer no longer takes the frame with it**, and layers hidden under
   an opaque MilkDrop layer are not drawn at all.
 
-**Post-processing — 46 GPU effects**, orderable, each with its own opacity, toggleable, and
+**Post-processing — 47 GPU effects**, orderable, each with its own opacity, toggleable, and
 available per layer as well as on the composite. An effect on a single layer keeps that layer's
 transparency, so the layers below stay visible.
 
@@ -855,7 +855,7 @@ transparency, so the layers below stay visible.
 - **Analogue and damage** — Film Grain · CRT / Scanlines · VHS / Analogue Tape · Glitch (Slice Shift)
   · Datamosh (Block Shift) · Bad Signal · Chromatic Aberration
 - **Distortion** — Lens Distortion · Twirl · Polar Transform · Ripple Distortion · Slit-Scan ·
-  Kaleidoscope · Mirror
+  Kaleidoscope · Mirror · Warp from Layer (another layer's brightness pushes or refracts the picture)
 - **Colour and light** — Gradient Map · Levels & Curve · God Rays · Star Filter · Tonemap (ACES /
   AgX) · 3D LUT (.cube)
 - **Live hits** — Flash · Strobe (also as momentary effects held from the Live page) · Audio Accent · Instant Black.
