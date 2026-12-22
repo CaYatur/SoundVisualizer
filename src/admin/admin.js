@@ -7689,7 +7689,7 @@
 
   /* Taşıma pencereleri scene-io.js'te. `ids` verilirse yalnız o sahneler (satırdaki düğme). */
   const sceneIoHost = () => ({
-    el, toast: svToast, uid: () => uid('sc_'), summary: sceneSummary, swatch: sceneGradient,
+    el, scenes: ensureScenes, toast: svToast, uid: () => uid('sc_'), summary: sceneSummary, swatch: sceneGradient,
     migrate: (data) => window.SVMigrateV4.migrateScene(data),
   });
   actions.exportScenes = async (ids) => {
@@ -7699,7 +7699,7 @@
   };
 
   actions.importScenes = async () => {
-    const list = await window.SVSceneIO.runImport(ensureScenes(), sceneIoHost());
+    const list = await window.SVSceneIO.runImport(sceneIoHost());
     if (!list) return;
     cfg.scenes = list;
     push(true);

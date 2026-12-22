@@ -146,7 +146,7 @@
     });
   }
 
-  /* host: { el, toast, summary(scene), swatch(scene), uid, migrate } */
+  /* host: { el, scenes(), toast, summary(scene), swatch(scene), uid, migrate } */
   async function runExport(scenes, host) {
     let list = scenes;
     let each = false;
@@ -178,8 +178,9 @@
     host.toast(fill('{n} sahne dışa aktarıldı.', { n: list.length }), 'ok');
   }
 
-  /* Dönen: yeni sahne listesi ya da null (değişiklik yok). */
-  async function runImport(existing, host) {
+  /* Dönen: yeni sahne listesi ya da null (değişiklik yok). Liste host.scenes() ile her
+     seferinde yeniden okunur: pencere açıkken kumandadan kaydedilen sahne kaybolmasın. */
+  async function runImport(host) {
     const r = await window.api.importJsonMany('Sahneleri İçe Aktar');
     if (!r || r.canceled) return null;
     if (!r.ok) { host.toast(tr('İçe aktarılamadı:') + ' ' + (r.error || ''), 'err'); return null; }
@@ -188,7 +189,7 @@
     if (!found.length) { host.toast(badText || tr('Dosyada sahne bulunamadı.'), 'warn'); return null; }
     // Eski sürümden gelen sahne de katman listesi olsun (#905); özet de bundan sonra doğru
     found.forEach((x) => host.migrate(x.scene.data));
-    const have = new Set((existing || []).map((s) => nameKey(s && s.name)));
+    const have = new Set(host.scenes().map((s) => nameKey(s && s.name)));
     const clash = found.map((x) => have.has(nameKey(x.scene.name)));
     let picked = found.map((x) => x.scene);
     let mode = 'keep';
@@ -214,7 +215,7 @@
       picked = c.picked.map((i) => found[i].scene);
       if (c.picked.some((i) => clash[i])) mode = c.choice;
     }
-    const m = merge(existing, picked, { mode, uid: host.uid, now: Date.now(), fallbackName: tr('İçe Aktarılan') });
+    const m = merge(host.scenes(), picked, { mode, uid: host.uid, now: Date.now(), fallbackName: tr('İçe Aktarılan') });
     const parts = [];
     if (m.added) parts.push(fill('{n} sahne eklendi.', { n: m.added }));
     if (m.replaced) parts.push(fill('{n} sahne değiştirildi.', { n: m.replaced }));
