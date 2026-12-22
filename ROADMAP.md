@@ -4239,6 +4239,13 @@ change with its pull request; this section keeps what was measured and what is s
     type are not expected to see it; that would need the Windows 11 virtual camera API.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
+- **3D geometry: models, materials, copies.** OBJ import stored in the scene (#333); matte, metal, glass,
+  toon and emissive materials with an aimed light (#330) and generated reflections (#331); distance fog
+  and depth of field (#332); up to 64 copies, each on its own spectrum band (#329). The old look stays
+  the default. The last row and column of a surface now deform with the rest, which removes the flat
+  disc seen on a deformed torus.
+- **Actions from the music.** A hit, beat, bar or band can run an action (#268), two counters and hit
+  sharpness join the modulation sources (#282), and one slider blends two saved scenes (#448).
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
   (#291), Crystal Growth (#292), Triangle Mesh (#294), Audio Landscape (#306), 3D Waterfall (#309), Piano
   Roll (#311), Neon Tube Grid (#312), Ferrofluid (#315) and Word Burst (#316). They use

@@ -879,7 +879,8 @@ Any parameter of any effect can be driven by the modulation matrix.
   four custom bands with your own Hz range and dB window ·
   LFOs · envelope followers · sample-and-hold · random · the beat clock · macro knobs · two **step
   sequencers** (4, 8 or 16 steps on a note division, with glide) · and every deep-analysis
-  measurement (key, chord, pitch, loudness and LUFS, drum bands…).
+  measurement (key, chord, pitch, loudness and LUFS, drum bands, how sharp a hit starts…) · two
+  **counters** that step on every n-th hit, beat or bar.
 - **An outside tempo** — the beat clock can follow an Ableton Link session (listen-only) or a MIDI
   clock instead of the detected tempo.
 - **Eight LFO shapes** — sine, triangle, saw up, saw down, square, pulse, random ramp and noise —
@@ -919,6 +920,12 @@ Any parameter of any effect can be driven by the modulation matrix.
   function systems (Barnsley fern, Sierpinski tetrahedron, spiral).
 - Render as wireframe, points or shaded, with resolution, deformation, spin, colour mode and audio
   binding on every parameter.
+- **Your own model** — load a Wavefront OBJ file. It is stored inside the scene, simplified to 16,000
+  triangles when it is larger, so outputs, OBS and exports draw it without the file.
+- **Materials** — matte, metal, glass, toon and emissive, with a light you can aim, rim light and
+  reflections of a sky made from the scene's own colours.
+- **Copies** — up to 64 in a ring, grid, line, sphere or spiral, each growing with its own band of the
+  spectrum. **Distance fog** and **depth of field** for the whole arrangement.
 - **Own matrix maths** — no third-party 3D library. **Framing is measured, not declared**: the first
   iterations of an attractor are probed for their bounding box, and a test asserts every system
   lands inside the view volume.
@@ -1325,6 +1332,12 @@ one playhead drives every screen together, and offline export plays the same sho
 modes or colours by itself, aligned to the bar. Pick exactly which scenes, modes or palettes cycle
 (or leave it empty for all), give each visualizer layer its own mode, and read a status line that
 says what changed, what comes next, and why nothing can happen when a source is empty.
+
+**Trigger Actions** make a hit, beat, bar or frequency band run an action: next mode, scene, palette,
+MilkDrop preset, or a clip deck row. Each rule has its own count (every 1 to 64) and shortest gap.
+
+**Between Two Scenes** blends the numbers and colours of two saved scenes with one slider, and saves
+the result as a new scene.
 
 **MIDI.** Learn a control, then map any CC or note to any setting or action — including MilkDrop's
 next, previous, random, cut, lock and rating. The modulation clock can follow a MIDI clock or an

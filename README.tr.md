@@ -886,7 +886,8 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   Hz aralığı ve dB penceresi sizin seçtiğiniz dört serbest bant · LFO'lar ·
   zarf izleyiciler · örnekle-ve-tut · rastgele · vuruş saati · makro düğmeleri · iki **adım
   sıralayıcı** (nota bölümünde 4, 8 ya da 16 adım, kaymalı) · ve her derin çözümleme ölçümü (ton,
-  akor, perde, ses yüksekliği ve LUFS, davul bantları…).
+  akor, perde, ses yüksekliği ve LUFS, davul bantları, vuruşun başlangıç sertliği…) · her n'inci
+  vuruşta, tempoda ya da ölçüde bir adım atan iki **sayaç**.
 - **Dışarıdan tempo** — vuruş saati algılanan tempo yerine bir Ableton Link oturumunu (yalnız
   dinleyerek) ya da bir MIDI saatini izleyebiliyor.
 - **Sekiz LFO biçimi** — sinüs, üçgen, yükselen testere, alçalan testere, kare, darbe, rastgele rampa ve
@@ -926,6 +927,12 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   işlev sistemi (Barnsley eğreltisi, Sierpinski dörtyüzlüsü, spiral).
 - Tel kafes, nokta ya da gölgeli çizim; çözünürlük, deformasyon, dönme, renk kipi ve her parametrede ses
   bağlama.
+- **Kendi modeliniz** — bir Wavefront OBJ dosyası yükleyin. Model sahnenin içinde saklanıyor, büyükse
+  16.000 üçgene sadeleştiriliyor; çıkışlar, OBS ve dışa aktarma dosyaya gerek duymadan çiziyor.
+- **Malzemeler** — mat, metal, cam, çizgi film ve ışıyan; yönü ayarlanabilen ışık, kenar ışığı ve
+  sahnenin kendi renklerinden üretilen bir gökyüzünün yansıması.
+- **Kopyalar** — halka, ızgara, çizgi, küre yüzeyi ya da sarmal düzeninde en çok 64; her biri tayfın
+  kendi bandıyla büyüyor. Bütün düzen için **uzaklık sisi** ve **alan derinliği**.
 - **Kendi matris matematiği** — üçüncü taraf 3B kitaplığı yok. **Çerçeveleme bildirilmiyor,
   ölçülüyor**: bir çekicinin ilk yinelemeleri sınır kutusu için yoklanıyor ve bir test her sistemin
   görüş hacminin içine düştüğünü doğruluyor.
@@ -1337,6 +1344,13 @@ modlarını ya da renkleri ölçüye hizalı olarak kendiliğinden değiştiriyo
 ya da paletlerin döneceğini tam olarak seçin (ya da hepsi için boş bırakın), her görselleştirici
 katmanına kendi modunu verin, ve neyin değiştiğini, sıradakini ve bir kaynak boşsa neden hiçbir şey
 olamayacağını söyleyen bir durum satırını okuyun.
+
+**Tetikli Eylemler** bir vuruşun, tempo vuruşunun, ölçünün ya da frekans bandının bir eylemi
+çalıştırmasını sağlıyor: sonraki mod, sahne, palet, MilkDrop preseti ya da bir klip destesi satırı.
+Her kuralın kendi sayısı (1 ile 64'te bir) ve en kısa aralığı var.
+
+**İki Sahne Arası** kayıtlı iki sahnenin sayılarını ve renklerini tek kaydırıcıyla karıştırıyor;
+sonuç yeni bir sahne olarak kaydedilebiliyor.
 
 **MIDI.** Bir denetimi öğretin, sonra herhangi bir CC'yi ya da notayı herhangi bir ayara ya da eyleme
 eşleyin — MilkDrop'un sonraki, önceki, rastgele, kes, kilit ve puan eylemleri dahil. Modülasyon saati
