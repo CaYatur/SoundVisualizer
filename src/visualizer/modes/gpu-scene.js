@@ -254,5 +254,5 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
     color(i, c) { this.pal[i * 3] = c[0] / 255; this.pal[i * 3 + 1] = c[1] / 255; this.pal[i * 3 + 2] = c[2] / 255; }
   }
 
-  window.SVGpuScene = { draw, State, BANDS, HIST_RATE, borrow };
+  window.SVGpuScene = { draw, State, BANDS, HIST_RATE, borrow, gl: () => gl };
 })();

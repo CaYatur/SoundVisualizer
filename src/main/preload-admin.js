@@ -135,6 +135,7 @@ contextBridge.exposeInMainWorld('api', {
   // Gecikme testi (main/latency-session.js): yakalama test süresince testin aygıtına alınır, ayar değişmez
   latencyStreamInfo: () => ipcRenderer.invoke('latency:stream-info'),
   latencySession: (on, sources) => ipcRenderer.invoke('latency:session', !!on, Array.isArray(sources) ? sources : []),
+  perfWatch: () => ipcRenderer.send('perf-watch'),
   sendMomentaryFx: (list) => ipcRenderer.send('momentary-fx', list),
   // Video sarma (#905): anlık, ayara yazılmıyor
   sendMediaScrub: (m) => ipcRenderer.send('media-scrub', m),

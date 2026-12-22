@@ -98,7 +98,7 @@ test('çizim önce soruyor; efekt zincirleri ve haritalama da yeniden kuruluyor'
   const raw = draw.indexOf('this._drawEntryRaw(');
   assert.ok(ask > 0 && ask < raw, 'kayıp çizimden ÖNCE sorulmalı');
   // Genel zincir aynı zincirle; katman efekti paylaşılan örnekle
-  assert.match(Ls, /const chain = this\.postfx\.chain;[\s\S]{0,160}this\.postfx = new window\.SVPostFX\.PostFX\(\);\s*this\.postfx\.setChain\(chain\);/);
+  assert.match(Ls, /const chain = this\.postfx\.chain;[\s\S]{0,160}this\.postfx = this\._newFx\(\);\s*this\.postfx\.setChain\(chain\);/);
   assert.match(Ls, /if \(this\.layerFx && this\._lostNow\(this\.layerFx, '_layerFxRevivedAt'\)\)/);
   const V = bare(read('src/visualizer/visualizer.js'));
   assert.match(V, /let mapper = new window\.SVMapper\.Mapper\(\);/);

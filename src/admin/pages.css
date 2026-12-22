@@ -1160,3 +1160,19 @@ body[data-page='live'] #svStageTools { display: none; }
 .mp-row .btn[hidden], .mp-prog[hidden] { display: none; }
 .mp-prog { width: 100%; height: 6px; }
 .mp-info.mp-suggest { color: var(--warn-text); }
+
+/* Performans Ölçümü (#454): sayılar sabit genişlikte, tazelenirken satır oynamasın */
+.pm-panel { display: flex; flex-direction: column; gap: 12px; }
+.pm-body { display: flex; flex-direction: column; gap: 14px; }
+.pm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.pm-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); min-width: 0; }
+.pm-stat-v { font-size: 16px; font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-stat-l { font-size: 12px; color: var(--muted); }
+.pm-graph { display: block; width: 100%; height: 64px; border-radius: 10px; background: var(--bg2); }
+.pm-rows { display: flex; flex-direction: column; gap: 6px; }
+.pm-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(32px, 1fr) 64px 64px; gap: 10px; align-items: center; font-size: 13px; }
+.pm-row-head { color: var(--muted); font-size: 12px; }
+.pm-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-row-bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; }
+.pm-row-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.pm-row-num { text-align: right; font-variant-numeric: tabular-nums; }

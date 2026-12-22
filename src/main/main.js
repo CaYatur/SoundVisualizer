@@ -4102,6 +4102,8 @@ ipcMain.on('momentary-fx', (e, list) => {
   sendToVisualizers('momentary-fx', held);
   if (streamServer.overlayCount() > 0) streamServer.broadcast({ type: 'momentary-fx', list: held }, 'overlay');
 });
+/* Performans Ölçümü (#454): panel kartı açıkken birkaç saniyede bir yenilenen istek */
+ipcMain.on('perf-watch', () => sendToVisualizers('perf-watch'));
 /* T-bar (#905): elle sürülen sahne geçişi. Ayara ve kayda yazılmaz; sahnenin kendisi her
    zamanki yapılandırma yoluyla gidiyor, bu ileti yalnız geçişin ilerlemesini taşıyor. Sıra
    korunuyor: kurulum, sahneden önce her pencereye ulaşıyor. */

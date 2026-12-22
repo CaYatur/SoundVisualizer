@@ -1205,6 +1205,7 @@
     _newFx() {
       const fx = new window.SVPostFX.PostFX();
       fx.layerPicture = (id) => this.layerPicture(id);
+      fx.perfOf = () => this.perf;
       return fx;
     }
 
@@ -2355,7 +2356,7 @@
         }
         if (hide) continue;
         const l = this._live(e, cfg);
-        this._drawEntry(e, audio, cfg, t, dt, l);
+        this._timed(e, l, () => this._drawEntry(e, audio, cfg, t, dt, l));
 
         if (this.container && e.canvas) {
           const d = this._dynamics(l, audio, cfg);
@@ -2446,6 +2447,14 @@
         if (src && drawable(src.canvas)) ctx.drawImage(src.canvas, 0, 0, W, H);
       }
       ctx.restore();
+    }
+
+    // Süre ölçümü (shared/perf-meter.js) yalnız panel izlerken
+    _timed(e, l, draw) {
+      const M = this.perf;
+      if (!M || !M.on) { draw(); return; }
+      const tm = M.begin('layer', String((l && l.id) || ''), (l && l.kind) + ':' + ((l && l.type) || ''), window.SVPerfMeter.glOf(e));
+      try { draw(); } finally { M.end(tm); }
     }
 
     /* Katmanı çizer, ardından maskesini ve varsa kendi efekt zincirini
@@ -2692,6 +2701,7 @@
     drawTo(ctx, audio, cfg, t, dt, drawLogo, reuse) {
       if (cfg.timelineComposition && window.SVTimelineRender) {
         if (!this.timelineRenderer) this.timelineRenderer = new window.SVTimelineRender.Renderer();
+        this.timelineRenderer.perf = this.perf;
         this.timelineRenderer.draw(ctx, cfg.timelineComposition, audio, t, dt, this.width, this.height, drawLogo);
         return;
       }
@@ -2719,7 +2729,7 @@
         const e = this.entries[i];
         if (this._covered(e, i, floor)) continue;
         const l = this._live(e, cfg);
-        if (!reuse) this._drawEntry(e, audio, cfg, t, dt, l);
+        if (!reuse) this._timed(e, l, () => this._drawEntry(e, audio, cfg, t, dt, l));
         const rv = this._reveal(e, l, cfg, t);
         if (!drawable(e.canvas)) continue;
 
