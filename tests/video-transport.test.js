@@ -40,6 +40,12 @@ test('hız, bölge ve döngüsüz bölge', () => {
 test('vuruşa kilitli döngü: N vuruşta bir baştan, tempo yoksa bölge döngüsü', () => {
   // 120 BPM, 4 vuruş = 2 sn
   assert.deepStrictEqual([0, 1.9, 2, 2.5, 4.25].map((s) => +T.transportTime(s, 30, { loopBeats: 4 }, 120).toFixed(3)), [0, 1.9, 0, 0.5, 0.25]);
+  // Hızı Vuruşa Uydur (#374): 4 sn'lik bölüm 2 sn'de (4 vuruş, 120 BPM) bir tur döner
+  const fit = { loopBeats: 4, loopFit: true, inPoint: 2, outPoint: 6, speed: 0.5 };
+  assert.deepStrictEqual([0, 0.5, 1.5, 2.25].map((s) => +T.transportTime(s, 30, fit, 120).toFixed(3)), [2, 3, 5, 2.5]);
+  assert.strictEqual(+T.transportTime(0.5, 30, Object.assign({}, fit, { reverse: true }), 120).toFixed(3), 4.999);
+  assert.strictEqual(T.transportTime(1, 100, { loopBeats: 1, loopFit: true }, 120) < 2.001, true, 'sınır 4×');
+  assert.strictEqual(T.transportTime(1, 10, { loopFit: true, speed: 2 }, 120), 2, 'döngü kapalıyken Hız geçerli');
   // Bölge vuruş uzunluğundan kısaysa bölgede kalır
   assert.ok(T.transportTime(1.9, 30, { loopBeats: 4, inPoint: 1, outPoint: 2 }, 120) < 2);
   // Hızla birlikte: 2 kat hızda bölüm videonun 4 sn'si, yine 2 sn'de baştan

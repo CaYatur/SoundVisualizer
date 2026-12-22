@@ -550,7 +550,7 @@ function handbackDue(at, prev, now) {
    yetkideki makine uygular, öteki ileterek "gönderildi" der. Yedeklilik
    komutları her zaman yedeğe gider (yetki yedekte değişir). */
 const CTL_SHOW = ['nextVisualizer', 'prevVisualizer', 'nextBackground', 'nextScene', 'sceneGo', 'blackout',
-  'tlPlay', 'tlPause', 'tlStop', 'tlNextMarker', 'tlPrevMarker', 'deckStopAll', 'mdNext', 'mdPrev', 'mdRandom', 'mdCut'];
+  'tlPlay', 'tlPause', 'tlStop', 'tlNextMarker', 'tlPrevMarker', 'deckStopAll', 'setlistNext', 'setlistPrev', 'mdNext', 'mdPrev', 'mdRandom', 'mdCut'];
 const CTL_RED = ['redTakeover', 'redRelease', 'redRearm', 'redHandback', 'redPkgRequest'];
 function ctlKind(action) {
   if (CTL_SHOW.indexOf(action) >= 0) return 'show';

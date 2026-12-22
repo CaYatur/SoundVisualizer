@@ -1158,6 +1158,12 @@
     },
 
     /* ------------------------------------------------------------------
+       Gösteri listesi (#371): sıralı adımlar { id, name, note, action }.
+       action '' (yalnız not), 'scene:<kimlik>' ya da control.js eylemi.
+       ------------------------------------------------------------------ */
+    setlist: { items: [] },
+
+    /* ------------------------------------------------------------------
        Klip destesi. Zaman çizelgesiyle AYNI saati ve niceleyiciyi kullanır.
        Boş yuvalar saklanmaz; 8x8 bir deste tek klip içeriyorsa dosyada tek
        kayıt olur (bkz. shared/clipdeck.js).
@@ -1366,6 +1372,7 @@
       inPoint: 0,
       outPoint: 0,
       loopBeats: 0,
+      loopFit: false, // vuruş döngüsünde bölümün tamamını o kadar vuruşa sığdıran hız (#374)
       /* Videonun sesi (#1175): varsayılan KAPALI (eski davranış). Açıkken ses yalnız
          denetim panelinden çalar ve ilk çıkış penceresinin video konumunu izler; çıkış
          pencereleri sessiz kalır (birden çok ekran sesi katlamaz). */

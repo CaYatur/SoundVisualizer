@@ -1178,3 +1178,25 @@ body[data-page='live'] #svStageTools { display: none; }
 .pm-row-num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Kare dizisi (#418) */
 .img-seq-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; margin-bottom: 4px; }
+/* Gösteri listesi (#371) */
+.sl-body { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 16px; }
+.sl-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: sticky; top: 0; z-index: 1; padding: 4px 0; background: var(--card); }
+.sl-go { flex: 1 1 200px; min-width: 0; min-height: 40px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--accent); color: var(--on-accent); }
+.sl-go:disabled { background: var(--bg2); color: var(--muted); }
+.sl-pos { font-variant-numeric: tabular-nums; color: var(--muted); padding: 0 4px; }
+.sl-list { display: flex; flex-direction: column; gap: 6px; }
+.sl-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--bg2); border: 1px solid transparent; }
+.sl-row.next { border-color: rgb(var(--fg-rgb) / .16); }
+.sl-row.on { border-color: var(--accent); }
+.sl-row.edit { align-items: flex-start; }
+.sl-no { flex: none; min-width: 34px; height: 34px; border: 0; border-radius: 9px; background: rgb(var(--fg-rgb) / .07); color: var(--text-strong); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.sl-row.on .sl-no { background: var(--accent); color: var(--on-accent); }
+.sl-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sl-name { font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+.sl-note { color: var(--muted); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sl-act { flex: 0 1 auto; max-width: 40%; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sl-fields > * { margin: 0; min-width: 0; }
+.sl-ta { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; }
+.sl-tools { display: flex; flex: none; gap: 4px; }
+.sl-add { display: flex; flex-wrap: wrap; gap: 10px; }

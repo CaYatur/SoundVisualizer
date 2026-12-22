@@ -628,6 +628,7 @@
     const tabs = el('div', { class: 'sv-tabs', role: 'tablist' }, [
       el('button', { class: lower === 'scenes' ? 'on' : '', type: 'button', text: tr('Sahneler'), onclick: () => { lower = 'scenes'; paint(); } }),
       el('button', { class: lower === 'deck' ? 'on' : '', type: 'button', text: tr('Klip Destesi'), onclick: () => { lower = 'deck'; paint(); } }),
+      el('button', { class: lower === 'setlist' ? 'on' : '', type: 'button', text: tr('Gösteri Listesi'), onclick: () => { lower = 'setlist'; paint(); } }),
     ]);
     const headKids = [tabs, el('span', { class: 'sv-grow' })];
     if (lower === 'scenes') {
@@ -643,7 +644,7 @@
         : tr('Mevcut görünümü yeni sahne olarak kaydet');
       headKids.push(el('button', { class: 'btn small', type: 'button', icon: 'plus', text: tr('Kaydet'), title: saveTip, onclick: () => { P().saveScene(); paint(); } }));
     }
-    const lowerBody = el('div', { class: 'sv-cbody' }, lower === 'scenes' ? [scenesBody()] : [P().sectionCard('clipdeck')].filter(Boolean));
+    const lowerBody = el('div', { class: 'sv-cbody' }, lower === 'scenes' ? [scenesBody()] : lower === 'setlist' ? [window.SVSetlist.body()] : [P().sectionCard('clipdeck')].filter(Boolean));
     const scenesCard = el('section', { class: 'sv-card sv-scenes-card sv-insp-free' }, [el('div', { class: 'sv-chead' }, headKids), lowerBody]);
 
     const rail = el('aside', { class: 'sv-card sv-rail' }, [el('div', { class: 'sv-cbody sv-insp' },
@@ -688,7 +689,7 @@
 
   window.SVLiveShell = {
     fillModes, // klip destesinin yuva önizlemesi (#370)
-    paint, tbarTo, setLower: (v) => { lower = v === 'deck' ? 'deck' : 'scenes'; paint(); },
+    paint, tbarTo, setLower: (v) => { lower = v === 'deck' || v === 'setlist' ? v : 'scenes'; paint(); },
     // Telefon bağlantısı (src/admin/link-live.js): sıra, AL, T-bar durumu, telefonun anlık efektleri
     cue: () => (sceneById(cue) ? cue : ''),
     setCue: (id) => {

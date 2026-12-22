@@ -138,6 +138,8 @@
     ['nextBackground', 'Eylem · Sonraki Arkaplan'],
     ['nextScene', 'Eylem · Sonraki Sahne'],
     ['nextPalette', 'Eylem · Sonraki Renk Şablonu'],
+    ['setlistNext', 'Gösteri Listesi · Sonraki Adım'],
+    ['setlistPrev', 'Gösteri Listesi · Önceki Adım'],
     ['outputFreeze', 'Eylem · Çıkışı Dondur (aç/kapa)'],
     ['tlPlay', 'Çizelge · Oynat'],
     ['tlPause', 'Çizelge · Duraklat'],

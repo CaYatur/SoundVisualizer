@@ -2235,8 +2235,10 @@
         out.push(tSlider('Çıkış Noktası', 'outPoint', 0, { step: 0.1, fmt: (v) => (v > 0 ? sec(v) : tr('sona kadar')) }));
         // Geri oynatma (#417): bölüm sondan başa; varsayılan kapalı
         out.push(miniToggle('Geri Oynat', () => m.reverse === true, (v) => { m.reverse = v; }));
-        out.push(miniSelect('Vuruşa Kilitli Döngü', [['0', 'Kapalı'], ['1', '1 vuruş'], ['2', '2 vuruş'], ['4', '4 vuruş (1 ölçü)'], ['8', '8 vuruş (2 ölçü)'], ['16', '16 vuruş (4 ölçü)']],
-          () => String(m.loopBeats || 0), (v) => { m.loopBeats = Number(v) || 0; }, null, '0'));
+        out.push(miniSelect('Vuruşa Kilitli Döngü', [['0', 'Kapalı'], ['1', '1 vuruş'], ['2', '2 vuruş'], ['4', '4 vuruş (1 ölçü)'], ['8', '8 vuruş (2 ölçü)'], ['16', '16 vuruş (4 ölçü)'], ['32', '32 vuruş (8 ölçü)']],
+          () => String(m.loopBeats || 0), (v) => { m.loopBeats = Number(v) || 0; }, rerender, '0'));
+        // Vuruşa uyan hız (#374): bölüm kesilmeden seçilen vuruşta bir tur döner
+        if (Number(m.loopBeats) > 0) out.push(miniToggle('Hızı Vuruşa Uydur', () => m.loopFit === true, (v) => { m.loopFit = v; }, null, { def: false }), el('div', { class: 'studio-note dim-hint', text: 'Bölümün tamamı seçilen vuruş sayısında bir tur döner; Hız ayarının yerine geçer (0,1× ile 4× arası).' }));
         let scrubAt = 0;
         const scrub = miniSlider('Konum', () => scrubAt, (v) => {
           scrubAt = v;

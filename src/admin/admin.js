@@ -802,6 +802,7 @@
        Karartma açıkken kopyanın sahneyi doğrudan yazması, sahnedeki
        karartmayı kaldırırdı. */
     /* Önizleme modunda Canlı sayfası Program'ı sürer; diğer sayfalar taslağı (#1169). */
+    pushList: () => pushSceneList(), // yalnız liste değişti: etkin sahnenin işareti silinmez
     applyScene: (id, opts) => (draftOn() && activeCategory === 'live' ? onProgram(() => actions.applyScene(id, opts)) : actions.applyScene(id, opts)),
     // Önizleme / Program (#1167)
     draftOn: () => draftOn(),

@@ -17,12 +17,12 @@
    LIVE — o an ekrandaki görüntü: sahne + ana parlaklık, çalan parça kartı,
    dinamik tema, karartma ve etkin sahne kimliği.
    SHOW — gösterinin geri kalanı: kayıtlı sahneler, Studio presetleri, zaman
-   çizelgesi, Clip Deck, Otomatik VJ ve MilkDrop kütüphanesinin puan/etiketleri.
+   çizelgesi, Clip Deck, gösteri listesi, Otomatik VJ ve MilkDrop kütüphanesinin puan/etiketleri.
    Geri kalan her şey KURULUM sayılır ve aktarılmaz. */
 (function () {
   const SCENE = ((typeof window !== 'undefined' && window.SVSchema) || require('./schema.js')).SCENE_KEYS;
   const LIVE = SCENE.concat(['master', 'nowplaying', 'dynamicTheme', 'isBlackout', '_activeSceneId']);
-  const SHOW = ['scenes', 'userPresets', 'timeline', 'clipdeck', 'autovj', 'milkdropLibrary'];
+  const SHOW = ['scenes', 'userPresets', 'timeline', 'clipdeck', 'setlist', 'autovj', 'milkdropLibrary'];
   const REPLICATED = LIVE.concat(SHOW);
 
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }

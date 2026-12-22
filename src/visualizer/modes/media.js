@@ -263,11 +263,20 @@
      aynısı: döngüde `s % süre`, değilse son kare. Vuruş döngüsü N vuruşluk bölümü uygulamanın
      tempo ızgarasına (cfg.modulation.bpm, yoksa 120; LFO'larla aynı) kilitliyor: bölüm her N
      vuruşta baştan başlıyor. */
+  /* Sabit hız. `loopFit` (#374): vuruş döngüsü açıkken bölümün tamamı seçilen vuruş sayısına
+     sığacak hız; sınır 0,1–4 olduğu için çok uzun bölüm sığmaz, sonu kesilir. */
+  function fixedRate(m, dur, bpm) {
+    const o = m || {}, beats = Math.max(0, Math.round(Number(o.loopBeats) || 0));
+    if (o.loopFit !== true || !(beats > 0 && bpm > 0 && dur > 0)) return clampRate(o.speed, 1);
+    const a = Math.max(0, Math.min(dur, Number(o.inPoint) || 0));
+    const b = Number(o.outPoint) > 0 ? Math.max(0, Math.min(dur, Number(o.outPoint))) : dur;
+    return clampRate((b - a < 0.05 ? dur : b - a) / (beats * 60 / bpm), 1);
+  }
   function transportTime(sec, dur, m, bpm) {
     const d = dur > 0 && isFinite(dur) ? dur : 0;
     if (!d) return 0;
     const o = m || {};
-    const speed = Math.max(0.1, Math.min(4, Number(o.speed) > 0 ? Number(o.speed) : 1));
+    const speed = fixedRate(o, d, bpm);
     let a = Math.max(0, Math.min(d, Number(o.inPoint) || 0));
     let b = Number(o.outPoint) > 0 ? Math.max(0, Math.min(d, Number(o.outPoint))) : d;
     if (b - a < 0.05) { a = 0; b = d; }
@@ -816,7 +825,7 @@
         return;
       }
       const clipRate = Number.isFinite(r) && r !== 0 ? Math.abs(r) : 1;
-      const layerRate = speedReactOn(m) && this._rate > 0 ? this._rate : clampRate(m.speed, 1);
+      const layerRate = speedReactOn(m) && this._rate > 0 ? this._rate : fixedRate(m, d, this._bpm || 120);
       const want = Math.max(0.0625, Math.min(16, clipRate * layerRate));
       if (Math.abs(v.playbackRate - want) > 1e-3) v.playbackRate = want;
       // Döngüsüz klipte son kare: video durur, sona sarılmaya çalışılmaz
@@ -890,7 +899,7 @@
       const d = v.duration;
       if (!(d > 0) || !isFinite(d) || v.readyState < 2 || this._tlDriven) return;
       const react = speedReactOn(m) && this._rate > 0;
-      const speed = react ? this._rate : Math.max(0.1, Math.min(4, Number(m.speed) > 0 ? Number(m.speed) : 1));
+      const speed = react ? this._rate : fixedRate(m, d, this._bpm || 120);
       /* Geri oynatma (#417): tarayıcının oynatıcısı geriye oynamıyor (negatif hız yok). Video
          durur, konum her karede saatten hesaplanıp sarılıyor; sarma sürerken yenisi beklenir.
          Sese göre hız açıksa saat o hızla toplanıyor. Anahtar karesi seyrek videolarda bu
