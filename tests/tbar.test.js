@@ -212,7 +212,7 @@ test('sahne sayacı: aynı yapılı iki sahne de geçiş yapıyor, ayar sürükl
   assert.strictEqual(L.sceneSignature(Object.assign({}, base, { _sceneSeq: 4, master: 0.3 })), a, 'ayar değişimi değiştirmiyor');
   assert.strictEqual(L.sceneSignature(base), L.sceneSignature(Object.assign({}, base)), 'sayaçsız (dışa aktarım) aynı');
   const admin = read('src/admin/admin.js');
-  assert.match(admin, /if \(!\(opts && opts\.light\) && cfg\._activeSceneId !== id\) cfg\._sceneSeq = \(\(cfg\._sceneSeq \| 0\) \+ 1\) % 1000000000;/,
+  assert.match(admin, /if \(!given && !\(opts && opts\.light\) && cfg\._activeSceneId !== id\) cfg\._sceneSeq = \(\(cfg\._sceneSeq \| 0\) \+ 1\) % 1000000000;/,
     'çizelge (light) ve etkin sahneyi yeniden uygulamak saymıyor');
   assert.match(admin, /if \(snap\.seq === undefined\) delete cfg\._sceneSeq;\s*else cfg\._sceneSeq = snap\.seq;/, 'geri almada sayaç da dönüyor');
 });

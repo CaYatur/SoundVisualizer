@@ -4113,10 +4113,49 @@
     ['curve2d', 'Düzlem Eğrisi'],
     ['attractor', 'Çekici'],
     ['solid', 'Katı'],
+    ['model', 'Model'],
   ];
+  const MATERIAL_LABELS = [['classic', 'Klasik'], ['matte', 'Mat'], ['metal', 'Metal'], ['glass', 'Cam'], ['toon', 'Çizgi Film'], ['emissive', 'Işıyan']];
+  const COPY_LAYOUTS = [['ring', 'Halka'], ['grid', 'Izgara'], ['line', 'Çizgi'], ['sphere', 'Küre Yüzeyi'], ['spiral', 'Sarmal']];
+  const OBJ_ERRORS = { size: 'Dosya çok büyük.', empty: 'Dosyada yüzey bulunamadı.', flat: 'Modelin boyutu yok.' };
   const RENDER_LABELS = [['surface', 'Yüzey'], ['wireframe', 'Tel Kafes'], ['points', 'Nokta']];
   const DEFORM_LABELS = [['normal', 'Normal Yönünde'], ['radial', 'Işınsal'], ['vertical', 'Dikey'], ['collapse', 'Çökme']];
   const COLOR_LABELS = [['palette', 'Palet'], ['depth', 'Derinlik'], ['normal', 'Normal'], ['spectrum', 'Spektrum']];
+
+  /* OBJ satırı (#333): dosya tarayıcıda okunur, sadeleştirilmiş ağ sahneye konur
+     (shared/obj-model.js); dosya sonradan silinse de sahne çizilir. */
+  function modelRow(g, rerender) {
+    const el = P().el, O = window.SVObjModel, m = O && O.valid(g.model) ? g.model : null;
+    const input = el('input', {
+      type: 'file', accept: '.obj', style: 'display:none',
+      onchange: (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f || !O) return;
+        const fail = (code) => P().toast(tr('Model okunamadı') + ': ' + tr(OBJ_ERRORS[code] || OBJ_ERRORS.empty), 'warn');
+        if (f.size > O.MAX_BYTES) { fail('size'); return; }
+        const rd = new FileReader();
+        rd.onload = () => {
+          const r = O.pack(String(rd.result || ''), f.name.replace(/\.obj$/i, ''));
+          if (!r.ok) { fail(r.error); return; }
+          g.model = r.model;
+          rerender();
+        };
+        rd.onerror = () => fail('empty');
+        rd.readAsText(f);
+      },
+    });
+    const nf = (n) => Number(n).toLocaleString(window.SVI18n && window.SVI18n.isEnglish && window.SVI18n.isEnglish() ? 'en' : 'tr');
+    return el('div', { class: 'ctrl' }, [
+      el('label', { class: 'lbl', text: tr('Model Dosyası') }),
+      el('div', { class: 'row sv-btn-row' }, [
+        el('span', { class: 'val', 'data-no-i18n': '', text: m ? m.name + ' · ' + nf(m.tris) + ' ' + tr('üçgen') : tr('Model yüklenmedi') }),
+        input,
+        el('button', { class: 'btn small', type: 'button', text: tr('OBJ Yükle'), onclick: () => input.click() }),
+        m ? el('button', { class: 'btn ghost small', type: 'button', text: tr('Kaldır'), onclick: () => { g.model = null; rerender(); } }) : null,
+      ].filter(Boolean)),
+      m && m.source > m.tris ? el('div', { class: 'studio-note dim-hint', text: 'Model akıcı çizilsin diye sadeleştirildi.' }) : null,
+    ].filter(Boolean));
+  }
 
   function geometryPanel() {
     const el = P().el;
@@ -4131,15 +4170,17 @@
 
     /* Katalog iki kaynaktan geliyor: parametrik formüller ve katı geometri
        ailesi. Panel ikisi arasında ayrım yapmaz. */
+    const isModel = g.family === 'model';
     const full = window.SVFormulas.catalog()
       .concat(window.SVSolids ? window.SVSolids.catalog() : []);
     const cat = full.filter((e) => e.family === g.family);
-    if (!cat.length) return el('div', { class: 'studio-note', text: 'Bu ailede formül yok.' });
-    if (!cat.some((e) => e.key === g.formula)) {
+    if (isModel) nodes.push(modelRow(g, rerender));
+    if (!isModel && !cat.length) return el('div', { class: 'studio-note', text: 'Bu ailede formül yok.' });
+    if (!isModel && !cat.some((e) => e.key === g.formula)) {
       g.formula = cat[0].key;
       g.params = {};
     }
-    nodes.push(
+    if (!isModel) nodes.push(
       miniSelect('Formül', cat.map((e) => [e.key, e.label]), () => g.formula, (v) => { g.formula = v; g.params = {}; }, rerender)
     );
 
@@ -4164,7 +4205,7 @@
     }
 
     nodes.push(P().segment('Çizim', 'geometry.render', RENDER_LABELS.map(([v, l]) => ({ value: v, label: l }))));
-    nodes.push(P().slider('Çözünürlük', 'geometry.resolution', { step: 1, fmt: (v) => String(Math.round(v)) }));
+    if (!isModel) nodes.push(P().slider('Çözünürlük', 'geometry.resolution', { step: 1, fmt: (v) => String(Math.round(v)) }));
     nodes.push(P().slider('Sese Bağlı Bozulma', 'geometry.deform', { step: 0.01 }));
     nodes.push(miniSelect('Bozulma Kipi', DEFORM_LABELS, () => g.deformMode, (v) => { g.deformMode = v; }));
     nodes.push(miniSelect('Renklendirme', COLOR_LABELS, () => g.colorMode, (v) => { g.colorMode = v; }));
@@ -4179,6 +4220,32 @@
         P().slider('Saydamlık', 'geometry.alpha', { step: 0.01, percent: true }),
       ])
     );
+
+    const deg = (v) => Math.round(v) + '°';
+    nodes.push(foldable('Malzeme ve Işık', () => [
+      miniSelect('Malzeme', MATERIAL_LABELS, () => g.material || 'classic', (v) => { g.material = v; }, rerender, 'classic'),
+    ].concat((g.material || 'classic') === 'classic' ? [] : [
+      g.material === 'emissive' ? null : P().slider('Işık Yönü', 'geometry.lightYaw', { step: 1, fmt: deg }),
+      g.material === 'emissive' ? null : P().slider('Işık Yüksekliği', 'geometry.lightPitch', { step: 1, fmt: deg }),
+      g.material === 'emissive' ? null : P().slider('Parıltı Keskinliği', 'geometry.specPower', { step: 1, fmt: (v) => String(Math.round(v)) }),
+      ['matte', 'metal', 'glass'].includes(g.material) ? P().slider('Ortam Yansıması', 'geometry.reflect', { step: 0.01, percent: true }) : null,
+      P().slider('Kenar Işığı', 'geometry.rim', { step: 0.01, percent: true }),
+    ].filter(Boolean))));
+    nodes.push(foldable('Sis ve Alan Derinliği', () => [
+      P().slider('Uzaklık Sisi', 'geometry.fog', { step: 0.01, percent: true }),
+      P().slider('Alan Derinliği', 'geometry.dof', { step: 0.01, percent: true }),
+      P().slider('Odak (ön → arka)', 'geometry.focus', { step: 0.01, percent: true }),
+    ]));
+    nodes.push(foldable('Kopyalar', () => [
+      P().slider('Kopya Sayısı', 'geometry.copies', { step: 1, fmt: (v) => String(Math.round(v)), rebuild: true }),
+      miniSelect('Dizilim', COPY_LAYOUTS, () => g.copyLayout || 'ring', (v) => { g.copyLayout = v; }, null, 'ring'),
+      P().slider('Kopya Aralığı', 'geometry.copySpread', { step: 0.05 }),
+      P().slider('Kopya Boyutu', 'geometry.copyScale', { step: 0.01, percent: true }),
+      P().slider('Kendi Bandıyla Büyüme', 'geometry.copyAudio', { step: 0.01, percent: true }),
+      P().slider('Sıralı Dönüş', 'geometry.copyTwist', { step: 0.01 }),
+      P().slider('Kopya Renk Kayması', 'geometry.copyHue', { step: 0.01 }),
+      el('div', { class: 'studio-note dim-hint', text: 'Her kopya tayfın kendi payına düşen bandıyla büyür. Kopya sayısı arttıkça ağ kendiliğinden seyrelir.' }),
+    ]));
 
     if (g.family === 'attractor') {
       nodes.push(

@@ -77,7 +77,7 @@ test('klip geçişi klibe özgü: tür/eğri korunuyor, sahne geçişi geri yük
   const keepAt = body.indexOf('keepTransition = window.SV.clone(cfg.transition)');
   const keysAt = body.indexOf('SCENE_KEYS.forEach');
   const cutAt = body.indexOf("ot.type === 'cut'");
-  const pushAt = body.indexOf('push(true)');
+  const pushAt = body.indexOf('push(!(opts && opts.dragging))');
   const restoreAt = body.indexOf('restoreTransition();');
   assert.ok(keepAt > 0 && keysAt > keepAt, 'geçiş görüntüsü sahne anahtarlarından önce');
   assert.ok(cutAt > keysAt && pushAt > cutAt && restoreAt > pushAt, 'kesme gönderilir, sonra kullanıcı geçişi döner');

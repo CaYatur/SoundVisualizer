@@ -1400,6 +1400,23 @@
       alpha: 1,
       attractorPoints: 20000, // çekici nokta sayısı
       attractorStep: 0.006, // integrasyon adımı
+      material: 'classic', // 'classic' | 'matte' | 'metal' | 'glass' | 'toon' | 'emissive'
+      lightYaw: 34, // ışığın yönü (derece, bakışa göre)
+      lightPitch: 44,
+      specPower: 40, // parlaklık noktasının keskinliği
+      rim: 0.25, // kenar ışığı
+      reflect: 0.8, // ortam yansıması
+      fog: 0,
+      dof: 0, // alan derinliği
+      focus: 0.35, // odak: 0 önde, 1 arkada
+      copies: 1,
+      copyLayout: 'ring', // 'ring' | 'grid' | 'line' | 'sphere' | 'spiral'
+      copySpread: 1.6,
+      copyScale: 0.5,
+      copyAudio: 0.6, // her kopya tayfın kendi bandıyla büyür
+      copyTwist: 0,
+      copyHue: 0.5,
+      model: null, // içe aktarılan OBJ (shared/obj-model.js pack)
     },
 
     // MilkDrop ailesi geri besleme (feedback) motoru ayarları
