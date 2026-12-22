@@ -60,6 +60,7 @@
     V('djwave', 'DJ Dalga Formu', 'Dalga Formu', { thick: true, color2: true }),
     V('liquidspectrum', 'Sıvı Tayf', 'Dalga Formu', { bands: true, wave: true, thick: true, color2: true }),
     V('dotwave', 'Nokta Dalgası', 'Dalga Formu', { bands: true, thick: true, color2: true }),
+    V('lightsilk', 'Işık İpeği', 'Dalga Formu'),
 
     V('circular', 'Çember', 'Dairesel', { bands: true, gap: true }),
     V('radialWave', 'Dairesel Dalga', 'Dairesel', { wave: true, thick: true, color2: true }),
@@ -80,6 +81,10 @@
     /* Ortasında logo, kapak ya da boşluk olan, kenarı sese göre kabaran top */
     V('logoorb', 'Logo Topu', 'Dairesel', { bands: true }),
     V('spikecrown', 'Diken Tacı', 'Dairesel', { bands: true, thick: true }),
+    /* Işın izleyen GPU sahneleri (gpu-scene.js) */
+    V('barring', '3B Bar Halkası', 'Dairesel'),
+    V('gemstone', 'Mücevher', 'Dairesel'),
+    V('chromedrops', 'Krom Damla', 'Dairesel'),
 
     V('particles', 'Parçacık', 'Parçacık ve Olay'),
     V('fireworks', 'Havai Fişek', 'Parçacık ve Olay', { wave: true }),
@@ -196,6 +201,14 @@
       ['sheen', 'Parlaklık Vurgusu', 0, 1, 0.02, true],
       ['bassPush', 'Bas İtkisi', 0, 4, 0.05],
     ] }),
+    V('iridescent', 'Yanardöner', 'Akışkan', { settings: [
+      ['scale', 'Desen Ölçeği', 0.3, 3, 0.05],
+      ['folds', 'Kıvrım', 0, 2, 0.05],
+      ['film', 'Renk Geçişi', 0.2, 3, 0.05],
+      ['sheen', 'Parlaklık Vurgusu', 0, 2, 0.05],
+      ['bassPush', 'Bas İtkisi', 0, 4, 0.05],
+    ] }),
+
     V('grid', 'Retro Izgara', 'Geometrik', { settings: [
       ['horizon', 'Ufuk Yüksekliği', 0.15, 0.85, 0.01, true],
       ['rows', 'Yatay Çizgi Sayısı', 4, 60, 1],
@@ -375,6 +388,27 @@
       ['height', 'Tepe Yüksekliği', 0.2, 3, 0.05],
       ['drift', 'Sürüklenme', -3, 3, 0.05],
       ['haze', 'Pus', 0, 1, 0.02, true],
+      ['bassPush', 'Bas İtkisi', 0, 4, 0.05],
+    ] }),
+    V('cloudsea', 'Bulut Denizi', 'Atmosfer', { settings: [
+      ['cover', 'Bulut Örtüsü', 0, 1, 0.02, true],
+      ['height', 'Kabarma', 0, 1, 0.02, true],
+      ['sun', 'Güneş Işığı', 0, 2, 0.05],
+      ['softness', 'Yumuşaklık', 0, 1, 0.02, true],
+      ['bassPush', 'Bas İtkisi', 0, 4, 0.05],
+    ] }),
+    V('opensea', 'Açık Deniz', 'Atmosfer', { settings: [
+      ['height', 'Dalga Yüksekliği', 0.1, 2, 0.05],
+      ['frequency', 'Dalga Sıklığı', 0.4, 2, 0.05],
+      ['sun', 'Güneş Yüksekliği', 0, 1, 0.01, true],
+      ['sparkle', 'Güneş Parıltısı', 0, 2, 0.05],
+      ['bassPush', 'Bas İtkisi', 0, 4, 0.05],
+    ] }),
+    V('rainglass', 'Yağmurlu Cam', 'Atmosfer', { settings: [
+      ['rain', 'Yağmur Yoğunluğu', 0, 1.6, 0.05],
+      ['size', 'Damla Boyutu', 0.5, 2, 0.05],
+      ['lights', 'Şehir Işıkları', 0, 1.5, 0.05],
+      ['blur', 'Bulanıklık', 0, 1, 0.02, true],
       ['bassPush', 'Bas İtkisi', 0, 4, 0.05],
     ] }),
     V('nightsky', 'Gece Göğü', 'Atmosfer', { settings: [

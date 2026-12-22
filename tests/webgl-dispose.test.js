@@ -30,8 +30,9 @@ test('WebGL bağlamı isteyen her mod dosyası sınanıyor', () => {
     .filter((f) => f.endsWith('.js') && WEBGL.test(fs.readFileSync(path.join(DIR, f), 'utf-8')))
     .sort();
   /* Yeni bir WebGL katmanı eklenirse burada görünür ve aşağıdaki listeye
-     (ya da MilkDrop gibi kendi testine) girmesi gerekir. */
-  assert.deepStrictEqual(found, ['geometry3d.js', 'gradient.js', 'milkdrop.js', 'shaderhost.js']);
+     (ya da MilkDrop gibi kendi testine) girmesi gerekir. gpu-scene.js katman değil:
+     sayfa başına tek ortak bağlam, katmanlar bağlam açmıyor (gpu-modes.test.js). */
+  assert.deepStrictEqual(found, ['geometry3d.js', 'gpu-scene.js', 'gradient.js', 'milkdrop.js', 'shaderhost.js']);
 });
 
 test('kurucuda WebGL bağlamı alan her katman sınıfı onu dispose\'da bırakıyor', () => {
