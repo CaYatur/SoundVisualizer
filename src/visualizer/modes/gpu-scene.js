@@ -161,6 +161,8 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
     gl.uniform1fv(L.uP, s.p);
     gl.uniform3fv(L.uPal, s.pal);
     gl.uniform1i(L.uSpec, 0);
+    // Bekleyen eski hata bu sahneye yazılmasın
+    if (!p.drawn) for (let i = 0; i < 4 && gl.getError(); i++);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     /* Bağlanması başarılı görünen gölgelendirici sürücüde ilk çizimde de düşebiliyor; o zaman
        ortak tuvalde önceki sahnenin resmi durur. İlk çizim bir kez denetlenir. */

@@ -70,8 +70,8 @@ test('kaybolan bağlam: önce yedek çizilir, geri gelmezse yenisi kurulur', () 
 });
 
 test('ilk çizimde düşen gölgelendirici önceki sahneyi göstermez, yedeği çizer', () => {
-  let errors = 0;
-  const gl = new Proxy({ isContextLost: () => false, getError: () => { errors++; return 1282; }, getShaderParameter: () => true, getProgramParameter: () => true, getProgramInfoLog: () => '', getExtension: () => null }, { get: (o, k) => o[k] || (() => ({})) });
+  let error = 1280, draws = 0; // 1280: sahneden önce kalmış hata
+  const gl = new Proxy({ isContextLost: () => false, drawArrays: () => { draws++; error = 1282; }, getError: () => { const e = error; error = 0; return e; }, getShaderParameter: () => true, getProgramParameter: () => true, getProgramInfoLog: () => '', getExtension: () => null }, { get: (o, k) => o[k] || (() => ({})) });
   load(gl);
   const warn = console.warn;
   console.warn = () => {};
@@ -81,7 +81,7 @@ test('ilk çizimde düşen gölgelendirici önceki sahneyi göstermez, yedeği �
     for (let i = 0; i < 4; i++) m.draw(audio(0.5), cfg, i / 30, 1 / 30);
     assert.ok(ops.includes('stroke'));
     assert.ok(!ops.includes('drawImage'));
-    assert.strictEqual(errors, 1);
+    assert.strictEqual(draws, 1);
   } finally { console.warn = warn; }
 });
 

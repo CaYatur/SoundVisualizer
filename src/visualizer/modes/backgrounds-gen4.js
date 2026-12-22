@@ -438,7 +438,8 @@ void main(){
       if (r2 > 0.55 + uP[0] * 0.45) continue;
       float tall = sc * (0.42 + 0.42 * r), cx = (id + 0.5 + (r2 - 0.5) * 0.7) * cell;
       float gy = mix(0.40, -0.06, pow(f, 0.8)) + (noise2(vec2(cx * 1.6 / sc * 0.35, f * 9.0)) - 0.5) * 0.10 * (0.5 + sc);
-      vec2 p = vec2(x - cx, uv.y - gy + 0.02 * sc) / tall;
+      // Alt dallar zemine oturur: gövde payı kadar aşağı iner, ağaç havada durmaz
+      vec2 p = vec2(x - cx, uv.y - gy) / tall + vec2(0.0, 0.11);
       p.x += p.y * p.y * 0.012 * sin(uT * 0.9 + r * 20.0) * (1.0 + uLevel);
       m = max(m, pine(p, r, 1.2 / uRes.y / tall));
     }
@@ -475,7 +476,8 @@ float map(vec3 p){
 vec3 nrm(vec3 p, float e){ vec2 k = vec2(e, -e); return normalize(k.xyy * map(p + k.xyy) + k.yyx * map(p + k.yyx) + k.yxy * map(p + k.yxy) + k.xxx * map(p + k.xxx) + 1e-7); }
 void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-  vec3 ro = vec3(2.0, 2.0, uT * 0.55);
+  // Salon 4 birimde bir yinelenir: konum sarılır, saatler sonra kayan nokta duyarlığı düşmez
+  vec3 ro = vec3(2.0, 2.0, mod(uT * 0.55, 4.0));
   ro.xy += 0.20 * vec2(sin(uT * 0.23), cos(uT * 0.31));
   vec3 rd = normalize(vec3(uv, 0.80));
   rd.xy = rot(0.35 * sin(uT * 0.11)) * rd.xy;
@@ -486,7 +488,7 @@ void main(){
     float d = map(p);
     if (d < 0.0006 * (1.0 + t * 2.0) || t > 15.0) break;
     // Derinlikte ilerleyen ışık halkaları: her biri kendi bandında
-    float z = p.z - uT * 0.55, k = fract(z * 0.25 - uT * 0.12), e = spec(fract(floor(z * 0.25 - uT * 0.12) * 0.37) * 0.8);
+    float z = p.z - ro.z, k = fract(z * 0.25 - uT * 0.12), e = spec(fract(floor(z * 0.25 - uT * 0.12) * 0.37) * 0.8);
     gl += pal(fract(floor(z * 0.25 - uT * 0.12) * 0.31 + 0.2)) * exp(-pow((k - 0.5) * 16.0, 2.0)) * min(d, 0.2) * (0.25 + e * 1.8) / (1.0 + t * 0.35);
     t += d * 0.95; st += 1.0;
   }
@@ -502,7 +504,7 @@ void main(){
     c += pow(max(dot(reflect(rd, n), l), 0.0), 24.0) * 0.8 / (1.0 + ll * 0.6) * uP[2];
     // Kenar çizgileri ışıklı: geniş ve dar normal yalnız dudaklarda ayrışır
     float edge = max(smoothstep(0.04, 0.30, 1.0 - dot(n, wide)), smoothstep(0.98, 0.86, max(abs(n.x), max(abs(n.y), abs(n.z))))) / (1.0 + t * 0.12);
-    c += pal(clamp(0.95 - o.x * 0.6, 0.0, 1.0)) * edge * (0.12 + spec(fract(p.z * 0.13)) * 1.15 + uBass * uP[4] * 0.4) * uP[2];
+    c += pal(clamp(0.95 - o.x * 0.6, 0.0, 1.0)) * edge * (0.12 + spec(fract(p.z * 0.25)) * 1.15 + uBass * uP[4] * 0.4) * uP[2];
     c = mix(c, fogC, 1.0 - exp(-t * t * (0.006 + uP[3] * 0.035)));
   }
   c += gl * uP[2] * 1.1;
