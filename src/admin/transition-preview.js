@@ -151,11 +151,15 @@
       else comp.compose(ctx, pick(s.from), pick(s.to), W, H, s.type, s.p, s.opts);
       cap.textContent = s.label ? tt(s.label) + ' ' + Math.round(s.p * 100) + '%' : '';
     };
-    const play = () => {
+    const prepare = () => {
       const T = window.SVTransition;
       if (!T) return false;
       if (!bufA) { bufA = mk(); bufB = mk(); bufK = mk(); drawBlack(bufK.getContext('2d')); comp = new T.Compositor(); }
       plan = phases(getSpec(), o.bpm ? o.bpm() : 0);
+      return true;
+    };
+    const play = () => {
+      if (!prepare()) return false;
       t0 = performance.now();
       last = 0;
       playBtn.classList.add('on');
@@ -167,6 +171,8 @@
       onclick: () => { loop = !loop; loopBtn.classList.toggle('on', loop); loopBtn.setAttribute('aria-pressed', loop ? 'true' : 'false'); if (loop && !raf) play(); } });
     const stopBtn = el('button', { class: 'btn small', type: 'button', icon: 'stop', text: 'Durdur', title: 'Önizlemeyi durdur', onclick: stop });
     const box = el('div', { class: 'tr-preview' }, [cv, el('div', { class: 'tr-preview-bar' }, [playBtn, loopBtn, stopBtn, cap])]);
+    // Oynatılmadan önce boş siyah kutu görünmesin: geçişin ortasından tek kare
+    if (prepare()) { render(plan.list[1].t0 + plan.list[1].len * 0.45); cap.textContent = ''; }
     box._play = play;
     box._stop = stop;
     box._running = () => !!raf;
