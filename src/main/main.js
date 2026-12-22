@@ -15413,6 +15413,12 @@ async function runSmoke() {
   if (monoFrames > 0) {
     errors.push('audio: ' + monoFrames + ' helper frames arrived without the left and right channels');
   }
+  // Kaynak sızıntısı (#460): bütün mod ve efektler iki tur
+  if (adminWin && !adminWin.isDestroyed()) {
+    const leak = require('./smoke-leak');
+    const res = await adminWin.webContents.executeJavaScript(leak.code(70)).catch((e) => { errors.push('resource leak check: ' + (e && e.message)); return null; });
+    if (res) { console.log('[SMOKE] kaynak sızıntısı: ' + JSON.stringify(res)); errors.push(...leak.verdict(res)); }
+  }
   // Öz testin küçük resim klasörü geçici (#575)
   closeThumbWin();
   closeModeThumbWin();
