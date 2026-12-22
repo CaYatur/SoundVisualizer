@@ -1259,7 +1259,8 @@ one playhead drives every screen together, and offline export plays the same sho
   visual tracks with a waveform. Audio plays only from the control panel (never from output windows),
   locked to the playhead, on the default or a chosen output device. Tracks have gain, balance, mute,
   solo and a level meter; clips have trim, gain, fade in/out (linear, equal power, exponential) and
-  mute. <kbd>S</kbd> splits at the playhead, <kbd>J</kbd> joins two pieces of the same source,
+  mute. **Find Tempo** analyses the whole song and fits the timeline grid to its beats.
+  <kbd>S</kbd> splits at the playhead, <kbd>J</kbd> joins two pieces of the same source,
   <kbd>Shift</kbd>+<kbd>Delete</kbd> closes the gap, <kbd>Alt</kbd>+click adds a volume point
   (right-click removes it), and **ducking** lowers a track while another one plays (amount,
   threshold, attack, release and hold; the resulting gain curve is drawn on the lane and **Bake to
@@ -1993,6 +1994,9 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
   panel says so.
 - **Idle screensaver** (off by default) — after a silence you choose, the output dims and shows a
   drifting clock and your text.
+- **Scene packs.** Exporting scenes can put the files they use (videos, logos, presets, fonts, textures)
+  into one `.svscenes` file. Importing it on another computer puts every file in place; your settings and
+  other scenes are not touched.
 - **Full backup and restore** — the settings, scenes, color presets and every file the scenes use
   (user presets, logos, videos, lyrics, MilkDrop textures) in one `.svbackup` file, videos optional.
   Restoring on another computer puts the files in place and points the scenes at them; items that

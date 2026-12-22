@@ -4258,6 +4258,10 @@ change with its pull request; this section keeps what was measured and what is s
 - **Vertex stage in Studio.** `//@vertex` draws the picture on a mesh with depth; Silk Sheet is the built-in
   example (#402).
 - **Text along a formula curve.** Any of the 30 plane curves, with size and drift (#415).
+- **Scene packs.** Scenes exported together with the videos, logos, presets, fonts and textures they use, and
+  opened on another computer without touching its settings (#449).
+- **Find the tempo of a song.** An audio clip's whole file is analysed, and the timeline grid is fitted to its
+  beats and bar starts (#373).
 - **Setlist.** Ordered cues with names and notes on the Live page, stepped by a key, a MIDI pedal, OSC or the
   phone link (#371).
 - **Clip deck pictures.** Slots show what they hold (#370), the current picture can be saved into a slot

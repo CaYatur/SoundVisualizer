@@ -1265,7 +1265,8 @@ gösteriyi oynatıyor.
   parçaların altına dalga biçimiyle yerleştirir. Ses yalnız denetim panelinden çalar (çıkış
   pencerelerinden asla), oynatma kafasına kilitli, varsayılan ya da seçilen çıkış aygıtında.
   Parçalarda kazanç, denge, sessiz, solo ve seviye ölçer; kliplerde kırpma, kazanç, giriş/çıkış
-  geçişi (doğrusal, eşit güç, üstel) ve sessiz var. <kbd>S</kbd> oynatma kafasında böler,
+  geçişi (doğrusal, eşit güç, üstel) ve sessiz var. **Tempoyu Bul** şarkının tamamını çözümleyip
+  çizelgenin ızgarasını vuruşlarına oturtur. <kbd>S</kbd> oynatma kafasında böler,
   <kbd>J</kbd> aynı kaynağın iki parçasını birleştirir, <kbd>Shift</kbd>+<kbd>Delete</kbd> boşluğu
   kapatır, <kbd>Alt</kbd>+tık ses noktası ekler (sağ tık siler); **kısma** başka bir parça çalarken
   parçayı kısar (miktar, eşik, saldırı, bırakma ve tutma; ortaya çıkan kazanç eğrisi şeritte
@@ -2007,6 +2008,9 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
   söylüyor.
 - **Boşta ekran koruyucu** (varsayılan kapalı) — seçtiğiniz süre kadar ses gelmezse çıkış kararıyor,
   gezinen bir saat ve sizin metniniz görünüyor.
+- **Sahne paketleri.** Sahneleri dışa aktarırken kullandıkları dosyalar (videolar, logolar, presetler,
+  yazı tipleri, dokular) da tek bir `.svscenes` dosyasına girebiliyor. Başka bilgisayarda içe aktarınca
+  her dosya yerine oturur; ayarlarınıza ve diğer sahnelerinize dokunulmaz.
 - **Tam yedek ve geri yükleme** — ayarlar, sahneler, renk şablonları ve sahnelerin kullandığı her
   dosya (kullanıcı presetleri, logolar, videolar, sözler, MilkDrop dokuları) tek bir `.svbackup`
   dosyasında, videolar isteğe bağlı. Başka bir bilgisayarda geri yükleme dosyaları yerine koyar ve
