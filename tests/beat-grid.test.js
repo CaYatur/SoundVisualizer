@@ -72,7 +72,10 @@ test('ızgara: ölçü başı bulunan vuruşta, klip dışındaki tempo kalır',
 });
 
 test('dosyadan: ffmpeg ile okunan WAV aynı tempoyu verir', async (t) => {
-  const ff = require('ffmpeg-static');
+  const M = require('../src/main/timeline-audio-main.js');
+  assert.strictEqual(typeof M.tempo, 'function');
+  let ff = null;
+  try { ff = require('ffmpeg-static'); } catch {}
   const fs = require('fs');
   if (!ff || !fs.existsSync(ff)) return t.skip('ffmpeg yok');
   const pcm = song(97.5, 0.4, 24);
@@ -85,7 +88,7 @@ test('dosyadan: ffmpeg ile okunan WAV aynı tempoyu verir', async (t) => {
   const file = require('path').join(fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'sv-tempo-')), 'a.wav');
   fs.writeFileSync(file, b);
   try {
-    const r = await require('../src/main/timeline-audio-main.js').tempo(ff, file);
+    const r = await M.tempo(ff, file);
     assert.ok(r && Math.abs(r.bpm - 97.5) < 0.1, JSON.stringify(r));
   } finally { fs.rmSync(require('path').dirname(file), { recursive: true, force: true }); }
 });
