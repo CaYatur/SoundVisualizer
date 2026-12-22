@@ -7687,16 +7687,19 @@
     if (!sc) return;
     if (!(await svConfirm(tr('Bu sahne silinecek.') + '\n\n' + tr(sc.name || 'Sahne'), { danger: true, okText: 'Sil' }))) return;
     cfg.scenes = ensureScenes().filter((x) => x.id !== id);
-    pushSceneList(activeSceneId !== id);
+    // push() görünüm aynıysa erken dönüyor; işaret burada silinir
+    if (activeSceneId === id) clearActiveScene();
+    if (cfg._activeSceneId === id) cfg._activeSceneId = null;
+    pushSceneList();
     render();
     renderScenes();
   };
 
   /* Yalnız sahne listesi değişti (silme, içe aktarma): ekrandaki görünüm aynı, etkin
-     sahnenin işareti silinmez. keep false: etkin sahnenin kendisi gitti ya da değişti. */
-  function pushSceneList(keep) {
+     sahnenin işareti silinmez. */
+  function pushSceneList() {
     const was = sceneActionInFlight;
-    sceneActionInFlight = keep;
+    sceneActionInFlight = true;
     try { push(true); } finally { sceneActionInFlight = was; }
   }
 
@@ -7717,7 +7720,8 @@
     const now = (a) => { const s = a.find((x) => x.id === activeSceneId); return s ? s.data : null; };
     const same = now(ensureScenes()) === now(list);
     cfg.scenes = list;
-    pushSceneList(same);
+    if (!same) clearActiveScene();
+    pushSceneList();
     render();
     renderScenes();
   };
