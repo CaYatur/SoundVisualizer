@@ -933,8 +933,8 @@
     if (MC().is('visualizer', l.type, 'gap')) kids.push(U.slider({ label: 'Bar Boşluğu', min: 0, max: 0.8, step: 0.02, percent: true, value: getV('gap', fd('gap', 0.3)), def: fd('gap', 0.3), onInput: (v) => setV('gap', v) }));
     if (MC().is('visualizer', l.type, 'wave')) kids.push(U.slider({ label: 'Çizgi Kalınlığı', min: 1, max: 12, step: 0.5, value: getV('lineWidth', fd('lineWidth', 3)), def: fd('lineWidth', 3), onInput: (v) => setV('lineWidth', v) }));
     if (MC().is('visualizer', l.type, 'thick')) kids.push(U.slider({ label: 'Genlik', min: 0.1, max: 1, step: 0.02, percent: true, value: getV('thickness', fd('thickness', 0.42)), def: fd('thickness', 0.42), onInput: (v) => setV('thickness', v) }));
-    if (['bars', 'wave', 'radialWave', 'sidebars', 'edgebars'].indexOf(l.type) >= 0) kids.push(U.toggle({ label: 'Ayna', value: !!getV('mirror', false), def: !!fd('mirror', false), onChange: (v) => setV('mirror', v) }));
-    if (['sidebars', 'linespectrum', 'eq10', 'ledring'].indexOf(l.type) >= 0) kids.push(U.toggle({ label: 'Tepe Noktaları', value: getV('cap', fd('cap', true)) !== false, def: fd('cap', true) !== false, onChange: (v) => setV('cap', v) }));
+    if (['bars', 'wave', 'radialWave', 'sidebars', 'edgebars', 'bellpeaks'].indexOf(l.type) >= 0) kids.push(U.toggle({ label: 'Ayna', value: !!getV('mirror', false), def: !!fd('mirror', false), onChange: (v) => setV('mirror', v) }));
+    if (['sidebars', 'linespectrum', 'eq10', 'ledring', 'halfring'].indexOf(l.type) >= 0) kids.push(U.toggle({ label: 'Tepe Noktaları', value: getV('cap', fd('cap', true)) !== false, def: fd('cap', true) !== false, onChange: (v) => setV('cap', v) }));
     if (l.type === 'bars') kids.push(...barControls(getV, fd, setV, ctx));
     if (l.type === 'stereotrails') kids.push(U.slider({ label: 'Yükseklik', min: 0.4, max: 3, step: 0.05, percent: true, value: getV('trailHeight', fd('trailHeight', 1)), def: fd('trailHeight', 1), onInput: (v) => setV('trailHeight', v) }));
     return kids;

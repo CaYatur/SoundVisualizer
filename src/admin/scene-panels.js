@@ -3134,11 +3134,11 @@
       if (MC().is('visualizer', l.type, 'gap')) {
         out.push(miniSlider('Bar Boşluğu', () => getV('gap', fd('gap', 0.3)), (v) => setV('gap', v), { path: 'visualizer.gap', min: 0, max: 0.8, step: 0.02, percent: true, def: fd('gap', 0.3)}));
       }
-      if (['bars', 'wave', 'radialWave', 'sidebars', 'edgebars'].includes(l.type)) {
+      if (['bars', 'wave', 'radialWave', 'sidebars', 'edgebars', 'bellpeaks'].includes(l.type)) {
         out.push(miniToggle('Ayna (Simetri)', () => !!getV('mirror', false), (v) => setV('mirror', v)));
       }
 
-      if (['sidebars', 'linespectrum', 'eq10', 'ledring'].includes(l.type)) {
+      if (['sidebars', 'linespectrum', 'eq10', 'ledring', 'halfring'].includes(l.type)) {
         out.push(miniToggle('Tepe Noktaları', () => getV('cap', true) !== false, (v) => setV('cap', v), null, { def: true }));
       }
 

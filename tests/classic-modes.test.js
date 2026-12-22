@@ -10,7 +10,7 @@ const MC = require('../src/shared/mode-catalog.js');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const IDS = ['sidebars', 'edgebars', 'eq10', 'recorder', 'stereowave', 'linespectrum', 'ledring'];
+const IDS = ['sidebars', 'edgebars', 'eq10', 'recorder', 'stereowave', 'linespectrum', 'ledring', 'bellpeaks', 'halfring', 'dotring', 'sinebundle', 'speaker', 'cassette', 'edgeframe'];
 
 function load() {
   const window = { SV: { hexToRgb01: () => [0.2, 0.4, 0.8] }, SVGlow: class { apply() {} } };

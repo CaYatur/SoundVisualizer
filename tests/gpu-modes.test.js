@@ -15,8 +15,8 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
-const VIS = ['barring', 'gemstone', 'chromedrops', 'lightsilk'];
-const BG = ['cloudsea', 'opensea', 'iridescent', 'rainglass'];
+const VIS = ['barring', 'gemstone', 'chromedrops', 'lightsilk', 'blackhole', 'plasmaball', 'flame', 'fractalorb', 'liquidtubes'];
+const BG = ['cloudsea', 'opensea', 'iridescent', 'rainglass', 'fjord', 'polarnight', 'mistforest', 'fractalhall', 'flutedglass', 'discoball'];
 
 function mock2d(ops) {
   return new Proxy({}, {
@@ -67,6 +67,22 @@ test('kaybolan bağlam: önce yedek çizilir, geri gelmezse yenisi kurulur', () 
   assert.strictEqual(contexts(), 1);
   for (let i = 0; i < 185; i++) m.draw(audio(0.5), cfg, i / 30, 1 / 30);
   assert.strictEqual(contexts(), 2);
+});
+
+test('ilk çizimde düşen gölgelendirici önceki sahneyi göstermez, yedeği çizer', () => {
+  let error = 1280, draws = 0; // 1280: sahneden önce kalmış hata
+  const gl = new Proxy({ isContextLost: () => false, drawArrays: () => { draws++; error = 1282; }, getError: () => { const e = error; error = 0; return e; }, getShaderParameter: () => true, getProgramParameter: () => true, getProgramInfoLog: () => '', getExtension: () => null }, { get: (o, k) => o[k] || (() => ({})) });
+  load(gl);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const ops = [];
+    const m = new window.SVModes.blackhole({ width: 64, height: 36, getContext: () => mock2d(ops) });
+    for (let i = 0; i < 4; i++) m.draw(audio(0.5), cfg, i / 30, 1 / 30);
+    assert.ok(ops.includes('stroke'));
+    assert.ok(!ops.includes('drawImage'));
+    assert.strictEqual(draws, 1);
+  } finally { console.warn = warn; }
 });
 
 test('faz geri sarmaz ve bozuk ses ya da süre durumu bozmaz', () => {
