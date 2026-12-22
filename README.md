@@ -8,7 +8,7 @@
 
 Turn whatever your computer is playing — Spotify, YouTube, a DAW, a DJ set, a game — into
 audio-reactive visuals on one display or ten. A real **MilkDrop** engine with **60 presets of our
-own**, **88 visualizer modes**, layers and **46 GPU effects**, an **OBS overlay**, **Spout / Syphon**
+own**, **100 visualizer modes**, layers and **46 GPU effects**, an **OBS overlay**, **Spout / Syphon**
 in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck** for live shows,
 **video export in 12 formats**, a **broadcast layout editor**, a **hot-standby** second machine, and
 **AI control over MCP**.
@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5454%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5455%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -59,7 +59,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 <div align="center">
 
-| **88** visualizer modes | **55** backgrounds | **46** GPU effects | **18** scene transitions |
+| **100** visualizer modes | **65** backgrounds | **46** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
 | **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
@@ -658,11 +658,11 @@ and 174 BPM signals), with tap tempo and a BPM lock shared by Auto VJ, the clip 
 
 <div align="center">
 
-**All 88 visualizer modes**
+**All 100 visualizer modes**
 
 ![Every visualizer mode](docs/screenshots/modes-visualizer.jpg)
 
-**All 55 backgrounds**
+**All 65 backgrounds**
 
 ![Every background](docs/screenshots/modes-background.jpg)
 
@@ -672,22 +672,26 @@ These two sheets are generated from the mode catalogue itself, so a new mode app
 next time the screenshots are rendered. Any visualizer can sit on any background, and with layers
 you can stack as many of each as you like.
 
-**Visualizer modes — 88**
+**Visualizer modes — 100**
 
 - **Basic** — Bars · Center · Blocks (LED equaliser) · Dot Matrix · City Skyline (buildings with lit
   windows) · Capsule Wave (rounded bars opening from the centre, for speech and podcasts) · Stage
   Equalizer (bars on a perspective floor with their reflection) · Hex Spectrum (a honeycomb lit
-  per band) · Horizontal Bars · Edge Bars (from the top and bottom edges, the middle stays free) ·
+  per band) · Color Peaks (overlapping bells) · Liquid Tubes
+  (glowing liquid in glass) · Speaker (three moving cones) · Cassette (turning reels, a spectrum on the label) ·
+  Horizontal Bars · Edge Bars (from the top and bottom edges, the middle stays free) ·
   10-Band Equalizer (31 Hz – 16 kHz, with labels) · Voice Recorder (scrolling level bars)
 - **Waveform** — Wave (oscilloscope) · Ribbon (waveform history) · 3D Wave (history stacked in
   perspective) · Stereo Wave (left and right channel) · Line Spectrum · Lissajous (XY oscilloscope) · Strings (each string vibrates with its band) · Terrain
   (perspective wireframe landscape) · Ridgelines · DJ Waveform · Liquid Spectrum (a filled, smoothed curve with a
   reflection) · Dot Wave (a perspective sheet of dots carrying the spectrum history) · Light Silk (three
-  sheets of fine light threads)
+  sheets of fine light threads) · Sine Bundle (curves that taper off at both ends) · Screen Frame (a line around
+  the edge that swells inward, the middle stays free)
 - **Radial** — Circle · Radial Wave · LED Ring · Starburst · Arcs (one arc per band) · Pinwheel · Mandala (polar
   rose curve) · Kaleidoscope · Vortex · Helix · Tunnel · Orb · Radar Chart · Neon Rings (one ring per band) · Corona
   (mirrored petals around a clear core) · Spiral Spectrum · 3D Bar Ring (lit columns on a polished floor) ·
-  Gemstone (a cut stone that refracts and splits light) · Chrome Drops (merging liquid metal)
+  Gemstone (a cut stone that refracts and splits light) · Chrome Drops (merging liquid metal) · Dot Ring · Half Ring ·
+  Black Hole (bent light and a turning disk) · Plasma Ball · Fractal Orb
 - **Particles and events** — Particle · Fireworks (bursts on the beat) · Lightning (branching bolts
   on bass) · Bubbles · Liquid Drop (metaballs) · Ripple Grid (rings spreading on the beat) ·
   Spectrogram · Confetti · Beat Pads · Bouncing Balls · Stereo Trails (each band launched from its
@@ -700,7 +704,7 @@ you can stack as many of each as you like.
   (coral-like growth on a small grid, fed by the bass)
 - **Music video** — Drawn Path (bars, spikes, dots or a wave along a ready shape or a path you draw)
   · Logo Orb (a ball whose edge bulges with a band, with your logo or the album art inside) · Light
-  Strips · Neon Tunnel · Spike Crown · Lit Blobs
+  Strips · Neon Tunnel · Spike Crown · Lit Blobs · Flame (the spectrum raises the tongues)
 - **Text** — Text / Lyrics · Now Playing
 - **Metering** — Oscilloscope (XY) · Goniometer (stereo phase scope) · Chroma Wheel (pitch classes in
   circle-of-fifths order, highlighting the detected chord root) · VU Meter · Level Meter (PPM)
@@ -713,7 +717,7 @@ Colour comes from the scene palette, a custom colour pair, or **rainbow**. Bars 
 stand on a baseline above the bottom edge can cast a **floor reflection** that fades downward
 (strength and length).
 
-**Backgrounds — 55**
+**Backgrounds — 65**
 
 - **Fluid** — Fluid Gradient (an audio-reactive mesh gradient with flow, wander, orbit, swirl, warp,
   grain and audio hue shift) · Ink (liquid blobs that swirl as they flow) · Nebula (soft gas clouds)
@@ -724,11 +728,13 @@ stand on a baseline above the bottom edge can cast a **floor reflection** that f
   wave from the centre and by the spectrum) · Mosaic (a cell per frequency band) · Corridor (rings
   or polygons coming toward you) · Spiral · Pulse Rings (extra rings on bass hits) · Network
   (drifting linked nodes) · Low Poly · Halftone · Isometric Cubes · Paper Layers (cut paper with
-  soft shadows) · Diagonal Stripes · Dot Pattern
+  soft shadows) · Diagonal Stripes · Dot Pattern · Sunburst · Floating Shapes · Speed Lines · Fractal
+  Hall (a flight through carved rooms) · Fluted Glass (color blurred behind ribbed glass)
 - **Atmosphere** — Starfield · Snow / Embers · Light Particles (bokeh) · Digital Rain · City (a
   parallax skyline whose windows light up with the music) · Clouds · Stage Lights · Fireflies ·
   Storm · Neon Sunset (a sliced sun over water) · Sea of Clouds (volumetric, lit by a low sun) ·
-  Open Sea · Rainy Window (drops that refract the city lights behind them) · Dunes · Night Sky (a shooting star on a strong
+  Open Sea · Rainy Window (drops that refract the city lights behind them) · Fjord (snowy mountains mirrored in water) ·
+  Polar Night · Misty Forest · Disco Ball · Studio Backdrop (soft light for text and logos) · Dunes · Night Sky (a shooting star on a strong
   bass hit)
 - **Generative grounds** — Liquid Metal · Plasma · Caustics · Ribbons · Contours · Wave Field ·
   Embers · Sand · Stained Glass · Circuit Board · Prism · Globe Mesh · Wire Tunnel · Hex Pulse ·
@@ -2647,7 +2653,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5454 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5455 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

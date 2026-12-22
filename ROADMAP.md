@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5454 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5455 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4239,7 +4239,12 @@ change with its pull request; this section keeps what was measured and what is s
     type are not expected to see it; that would need the Windows 11 virtual camera API.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
-- **Seven plain modes: 88 visualizer modes.** Horizontal Bars, Edge Bars, 10-Band Equalizer, Voice
+- **100 visualizer modes, 65 backgrounds.** Twelve more modes: Black Hole, Plasma Ball, Flame, Fractal
+  Orb, Liquid Tubes, Color Peaks, Half Ring, Dot Ring, Sine Bundle, Speaker, Cassette and Screen Frame.
+  Ten more backgrounds: Fjord, Polar Night, Misty Forest, Fractal Hall, Fluted Glass, Disco Ball,
+  Sunburst, Floating Shapes, Speed Lines and Studio Backdrop. A shader that links but fails on the
+  driver's first draw now falls back to the 2D drawing instead of showing the previous scene.
+- **Seven plain modes.** Horizontal Bars, Edge Bars, 10-Band Equalizer, Voice
   Recorder, Stereo Wave, Line Spectrum and LED Ring.
 - **Eight lit GPU scenes; 55 backgrounds.** 3D Bar Ring, Gemstone, Chrome Drops
   and Light Silk; Sea of Clouds, Open Sea, Iridescent and Rainy Window. They share one WebGL2 context

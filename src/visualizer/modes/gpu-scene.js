@@ -162,6 +162,12 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
     gl.uniform3fv(L.uPal, s.pal);
     gl.uniform1i(L.uSpec, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    /* Bağlanması başarılı görünen gölgelendirici sürücüde ilk çizimde de düşebiliyor; o zaman
+       ortak tuvalde önceki sahnenin resmi durur. İlk çizim bir kez denetlenir. */
+    if (!p.drawn) {
+      p.drawn = true;
+      if (gl.getError()) { p.bad = true; console.warn('[gpu-scene] ' + spec.id + ': çizilemedi ' + (gl.getProgramInfoLog(p.prog) || '')); return 'none'; }
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, W, H);

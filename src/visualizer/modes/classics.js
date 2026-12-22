@@ -6,7 +6,8 @@
  */
 'use strict';
 /* Sade, tanıdık görselleştiriciler: yatay ve kenar barları, çizgi tayf, 10 bantlı
-   ekolayzer, stereo dalga, akan ses kaydı ve LED halka.
+   ekolayzer, stereo dalga, akan ses kaydı, LED halka, renkli tepeler, yarım halka, nokta
+   halka, sinüs demeti, hoparlör, kaset ve ekran çerçevesi.
 
    Sözleşme diğer modlarla aynı: new Mode(canvas) -> draw(audio, cfg, t, dt).
    generative.js'ten (window.SVGenUtil) SONRA yüklenir. Hareket kare sayısına değil
@@ -316,6 +317,435 @@
     }
   }
 
+  // RENKLİ TEPELER — üst üste binen yarı saydam çanlar; ayna açıkken ortadan iki yana
+  class BellPeaks extends Base {
+    draw(audio, cfg, t) {
+      const { ctx } = this;
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer;
+      const n = clamp(Math.round((v.barCount | 0) / 6), 6, 24), sens = sensOf(v);
+      const lv = this.bands(audio, v, n);
+      this.clear();
+      const mid = !!v.mirror, base = mid ? H / 2 : H * 0.88, amp = (mid ? H * 0.42 : H * 0.76);
+      const step = W / (n + 1), wide = step * (1.5 + clamp(num(v.thickness, 0.42), 0, 1) * 1.9), lw = lineOf(v, W, H);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1), x = (i + 1) * step, h = Math.max(2, clamp(lv[i] * sens, 0, 1) * amp);
+        const c = tone(v, cfg, f, t);
+        const g = ctx.createLinearGradient(0, base - h, 0, mid ? base + h : base);
+        g.addColorStop(0, rgba(c, 0.72));
+        g.addColorStop(mid ? 0.5 : 1, rgba(c, mid ? 0.28 : 0.1));
+        if (mid) g.addColorStop(1, rgba(c, 0.72));
+        ctx.fillStyle = g;
+        ctx.strokeStyle = rgba(c, 0.95);
+        ctx.lineWidth = lw * 0.7;
+        ctx.beginPath();
+        for (let s = 0; s < (mid ? 2 : 1); s++) {
+          const y = s ? base + h : base - h;
+          ctx.moveTo(x - wide, base);
+          ctx.bezierCurveTo(x - wide * 0.42, base, x - wide * 0.36, y, x, y);
+          ctx.bezierCurveTo(x + wide * 0.36, y, x + wide * 0.42, base, x + wide, base);
+        }
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      this.finish(v, 0.7);
+    }
+  }
+
+  // YARIM HALKA — alt kenardan doğan güneş gibi, çubuklar yukarı yelpaze açar
+  class HalfRing extends Base {
+    draw(audio, cfg, t, dt) {
+      const { ctx } = this;
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer;
+      const half = clamp((v.barCount | 0) >> 1, 8, 64), n = half * 2, sens = sensOf(v);
+      const lv = this.bands(audio, v, half), pk = this.peaks(lv, half, sens, dt);
+      this.clear();
+      const S = Math.min(W * 0.5, H * 0.9), r0 = S * 0.46, max = S * 0.48, cy = H * 0.96, seg = Math.PI / n;
+      const bw = Math.max(1, r0 * seg * (1 - gapOf(v)));
+      ctx.save();
+      ctx.translate(W / 2, cy);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const b = i < half ? half - 1 - i : i - half; // bas tepede, iki yan simetrik
+        const a = Math.PI + (i + 0.5) * seg, ca = Math.cos(a), sa = Math.sin(a);
+        const r1 = r0 + Math.max(bw * 0.2, clamp(lv[b] * sens, 0, 1) * max);
+        ctx.strokeStyle = rgba(tone(v, cfg, b / (half - 1), t), 1);
+        ctx.lineWidth = bw;
+        ctx.beginPath();
+        ctx.moveTo(ca * r0, sa * r0);
+        ctx.lineTo(ca * r1, sa * r1);
+        const p = r0 + pk[b] * max + bw * 1.6;
+        if (v.cap !== false && p > r1 + bw * 1.2) {
+          ctx.moveTo(ca * p, sa * p);
+          ctx.lineTo(ca * (p + 0.01), sa * (p + 0.01));
+        }
+        ctx.stroke();
+      }
+      // İç kenar: basla kalınlaşan ince yay
+      ctx.strokeStyle = rgba(tone(v, cfg, 0, t), 0.8);
+      ctx.lineWidth = Math.max(1, S * 0.006 * (1 + clamp(num(audio.bass, 0) * sens, 0, 1.5)));
+      ctx.beginPath();
+      ctx.arc(0, 0, r0 * 0.93, Math.PI, TAU);
+      ctx.stroke();
+      ctx.restore();
+      this.finish(v);
+    }
+  }
+
+  // NOKTA HALKA — noktalar sesle dışarı kayar; içteki küçük eşi ters yönde
+  class DotRing extends Base {
+    constructor(canvas) { super(canvas); this.rot = 0; }
+    draw(audio, cfg, t, dt) {
+      const { ctx } = this;
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer;
+      const half = clamp((v.barCount | 0) >> 1, 8, 48), n = half * 2, sens = sensOf(v);
+      const lv = this.bands(audio, v, half);
+      this.rot = (this.rot + clamp(num(dt, 1 / 60), 0, 0.1) * 0.12) % TAU;
+      this.clear();
+      const S = Math.min(W, H), r0 = S * 0.27, seg = TAU / n, dot = Math.max(0.8, r0 * seg * (1 - gapOf(v)) * 0.46);
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(this.rot);
+      for (let i = 0; i < n; i++) {
+        const b = i < half ? i : n - 1 - i, x = clamp(lv[b] * sens, 0, 1), a = Math.PI / 2 + (i + 0.5) * seg;
+        const ca = Math.cos(a), sa = Math.sin(a), c = tone(v, cfg, b / (half - 1), t);
+        const out = r0 + x * S * 0.19, inn = r0 - S * 0.03 - x * S * 0.1;
+        ctx.strokeStyle = rgba(c, 0.18 + x * 0.42);
+        ctx.lineWidth = Math.max(0.6, dot * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(ca * inn, sa * inn);
+        ctx.lineTo(ca * out, sa * out);
+        ctx.stroke();
+        ctx.fillStyle = rgba(c, 1);
+        ctx.beginPath();
+        ctx.arc(ca * out, sa * out, dot * (1 + x * 1.1), 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = rgba(c, 0.6);
+        ctx.beginPath();
+        ctx.arc(ca * inn, sa * inn, dot * 0.7, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      this.finish(v);
+    }
+  }
+
+  // SİNÜS DEMETİ — sesli asistanlardaki gibi uçları sıfıra inen, iç içe geçen eğriler
+  const SIN_N = 6;
+  class SineBundle extends Base {
+    constructor(canvas) {
+      super(canvas);
+      this.ph = new Float32Array(SIN_N);
+      this.lv = new Float32Array(SIN_N);
+    }
+    draw(audio, cfg, t, dt) {
+      const { ctx } = this;
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer, sens = sensOf(v);
+      const b = this.bands(audio, v, SIN_N), d = clamp(num(dt, 1 / 60), 0, 0.1), k = 1 - Math.exp(-d * 9);
+      this.clear();
+      const lw = lineOf(v, W, H), amp = H * 0.44 * clamp(num(v.thickness, 0.42) * 3.2, 0.2, 2);
+      const pts = clamp(Math.round(W / 8), 40, 200);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = SIN_N - 1; i >= 0; i--) {
+        this.lv[i] += (clamp(num(b[i], 0) * sens, 0, 1.1) - this.lv[i]) * k;
+        this.ph[i] = (this.ph[i] + d * (1.6 + i * 0.55 + this.lv[i] * 3)) % (TAU * 100);
+        const c = tone(v, cfg, i / (SIN_N - 1), t), a = amp * (0.05 + this.lv[i] * (0.95 - i * 0.07));
+        const cen = 0.5 + 0.13 * Math.sin(i * 2.4), fr = 7 + i * 3.4;
+        const y = (u) => {
+          const q = (u - cen) / 0.44, env = 1 / (1 + 6 * q * q * q * q + 2 * q * q), edge = Math.sin(Math.PI * u);
+          return Math.sin(u * fr - this.ph[i]) * env * edge * a;
+        };
+        const g = ctx.createLinearGradient(0, 0, W, 0);
+        g.addColorStop(0, rgba(c, 0));
+        g.addColorStop(0.5, rgba(c, 0.95));
+        g.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = ctx.strokeStyle = g;
+        ctx.lineWidth = i === 0 ? lw * 1.3 : lw * 0.75;
+        ctx.beginPath();
+        for (let s = 0; s <= pts; s++) ctx.lineTo((s / pts) * W, H / 2 + y(s / pts));
+        ctx.stroke();
+        // Eğri ile ters eşi arasındaki yaprak
+        for (let s = pts; s >= 0; s--) ctx.lineTo((s / pts) * W, H / 2 - y(s / pts) * 0.6);
+        ctx.closePath();
+        ctx.globalAlpha = 0.2;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      this.finish(v, 1);
+    }
+    dispose() { super.dispose(); this.ph.fill(0); this.lv.fill(0); }
+  }
+
+  // HOPARLÖR — ortada bas, yanlarda orta ve tiz; koni sese göre ileri geri oynar
+  class Speaker extends Base {
+    constructor(canvas) {
+      super(canvas);
+      this.x = new Float32Array(3); // koni konumu
+      this.w = new Float32Array(3); // yayılan halkanın yaşı (1: yok)
+      this.w.fill(1);
+      this.last = new Float32Array(3);
+    }
+    cone(cx, cy, R, x, wave, c, c2) {
+      const { ctx } = this;
+      const disc = (r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, Math.max(0, r), 0, TAU); ctx.fill(); };
+      const dk = (k) => [(c[0] * k) | 0, (c[1] * k) | 0, (c[2] * k) | 0];
+      if (wave < 1) {
+        ctx.strokeStyle = rgba(c, (1 - wave) * 0.7);
+        ctx.lineWidth = Math.max(1, R * 0.035 * (1 - wave) + 1);
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * (1.02 + wave * 0.42), 0, TAU);
+        ctx.stroke();
+      }
+      // Metal çerçeve ve vidalar
+      const g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+      g.addColorStop(0, rgba(dk(0.62), 1));
+      g.addColorStop(0.5, rgba(dk(0.2), 1));
+      g.addColorStop(1, rgba(dk(0.42), 1));
+      disc(R, g);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU + 0.39;
+        ctx.fillStyle = rgba(dk(0.08), 1);
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * R * 0.93, cy + Math.sin(a) * R * 0.93, R * 0.026, 0, TAU);
+        ctx.fill();
+      }
+      disc(R * 0.865, rgba(dk(0.05), 1));
+      // Lastik kenar: koni ileri çıkınca ışığı yakalar
+      ctx.strokeStyle = rgba(dk(0.2 + x * 0.3), 1);
+      ctx.lineWidth = R * 0.085;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * (0.795 + x * 0.012), 0, TAU);
+      ctx.stroke();
+      const rc = R * (0.7 + x * 0.05);
+      const k = ctx.createRadialGradient(cx, cy, R * 0.12, cx, cy, rc);
+      k.addColorStop(0, rgba(dk(0.1 + x * 0.35), 1));
+      k.addColorStop(0.75, rgba(dk(0.3 + x * 0.4), 1));
+      k.addColorStop(1, rgba(dk(0.5 + x * 0.5), 1));
+      disc(rc, k);
+      ctx.lineWidth = Math.max(0.6, R * 0.008);
+      for (let i = 1; i < 5; i++) {
+        ctx.strokeStyle = rgba(dk(0.12 + x * 0.3), 0.75);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rc * (0.4 + i * 0.125), 0, TAU);
+        ctx.stroke();
+      }
+      // Toz kapağı: öne geldikçe büyür ve parlar
+      const cap = R * (0.25 + x * 0.075), q = ctx.createRadialGradient(cx - cap * 0.35, cy - cap * 0.4, cap * 0.05, cx, cy, cap);
+      q.addColorStop(0, rgba([Math.min(255, c2[0] + 90), Math.min(255, c2[1] + 90), Math.min(255, c2[2] + 90)], 1));
+      q.addColorStop(0.55, rgba(c2, 1));
+      q.addColorStop(1, rgba([(c2[0] * 0.35) | 0, (c2[1] * 0.35) | 0, (c2[2] * 0.35) | 0], 1));
+      disc(cap, q);
+      ctx.strokeStyle = rgba(c, 0.25 + 0.75 * x);
+      ctx.lineWidth = Math.max(1, R * 0.018);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.865, 0, TAU);
+      ctx.stroke();
+    }
+    draw(audio, cfg, t, dt) {
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer, sens = sensOf(v);
+      const d = clamp(num(dt, 1 / 60), 0, 0.1), src = [audio.bass, audio.mid, audio.treble];
+      for (let i = 0; i < 3; i++) {
+        const x = clamp(num(src[i], 0) * sens, 0, 1);
+        this.x[i] += (x - this.x[i]) * (1 - Math.exp(-d * (x > this.x[i] ? 40 : 14)));
+        this.w[i] = Math.min(1, this.w[i] + d * 2.6);
+        // Halka yalnız belirgin bir yükselişte doğar
+        if (x > this.last[i] + 0.09 && x > 0.35 && this.w[i] > 0.45) this.w[i] = 0;
+        this.last[i] += (x - this.last[i]) * (1 - Math.exp(-d * 10));
+      }
+      this.clear();
+      const tall = H > W, long = tall ? H : W, R = Math.min(Math.min(W, H) * 0.36, long * 0.165), r = R * 0.66;
+      const off = R * 1.32 + r;
+      const at = (i, rad, side) => {
+        const cx = W / 2 + (tall ? 0 : side * off), cy = H / 2 + (tall ? side * off : 0);
+        this.cone(cx, cy, rad, this.x[i], this.w[i], tone(v, cfg, [0.05, 0.5, 0.95][i], t), tone(v, cfg, [0.25, 0.7, 0.75][i], t));
+      };
+      at(1, r, -1);
+      at(2, r, 1);
+      at(0, R, 0);
+      this.finish(v, 0.5);
+    }
+    dispose() { super.dispose(); this.x.fill(0); this.w.fill(1); this.last.fill(0); }
+  }
+
+  // KASET — makaralar döner, etikette tayf, pencerede sarılan bant
+  class Cassette extends Base {
+    constructor(canvas) { super(canvas); this.a = 0; this.tape = 0; }
+    reel(x, y, r, wound, c, ang) {
+      const { ctx } = this;
+      ctx.fillStyle = 'rgba(28,20,18,1)';
+      ctx.beginPath();
+      ctx.arc(x, y, wound, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = Math.max(0.6, r * 0.05);
+      for (let k = 1; k < 4; k++) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + (wound - r) * (k / 4), 0, TAU);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(240,238,232,1)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = rgba(c, 1);
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.62, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(240,238,232,1)';
+      ctx.lineWidth = r * 0.2;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = ang + (k / 6) * TAU;
+        ctx.moveTo(x + Math.cos(a) * r * 0.36, y + Math.sin(a) * r * 0.36);
+        ctx.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7);
+      }
+      ctx.stroke();
+    }
+    draw(audio, cfg, t, dt) {
+      const { ctx } = this;
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer, sens = sensOf(v);
+      const d = clamp(num(dt, 1 / 60), 0, 0.1), n = clamp((v.barCount | 0) >> 1, 12, 40);
+      const lv = this.bands(audio, v, n), lvl = clamp(num(audio.level, 0) * sens, 0, 1), bass = clamp(num(audio.bass, 0) * sens, 0, 1);
+      // Ses sustukça makaralar yavaşlar; bant üç dakikada bir yandan öbürüne geçer
+      this.a = (this.a + d * (0.25 + lvl * 4.2)) % TAU;
+      this.tape = (this.tape + d / 180) % 2;
+      this.clear();
+      const w = Math.min(W * 0.82, H * 0.8 * 1.56), h = w / 1.56, c0 = tone(v, cfg, 0.08, t), c1 = tone(v, cfg, 0.9, t);
+      const dk = (c, k) => [(c[0] * k) | 0, (c[1] * k) | 0, (c[2] * k) | 0];
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(1 + bass * 0.018, 1 + bass * 0.018);
+      ctx.translate(-w / 2, -h / 2);
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, rgba(dk(c0, 0.46), 1));
+      g.addColorStop(1, rgba(dk(c0, 0.2), 1));
+      ctx.fillStyle = g;
+      bar(ctx, 0, 0, w, h, h * 0.06);
+      ctx.strokeStyle = rgba(c0, 0.85);
+      ctx.lineWidth = Math.max(1, w * 0.004);
+      ctx.stroke();
+      // Etiket: kağıt, üstte renk şeridi, içinde tayf
+      const lx = w * 0.075, ly = h * 0.09, lw = w * 0.85, lh = h * 0.62;
+      ctx.fillStyle = 'rgba(238,235,226,1)';
+      bar(ctx, lx, ly, lw, lh, h * 0.035);
+      ctx.fillStyle = rgba(c1, 1);
+      ctx.fillRect(lx, ly + lh * 0.86, lw, lh * 0.05);
+      ctx.fillStyle = rgba(c0, 1);
+      ctx.fillRect(lx, ly + lh * 0.92, lw, lh * 0.035);
+      const slot = (lw * 0.9) / n, bw = Math.max(1, slot * (1 - gapOf(v)));
+      for (let i = 0; i < n; i++) {
+        const bh = Math.max(1, clamp(lv[i] * sens, 0, 1) * lh * 0.32);
+        ctx.fillStyle = rgba(dk(tone(v, cfg, i / (n - 1), t), 0.88), 1);
+        ctx.fillRect(lx + lw * 0.05 + i * slot + (slot - bw) / 2, ly + lh * 0.39 - bh, bw, bh);
+      }
+      // Pencere ve makaralar
+      const px = w * 0.2, py = h * 0.375, pw = w * 0.6, ph = h * 0.235;
+      ctx.fillStyle = rgba(dk(c0, 0.26), 1);
+      bar(ctx, px, py, pw, ph, ph * 0.5);
+      const r = ph * 0.34, y = py + ph / 2, x1 = px + ph * 0.62, x2 = px + pw - ph * 0.62;
+      const f = 1 - Math.abs(this.tape - 1); // 0 → 1 → 0
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px + pw * 0.27, py + ph * 0.14, pw * 0.46, ph * 0.72);
+      ctx.clip();
+      ctx.fillStyle = rgba(dk(c0, 0.1), 1);
+      ctx.fillRect(px, py, pw, ph);
+      const big = pw * 0.52, small = pw * 0.29;
+      ctx.fillStyle = 'rgba(58,38,30,1)';
+      ctx.beginPath();
+      ctx.arc(x1, y, Math.sqrt(big * big * (1 - f) + small * small * f), 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(46,30,24,1)';
+      ctx.beginPath();
+      ctx.arc(x2, y, Math.sqrt(big * big * f + small * small * (1 - f)), 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      this.reel(x1, y, r, r * 1.14, c1, -this.a);
+      this.reel(x2, y, r, r * 1.14, c1, -this.a);
+      // Alt parça: yamuk kapak ve delikler
+      ctx.fillStyle = rgba(dk(c0, 0.34), 1);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.2, h);
+      ctx.lineTo(w * 0.235, h * 0.78);
+      ctx.lineTo(w * 0.765, h * 0.78);
+      ctx.lineTo(w * 0.8, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = rgba(dk(c0, 0.07), 1);
+      for (const [x, yy, q] of [[0.3, 0.9, 0.02], [0.42, 0.91, 0.012], [0.58, 0.91, 0.012], [0.7, 0.9, 0.02], [0.035, 0.05, 0.009], [0.965, 0.05, 0.009], [0.035, 0.95, 0.009], [0.965, 0.95, 0.009]]) {
+        ctx.beginPath();
+        ctx.arc(w * x, h * yy, w * q, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      this.finish(v, 0.4);
+    }
+  }
+
+  // ÇERÇEVE — ekranın kenarını saran çizgi, tayfla içeri kabarır; orta bütünüyle boş
+  const FR_N = 320;
+  class EdgeFrame extends Base {
+    draw(audio, cfg, t) {
+      const { ctx } = this;
+      const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer, sens = sensOf(v);
+      const m = clamp(v.barCount | 0, 12, 96), lv = this.bands(audio, v, m);
+      this.clear();
+      const S = Math.min(W, H), pad = S * 0.022, r = S * 0.07, amp = S * 0.17 * clamp(num(v.thickness, 0.42) * 2, 0.2, 2);
+      const w = Math.max(1, W - pad * 2), h = Math.max(1, H - pad * 2), rr = Math.min(r, w / 2, h / 2);
+      const sx = w - rr * 2, sy = h - rr * 2, q = (Math.PI / 2) * rr, all = 2 * (sx + sy) + 4 * q;
+      // Alt orta noktadan saat yönünün tersine çevre; nokta ve içe bakan yön
+      const parts = [sx / 2, q, sy, q, sx, q, sy, q, sx / 2];
+      const put = (s, k) => {
+        s = ((s % all) + all) % all;
+        let i = 0;
+        while (i < 8 && s > parts[i]) s -= parts[i++];
+        // Çerçeve bütünüyle içeri kayar: köşe yayı da aynı pay kadar taşınır, çizgi kendini kesmez
+        k = Math.min(k, sx * 0.45, sy * 0.45);
+        const L = pad + k, T = pad + k, R = pad + w - k, B = pad + h - k, u = s / Math.max(parts[i], 1e-3), m2 = W / 2;
+        if (i === 0) return ctx.lineTo(m2 + u * (R - rr - m2), B);
+        if (i === 2) return ctx.lineTo(R, B - rr - u * (B - T - rr * 2));
+        if (i === 4) return ctx.lineTo(R - rr - u * (R - L - rr * 2), T);
+        if (i === 6) return ctx.lineTo(L, T + rr + u * (B - T - rr * 2));
+        if (i === 8) return ctx.lineTo(L + rr + u * (m2 - L - rr), B);
+        const j = (i - 1) / 2, a = (Math.PI / 2) * (1 - j - Math.min(1, u));
+        ctx.lineTo((j < 2 ? R - rr : L + rr) + Math.cos(a) * rr, (j === 0 || j === 3 ? B - rr : T + rr) + Math.sin(a) * rr);
+      };
+      const val = (i) => {
+        // Bas altta ortada, tiz üstte ortada: iki yan simetrik
+        const f = (1 - Math.abs((i / FR_N) * 2 - 1)) * (m - 1), a = f | 0, b = Math.min(m - 1, a + 1), u = f - a, e = u * u * (3 - 2 * u);
+        return Math.pow(clamp((lv[a] + (lv[b] - lv[a]) * e) * sens, 0, 1), 1.4);
+      };
+      const g = ctx.createLinearGradient(0, H, 0, 0);
+      for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, rgba(tone(v, cfg, i / 6, t), 1));
+      const lw = lineOf(v, W, H);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = ctx.strokeStyle = g;
+      ctx.beginPath();
+      for (let i = 0; i <= FR_N; i++) put((i / FR_N) * all, val(i) * amp);
+      ctx.closePath();
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      // Çizgi ile kenar arası dolgu
+      ctx.rect(0, 0, W, H);
+      ctx.globalAlpha = 0.28;
+      ctx.fill('evenodd');
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = Math.max(1, lw * 0.5);
+      ctx.beginPath();
+      for (let i = 0; i <= FR_N; i++) put((i / FR_N) * all, val(i) * amp * 1.5 + lw * 1.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+      this.finish(v, 1);
+    }
+  }
+
   window.SVModes = window.SVModes || {};
   Object.assign(window.SVModes, {
     sidebars: SideBars,
@@ -325,5 +755,12 @@
     stereowave: StereoWave,
     recorder: Recorder,
     ledring: LedRing,
+    bellpeaks: BellPeaks,
+    halfring: HalfRing,
+    dotring: DotRing,
+    sinebundle: SineBundle,
+    speaker: Speaker,
+    cassette: Cassette,
+    edgeframe: EdgeFrame,
   });
 })();
