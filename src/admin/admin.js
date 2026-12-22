@@ -7337,7 +7337,11 @@
     const arr = ensureScenes();
     // Electron window.prompt'u uygulamaz (çağrı sessizce undefined döner), bu
     // yüzden sahne varsayılan adla oluşturulur ve ad alanı düzenlemeye açılır.
-    const name = tr('Sahne ') + (arr.length + 1);
+    // Aradan sahne silindiyse sayı doludur: ilk boş numara
+    const names = new Set(arr.map((s) => String((s && s.name) || '').trim()));
+    let no = arr.length + 1;
+    while (names.has(tr('Sahne ') + no)) no++;
+    const name = tr('Sahne ') + no;
     const scene = { id: uid('sc_'), name, createdAt: Date.now(), data: snapshotScene() };
     arr.push(scene);
     sceneActionInFlight = true;
@@ -7679,13 +7683,22 @@
   };
 
   actions.deleteScene = async (id) => {
-    if (!(await svConfirm('Bu sahne silinecek.', { danger: true, okText: 'Sil' }))) return;
+    const sc = ensureScenes().find((x) => x.id === id);
+    if (!sc) return;
+    if (!(await svConfirm(tr('Bu sahne silinecek.') + '\n\n' + tr(sc.name || 'Sahne'), { danger: true, okText: 'Sil' }))) return;
     cfg.scenes = ensureScenes().filter((x) => x.id !== id);
-    if (activeSceneId === id) activeSceneId = null;
-    push(true);
+    pushSceneList(activeSceneId !== id);
     render();
     renderScenes();
   };
+
+  /* Yalnız sahne listesi değişti (silme, içe aktarma): ekrandaki görünüm aynı, etkin
+     sahnenin işareti silinmez. keep false: etkin sahnenin kendisi gitti ya da değişti. */
+  function pushSceneList(keep) {
+    const was = sceneActionInFlight;
+    sceneActionInFlight = keep;
+    try { push(true); } finally { sceneActionInFlight = was; }
+  }
 
   /* Taşıma pencereleri scene-io.js'te. `ids` verilirse yalnız o sahneler (satırdaki düğme). */
   const sceneIoHost = () => ({
@@ -7701,8 +7714,10 @@
   actions.importScenes = async () => {
     const list = await window.SVSceneIO.runImport(sceneIoHost());
     if (!list) return;
+    const now = (a) => { const s = a.find((x) => x.id === activeSceneId); return s ? s.data : null; };
+    const same = now(ensureScenes()) === now(list);
     cfg.scenes = list;
-    push(true);
+    pushSceneList(same);
     render();
     renderScenes();
   };

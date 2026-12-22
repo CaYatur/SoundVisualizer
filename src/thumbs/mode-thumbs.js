@@ -17,6 +17,8 @@
 (function () {
   const bridge = window.thumbs;
   const DEMO = window.SVDemoAudio;
+  // Gölgelendirici derlemesi beklensin: resim derleme hızına göre 2D yedeğe düşmesin
+  window.SVMilkdropSync = true;
   const comp = document.getElementById('comp');
   const stageEl = document.getElementById('stage');
   const out = document.createElement('canvas');
