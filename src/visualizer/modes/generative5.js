@@ -680,7 +680,9 @@ vec3 fold(vec3 p){
 }
 float cone(vec3 n, vec3 v, float k){ float a = acos(clamp(dot(n, v), -1.0, 1.0)); return exp(-k * sqrt(a * a + 0.0012)); }
 float radius(vec3 n){
-  float e = spec(0.04 + 0.62 * (0.5 + 0.5 * sin(n.y * 2.6 + n.x * 1.7 + uT * 0.5)));
+  // Tayf yumuşatılır: bant basamakları yüzeye geçerse yansıma yırtılıyor
+  float u = 0.08 + 0.56 * (0.5 + 0.5 * sin(n.y * 2.6 + n.x * 1.7 + uT * 0.5)), e = 0.0;
+  for (int i = -3; i <= 3; i++) e += spec(u + float(i) * 0.024) * (4.0 - abs(float(i))) / 16.0;
   float pull = 0.5 + 0.5 * sin(dot(n, vec3(1.3, 2.1, -1.7)) * 2.0 - uT * 1.3);
   float h = 0.10 + uBass * 0.26 + e * 0.62 * (0.45 + 0.55 * pull);
   vec3 q = fold(n);
@@ -706,7 +708,7 @@ void main(){
   float cov = clamp(1.0 - best / px, 0.0, 1.0);
   if (cov <= 0.0) { fragOut = vec4(0); return; }
   vec3 p = ro + rd * tb;
-  vec2 e = vec2(0.004, -0.004);
+  vec2 e = vec2(0.01, -0.01);
   vec3 n = normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
   vec3 r = reflect(rd, n);
   float f = pow(1.0 - max(dot(n, -rd), 0.0), 3.0), l = length(p), tip = smoothstep(0.75, 1.35, l);

@@ -209,7 +209,7 @@
       this.rand = rng(0x7ee1);
       this.hit = onset(0.14);
       this.kind = 0;
-      this.tree = grow(PLANTS[0], this.rand);
+      this.plant();
       this.front = 0.3; // büyüme cephesi: kökten uzaklığın oranı
       this.goal = 0.5;
       this.rest = 0;
@@ -217,6 +217,8 @@
       this.kick = 0;
       this.phase = 0;
     }
+    // Ortadaki ağaç ve geniş karede iki yanına daha küçük iki komşu
+    plant() { this.grove = [0, 1, 2].map((i) => grow(PLANTS[(this.kind + i) % PLANTS.length], this.rand)); }
     draw(audio, cfg, t, dt) {
       const { ctx } = this;
       const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer || {}, sens = sensOf(v), d = stepOf(dt);
@@ -231,18 +233,20 @@
       if (this.rest > 7) this.fade -= d / 1.4;
       if (this.fade <= 0) {
         this.kind = (this.kind + 1) % PLANTS.length;
-        this.tree = grow(PLANTS[this.kind], this.rand);
+        this.plant();
         this.front = 0.06; this.goal = 0.22; this.rest = 0; this.fade = 1;
       }
-      const { seg, x0, x1, y1, far, widest } = this.tree;
-      const unit = Math.min((H * 0.84) / y1, (W * 0.88) / Math.max(1, x1 - x0));
-      const ox = W / 2 - ((x0 + x1) / 2) * unit, oy = H * 0.94;
-      const cut = this.front * far, open = 1 + bass * 0.16 + this.kick * 0.14, tall = 1 + lvl * 0.05;
+      const open = 1 + bass * 0.16 + this.kick * 0.14, tall = 1 + lvl * 0.05;
       const thick = clamp(num(v.lineWidth, 3) / 3, 0.3, 4) * Math.min(W, H) * 0.0105;
       const T = 7;
       const paths = [];
       for (let i = 0; i < T * 4; i++) paths.push([]);
-      const tips = [];
+      const tips = [], wideFrame = W > H * 1.3, oy = H * 0.95;
+      for (let g = 0; g < (wideFrame ? 3 : 1); g++) {
+      const { seg, x0, x1, y1, far, widest } = this.grove[g], size = g ? 0.7 - g * 0.06 : 1;
+      const unit = Math.min((H * 0.88 * size) / y1, (W * (wideFrame ? 0.4 : 0.9) * size) / Math.max(1, x1 - x0));
+      const ox = W * (g ? (g === 1 ? 0.2 : 0.8) : 0.5) - ((x0 + x1) / 2) * unit;
+      const cut = Math.min(1, this.front * (1 + g * 0.05)) * far;
       for (let i = 0; i < seg.length; i++) {
         const q = seg[i], p = q.par >= 0 ? seg[q.par] : null;
         if (q.near >= cut) { q.on = false; continue; }
@@ -255,6 +259,7 @@
         const wi = Math.min(3, (Math.sqrt(q.w) / widest) * 4 | 0);
         paths[Math.min(T - 1, (q.far / far) * T | 0) * 4 + wi].push(sx, sy, q.x, q.y);
         if (q.tip || k < 1) tips.push(q);
+      }
       }
       this.clear();
       ctx.save();
@@ -281,7 +286,7 @@
       ctx.restore();
       this.finish(v, 0.7);
     }
-    dispose() { this.tree = { seg: [], x0: 0, x1: 1, y1: 1, far: 1, widest: 1 }; }
+    dispose() { this.grove = []; }
   }
 
   // ---------------------------------------------------------------- KRİSTAL BÜYÜMESİ
@@ -360,7 +365,7 @@
         this.due = Math.min(this.due, 240);
       }
       const lv = audio.getBars(DLA_RINGS, v.minFreq, v.maxFreq, v.spectrum);
-      const zoom = (Math.min(W, H) * 0.47) / clamp(this.R * 1.12, 34, DLA_R), px = this.px, py = this.py;
+      const zoom = (Math.min(W, H) * 0.49) / clamp(this.R * 1.05, 34, DLA_R), px = this.px, py = this.py;
       const base = clamp(num(v.lineWidth, 3) / 3, 0.3, 4) * Math.max(1, zoom * 0.42);
       this.clear();
       ctx.save();
@@ -518,6 +523,7 @@
       this.now = 0;
       this.open = new Int16Array(KEYS).fill(-1); // tuşun açık notası
       this.lit = new Float32Array(KEYS);
+      this.quiet = new Float32Array(KEYS); // açık notanın kesintisiz sustuğu süre
       this.key = new Uint8Array(NOTE_MAX);
       this.on = new Float64Array(NOTE_MAX);
       this.off = new Float64Array(NOTE_MAX).fill(-99);
@@ -529,7 +535,7 @@
       for (let i = 0; i < KEYS; i++) { const b = BLACK[(KEY_LOW + i) % 12]; this.x[i] = b ? white : white + 0.5; if (!b) white++; }
       this.white = white;
     }
-    listen(audio, v, sens) {
+    listen(audio, v, sens, d) {
       const lv = audio.getBars(KEYS, HZ_LOW, HZ_HIGH, { scale: 'log', attack: 0.01, release: 0.09, smooth: 0, spread: 0 });
       const an = audio.analysis, ch = an && an.chromaSmooth;
       let cm = 0, top = 0;
@@ -544,10 +550,14 @@
         const q = this.val[i], peak = q >= (i ? this.val[i - 1] : 0) && q > (i < KEYS - 1 ? this.val[i + 1] : 0);
         const cur = this.open[i];
         if (cur >= 0) {
-          this.off[cur] = this.now;
-          if (q < need * 0.6 || (!peak && this.now - this.on[cur] > 0.08)) this.open[i] = -1;
+          // Tek karelik düşüş notayı bölmez; komşu tuş belirgin biçimde baskınsa nota ona geçer
+          const beaten = !peak && Math.max(i ? this.val[i - 1] : 0, i < KEYS - 1 ? this.val[i + 1] : 0) > q * 1.25;
+          this.quiet[i] = q < need * 0.5 || beaten ? this.quiet[i] + d : 0;
+          if (this.quiet[i] === 0) this.off[cur] = this.now;
+          if (this.quiet[i] > 0.09) this.open[i] = -1;
           else this.vel[cur] = Math.max(this.vel[cur], Math.min(1, q));
-        } else if (peak && q > need) {
+        } else if (peak && q > need && !(i && this.open[i - 1] >= 0 && this.quiet[i - 1] === 0) && !(i < KEYS - 1 && this.open[i + 1] >= 0 && this.quiet[i + 1] === 0)) {
+          this.quiet[i] = 0;
           const k = this.head;
           this.head = (k + 1) % NOTE_MAX;
           for (let j = 0; j < KEYS; j++) if (this.open[j] === k) this.open[j] = -1;
@@ -560,7 +570,7 @@
       const { ctx } = this;
       const W = this.canvas.width, H = this.canvas.height, v = cfg.visualizer || {}, sens = sensOf(v), d = stepOf(dt);
       this.now += d;
-      this.listen(audio, v, sens);
+      this.listen(audio, v, sens, d);
       this.clear();
       const kh = Math.min(H * 0.16, W * 0.16), top = H - kh, ww = W / this.white, bw = ww * 0.62, speed = top / NOTE_SPAN;
       const color = (i) => tone(v, cfg, Math.floor(i / 12) / 4 + (i % 12) / 60, t);

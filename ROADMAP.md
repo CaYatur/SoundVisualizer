@@ -4241,8 +4241,8 @@ change with its pull request; this section keeps what was measured and what is s
   several files at once and pick from what they hold.
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
   (#291), Crystal Growth (#292), Triangle Mesh (#294), Audio Landscape (#306), 3D Waterfall (#309), Piano
-  Roll (#311), Neon Tube Grid (#312), Ferrofluid (#315) and Word Burst (#316). They advance in fixed steps
-  from seeded generators, so an export repeats exactly. The fluid borrows the shared WebGL2 context.
+  Roll (#311), Neon Tube Grid (#312), Ferrofluid (#315) and Word Burst (#316). They use
+  seeded generators and the frame's own time step, so an export repeats. The fluid borrows the shared WebGL2 context.
 - **Studio tools and mapping.** Sliders from declared uniforms, snippets and watched shader files (#406,
   #407, #408); named venue layouts (#384) and mapping in video export (#386).
 - **100 visualizer modes, 65 backgrounds.** Twelve more modes: Black Hole, Plasma Ball, Flame, Fractal

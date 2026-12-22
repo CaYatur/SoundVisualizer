@@ -102,7 +102,7 @@ test('piyano rulosu: çalan tuşun notası açılır, susunca kapanır; akort d�
   const one = (k, x) => ({ level: x, getBars: (n) => { const a = new Float32Array(n); a[k] = x; if (k) a[k - 1] = x * 0.6; return a; } });
   for (let i = 0; i < 10; i++) m.draw(one(21, 0.9), conf(), 0, 1 / 60);
   assert.deepStrictEqual([...m.open.keys()].filter((i) => m.open[i] >= 0), [21]);
-  for (let i = 0; i < 3; i++) m.draw(one(21, 0), conf(), 0, 1 / 60);
+  for (let i = 0; i < 8; i++) m.draw(one(21, 0), conf(), 0, 1 / 60);
   assert.ok(m.open.every((q) => q < 0));
   // Yarım seslik bantların ortası tuşun frekansı: La4 440 Hz
   const src = read('src/visualizer/modes/generative6.js');
