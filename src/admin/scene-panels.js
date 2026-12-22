@@ -520,6 +520,45 @@
     return def !== undefined ? attachDefault(ctrl, get, set, def) : ctrl;
   }
 
+  /* KARE DİZİSİ (#418): numaralı PNG / JPEG klasörü kitaplıkta saydamlığını koruyan videoya döner */
+  const SEQ_ERRORS = {
+    'not-numbered': 'Dosya adı bir numarayla bitmiyor (ör. kare_0001.png).',
+    'too-few': 'Dizide tek kare var; en az iki numaralı kare gerekir.',
+    'too-many': 'Dizi çok uzun (en çok 20.000 kare).',
+    busy: 'Başka bir dizi hazırlanıyor.',
+  };
+  let seqFps = 30, seqBar = null, seqWired = false, seqBusy = false;
+  function imageSeqRow(done) {
+    const el = P().el;
+    if (!seqWired && window.api.onImageSeqProgress) {
+      seqWired = true;
+      window.api.onImageSeqProgress((p) => { if (seqBar) seqBar.textContent = '%' + Math.round((p || 0) * 100); });
+    }
+    const state = el('span', { class: 'dim-hint', 'data-no-i18n': '' });
+    const stop = el('button', { class: 'btn ghost small', type: 'button', text: 'Durdur', onclick: () => window.api.imageSeqCancel() });
+    const go = el('button', { class: 'btn small', type: 'button', icon: 'layers', text: 'Kare Dizisi Seç' });
+    const show = (busy) => { seqBusy = busy; go.disabled = busy; stop.style.display = busy ? '' : 'none'; if (!busy) state.textContent = ''; };
+    go.addEventListener('click', async () => {
+      const still = window.SVTimelineTarget ? window.SVTimelineTarget.capture() : () => true;
+      seqBar = state;
+      show(true);
+      const r = await window.api.imageSeqBuild(seqFps).catch(() => ({ ok: false }));
+      show(false);
+      if (r && r.ok) {
+        P().toast(r.frames + ' ' + tr('kare videoya çevrildi') + (r.gaps ? ' · ' + r.gaps + ' ' + tr('eksik numara atlandı') : ''), 'ok');
+        if (still()) done(r);
+      } else if (r && !r.canceled && r.error !== 'cancelled') P().toast(tr(SEQ_ERRORS[r.error] || 'Kare dizisi videoya çevrilemedi.'), 'error');
+    });
+    seqBar = state;
+    show(seqBusy);
+    const box = foldable('Kare Dizisi (PNG, JPEG)', () => [
+      miniSlider('Kare Hızı (kare/sn)', () => seqFps, (v) => { seqFps = v; }, { min: 1, max: 60, step: 1, def: 30, fmt: (v) => String(Math.round(v)) }),
+      el('div', { class: 'img-seq-acts' }, [go, stop, state]),
+      el('div', { class: 'studio-note dim-hint', text: 'Numaralı kareler bir videoya çevrilip kitaplığa eklenir; PNG saydamlığı korunur, özgün dosyalar değişmez.' }),
+    ], 'media-sequence');
+    return box;
+  }
+
   const foldStates = {};
 
   // Katlanır bölüm (dönüşüm / ses gibi ikincil ayarlar için)
@@ -2150,6 +2189,9 @@
             },
           }) : null,
         ].filter(Boolean)));
+        if (window.api && window.api.imageSeqBuild && !(window.SV_PLATFORM && (window.SV_PLATFORM.isWeb || window.SV_PLATFORM.isAndroid))) {
+          out.push(imageSeqRow((r) => { m.file = r.url; m.fileName = r.name; m.libraryId = r.id; m.enabled = true; P().push(true); rerender(); }));
+        }
         if (window.SVMediaLibUi) {
           out.push(window.SVMediaLibUi.mount({
             selectedId: m.libraryId || '',

@@ -10539,6 +10539,38 @@ ipcMain.handle('media-lib:list', () => {
     return Object.assign({}, it, { url: info ? mediaUrl.toMediaUrl(info.file) : '' });
   });
 });
+/* Kare dizisi (#418): kareler videoya çevrilir, video kitaplığa girer */
+let imageSeqJob = null;
+ipcMain.handle('image-seq:build', async (e, fps) => {
+  if (imageSeqJob) return { ok: false, error: 'busy' };
+  const seqLib = require('./image-sequence');
+  const r = await dialog.showOpenDialog(adminWin, {
+    title: trUi('Dizinin Bir Karesini Seç', 'Choose One Frame of the Sequence'),
+    properties: ['openFile'],
+    filters: [{ name: trUi('Numaralı Kareler', 'Numbered Frames'), extensions: ['png', 'jpg', 'jpeg'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  if (imageSeqJob) return { ok: false, error: 'busy' };
+  const out = path.join(require('os').tmpdir(), 'sv-seq-' + process.pid + '-' + Date.now() + '.webm');
+  try {
+    const seq = seqLib.scan(r.filePaths[0]);
+    if (!seq) return { ok: false, error: 'not-numbered' };
+    imageSeqJob = seqLib.build({ ffmpeg: resolveFfmpeg(), seq, fps, out, onProgress: (p) => notifyAdmin('image-seq-progress', p) });
+    const done = await imageSeqJob.promise;
+    const one = await mediaLibrary.importFileAsync(mediaLibDir(), out, seq.name + '.webm');
+    const info = one && one.item ? mediaLibrary.fileInfo(mediaLibDir(), one.item.id) : null;
+    if (!info) return { ok: false, error: (one && one.error) || 'failed' };
+    return { ok: true, id: one.item.id, name: one.item.name, url: mediaUrl.toMediaUrl(info.file), frames: done.frames, fps: done.fps, gaps: done.gaps };
+  } catch (x) {
+    if (x && x.log) console.warn('[image-seq] ' + x.log.slice(-600));
+    return { ok: false, error: (x && x.code) || 'failed' };
+  } finally {
+    imageSeqJob = null;
+    fs.unlink(out, () => {});
+  }
+});
+ipcMain.on('image-seq:cancel', () => { if (imageSeqJob) imageSeqJob.cancel(); });
+
 ipcMain.handle('media-lib:remove', (e, id) => mediaLibrary.remove(mediaLibDir(), id));
 ipcMain.handle('media-lib:import', async () => {
   const r = await dialog.showOpenDialog(adminWin, {

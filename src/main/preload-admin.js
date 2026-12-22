@@ -363,6 +363,10 @@ contextBridge.exposeInMainWorld('api', {
   onUpdatesStatus: (cb) => ipcRenderer.on('updates:status', (e, s) => cb(s)),
 
   // Medya katmanı
+  // Kare dizisi (#418)
+  imageSeqBuild: (fps) => ipcRenderer.invoke('image-seq:build', fps),
+  imageSeqCancel: () => ipcRenderer.send('image-seq:cancel'),
+  onImageSeqProgress: (cb) => ipcRenderer.on('image-seq-progress', (e, p) => cb(p)),
   pickVideo: () => ipcRenderer.invoke('media:pick-video'),
   screenSources: () => ipcRenderer.invoke('media:screen-sources'),
   /* Dış kaynak katmanları (layer-sources.js): Spout/Syphon girişi ve web

@@ -1176,3 +1176,5 @@ body[data-page='live'] #svStageTools { display: none; }
 .pm-row-bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; }
 .pm-row-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .pm-row-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Kare dizisi (#418) */
+.img-seq-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; margin-bottom: 4px; }
