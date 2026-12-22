@@ -3191,6 +3191,26 @@
       if (l.type === 'neontunnel') {
         out.push(miniSlider('Kenar Sayısı', () => getV('tunnelSides', 6), (v) => setV('tunnelSides', Math.round(v)), { path: 'visualizer.tunnelSides', min: 3, max: 12, step: 1, fmt: (v) => String(Math.round(v)), def: 6 }));
       }
+      if (l.type === 'lifegrid') {
+        out.push(miniSelect('Kural', [['life', 'Yaşam'], ['highlife', 'Çoğalan Yaşam'], ['daynight', 'Gece ve Gündüz'], ['seeds', 'Tohumlar']], () => getV('lifeRule', 'life'), (v) => setV('lifeRule', v), null, 'life'));
+      }
+      if (l.type === 'trimesh') {
+        out.push(miniSelect('Görünüm', [['both', 'Dolu ve Çizgi'], ['fill', 'Dolu Yüzey'], ['wire', 'Yalnız Çizgi']], () => getV('meshStyle', 'both'), (v) => setV('meshStyle', v), null, 'both'));
+      }
+      if (l.type === 'waterfall3d') {
+        out.push(miniSlider('Görünen Süre', () => getV('waterDepth', 4), (v) => setV('waterDepth', v), { path: 'visualizer.waterDepth', min: 1, max: 8, step: 0.5, fmt: (v) => (+v).toFixed(1) + ' ' + tr('sn'), def: 4 }));
+      }
+      if (l.type === 'typeburst') {
+        out.push(P().el('div', { class: 'ctrl' }, [
+          P().el('label', { class: 'lbl', text: 'Kelimeler' }),
+          P().el('input', {
+            class: 'p-in', type: 'text', maxlength: '400', value: String(getV('burstText', '')), placeholder: 'BASS BEAT DROP',
+            'aria-label': tr('Kelimeler'), title: 'Boşlukla ayırın. Her vuruşta sıradaki kelime uçar.',
+            oninput: (e) => { setV('burstText', e.target.value); P().push(false); }, onchange: () => P().push(true),
+          }),
+        ]));
+        out.push(miniSegment('Uçan Parça', [['word', 'Kelime'], ['letter', 'Harf']], () => getV('burstUnit', 'word'), (v) => setV('burstUnit', v), null, 'word'));
+      }
       if (l.type === 'stereotrails') {
         out.push(miniSlider('Yükseklik', () => getV('trailHeight', 1), (v) => setV('trailHeight', v), { path: 'visualizer.trailHeight', min: 0.4, max: 3, step: 0.05, percent: true, def: 1 }));
       }

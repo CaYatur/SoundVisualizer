@@ -1005,7 +1005,7 @@
      kimsenin okumadığı kroma ve armonik ayrışma. Yalnız şu üçü okuyor: OSC
      çıkışı, çözümleme kaynağına bağlı modülasyon yönlendirmesi, iki görselleştirici
      modu. Panelin motoru ayrı ve hep açık (çözümleme paneli, MCP). */
-  const READING_MODES = new Set(['goniometer', 'chromawheel']);
+  const READING_MODES = new Set(['goniometer', 'chromawheel', 'pianoroll']);
   const READING_SOURCE = /"(an[A-Z]\w*|chroma\d+|kickTrig|snareTrig|hatTrig)"/;
   function neededBy(cfg) {
     const c = cfg || {};

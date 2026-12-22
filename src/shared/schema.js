@@ -74,6 +74,7 @@
     { path: 'visualizer.pathOutline', min: 0, max: 1, noExtend: true },
     { path: 'visualizer.pathSmooth', min: 0, max: 1, noExtend: true },
     { path: 'visualizer.tunnelSides', min: 3, max: 12, noExtend: true },
+    { path: 'visualizer.waterDepth', min: 1, max: 8, noExtend: true },
     // Logo Topu (logoorb)
     { path: 'visualizer.orbSize', min: 0.05, max: 1.5 },
     { path: 'visualizer.orbLength', min: 0, max: 2 },

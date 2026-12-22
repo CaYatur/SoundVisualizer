@@ -81,6 +81,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       # Mod küçük resimlerinin dizini derlemede Node ile çıkarılıyor (android/tools/thumb-index.js)
       - uses: actions/setup-node@v4
         with:

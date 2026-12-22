@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5468 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5478 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4239,6 +4239,12 @@ change with its pull request; this section keeps what was measured and what is s
     type are not expected to see it; that would need the Windows 11 virtual camera API.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
+- **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
+  (#291), Crystal Growth (#292), Triangle Mesh (#294), Audio Landscape (#306), 3D Waterfall (#309), Piano
+  Roll (#311), Neon Tube Grid (#312), Ferrofluid (#315) and Word Burst (#316). They use
+  seeded generators and the frame's own time step, so an export repeats. The fluid borrows the shared WebGL2 context.
+- **Studio tools and mapping.** Sliders from declared uniforms, snippets and watched shader files (#406,
+  #407, #408); named venue layouts (#384) and mapping in video export (#386).
 - **100 visualizer modes, 65 backgrounds.** Twelve more modes: Black Hole, Plasma Ball, Flame, Fractal
   Orb, Liquid Tubes, Color Peaks, Half Ring, Dot Ring, Sine Bundle, Speaker, Cassette and Screen Frame.
   Ten more backgrounds: Fjord, Polar Night, Misty Forest, Fractal Hall, Fluted Glass, Disco Ball,
