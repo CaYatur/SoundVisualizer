@@ -880,7 +880,9 @@ Any parameter of any effect can be driven by the modulation matrix.
   LFOs · envelope followers · sample-and-hold · random · the beat clock · macro knobs · two **step
   sequencers** (4, 8 or 16 steps on a note division, with glide) · and every deep-analysis
   measurement (key, chord, pitch, loudness and LUFS, drum bands, how sharp a hit starts…) · two
-  **counters** that step on every n-th hit, beat or bar.
+  **counters** that step on every n-th hit, beat or bar · **camera motion**: how much moves in the
+  camera, screen or video layer, where it moves, and nine zones. The picture is only compared with the
+  previous frame in memory; nothing is stored or sent.
 - **An outside tempo** — the beat clock can follow an Ableton Link session (listen-only) or a MIDI
   clock instead of the detected tempo.
 - **Eight LFO shapes** — sine, triangle, saw up, saw down, square, pulse, random ramp and noise —
@@ -950,7 +952,7 @@ Any parameter of any effect can be driven by the modulation matrix.
 - **Shadertoy and ISF import** through local converters. No service is contacted.
 - Shaders receive `sv_resolution`, `sv_time`, `sv_level`, `sv_bass`, `sv_mid`, `sv_treble`,
   `sv_beat`, `sv_spec(x)`, `sv_waveAt(x)`, `sv_col(x)` for the scene palette, and `sv_media` for the
-  camera or video layer.
+  camera or video layer, or for any other layer you pick under **Image Input**.
 - **Multi-pass shaders.** Split the code with `//@pass A` … `//@pass D` (buffers, drawn in order,
   each keeping its previous frame) and `//@pass image`; `//@common` is shared. A pass reads the
   current frame of the buffers drawn before it (`sv_bufA`…`sv_bufD`) and `channels=` wires
@@ -1477,6 +1479,9 @@ application serves an overlay page.
 - Works across the network, so the visualizer can run on one machine and OBS on another.
 - **Transparency is the app's own switch**; add `?transparent=0` or `?transparent=1` to one source's
   address to force it either way.
+- **Several sources, different content.** `?scene=Intro` pins a source to one saved scene (by name or
+  id) while the live scene keeps changing, and `?layers=Logo,Song` draws only the layers you name.
+  The panel builds the scene address for you.
 - **Lyrics follow the app**, and the browser corrects its clock to the machine running the app.
 - **A diagnostics card** — add `?debug=1` to the address to see the connection,
   configuration, audio frame rate, canvas size, transparency, app version and last error.
@@ -1578,6 +1583,8 @@ byte. Art-Net, sACN and WLED (DDP) can also treat the fixtures as a **matrix**, 
 top left: each column has its own hue, the bottom row is as bright as the music and the rows above it
 fall off. Columns and rows are set by hand or chosen as a near-square from the fixture count, and a
 **serpentine** switch reverses every second row for panels and folded strips wired in a zigzag.
+Art-Net and sACN also have **light profiles**: RGB, RGBW, amber and UV lights, separate dimmer and
+strobe channels, or your own channel order typed as `D R G B S`. The strobe can fire on the bass.
 
 **sACN (E1.31).** The same fixtures and colour modes as Art-Net, sent to the universe's multicast
 address or to one host, with priority and a source name.

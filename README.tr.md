@@ -887,7 +887,9 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   zarf izleyiciler · örnekle-ve-tut · rastgele · vuruş saati · makro düğmeleri · iki **adım
   sıralayıcı** (nota bölümünde 4, 8 ya da 16 adım, kaymalı) · ve her derin çözümleme ölçümü (ton,
   akor, perde, ses yüksekliği ve LUFS, davul bantları, vuruşun başlangıç sertliği…) · her n'inci
-  vuruşta, tempoda ya da ölçüde bir adım atan iki **sayaç**.
+  vuruşta, tempoda ya da ölçüde bir adım atan iki **sayaç** · **kamera hareketi**: kamera, ekran ya da video
+  katmanında ne kadar hareket olduğu, nerede olduğu ve dokuz bölge. Görüntü yalnız bellekte önceki
+  kareyle karşılaştırılır; saklanmaz, hiçbir yere gönderilmez.
 - **Dışarıdan tempo** — vuruş saati algılanan tempo yerine bir Ableton Link oturumunu (yalnız
   dinleyerek) ya da bir MIDI saatini izleyebiliyor.
 - **Sekiz LFO biçimi** — sinüs, üçgen, yükselen testere, alçalan testere, kare, darbe, rastgele rampa ve
@@ -956,8 +958,8 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
   işlevlerle birlikte ekliyor. **Dosyayı İzle**, başka bir düzenleyici dosyayı kaydettikçe yeniden derliyor.
 - Yerel çeviricilerle **Shadertoy ve ISF içe aktarma**. Hiçbir hizmete bağlanılmıyor.
 - Shader'lar `sv_resolution`, `sv_time`, `sv_level`, `sv_bass`, `sv_mid`, `sv_treble`, `sv_beat`,
-  `sv_spec(x)`, `sv_waveAt(x)`, sahne paleti için `sv_col(x)`, kamera ya da video katmanı için
-  `sv_media` alıyor.
+  `sv_spec(x)`, `sv_waveAt(x)`, sahne paleti için `sv_col(x)`, kamera ya da video katmanı (ya da
+  **Görüntü Girişi**'nde seçtiğiniz başka bir katman) için `sv_media` alıyor.
 - **Çok geçişli shader'lar.** Kodu `//@pass A` … `//@pass D` (sırayla çizilen, önceki karesini
   saklayan tamponlar) ve `//@pass image` ile bölün; `//@common` ortak. Bir geçiş kendinden önce
   çizilen tamponların bu karesini okuyor (`sv_bufA`…`sv_bufD`), `channels=` `iChannel0`–`3`'ü bağlıyor;
@@ -1489,6 +1491,9 @@ sunar.
 - Ağ üzerinden çalışıyor: görselleştirici bir makinede, OBS başka bir makinede olabilir.
 - **Saydamlık uygulamanın kendi anahtarı**; tek bir kaynağı zorlamak için adresine `?transparent=0` ya
   da `?transparent=1` ekleyin.
+- **Birden çok kaynak, farklı içerik.** `?scene=Giriş` bir kaynağı kayıtlı bir sahneye (adı ya da
+  kimliğiyle) sabitler, canlı sahne değişmeyi sürdürür; `?layers=Logo,Şarkı` yalnız adını verdiğiniz
+  katmanları çizer. Sahne adresini panel hazırlıyor.
 - **Şarkı sözleri uygulamayı izliyor**; tarayıcı saatini uygulamanın çalıştığı makineye göre düzeltiyor.
 - **Bir tanı kartı** — bağlantıyı, yapılandırmayı, ses kare hızını, tuval boyutunu,
   saydamlığı, uygulama sürümünü ve son hatayı görmek için adrese `?debug=1` ekleyin.
@@ -1587,7 +1592,9 @@ Lighting ile **aynı kipler ve aynı renk matematiğiyle**.
 Art-Net, sACN ve WLED (DDP) armatürleri bir **matris** olarak da sürebiliyor; sol üstten satır satır:
 her sütunun kendi tonu var, alt satır müzik kadar parlak, üstteki satırlar giderek sönüyor. Sütun ve
 satır elle verilir ya da armatür sayısından kareye yakın seçilir; **yılan dizilim** anahtarı, zigzag
-kablolanmış panolar ve katlanmış şeritler için her ikinci satırı ters çevirir.
+kablolanmış panolar ve katlanmış şeritler için her ikinci satırı ters çevirir. Art-Net ve sACN'de
+**ışık profilleri** de var: RGB, RGBW, kehribar ve UV ışıklar, ayrı dimmer ve strobe kanalları ya da
+`D R G B S` gibi elle yazılan kanal sırası. Strobe bas vuruşunda çakabilir.
 
 **sACN (E1.31).** Art-Net ile aynı armatürler ve renk kipleri; evrenin multicast adresine ya da tek bir
 makineye, öncelik ve kaynak adıyla.

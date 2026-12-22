@@ -4247,6 +4247,12 @@ change with its pull request; this section keeps what was measured and what is s
 - **Layers that read other layers.** Warp from Layer bends the picture by another layer's brightness (#350),
   and a Studio shader can take any layer as `sv_media`: an input, a web page, a visualizer (#875). The
   camera or video a shader reads now also reaches video export, where it stayed empty before.
+- **Browser sources of their own.** An overlay address can be pinned to one saved scene or to named layers
+  (#430), so one running app feeds several different OBS sources. Blackout still covers all of them.
+- **Camera motion as a modulation source.** Amount, position and nine zones, measured from a 32×24 grey
+  copy only while a route uses them (#423).
+- **DMX light profiles.** RGBW, amber, UV, dimmer and strobe layouts, or a typed channel order, for Art-Net
+  and sACN (#439).
 - **Actions from the music.** A hit, beat, bar or band can run an action (#268), two counters and hit
   sharpness join the modulation sources (#282), and one slider blends two saved scenes (#448).
 - **Eleven generative modes: 111 visualizer modes.** Fluid Paint (#295), Game of Life (#289), Growing Tree
