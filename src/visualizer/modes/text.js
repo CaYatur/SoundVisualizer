@@ -445,13 +445,14 @@
 
       // Yol üstünde yazı (#415): tek satır harf harf yolun üstüne; kayan yazı açıksa o önce gelir
       const pathKind = !marquee && TEXT_PATHS.indexOf(T.textPath) >= 0 ? T.textPath : '';
+      const curveKey = pathKind === 'curve' ? String(T.pathCurve || 'lemniscate') : '';
       if (pathKind) {
         const flat = String(content).replace(/\s*\r?\n\s*/g, ' ');
         const chars = Array.from(flat);
         const widths = chars.map((c) => ctx.measureText(c).width);
         const spin = clamp(T.pathSpeed == null ? 0 : Number(T.pathSpeed) || 0, -2, 2);
         this.pathPhase = (this.pathPhase || 0) + step * spin;
-        const pts = pathLayout(pathKind, widths, { size, bend: T.pathBend, phase: this.pathPhase });
+        const pts = pathLayout(pathKind, widths, { size, bend: T.pathBend, phase: this.pathPhase, curve: curveKey, spread: T.pathSize, box: minDim });
         const prevAlign = ctx.textAlign;
         ctx.textAlign = 'center';
         if (pts) {
@@ -627,7 +628,60 @@
      kind: 'arc' (yay, bend 0..1 yayın açıklığı: 1 yarım daire), 'circle' (yazı bir çemberin
      tepesinden saat yönünde dolanıyor; spin zamanla döndürür), 'wave' (dalga: bend genlik,
      spin dalgayı kaydırır). Başka değer: null (düz yazı, eski yol). */
-  const TEXT_PATHS = ['arc', 'circle', 'wave'];
+  const TEXT_PATHS = ['arc', 'circle', 'wave', 'curve'];
+
+  /* FORMÜL EĞRİSİ (#415): kitaplıktaki düzlem eğrisinin yay uzunluğuna göre çizelgesi.
+     Uzunluk 1'e ölçekli, merkez kutunun ortası, y aşağı. Kapalı eğri ekranda saat yönünde
+     dolanır ve en üst noktadan başlar; açık eğri başından. Anahtar başına bir kez hesaplanır. */
+  const curveCache = new Map();
+  function curveTable(key) {
+    if (curveCache.has(key)) return curveCache.get(key);
+    const F = window.SVFormulas;
+    const def = F && F.get('curve2d', key);
+    let out = null;
+    if (def) {
+      const p = F.defaults(def);
+      const N = 720;
+      let pts = [];
+      for (let i = 0; i <= N; i++) {
+        const v = def.f(i / N, p);
+        if (Number.isFinite(v[0]) && Number.isFinite(v[1])) pts.push([v[0], -v[1]]);
+      }
+      let len = 0;
+      const total = (q) => { let L = 0; for (let i = 1; i < q.length; i++) L += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); return L; };
+      if (pts.length > 8) len = total(pts);
+      if (len > 1e-6) {
+        const first = pts[0], last = pts[pts.length - 1];
+        const closed = Math.hypot(first[0] - last[0], first[1] - last[1]) < len * 0.01;
+        if (closed) {
+          let area = 0;
+          for (let i = 1; i < pts.length; i++) area += pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1];
+          if (area < 0) pts.reverse();
+          pts.pop();
+          let top = 0;
+          for (let i = 1; i < pts.length; i++) if (pts[i][1] < pts[top][1]) top = i;
+          pts = pts.slice(top).concat(pts.slice(0, top + 1));
+        } else if (last[0] < first[0]) pts.reverse();
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const q of pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+        len = total(pts);
+        const s = new Float64Array(pts.length);
+        pts = pts.map((q) => [(q[0] - (x0 + x1) / 2) / len, (q[1] - (y0 + y1) / 2) / len]);
+        for (let i = 1; i < pts.length; i++) s[i] = s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        out = { pts, s, closed, span: Math.max(x1 - x0, y1 - y0) / len };
+      }
+    }
+    curveCache.set(key, out);
+    return out;
+  }
+  // Uzunluğun d oranındaki nokta
+  function curveAt(t, d) {
+    let a = 0, b = t.s.length - 1;
+    const want = (d - Math.floor(d)) * t.s[b];
+    while (b - a > 1) { const m = (a + b) >> 1; if (t.s[m] <= want) a = m; else b = m; }
+    const f = (want - t.s[a]) / Math.max(1e-12, t.s[b] - t.s[a]);
+    return [t.pts[a][0] + (t.pts[b][0] - t.pts[a][0]) * f, t.pts[a][1] + (t.pts[b][1] - t.pts[a][1]) * f];
+  }
   function pathLayout(kind, widths, o) {
     if (TEXT_PATHS.indexOf(kind) < 0 || !widths || !widths.length) return null;
     const opt = o || {};
@@ -635,13 +689,27 @@
     const bend = clamp(opt.bend == null ? 0.5 : Number(opt.bend), 0.05, 1);
     const phase = Number(opt.phase) || 0;
     const L = widths.reduce((s, w) => s + Math.max(0, w), 0);
+    const table = kind === 'curve' ? curveTable(opt.curve) : null;
+    if (kind === 'curve' && !table) return null;
+    // Eğrinin geniş kenarı kutunun (kısa kenar) `spread` oranı; yazı sığmıyorsa eğri uzar
+    const spread = clamp(opt.spread == null ? 0.75 : Number(opt.spread) || 0, 0.05, 2);
+    const curveLen = table ? Math.max(size * 4, L * 1.04, (Number(opt.box) || 0) * spread / Math.max(1e-3, table.span)) : 0;
     const out = [];
     let s = 0;
     for (const w0 of widths) {
       const w = Math.max(0, w0);
       const mid = s + w / 2;
       s += w;
-      if (kind === 'arc') {
+      if (table) {
+        const at = (table.closed ? 0 : 0.5) + (mid - L / 2) / curveLen + phase / (2 * Math.PI);
+        const [x, y] = curveAt(table, at);
+        // Eğim harfin eni boyunca: köşelerde harf savrulmaz
+        const h = Math.max(w, size * 0.5) / 2 / curveLen;
+        const lo = table.closed ? at - h : Math.max(Math.floor(at), at - h);
+        const hi = table.closed ? at + h : Math.min(Math.floor(at) + 1 - 1e-9, at + h);
+        const p0 = curveAt(table, lo), p1 = curveAt(table, hi);
+        out.push({ x: x * curveLen, y: y * curveLen, a: Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) });
+      } else if (kind === 'arc') {
         // Yay: toplam açı bend·π; merkez yazının altında, yazı gökkuşağı gibi kavisli
         const R = Math.max(size, L / (bend * Math.PI));
         const th = (mid - L / 2) / R;

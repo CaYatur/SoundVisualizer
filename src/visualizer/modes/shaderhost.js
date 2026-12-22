@@ -83,6 +83,30 @@ void main(){
   sv_fragOut = c;
 }`;
 
+  /* KÖŞE AŞAMASI (#402). `//@vertex [grid=N]` bölümü görüntü geçişini tam ekran üçgeni yerine
+     N×N hücreli bir ağa çizer; `mainVertex(inout vec4 position, inout vec2 uv)` köşeleri taşır.
+     Ses girdileri ve denetimler iki aşamada da aynı; köşeden piksele `sv_vary` gider. Ağ
+     kendi üstüne gelebilir: çizim derinlikli ara tampona yapılıp ekrana kopyalanır. */
+  const MESH_DEFAULT = 64;
+  const MESH_MAX = 256;
+  const MESH_VS_HEAD = PRELUDE.replace('out vec4 sv_fragOut;', 'in vec2 aPos;\nout vec2 sv_meshUv;\nout vec4 sv_vary;');
+  const MESH_VS_TAIL = `
+void main(){
+  vec4 p = vec4(aPos, 0.0, 1.0);
+  vec2 uv = aPos * 0.5 + 0.5;
+  sv_vary = vec4(0.0);
+  mainVertex(p, uv);
+  sv_meshUv = uv;
+  gl_Position = p;
+}`;
+  const MESH_FS_IN = 'in vec2 sv_meshUv;\nin vec4 sv_vary;\n';
+  const MESH_FS_TAIL = `
+void main(){
+  vec4 c = vec4(0.0, 0.0, 0.0, 1.0);
+  mainImage(c, sv_meshUv * iResolution.xy);
+  sv_fragOut = c;
+}`;
+
   const COPY_FRAG = `#version 300 es
 precision highp float;
 out vec4 o;
@@ -103,21 +127,25 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
   const PASS_IDS = ['A', 'B', 'C', 'D'];
   const CHANNEL_DEFAULT = ['spectrum', 'wave', 'prev', 'media'];
   const CHANNEL_OK = ['spectrum', 'wave', 'prev', 'media', 'A', 'B', 'C', 'D'];
-  const MARK = /^\s*\/\/\s*@(common|pass)\b(.*)$/i;
+  const MARK = /^\s*\/\/\s*@(common|pass|vertex)\b(.*)$/i;
 
   function splitPasses(text) {
     const src = String(text || '').replace(/\r\n/g, '\n');
-    if (!/^\s*\/\/\s*@(common|pass)\b/im.test(src)) return null;
+    if (!/^\s*\/\/\s*@(common|pass|vertex)\b/im.test(src)) return null;
     const lines = src.split('\n');
-    const out = { common: [], passes: [], image: null, error: null };
+    const out = { common: [], passes: [], image: null, vertex: null, error: null };
+    // Yalnız köşe bölümü varsa ilk işaretten önceki kod görüntü geçişinin kendisi
+    const single = /^\s*\/\/\s*@vertex\b/im.test(src) && !/^\s*\/\/\s*@pass\b/im.test(src);
     const fail = (message, line) => { if (!out.error) out.error = { message, line }; };
     const seen = new Set();
     // İlk işaretten önceki satırlar (açıklama, ortak tanım) ortak bölüm sayılıyor
-    let cur = { kind: 'common', start: 1, body: [] };
+    let cur = single ? { kind: 'pass', id: 'image', channels: null, start: 1, body: [] } : { kind: 'common', start: 1, body: [] };
     const flush = () => {
       if (!cur) return;
       const code = cur.body.join('\n');
       if (cur.kind === 'common') { if (code.trim()) out.common.push({ code, line: cur.start }); }
+      else if (cur.kind === 'vertex') out.vertex = { code, grid: cur.grid, line: cur.start };
+      else if (cur.id === 'image' && single && !code.trim()) return; // görüntü kodu yok: hata aşağıda
       else if (cur.id === 'image') out.image = { code, channels: cur.channels, line: cur.start };
       else out.passes.push({ id: cur.id, code, channels: cur.channels, line: cur.start });
     };
@@ -128,6 +156,13 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       const kind = m[1].toLowerCase();
       const rest = m[2].trim();
       if (kind === 'common') { cur = { kind, start: i + 2, body: [] }; continue; }
+      if (kind === 'vertex') {
+        if (seen.has('vertex')) fail('Köşe aşaması iki kez tanımlanmış.', i + 1);
+        seen.add('vertex');
+        const g = /grid\s*=\s*(\d+)/i.exec(rest);
+        cur = { kind, grid: Math.max(1, Math.min(MESH_MAX, g ? +g[1] : MESH_DEFAULT)), start: i + 2, body: [] };
+        continue;
+      }
       const nm = /^(image|[A-Da-d])\b/i.exec(rest);
       if (!nm) { fail('Geçiş adı A, B, C, D ya da image olmalı.', i + 1); cur = null; continue; }
       const id = nm[1].length === 1 ? nm[1].toUpperCase() : 'image';
@@ -144,7 +179,8 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       cur = { kind: 'pass', id, channels, start: i + 2, body: [] };
     }
     flush();
-    if (!out.image) fail('Görüntü geçişi yok: //@pass image bölümü ekleyin.', 0);
+    if (!out.image) fail(single ? 'Köşe aşamasından önce mainImage kodu olmalı.' : 'Görüntü geçişi yok: //@pass image bölümü ekleyin.', 0);
+    if (out.vertex && !/\bmainVertex\s*\(/.test(out.vertex.code)) fail('Köşe aşamasında mainVertex(inout vec4 position, inout vec2 uv) bulunamadı.', out.vertex.line);
     out.passes.sort((a, b) => PASS_IDS.indexOf(a.id) - PASS_IDS.indexOf(b.id));
     return out;
   }
@@ -161,10 +197,34 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
     'uniform sampler2D sv_bufA;\nuniform sampler2D sv_bufB;\nuniform sampler2D sv_bufC;\nuniform sampler2D sv_bufD;\n';
 
   function passSource(mp, pass, decls) {
-    let s = PRELUDE_MP + decls;
+    const mesh = !!mp.vertex && pass === mp.image;
+    let s = PRELUDE_MP + (mesh ? MESH_FS_IN : '') + decls;
     channelsOf(pass.channels).forEach((c, i) => { s += '#define iChannel' + i + ' ' + samplerOf(c) + '\n'; });
     for (const c of mp.common) s += '#line ' + c.line + '\n' + c.code + '\n';
-    return s + '#line ' + pass.line + '\n' + pass.code + EPILOGUE;
+    return s + '#line ' + pass.line + '\n' + pass.code + (mesh ? MESH_FS_TAIL : EPILOGUE);
+  }
+
+  // Köşe kaynağı: aynı girdiler, ortak bölüm ve köşe kodu
+  function vertexSource(mp, decls) {
+    let s = MESH_VS_HEAD + PRELUDE_MP.slice(PRELUDE.replace(/#define iChannel[0-3] \w+\n/g, '').length) + decls;
+    for (const c of mp.common) s += '#line ' + c.line + '\n' + c.code + '\n';
+    return s + '#line ' + mp.vertex.line + '\n' + mp.vertex.code + MESH_VS_TAIL;
+  }
+
+  // N×N hücrelik ağ: köşeler -1..1, üçgen sıralı 32 bit dizin
+  function meshData(n) {
+    const pos = new Float32Array((n + 1) * (n + 1) * 2);
+    const idx = new Uint32Array(n * n * 6);
+    let k = 0;
+    for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) { pos[k++] = (x / n) * 2 - 1; pos[k++] = (y / n) * 2 - 1; }
+    k = 0;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const a = y * (n + 1) + x, b = a + 1, c = a + n + 1, d = c + 1;
+        idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = b; idx[k++] = d; idx[k++] = c;
+      }
+    }
+    return { pos, idx };
   }
 
   // Görüntü geçişi önceki kareyi okuyor mu (geri besleme tamponu gerekiyor mu)
@@ -378,11 +438,11 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       if (mp) {
         if (mp.error) { this._dropJob(); this.error = mp.error; return { ok: false, error: mp.error }; }
         const list = this._multiSources(mp, controls);
-        const key = list.map((x) => x.src).join('\u0000');
+        const key = this._multiKey(list, mp);
         if (this._job && this._job.key === key) return null;
         this._dropJob();
         if (this.source === key && this.program) return { ok: true };
-        this._job = { key, mp, multi: list.map((x) => ({ id: x.id, h: L.begin(gl, VERT, x.src, ['aPos']) })) };
+        this._job = { key, mp, multi: list.map((x) => ({ id: x.id, h: L.begin(gl, x.vs || VERT, x.src, ['aPos']) })) };
         return null;
       }
       const full = PRELUDE + this._paramDecls(controls) + '#line 1\n' + String(userCode || '') + EPILOGUE;
@@ -420,16 +480,20 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
     _multiSources(mp, controls) {
       const decls = this._paramDecls(controls);
       const list = mp.passes.map((p) => ({ id: p.id, src: passSource(mp, p, decls) }));
-      list.push({ id: 'image', src: passSource(mp, mp.image, decls) });
+      list.push({ id: 'image', src: passSource(mp, mp.image, decls), vs: mp.vertex ? vertexSource(mp, decls) : null });
       return list;
     }
 
-    _linkFull(full) {
+    _multiKey(list, mp) {
+      return list.map((x) => (x.vs ? x.vs + '\u0000' : '') + x.src).join('\u0000') + (mp.vertex ? '\u0000' + mp.vertex.grid : '');
+    }
+
+    _linkFull(full, vs) {
       const gl = this.gl;
       const f = this._compile(gl.FRAGMENT_SHADER, full);
       if (!f.ok) return { ok: false, error: parseLog(f.log, 0) };
-      const v = this._compile(gl.VERTEX_SHADER, VERT);
-      if (!v.ok) { gl.deleteShader(f.shader); return { ok: false, error: { message: v.log, line: 0 } }; }
+      const v = this._compile(gl.VERTEX_SHADER, vs || VERT);
+      if (!v.ok) { gl.deleteShader(f.shader); return { ok: false, error: parseLog(v.log, 0) }; }
       const p = gl.createProgram();
       gl.attachShader(p, v.shader);
       gl.attachShader(p, f.shader);
@@ -450,11 +514,11 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       this._dropJob();
       if (mp.error) { this.error = mp.error; return { ok: false, error: mp.error }; }
       const list = this._multiSources(mp, controls);
-      const key = list.map((x) => x.src).join('\u0000');
+      const key = this._multiKey(list, mp);
       if (this.source === key && this.program) return { ok: true };
       const progs = {};
       for (const it of list) {
-        const r = this._linkFull(it.src);
+        const r = this._linkFull(it.src, it.vs);
         if (!r.ok) {
           for (const k in progs) gl.deleteProgram(progs[k]);
           this.error = Object.assign({ pass: it.id }, r.error);
@@ -496,12 +560,48 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       this._lineOffset = 0;
       this.loc = {};
       this.needsFeedback = imageNeedsPrev(mp.image);
+      if (mp.vertex) this._buildMesh(mp.vertex.grid);
       this.frame = 0;
       this._mp = mp.passes.map((p) => ({ id: p.id, prog: progs[p.id], loc: {}, fbo: null, tex: null, w: 0, h: 0, cur: 0 }));
     }
 
+    _buildMesh(n) {
+      const gl = this.gl;
+      const d = meshData(n);
+      this._mesh = { pos: gl.createBuffer(), idx: gl.createBuffer(), count: d.idx.length, depth: null, w: 0, h: 0 };
+      gl.bindBuffer(gl.ARRAY_BUFFER, this._mesh.pos);
+      gl.bufferData(gl.ARRAY_BUFFER, d.pos, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._mesh.idx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.idx, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+    }
+
+    // Bağlı ara tampona derinlikli ağ çizimi
+    _drawMesh(W, H) {
+      const gl = this.gl;
+      const m = this._mesh;
+      if (!m.depth) m.depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, m.depth);
+      if (m.w !== W || m.h !== H) { gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H); m.w = W; m.h = H; }
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, m.depth);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.pos);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idx);
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+    }
+
     _dropMulti() {
       const gl = this.gl;
+      const m = this._mesh;
+      this._mesh = null;
+      if (m && gl) { gl.deleteBuffer(m.pos); gl.deleteBuffer(m.idx); if (m.depth) gl.deleteRenderbuffer(m.depth); }
       const mp = this._mp;
       this._mp = null;
       if (!mp || !gl) return;
@@ -737,7 +837,7 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       this._uploadAudio(audio);
       this._uploadMedia();
 
-      const useFb = this.needsFeedback;
+      const useFb = this.needsFeedback || !!this._mesh;
       if (useFb) this._ensureFbos(W, H);
       gl.disable(gl.BLEND);
       gl.disable(gl.DEPTH_TEST);
@@ -798,7 +898,8 @@ void main(){ o = texture(uTex, gl_FragCoord.xy / uSize); }`;
       if (useFb) {
         const write = 1 - this._pingpong;
         gl.bindFramebuffer(gl.FRAMEBUFFER, this._fbo[write]);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (this._mesh) this._drawMesh(W, H);
+        else gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         // sonucu ekrana kopyala
         gl.useProgram(this.copyProgram);
@@ -1133,7 +1234,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord){
   }
 
   window.SVShaderHost = ShaderHost;
-  window.SVShaderPasses = { splitPasses, passSource, channelsOf, imageNeedsPrev, PRELUDE_MP };
+  window.SVShaderPasses = { splitPasses, passSource, vertexSource, meshData, channelsOf, imageNeedsPrev, PRELUDE_MP };
   window.SVModes = window.SVModes || {};
   window.SVModes.custom = CustomVisualizer;
   window.SVModes.feedback = FeedbackMode;

@@ -60,6 +60,11 @@
 
   fragColor = vec4(col, clamp(ring + sv_bass * 0.2, 0.0, 1.0));
 }`;
+  const VERTEX_NOTES = [
+    '// Köşe aşaması: görüntü 64×64 hücreli bir ağa çizilir.',
+    '// Bu hâliyle hiçbir şeyi değiştirmez; position ve uv değerlerini değiştir.',
+    '// Örnek: position.xy *= 1.0 + 0.2 * sv_spec(uv.x);',
+  ];
   const starterShader = () => STARTER_HEADER.map(trStudio).join('\n') + '\n\n' + STARTER_BODY;
 
   // ==========================================================================
@@ -71,7 +76,7 @@
   // ==========================================================================
   const KEYWORDS = /\b(void|return|if|else|for|while|break|continue|discard|const|uniform|in|out|inout|struct|precision|highp|mediump|lowp|true|false)\b/g;
   const TYPES = /\b(float|int|bool|vec2|vec3|vec4|ivec2|ivec3|ivec4|bvec2|bvec3|bvec4|mat2|mat3|mat4|sampler2D)\b/g;
-  const BUILTINS = /\b(sv_time|sv_resolution|sv_level|sv_bass|sv_mid|sv_treble|sv_beat|sv_spec|sv_waveAt|sv_col|sv_prev|sv_media|sv_palette|sv_hueRotate|sv_spectrum|sv_wave|iTime|iResolution|iMouse|iFrame|iTimeDelta|iChannel0|iChannel1|iChannel2|iChannel3|mainImage|gl_FragCoord|texture|mix|clamp|smoothstep|fract|floor|ceil|abs|sin|cos|tan|atan|pow|exp|log|sqrt|min|max|length|normalize|dot|cross|mod|step|sign|reflect)\b/g;
+  const BUILTINS = /\b(sv_time|sv_resolution|sv_level|sv_bass|sv_mid|sv_treble|sv_beat|sv_spec|sv_waveAt|sv_col|sv_prev|sv_media|sv_palette|sv_hueRotate|sv_spectrum|sv_wave|iTime|iResolution|iMouse|iFrame|iTimeDelta|iChannel0|iChannel1|iChannel2|iChannel3|mainImage|mainVertex|sv_vary|gl_FragCoord|texture|mix|clamp|smoothstep|fract|floor|ceil|abs|sin|cos|tan|atan|pow|exp|log|sqrt|min|max|length|normalize|dot|cross|mod|step|sign|reflect)\b/g;
 
   function highlight(src) {
     let s = src
@@ -884,6 +889,20 @@
       });
       kids.push(sel);
     }
+    // Köşe aşaması (#402): geçiş sağlayan başlangıç bölümü kodun sonuna
+    kids.push(el('button', {
+      class: 'btn ghost small', type: 'button', icon: 'plus', text: 'Köşe Aşaması', title: trStudio('Koda köşe aşaması ekler: görüntü bir ağa çizilir, köşeleri sesle taşıyabilirsin'),
+      onclick: () => {
+        const ed = document.getElementById('studioCode');
+        if (!ed || !ed.textarea) return;
+        const src = ed.textarea.value;
+        if (/^\s*\/\/\s*@vertex\b/im.test(src)) { P().toast(trStudio('Bu kodda zaten bir köşe aşaması var.'), 'warn'); return; }
+        const block = ['//@vertex grid=64', ...VERTEX_NOTES.map(trStudio), 'void mainVertex(inout vec4 position, inout vec2 uv) {', '}'].join('\n');
+        const lead = src.endsWith('\n') ? '\n' : '\n\n';
+        ed.insert({ text: src + lead + block + '\n', at: src.length, start: src.length + lead.length, end: src.length + lead.length + block.length, added: ['mainVertex'] });
+        P().toast(trStudio('Eklendi') + ': mainVertex', 'ok');
+      },
+    }));
     if (window.api.shaderFileWatch && (!window.SVCaps || window.SVCaps.has('desktopApp'))) {
       kids.push(el('span', { class: 'studio-tools-gap' }));
       if (watching) {

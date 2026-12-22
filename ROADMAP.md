@@ -76,7 +76,7 @@ changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
 | Aspect correction | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.3. Corrects panels whose pixels are not square: the scene is drawn on a canvas matching the display's real shape and squeezed into the framebuffer, so nothing is cropped and every layer is corrected together. Calibrated by eye. Works on all three platforms |
 | MilkDrop | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Baseline in v3.1.2 (#559). Phase 2 and the fidelity work in v3.1.4 (#560): 16,346 of 16,346 shader stages compile and ~98% of presets render a live image. v3.1.5 adds MilkDrop 3 `.milk2`, a library with thumbnails and ZIP import, a live editor, a generator and show control (#583). v3.1.6: 55 CaYaDev presets under CC BY 4.0, ten of them for MilkDrop 3, and the engine fixes found while making them |
 | Live shader editor | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | GLSL, live preview, error line, custom sliders. v4: multi-pass shaders with buffers A–D, ISF `PASSES` imported as passes |
-| Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **43** | All compile on the GPU in the self-test |
+| Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **44** | All compile on the GPU in the self-test |
 | Shadertoy / ISF import | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Local converters; no service is contacted |
 | Scene templates | ❌ | ❌ | ❌ | **72** | **72** | **72** | **72** | **72** | **72** | **81** | **83** | **83** | **83** | **83** | Ten groups, each verified not to damage a working setup. v3.1.5 adds the Music Video cards and the Music Backdrop group. v3.1.6 adds Title Card and End Card |
 | Text and lyrics | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Audio-reactive typography, LRC/SRT import, timing editor. v3.1.5: a lyrics library that follows the playing track. v4: a karaoke fill by the word, held syllables, timing tools and an optional lookup that sends nothing until you add a provider. v4.0.1: imported TTF, OTF, WOFF and WOFF2 fonts and the computer's installed fonts, also on the OBS page and in the show package |
@@ -4253,6 +4253,11 @@ change with its pull request; this section keeps what was measured and what is s
   copy only while a route uses them (#423).
 - **DMX light profiles.** RGBW, amber, UV, dimmer and strobe layouts, or a typed channel order, for Art-Net
   and sACN (#439).
+- **Session history.** The closing state of the last 12 sessions is kept on the computer and can be brought back;
+  the state you leave is added to the list first (#452).
+- **Vertex stage in Studio.** `//@vertex` draws the picture on a mesh with depth; Silk Sheet is the built-in
+  example (#402).
+- **Text along a formula curve.** Any of the 30 plane curves, with size and drift (#415).
 - **Setlist.** Ordered cues with names and notes on the Live page, stepped by a key, a MIDI pedal, OSC or the
   phone link (#371).
 - **Clip deck pictures.** Slots show what they hold (#370), the current picture can be saved into a slot

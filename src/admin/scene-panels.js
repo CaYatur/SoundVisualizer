@@ -2695,12 +2695,16 @@
         out.push(miniToggle('Kayan Yazı', () => !!txt.marquee, (v) => { txt.marquee = v; }, rerender, { def: false }));
         // Yol üstünde yazı (#415): varsayılan düz; kayan yazı açıkken uygulanmaz
         if (!txt.marquee) {
-          out.push(miniSelect('Yazı Yolu', [['', 'Düz Satır'], ['arc', 'Yay'], ['circle', 'Çember'], ['wave', 'Dalga']],
+          out.push(miniSelect('Yazı Yolu', [['', 'Düz Satır'], ['arc', 'Yay'], ['circle', 'Çember'], ['wave', 'Dalga'], ['curve', 'Formül Eğrisi']],
             () => txt.textPath || '', (v) => { txt.textPath = v; }, rerender, ''));
           if (txt.textPath === 'arc' || txt.textPath === 'wave') {
             out.push(miniSlider(txt.textPath === 'arc' ? 'Yay Açıklığı' : 'Dalga Yüksekliği', () => (txt.pathBend == null ? 0.5 : txt.pathBend), (v) => { txt.pathBend = v; }, { min: 0.05, max: 1, step: 0.01, def: 0.5, percent: true }));
           }
-          if (txt.textPath === 'circle' || txt.textPath === 'wave') {
+          if (txt.textPath === 'curve') {
+            out.push(miniSelect('Eğri', window.SVFormulas.catalog().filter((f) => f.family === 'curve2d').map((f) => [f.key, f.label]), () => txt.pathCurve || 'lemniscate', (v) => { txt.pathCurve = v; }, null, 'lemniscate'));
+            out.push(miniSlider('Eğri Boyutu', () => (txt.pathSize == null ? 0.75 : txt.pathSize), (v) => { txt.pathSize = v; }, { min: 0.1, max: 2, step: 0.01, def: 0.75, percent: true }));
+          }
+          if (txt.textPath === 'circle' || txt.textPath === 'wave' || txt.textPath === 'curve') {
             out.push(miniSlider('Yolda Dönüş', () => (txt.pathSpeed == null ? 0 : txt.pathSpeed), (v) => { txt.pathSpeed = v; }, { min: -2, max: 2, step: 0.05, def: 0 }));
           }
         }

@@ -61,7 +61,7 @@ and presets, images, backgrounds, templates and saved scenes one click away belo
 
 | **111** visualizer modes | **65** backgrounds | **46** GPU effects | **18** scene transitions |
 |:---:|:---:|:---:|:---:|
-| **83** ready-made scenes | **98** formulas + **13** 3D solids | **43** built-in GLSL shaders | **58** colour palettes |
+| **83** ready-made scenes | **98** formulas + **13** 3D solids | **44** built-in GLSL shaders | **58** colour palettes |
 | **10,347** MilkDrop presets tested | **108** MCP tools for AI agents | **17** layer blend modes | **2** languages (EN / TR) |
 | **12** video export formats | **60** CaYaDev MilkDrop presets | **7** interface themes | **0.4–0.5 s** hot-standby takeover after a crash |
 
@@ -358,7 +358,7 @@ WebView; the app tells you when a new version is out.
   from the element list, Shift-constrained drags and a shortcut list on F1.
   [→ Layout editor](#broadcast-layout-editor)
 - **More to start from.** 71 visualizer modes and 51 backgrounds (19 new), 60 CaYaDev MilkDrop
-  presets (4 new), 43 built-in GLSL shaders, and every mode picker shows a real rendered preview.
+  presets (4 new), 44 built-in GLSL shaders, and every mode picker shows a real rendered preview.
 - **Ready on first launch.** One button on the empty Live page sets up eight example scenes (F1–F8),
   so the scene grid, TAKE, the T-bar and Auto VJ work before you have saved anything.
 - **MilkDrop layers that run on their own.** Each MilkDrop layer can keep its own preset and advance
@@ -385,7 +385,8 @@ WebView; the app tells you when a new version is out.
   before any provider you add. [→ Lyrics](#text-lyrics-and-now-playing)
 - **A show you can move and recover.** A **full backup** (`.svbackup`) with the scenes and every file
   they use, a backup machine that receives every video and MilkDrop texture a show can use, rotating
-  settings snapshots that repair a damaged file after a crash, and an idle screensaver.
+  settings snapshots that repair a damaged file after a crash, the closing state of your last 12
+  sessions to return to, and an idle screensaver.
   [→ Show safety](#show-safety-pre-show-check-redundancy-and-the-audio-bridge)
 - **Safer by default.** Another website cannot frame the remote page, the page cookie is HttpOnly,
   and the streaming server answers video ranges with the same rules as the app's own player.
@@ -958,15 +959,17 @@ Any parameter of any effect can be driven by the modulation matrix.
   current frame of the buffers drawn before it (`sv_bufA`…`sv_bufD`) and `channels=` wires
   `iChannel0`–`3`, so multi-buffer code can be pasted pass by pass. Buffers are half-float where the
   GPU allows and survive a resolution change. ISF `PASSES` import as real passes.
-- **43 built-in shaders**, all compiled on a real GPU by the self-test:
+- **Vertex stage.** A `//@vertex` section draws the picture on a mesh and lets the code move its points
+  with the sound, with depth. **+ Vertex Stage** adds a pass-through version to start from.
+- **44 built-in shaders**, all compiled on a real GPU by the self-test:
   - **Backgrounds (26)** — Cloud Layers · Curl Flow · Lava Lamp · Ink Bleed · Smoke Rings · Hex Flow
     · Warped Grid · Truchet Weave · Moiré Interference · Crystal Cave · Mandelbrot Zoom · Julia Set ·
     Burning Ship · Apollonian Gasket · Kaleidoscopic IFS · Menger Sponge · Mandelbulb · Light Tunnel
     · Star Warp · Aurora Curtain · Liquid Metal · Neon Rain · Reaction Pattern · Water Caustics ·
     Prism Glow · Ink Flow (two passes)
-  - **Visualizers (11)** — Glowing Bars · Spectrum Ring · Wave Field · Beat Burst · Glowing
+  - **Visualizers (12)** — Glowing Bars · Spectrum Ring · Wave Field · Beat Burst · Glowing
     Oscilloscope · Frequency Mesh · Note Ring · Particle Flow · Kaleidoscope Spectrum · Pulse Grid ·
-    Liquid Bars
+    Liquid Bars · Silk Sheet (vertex stage)
   - **Six earlier presets** — Plasma Sea, Frequency Rings, Liquid Metal, Star Gate, Wave Curtain,
     Bass Sphere
 - **MilkDrop Preset Generator and Editor** live here too — see [MilkDrop](#milkdrop).
@@ -1080,7 +1083,8 @@ Playing Track* is on. When the timeline stops, both fall back to the system trac
 
 **Text.** Audio-reactive typography with per-character response (scale, jitter, lift) · font,
 weight, size, alignment, position, opacity, outline and shadow · animation presets · marquee and
-ticker · karaoke highlighting.
+ticker · karaoke highlighting · letters along an arc, a circle, a wave or any of the 30 plane curves of
+the formula library.
 
 **Lyrics.**
 
