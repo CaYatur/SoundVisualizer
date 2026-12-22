@@ -2,6 +2,8 @@
 // Yayın sayfasının kendi görünümü (#430): ?scene= ve ?layers=
 const test = require('node:test');
 const assert = require('node:assert');
+const http = require('http');
+const crypto = require('crypto');
 
 global.window = global.window || {};
 require('../src/shared/defaults.js');
@@ -11,6 +13,35 @@ const S = require('../src/main/stream-server.js');
 const SV = global.window.SV;
 const env = { keys: Schema.SCENE_KEYS, defaults: SV.defaultConfig(), merge: SV.deepMerge, clone: SV.clone };
 const view = (q) => V.parse(new URLSearchParams(q));
+
+// Yalnız metin ileti okuyan küçük istemci: Node 20'de genel WebSocket yok
+function connect(port, query, onText) {
+  return new Promise((ok, no) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/ws?' + query, headers: {
+      Connection: 'Upgrade', Upgrade: 'websocket',
+      'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'), 'Sec-WebSocket-Version': '13',
+    } });
+    req.on('error', no);
+    req.on('response', (r) => { r.resume(); no(new Error('HTTP ' + r.statusCode)); });
+    req.on('upgrade', (res, socket, head) => {
+      let buf = head;
+      const pump = () => {
+        while (buf.length >= 2) {
+          let len = buf[1] & 0x7f, off = 2;
+          if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; } else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+          if (buf.length < off + len) return;
+          const op = buf[0] & 0x0f, text = buf.subarray(off, off + len).toString('utf8');
+          buf = buf.subarray(off + len);
+          if (op === 1) onText(text);
+        }
+      };
+      socket.on('error', () => {});
+      socket.on('data', (d) => { buf = Buffer.concat([buf, d]); pump(); });
+      ok({ close: () => socket.destroy() });
+      pump();
+    });
+  });
+}
 
 test('sahne kimlikle ya da adla bulunur; Türkçe büyük harf fark etmez', () => {
   const list = [{ id: 'a', name: 'GİRİŞ' }, { id: 'b', name: 'Işık' }, { id: 'GİRİŞ', name: 'x' }];
@@ -51,13 +82,16 @@ test('sunucu: sahne açılış ayarından önce gelir, yalnız değişince yenid
     getConfig: () => cfg, getRendererConfig: () => ({ visualizer: { type: 'orb' } }), getPresets: () => [], onClientsChanged() {}, getLocale: () => 'tr',
   });
   const got = { pinned: [], live: [] };
-  const open = (q, to) => new Promise((ok, no) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${st.port}/ws?kind=overlay${q}`);
-    ws.onmessage = (e) => { if (typeof e.data === 'string') { const m = JSON.parse(e.data); if (/config|view/.test(m.type)) to.push(m); if (m.type === 'presets') ok(ws); } };
-    ws.onerror = no;
-  });
-  const a = await open('&scene=bir', got.pinned), b = await open('', got.live);
+  const socks = [];
+  const open = async (q, to) => {
+    let ready;
+    const first = new Promise((r) => { ready = r; });
+    socks.push(await connect(st.port, 'kind=overlay' + q, (text) => { const m = JSON.parse(text); if (/config|view/.test(m.type)) to.push(m); if (m.type === 'presets') ready(); }));
+    await first;
+  };
   try {
+    await open('&scene=bir', got.pinned);
+    await open('', got.live);
     assert.deepStrictEqual(got.pinned.map((m) => m.type), ['view-scene', 'config']);
     assert.strictEqual(got.pinned[0].scene.data.visualizer.type, 'bars');
     assert.ok(!JSON.stringify(got.pinned).includes('gizli'));
@@ -71,5 +105,5 @@ test('sunucu: sahne açılış ayarından önce gelir, yalnız değişince yenid
     const v = got.pinned.filter((m) => m.type === 'view-scene');
     assert.deepStrictEqual(v.map((m) => m.scene && m.scene.data.visualizer.type), ['bars', 'orb', null]);
     assert.ok(!got.live.some((m) => m.type === 'view-scene'));
-  } finally { a.close(); b.close(); await S.stop(); }
+  } finally { socks.forEach((s) => s.close()); await S.stop(); }
 });
