@@ -4477,6 +4477,7 @@
     'Önce ne ekleneceği gösterilir; onaylamadan kopyalanmaz.': 'What will be added is shown first; nothing is copied until you confirm.',
     'Sil': 'Delete',
     'Tetikli Eylemler': 'Trigger Actions',
+    'Şu Anki Görüntüyü Kaydet': 'Save Current Picture', 'Ekrandaki her şeyi yeni bir sahne olarak kaydeder ve bu yuvaya koyar': 'Saves everything on screen as a new scene and puts it in this slot',
     'Kamera Hareketi': 'Camera Motion', 'Hareket Miktarı': 'Motion Amount', 'Hareket Yatay Konumu': 'Motion Position X', 'Hareket Dikey Konumu': 'Motion Position Y',
     'Hareket Bölgesi 1': 'Motion Zone 1',
     'Hareket Bölgesi 2': 'Motion Zone 2',

@@ -44,25 +44,6 @@
     return tr ? tr.time : 0;
   }
 
-  /* Yuva önizlemesi: referans verilen sahnenin renkleri. Sahne dock'unda
-     kullanılan yöntemin aynısı.
-
-     Gerçek bir kare YAKALANMIYOR: bunun için görselleştiriciyi o sahneye
-     geçirmek gerekirdi, yani önizleme uğruna sahneyi değiştirmek. Renk
-     karanlıkta uzaktan da ayırt edilir ve hiçbir şeyi bozmaz. */
-  function slotPreview(slot) {
-    if (!slot || !slot.ref) return '';
-    if (slot.type !== 'scene') return '';
-    const scenes = (P().cfg().scenes || []);
-    const sc = scenes.find((x) => x && x.id === slot.ref);
-    const bg = sc && sc.data && sc.data.background;
-    if (!bg) return '';
-    if (bg.type === 'solid') return bg.solidColor || '';
-    const cols = (bg.gradient && bg.gradient.colors) || [];
-    if (!cols.length) return '';
-    return 'linear-gradient(135deg,' + cols.join(',') + ')';
-  }
-
   function open() {
     if (host) return;
     const el = P().el;
@@ -118,8 +99,8 @@
           type: 'button',
           id: 'pvc-' + r + '-' + c,
         });
-        const prev = slotPreview(slot);
-        if (prev) cell.appendChild(el('span', { class: 'perf-thumb', style: 'background:' + prev }));
+        const prev = DP().slotThumb(slot, 'perf-thumb');
+        if (prev) cell.appendChild(prev);
         /* Panelle aynı görünüş (#637): renk şeridi, okunur ad (sahne kimliği
            değil) ve çalma ilerlemesi. */
         if (slot) {

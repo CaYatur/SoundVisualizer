@@ -129,7 +129,7 @@
   function applyRefManual(type, ref, target, opts) {
     if (!ref) return false;
     if (type === 'video' || type === 'image' || type === 'shader') return applyMedia(type, ref, target);
-    if (type === 'action') return runActionRef(ref);
+    if (type === 'action') return runActionRef(ref, !!(opts && opts.deck));
     const actions = P().actions ? P().actions() : null;
     if (type === 'scene') {
       if (actions && actions.applyScene) {
@@ -309,19 +309,20 @@
      liste ve uygulama yolu (SVControl.runAction) aynen kullanılıyor, yani
      bir yuvanın "Sonraki Sahne"si denetleyicininkiyle aynı şey. Deste
      eylemleri (yuva/satır ateşle) listede yok: bir yuvanın başka bir yuvayı
-     ateşlemesi takip eylemlerinin işi ve döngü kurabilirdi. */
-  function actionOptions() {
+     ateşlemesi takip eylemlerinin işi ve döngü kurabilirdi. Zaman çizelgesinin
+     eylem klipleri desteyi ateşleyebilir (#502): çizelge desteden sürülmüyor. */
+  function actionOptions(withDeck) {
     const C = window.SVControl;
     if (!C || !C.allTargets) return [];
     return C.allTargets()
-      .filter((t) => t.action && t.action.indexOf('deck') !== 0)
+      .filter((t) => t.action && (withDeck || t.action.indexOf('deck') !== 0))
       .map((t) => [t.action, tt(t.label)]);
   }
 
-  function runActionRef(ref) {
+  function runActionRef(ref, withDeck) {
     const C = window.SVControl;
     if (!C || !C.runAction) return false;
-    if (!actionOptions().some((o) => o[0] === ref)) return false;
+    if (!actionOptions(withDeck).some((o) => o[0] === ref)) return false;
     // true: eylem sahneyi kendisi uyguladı (Sonraki Sahne), yeniden gönderme
     if (C.runAction(ref, P().cfg()) !== true) P().apply();
     return true;
@@ -516,24 +517,69 @@
     return n || String.fromCharCode(65 + (col % 26)) + (col >= 26 ? Math.floor(col / 26) : '');
   }
 
-  /* Yuva önizlemesi: referans verilen sahnenin renkleri. Sahne dock'unda
-     kullanılan yöntemin aynısı.
-
-     Gerçek bir kare YAKALANMIYOR: bunun için görselleştiriciyi o sahneye
-     geçirmek gerekirdi, yani önizleme uğruna sahneyi değiştirmek. Renk
-     karanlıkta uzaktan da ayırt edilir ve hiçbir şeyi bozmaz. */
-  function slotPreview(slot) {
-    if (!slot || !slot.ref) return '';
-    if (slot.type === 'image' && /^data:image\//.test(slot.ref)) return 'center / cover no-repeat url("' + slot.ref + '")';
-    if (slot.type !== 'scene') return '';
-    const scenes = (P().cfg().scenes || []);
-    const sc = scenes.find((x) => x && x.id === slot.ref);
-    const bg = sc && sc.data && sc.data.background;
-    if (!bg) return '';
-    if (bg.type === 'solid') return bg.solidColor || '';
-    const cols = (bg.gradient && bg.gradient.colors) || [];
-    if (!cols.length) return '';
-    return 'linear-gradient(135deg,' + cols.join(',') + ')';
+  /* YUVA ÖNİZLEMESİ (#370). Hiçbir resim için ikinci bir çizim motoru açılmıyor ve canlı sahne
+     değiştirilmiyor; uygulamanın elindeki resimler kullanılıyor:
+       sahne   → son ekran karesi, yoksa MilkDrop presetinin ya da katman modlarının resmi
+       şablon  → modlarının resmi        shader → Studio küçük resmi
+       video   → film şeridinin orta karesi (arka planda ffmpeg)     görsel → kendisi
+       palet   → renkleri
+     Resim yokken sahnenin renk geçişi kalır. */
+  const videoShots = new Map(); // adres → '' (isteniyor ya da yok) | resim
+  function videoShot(ref, done) {
+    if (videoShots.has(ref)) return videoShots.get(ref);
+    videoShots.set(ref, '');
+    if (typeof window === 'undefined' || !window.api || !window.api.timelineVideoStrip) return '';
+    window.api.timelineVideoStrip(ref).then((r) => {
+      const f = r && Array.isArray(r.frames) ? r.frames[Math.floor(r.frames.length / 2)] : null;
+      if (f && f.url) { videoShots.set(ref, f.url); done(f.url); }
+    }).catch(() => {});
+    return '';
+  }
+  function gradientOf(colors) {
+    const cols = (Array.isArray(colors) ? colors : []).filter((x) => /^#[0-9a-f]{3,8}$/i.test(x));
+    return cols.length ? 'linear-gradient(135deg,' + (cols.length > 1 ? cols : [cols[0], cols[0]]).join(',') + ')' : '';
+  }
+  function slotThumb(slot, cls) {
+    if (!slot || !slot.ref) return null;
+    const el = P().el, SS = window.SVSceneShell, LS = window.SVLiveShell;
+    const box = (bg) => el('span', { class: cls, style: bg ? 'background:' + bg : '' });
+    const put = (n, url) => {
+      if (n.classList && n.classList.add) n.classList.add('pic');
+      n.appendChild(el('img', { class: 'cd-shot', src: url, alt: '', draggable: 'false', onerror: (e) => { e.target.remove(); } }));
+      return n;
+    };
+    const later = (n) => (url) => { if (n.isConnected && !n.querySelector('img')) put(n, url); };
+    const modes = (n, data) => { if (LS && LS.fillModes) LS.fillModes(n, { data }, 'cd-shot', () => { n.classList.add('pic'); }); return n; };
+    if (slot.type === 'image') return /^data:image\//.test(slot.ref) ? put(box(''), slot.ref) : null;
+    if (slot.type === 'video') { const n = box(''), u = videoShot(slot.ref, (url) => later(n)(url)); return u ? put(n, u) : n; }
+    if (slot.type === 'palette') {
+      const pal = (window.SV.GRADIENT_PRESETS || []).concat(P().cfg().userPresets || []).find((x) => x && x.name === slot.ref);
+      const g = pal && gradientOf(pal.colors);
+      return g ? box(g) : null;
+    }
+    if (slot.type === 'shader') {
+      const pr = window.SVPresets && window.SVPresets.get(slot.ref), ST = window.SVStudio;
+      if (!pr || !ST || !ST.thumbAsync) return null;
+      const n = box(''), u = ST.thumbAsync(pr, later(n), () => n.isConnected);
+      return u ? put(n, u) : n;
+    }
+    if (slot.type === 'preset') {
+      const t = window.SVTemplates && window.SVTemplates.TEMPLATES.find((x) => x.id === slot.ref);
+      if (!t || !t.patch) return null;
+      const bg = t.patch.background || {}, vis = t.patch.visualizer || {};
+      return modes(box(gradientOf(bg.gradient && bg.gradient.colors)), { layers: [{ kind: 'background', type: bg.type }, { kind: 'visualizer', type: vis.type }] });
+    }
+    if (slot.type !== 'scene') return null;
+    const sc = (P().cfg().scenes || []).find((x) => x && x.id === slot.ref);
+    if (!sc) return null;
+    const bg = (sc.data && sc.data.background) || {};
+    const n = box(bg.type === 'solid' ? bg.solidColor || '' : gradientOf(bg.gradient && bg.gradient.colors));
+    const own = P().sceneThumbShot ? P().sceneThumbShot(sc.id) : '';
+    if (own) return put(n, own);
+    const md = SS && SS.sceneThumb ? SS.sceneThumb(sc) : null;
+    if (md && md.url) return put(n, md.url);
+    if (md && md.id) { n.setAttribute('data-thumb-for', md.id); n.setAttribute('data-thumb-class', 'cd-shot'); return n; }
+    return modes(n, sc.data);
   }
 
   /* Çalma ilerlemesi (0..1): süreli yuvada geçen süre / süre; süresizde
@@ -776,12 +822,13 @@
     inPlace,
     applyFaded: (type, ref, fade, target, opts) => applySlot({ slot: { type, ref, target }, fade: Number(fade) || 0, light: !!(opts && opts.light), transition: (opts && opts.transType) || '', ease: (opts && opts.transEase) || '', under: (opts && opts.under) || null }),
     /* Öz testin kaynak listelerini doğrulayabilmesi için. */
-    refOptions: (t) => refOptions(t),
+    refOptions: (t) => (t === 'timelineAction' ? actionOptions(true) : refOptions(t)),
     launchRow,
     stopColumn,
     stopAll,
     // Performans görünümü hücreyi aynı biçimde çizsin diye
     slotLabel,
+    slotThumb,
     slotColor,
     colName,
     progressOf,
@@ -916,8 +963,8 @@
     const slot = CD().getSlot(deck, row, col);
     const kids = [];
     if (slot) {
-      const prev = slotPreview(slot);
-      if (prev) kids.push(el('span', { class: 'cd-thumb', style: 'background:' + prev }));
+      const prev = slotThumb(slot, 'cd-thumb');
+      if (prev) kids.push(prev);
       kids.push(el('span', { class: 'cd-color', style: 'background:' + slotColor(slot) }));
       kids.push(el('span', { class: 'cd-name', icon: TYPE_ICONS[slot.type], text: slotLabel(slot) }));
       /* Alt satır: ateşleme kipi · niceleme · takip · süre. Her parça ya
@@ -1266,6 +1313,12 @@
         types.appendChild(act([TYPE_ICONS[t], tt(TYPE_LABELS[t])], 'Bu türde bir yuva oluştur', () => save({ type: t, ref: '', fade: CD().DEFAULT_FADE[t] })));
       }
       box.appendChild(types);
+      box.appendChild(el('div', { class: 'tl-actions' }, [
+        act(['save', 'Şu Anki Görüntüyü Kaydet'], 'Ekrandaki her şeyi yeni bir sahne olarak kaydeder ve bu yuvaya koyar', () => {
+          const sc = p.saveScene ? p.saveScene() : null;
+          if (sc && sc.id) save({ type: 'scene', ref: sc.id, fade: CD().DEFAULT_FADE.scene });
+        }),
+      ]));
       box.appendChild(el('div', { class: 'ctrl settings-io-note', text: 'Tür seçin; sonra kaynağını seçin. Video, görsel ve shader yuvaları bir hedefe uygulanır (ana medya, bir katman ya da bir görsel nesne).' }));
       return box;
     }

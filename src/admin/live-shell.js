@@ -687,6 +687,7 @@
   });
 
   window.SVLiveShell = {
+    fillModes, // klip destesinin yuva önizlemesi (#370)
     paint, tbarTo, setLower: (v) => { lower = v === 'deck' ? 'deck' : 'scenes'; paint(); },
     // Telefon bağlantısı (src/admin/link-live.js): sıra, AL, T-bar durumu, telefonun anlık efektleri
     cue: () => (sceneById(cue) ? cue : ''),

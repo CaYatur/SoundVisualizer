@@ -1619,6 +1619,11 @@ input.tl-tab-rename {
 .cd-thumb, .perf-thumb {
   position: absolute; inset: 0; opacity: .40; pointer-events: none; border-radius: inherit;
 }
+.cd-thumb, .perf-thumb { overflow: hidden; }
+.cd-thumb.pic, .perf-thumb.pic { opacity: .8; }
+.perf-cell.filled .perf-thumb.pic { opacity: .7; }
+.cd-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cd-shot.sv-screen { mix-blend-mode: screen; }
 .cd-name, .cd-meta, .perf-name { position: relative; z-index: 1; }
 .cd-count, .perf-count { z-index: 2; }
 .perf-cell.filled .perf-thumb { opacity: .32; }
