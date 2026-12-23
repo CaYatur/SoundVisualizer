@@ -111,3 +111,12 @@ test('çalan parça okuması ve web/Spout kaynakları sabitlenen sahne için de 
   assert.strictEqual(run(display), true);
   assert.match(M, /const pinned = pinnedSceneData\(\);/);
 });
+
+test('sayfa açılışı: yapılandırma ile dinleyicisi arasında başka bekleme yok', () => {
+  const V = read('src/visualizer/visualizer.js');
+  const a = V.indexOf('await window.api.requestConfig()') + 5;
+  const b = V.indexOf('window.api.onConfig((c)');
+  assert.ok(a > 5 && b > a);
+  assert.ok(!/\bawait\b/.test(V.slice(a, b)), 'arada gelen ayar kaybolurdu');
+  assert.ok(V.indexOf('window.api.requestViewScene())') < a, 'sahne önce');
+});

@@ -1421,8 +1421,10 @@
   function languageCtrl() {
     const saved = localStorage.getItem('sv-language') || 'auto';
     const sel = el('select', {
-      onchange: (e) => {
+      onchange: async (e) => {
         const value = e.target.value;
+        const R = window.SVRecordPanel;
+        if (R && !(await R.mayReload())) { sel.value = localStorage.getItem('sv-language') || 'auto'; return; }
         if (value === 'auto') localStorage.removeItem('sv-language');
         else localStorage.setItem('sv-language', value);
         window.location.reload();

@@ -10,7 +10,7 @@ test('yazılamayan kayıt bellekte kalır, yeniden denenince yazılır', async (
   const answers = [{ ok: false, canceled: true }, { ok: false, error: 'ENOSPC' }, new Error('ipc'), { ok: true, path: 'a.webm' }];
   global.window = {
     api: { recordingHeld: (on) => held.push(on), saveRecording: async (b, o) => { sent.push([b.length, o.format]); const a = answers.shift(); if (a instanceof Error) throw a; return a; } },
-    SVPanel: { rerender() {}, toast() {} },
+    SVPanel: { rerender() {}, toast() {}, confirm: async () => false },
   };
   try {
     delete require.cache[require.resolve('../src/admin/record-panel.js')];
@@ -21,6 +21,7 @@ test('yazılamayan kayıt bellekte kalır, yeniden denenince yazılır', async (
     for (let i = 0; i < 3; i++) {
       await R.finish(blob, cfg);
       assert.strictEqual(R.hasUnsaved(), true, 'deneme ' + i);
+      assert.strictEqual(await R.mayReload(), false, 'dil değişimi sorar');
     }
     // Yanlışlıkla başlatılan çok kısa kayıt bekleyeni ezmez
     await R.finish(new Blob([new Uint8Array(10)]), cfg);
@@ -28,6 +29,7 @@ test('yazılamayan kayıt bellekte kalır, yeniden denenince yazılır', async (
     cfg.recording.format = 'webm';
     await R.finish(blob, cfg);
     assert.strictEqual(R.hasUnsaved(), false);
+    assert.strictEqual(await R.mayReload(), true);
     assert.deepStrictEqual(held, [true, false], 'kapanış uyarısı yalnız kayıt beklerken');
     assert.deepStrictEqual(sent, [[5000, 'gif'], [5000, 'gif'], [5000, 'gif'], [5000, 'webm']]);
   } finally {

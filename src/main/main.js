@@ -12701,8 +12701,10 @@ app.whenReady().then(async () => {
   }
 
   // Ekran değişikliklerini admin'e bildir
-  screen.on('display-added', () => syncScreenScenes());
-  screen.on('display-removed', () => syncScreenScenes());
+  // Sabitli ekran takılıp çıkınca sahnesi ve onun kaynakları (web, Spout, çalan parça) da izler (#1179)
+  const followDisplays = () => { syncScreenScenes(); syncLayerSources(); syncNowPlaying(); };
+  screen.on('display-added', followDisplays);
+  screen.on('display-removed', followDisplays);
   screen.on('display-added', () => notifyAdmin('displays-changed', getDisplayList()));
   screen.on('display-removed', () => notifyAdmin('displays-changed', getDisplayList()));
   screen.on('display-metrics-changed', () => notifyAdmin('displays-changed', getDisplayList()));
