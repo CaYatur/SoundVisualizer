@@ -159,7 +159,8 @@ function seedVideo() {
     check('sayfada hata yok', !errs.length, errs.slice(0, 5));
   } finally {
     if (keep.layers) await pc.ev(`(() => { Object.assign(window.SVPanel.cfg(), ${JSON.stringify(keep)}); window.SVPanel.push(true); return 1; })()`);
-    try { await ev('window.SVShell.close(); 1'); } catch { /* sayfa gitti */ }
+    // Hedef saklanıyor: PC'de kalırsa sonraki yoklamalar PC'nin ayarını okur
+    try { await ev("window.SVShell.close(); window.SVAndroid.target.set('phone').then(() => 1)"); } catch { /* sayfa gitti */ }
     page.close();
     pc.close();
   }

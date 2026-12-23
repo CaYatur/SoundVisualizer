@@ -294,7 +294,11 @@ async function exportCmd() {
   const out = { template: tpl, size: width + 'x' + height, fps, seconds, sent: st.sent, acked: st.acked, error: st.error, result: st.result };
   if (st.result) {
     const local = path.join(os.tmpdir(), 'sv-probe-export.mp4');
-    D.adb(['pull', st.result.path, local]);
+    // Biten video galeriye taşınır (ExportFlow, Movies/SoundVisualizer); uygulamanın klasöründe kalmaz
+    try { D.adb(['pull', st.result.path, local]); } catch (e) {
+      const last = String(D.adb(['shell', 'ls -t /sdcard/Movies/SoundVisualizer/probe-export*.mp4'])).split('\n')[0].trim();
+      D.adb(['pull', last, local]);
+    }
     const FF = require(path.join(__dirname, '..', '..', 'node_modules', 'ffmpeg-static'));
     let info = '';
     try { execFileSync(FF, ['-hide_banner', '-i', local], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { info = String(e.stderr || ''); }
@@ -1266,7 +1270,7 @@ async function mediaCmd() {
     await D.sleep(700);
     await ev("document.querySelector('#sv-shell .sheet-actions .btn').click(); 1");
     await D.sleep(700);
-    await ev("document.querySelectorAll('#sv-shell .pills .pill')[3].click(); 1");
+    await ev("[...document.querySelectorAll('#sv-shell .pills .pill')].find((b) => b.textContent.trim() === window.SVI18n.t('Medya')).click(); 1");
     await D.sleep(400);
     await ev(`document.querySelectorAll('#sv-shell .grid2 .tile')[${n}].click(); document.querySelector('#sv-shell .sheet-foot .btn').click(); 1`);
     // Önce telefonun kitaplığı açılır; dosya "Telefondan aktar"dan gelir

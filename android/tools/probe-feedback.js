@@ -430,7 +430,7 @@ async function studioClip(page) {
   await D.sleep(800);
   await page.evaluate(`document.querySelector('#sv-shell .dialog .choice[data-v="visualizer"]').click(); 1`);
   await D.sleep(800);
-  await page.evaluate(`document.querySelector('#sv-shell .dialog .choice[data-v="custom"]').click(); 1`);
+  await page.evaluate(`document.querySelector('#sv-shell .sheet-body .grid2 .tile[data-id="custom"]').click(); 1`);
   await D.sleep(1500);
   const n = await page.evaluate(`document.querySelectorAll('#sv-shell .sheet-body .grid2 .tile').length`);
   check('zaman çizelgesinde Studio presetleri listelenir', n > 20, n);
@@ -477,7 +477,8 @@ async function dynamic(page) {
     if (on('nowplaying')) await nowplaying(page);
     if (on('lyrics')) await lyricsLayer(page);
     if (on('resets')) await resets(page);
-    if (on('studio')) { await studio(page); await studioClip(page); }
+    if (on('studio')) await studio(page);
+    if (on('studio') || on('studioClip')) await studioClip(page);
     if (on('dynamic')) await dynamic(page);
   } finally { page.close(); }
   const bad = results.filter((r) => !r.ok);
