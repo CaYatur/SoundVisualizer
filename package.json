@@ -57,7 +57,7 @@
     "@electron/packager": "^20.0.0",
     "@electron/rebuild": "^4.2.0",
     "electron": "^44.13.3",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "26.17.0",
     "node-gyp": "^12.3.0",
     "png2icons": "^2.0.1",
     "sharp": "^0.34.5"
