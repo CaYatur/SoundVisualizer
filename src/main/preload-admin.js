@@ -115,6 +115,7 @@ contextBridge.exposeInMainWorld('api', {
   openrgbRescan: () => ipcRenderer.invoke('openrgb:rescan'),
   textureStatus: () => ipcRenderer.invoke('texture:status'),
   textureSync: () => ipcRenderer.invoke('texture:sync'),
+  textureTest: (id) => ipcRenderer.invoke('texture:test', id),
   textureSenders: () => ipcRenderer.invoke('texture:senders'),
   onTextureStatus: (cb) => ipcRenderer.on('texture-share-status', (e, d) => cb(d)),
   // Sanal kamera (Windows, src/main/virtual-camera.js)

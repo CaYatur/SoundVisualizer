@@ -68,6 +68,9 @@ contextBridge.exposeInMainWorld('api', {
   onMediaScrub: (cb) => ipcRenderer.on('media-scrub', (e, m) => cb(m)),
   // T-bar (#905): Canlı sayfasındaki çubuk sahne geçişini elle sürüyor
   onTbar: (cb) => ipcRenderer.on('tbar', (e, m) => cb(m)),
+  // Ekrana sabitlenen sahne (#1179): { id, name, data } ya da null
+  requestViewScene: () => ipcRenderer.invoke('view-scene:get'),
+  onViewScene: (cb) => ipcRenderer.on('view-scene', (e, s) => cb(s)),
   onOutputSafety: (cb) => ipcRenderer.on('output-safety', (e, m) => cb(m)),
   // Yedeklilik (#544): iki makinede ortak oturum saati (modülasyon evresi)
   onSharedClock: (cb) => ipcRenderer.on('shared-clock', (e, c) => cb(c)),

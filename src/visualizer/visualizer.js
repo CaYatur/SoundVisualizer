@@ -1022,18 +1022,32 @@
        yalnız değişen üst düzey anahtarları yolluyor (config-patch); yama bu
        kopyanın üstüne konur. Tam yapılandırma gelmeden yama uygulanmaz. */
     let rawCfg = saved || null;
+    /* Bu ekrana sabitlenen kayıtlı sahne (#1179). Canlı ayar aynen gelir ve saklanır; sahne
+       alanları burada değişir. Karartma ve sahneye ait olmayan her ayar canlıdan. */
+    let viewScene = window.api.requestViewScene ? await Promise.resolve(window.api.requestViewScene()).catch(() => null) : null;
+    const viewed = (raw) => {
+      const V = window.SVStreamView;
+      if (!viewScene || !V || !raw) return raw;
+      return V.apply(raw, { scene: '', layers: [] }, viewScene, { keys: window.SVSchema.SCENE_KEYS, defaults: window.SV.defaultConfig(), merge: window.SV.deepMerge, clone: window.SV.clone });
+    };
 
-    applyConfig(cfg);
+    applyConfig(viewed(cfg));
+    if (window.api.onViewScene) {
+      window.api.onViewScene((s) => {
+        viewScene = s && s.data ? s : null;
+        if (rawCfg) applyConfig(viewed(rawCfg));
+      });
+    }
 
     // Ana süreçten gelen ses karelerini al
     window.api.onNativeAudio((frame) => audio.ingestFrame(frame));
-    window.api.onConfig((c) => { rawCfg = c; applyConfig(c); });
+    window.api.onConfig((c) => { rawCfg = c; applyConfig(viewed(c)); });
     if (window.api.onPowerSource) {
       const followPower = (s) => {
         const b = !!(s && s.onBattery);
         if (b === onBattery) return;
         onBattery = b;
-        if (rawCfg) applyConfig(rawCfg);
+        if (rawCfg) applyConfig(viewed(rawCfg));
       };
       window.api.onPowerSource(followPower);
       window.api.getPowerSource().then(followPower).catch(() => {});
@@ -1042,7 +1056,7 @@
       window.api.onConfigPatch((p) => {
         if (!rawCfg || !p || typeof p !== 'object') return;
         rawCfg = Object.assign({}, rawCfg, p);
-        applyConfig(rawCfg);
+        applyConfig(viewed(rawCfg));
       });
     }
     if (window.api.onShowClock) window.api.onShowClock((a) => { showAnchor = a; });

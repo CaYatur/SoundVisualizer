@@ -2000,6 +2000,8 @@
     onMediaScrub: (cb) => ev.mediaScrub.add(cb),
     onTbar: (cb) => ev.tbar.add(cb),
     onSharedClock: noop, // yedeklilik oturum saati yalnız masaüstünde
+    onViewScene: noop, // ekrana sabitlenen sahne (#1179) masaüstünün çok ekranlı çıkışında
+    requestViewScene: () => Promise.resolve(null),
     onPerfWatch: noop, // performans ölçümü (#454) masaüstü panelinin kartı
     onOutputSafety: noop, // önizleme kipi çıkış dondur/sessiz (#1168) yalnız masaüstünde
     getSharedClock: () => resolved(null),

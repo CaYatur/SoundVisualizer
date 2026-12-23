@@ -35,6 +35,8 @@ const oscQuery = require('./osc-query');
 const oscTree = require('../shared/osc-tree');
 const openrgb = require('./openrgb');
 const textureShare = require('./texture-share');
+const textureOutputs = require('../shared/texture-outputs.js');
+const displayScenes = require('../shared/display-scenes.js');
 const virtualCamera = require('./virtual-camera');
 const layerSourcesLib = require('./layer-sources');
 let layerSources = null; // Spout/Syphon girişi ve web katmanı (app hazır olunca)
@@ -1196,9 +1198,53 @@ function anyVisualizerOpen() {
 
 // Işık/seviye bildirimini gönderecek pencere (ilk açılan)
 function meterWindow() {
+  /* Ekran penceresi yokken Spout/Syphon'un ana kaynağı. Eskiden boş dönüyordu ve her
+     gizli pencerenin ölçeri geçiyordu: iki kaynakta ışıklara çift kare, MilkDrop'a iki lider. */
   const wins = openWindows();
-  return wins.length ? wins[0] : null;
+  // Sabitlenmiş ekran canlı sahneyi göstermiyor: ölçer, ışıklar ve MilkDrop ona bakmaz (#1179)
+  return wins.find(followsProgram) || textureShare.window() || wins[0] || null;
 }
+
+/* EKRANA SABİTLENEN SAHNE (#1179): canlı yapılandırma her pencereye aynı gider; sabitli
+   pencere ayrıca kendi sahnesini alır ve üstüne koyar (visualizer.js). Sahne yalnız
+   değişince gönderilir. */
+const viewSceneSent = new Map(); // webContents kimliği → son gönderilenin metni
+function screenWindows() {
+  const out = [];
+  for (const [id, win] of visualizerWins) if (win && !win.isDestroyed()) out.push([id, win]);
+  return out.concat(textureShare.screens());
+}
+// Sabitlenen sahnelerin ayarları: canlı sahnede olmayan bir kaynağı onlar kullanıyor olabilir
+const pinnedSceneData = () => Array.from(displayScenes.resolve(currentConfig, getDisplayList()).values()).map((s) => s.data);
+function followsProgram(win) {
+  return !viewSceneSent.has(win.webContents.id);
+}
+function syncScreenScenes() {
+  const has = currentConfig && currentConfig.display && currentConfig.display.scenes;
+  if (!viewSceneSent.size && !(has && Object.keys(has).length)) return;
+  const want = displayScenes.resolve(currentConfig, getDisplayList());
+  const live = new Set();
+  for (const [id, win] of screenWindows()) {
+    const wc = win.webContents;
+    live.add(wc.id);
+    const scene = want.get(id) || null;
+    const key = scene ? JSON.stringify(scene) : '';
+    if (key === (viewSceneSent.get(wc.id) || '')) continue;
+    if (key) viewSceneSent.set(wc.id, key);
+    else viewSceneSent.delete(wc.id);
+    if (!wc.isCrashed()) wc.send('view-scene', scene);
+  }
+  for (const id of viewSceneSent.keys()) if (!live.has(id)) viewSceneSent.delete(id);
+}
+// Sayfa ilk karesinden önce sorar: yoksa bir an canlı sahneyi gösterirdi
+ipcMain.handle('view-scene:get', (e) => {
+  const at = screenWindows().find((x) => x[1].webContents === e.sender);
+  if (!at) return null;
+  viewSceneSent.delete(e.sender.id);
+  const scene = displayScenes.resolve(currentConfig, getDisplayList()).get(at[0]) || null;
+  if (scene) viewSceneSent.set(e.sender.id, JSON.stringify(scene));
+  return scene;
+});
 
 // Tüm görselleştirme pencerelerine mesaj yolla
 /* Şeffaf arkaplan isteniyor mu? Pencere oluşturulurken okunur.
@@ -1346,12 +1392,18 @@ function sendToVisualizers(channel, payload) {
   /* Çizim süreci gitmiş pencereye gönderilmez (#1290): yeniden yüklenene kadar ya da
      yeniden yükleme sınırı aşıldıysa her ses karesinde (~70 Hz) Electron konsola
      "Render frame was disposed" yığını basıyordu. */
-  for (const win of openWindows()) if (!win.webContents.isCrashed()) win.webContents.send(channel, payload);
+  // Sabitlenen sahne ayardan önce gider: pencere tek adımda yeni sahneye geçsin
+  if (channel === 'config' || channel === 'config-patch') syncScreenScenes();
+  // Canlı geçiş kolu sabitli ekranı ilgilendirmez
+  const wins = channel === 'tbar' ? openWindows().filter(followsProgram) : openWindows();
+  for (const win of wins) if (!win.webContents.isCrashed()) win.webContents.send(channel, payload);
   /* Spout/Syphon penceresi görünmez ve visualizerWins içinde DEĞİL
      (orası ekranlara ait). Ama aynı yapılandırmayı ve aynı ses
      karelerini alması gerekiyor, yoksa donmuş bir kare yayınlar. */
-  const ts = textureShare.window();
-  if (ts) ts.webContents.send(channel, (channel === 'config' || channel === 'config-patch') ? configForTextureShare(payload) : payload);
+  const shares = textureShare.windows();
+  if (!shares.length) return;
+  const out = channel === 'config' || channel === 'config-patch' ? configForTextureShare(payload) : payload;
+  for (const ts of shares) if (!ts.webContents.isCrashed() && (channel !== 'tbar' || followsProgram(ts))) ts.webContents.send(channel, out);
 }
 
 // İstenen ekran kimliklerini çöz. Boş veya bilinmeyen seçim boş döner;
@@ -4153,7 +4205,7 @@ ipcMain.on('output-safety', (e, m) => {
 });
 /* Program monitörü (#1167): ilk çıkış penceresinin gösterdiği kare, küçük JPEG. */
 ipcMain.handle('program:snapshot', async () => {
-  const win = openWindows()[0];
+  const win = openWindows().find(followsProgram);
   try { return win ? await captureShown(win) : null; } catch { return null; }
 });
 /* Canlıya yakın Program monitörü: önizleme kipi açıkken ilk çıkış penceresinden küçük
@@ -4175,7 +4227,7 @@ function pgmSchedule(ms) {
 async function pgmTick() {
   pgmTimer = null;
   if (!pgmOn || !adminWin || adminWin.isDestroyed()) return;
-  const win = openWindows()[0];
+  const win = openWindows().find(followsProgram);
   if (!win || win.webContents.isDestroyed()) {
     adminWin.webContents.send('program:frame', null);
     pgmSchedule(1000);
@@ -5029,10 +5081,11 @@ function relayMdFollow(sender, mp, mpLayers) {
   if (key === mdFollowSent.key && now - mdFollowSent.at < 250) return;
   mdFollowSent = { key, at: now };
   for (const win of openWindows()) {
-    if (win.webContents !== sender) win.webContents.send('md-follow', follow);
+    if (win.webContents !== sender && followsProgram(win)) win.webContents.send('md-follow', follow);
   }
-  const ts = textureShare.window();
-  if (ts && ts.webContents !== sender) ts.webContents.send('md-follow', follow);
+  for (const ts of textureShare.windows()) {
+    if (ts.webContents !== sender && followsProgram(ts)) ts.webContents.send('md-follow', follow);
+  }
   // Başka makinedeki web sayfasının saati ayrı: geçiş anı ona gitmiyor
   streamServer.broadcast({ type: 'md-follow', follow: redundancy.withoutStart(follow) }, 'overlay');
   /* Yedeğe preset içerik özeti ve seçim anı da gider (#812): yedek kendi
@@ -5123,7 +5176,7 @@ function noteMdManual(cfg) {
 /* Görselleştirici penceresi ve Spout/Syphon yokken lider panel
    önizlemesi: seçimini buradan yolluyor ve yalnız web çıkışı izliyor. */
 ipcMain.on('md-live', (e, mp, layers) => {
-  if (openWindows().length || textureShare.window()) return;
+  if (openWindows().some(followsProgram) || textureShare.window()) return;
   relayMdFollow(e.sender, mp, layers);
 });
 
@@ -5145,6 +5198,8 @@ ipcMain.on('audio-meter', (e, data) => {
   }
   const primary = meterWindow();
   if (primary && e.sender !== primary.webContents) return;
+  // Yalnız sabitli ekran açıksa onun preseti canlı sahnenin değil: önizlemeye ve ötekilere gitmez
+  if (data && viewSceneSent.has(e.sender.id)) { delete data.mdPreset; delete data.mdLayers; }
   if (data && (data.mdPreset || data.mdLayers)) relayMdFollow(e.sender, data.mdPreset, data.mdLayers);
   /* Matris görüntüsü on binlerce bayt. Yönetici paneli bunu çizmiyor;
      DDP gönderimi kendi kopyasını alır. */
@@ -7087,7 +7142,7 @@ function syncMonitorSender() {
 let monBusy = false;
 async function sendMonitorFrame() {
   if (monBusy) return;
-  const w = openWindows()[0] || textureShare.window();
+  const w = meterWindow();
   if (!w || w.isDestroyed()) return;
   monBusy = true;
   try {
@@ -7882,9 +7937,7 @@ function onPrimaryMessage(msg) {
     red.mdFromPrimaryAt = Date.now();
     noteMdParity(msg.follow);
     const follow = redundancy.localFollow(msg.follow, (ms) => f.toLocal(ms));
-    for (const win of openWindows()) win.webContents.send('md-follow', follow);
-    const ts = textureShare.window();
-    if (ts) ts.webContents.send('md-follow', follow);
+    for (const win of openWindows().concat(textureShare.windows())) if (followsProgram(win)) win.webContents.send('md-follow', follow);
     // Başka makinedeki web sayfasının saati ayrı: geçiş anı ona gitmiyor
     streamServer.broadcast({ type: 'md-follow', follow: redundancy.withoutStart(follow) }, 'overlay');
     return;
@@ -9138,7 +9191,8 @@ function ensureLayerSources() {
     loadBridge: textureShare.bridge,
     ownSenderNames: () => {
       const t = (currentConfig && currentConfig.textureShare) || {};
-      return [t.name || textureShare.DEFAULTS.name, textureShare.status().name].filter(Boolean);
+      const st = textureShare.status();
+      return textureOutputs.list(t).map((x) => x.name).concat(st.name, st.published, st.outputs.map((x) => x.name), st.outputs.map((x) => x.published)).filter(Boolean);
     },
     appPorts: layerSourcePorts,
     log: (m) => console.log('[sources] ' + m),
@@ -9153,7 +9207,10 @@ function syncLayerSources() {
   // Köprü kipinde ve öz testin ağsız koşusunda dış kaynak açılmaz
   /* Dışa aktarılan kuyruk işi başka bir sahne olabilir (#539): o işin web
      ve Spout/Syphon katmanları da iş bitene dek açık kalır. */
-  hub.sync(BRIDGE_ONLY ? null : (exportSourceCfg ? [currentConfig, exportSourceCfg] : currentConfig));
+  // Ekrana sabitlenen sahnenin web ve Spout/Syphon katmanları da açık kalır (#1179)
+  const pinned = pinnedSceneData();
+  const more = pinned.concat(exportSourceCfg || []);
+  hub.sync(BRIDGE_ONLY ? null : (more.length ? [currentConfig].concat(more) : currentConfig));
 }
 
 ipcMain.on('sources:hello', (e, info) => {
@@ -9188,11 +9245,20 @@ function syncTextureShare() {
   }
   const key = JSON.stringify(t);
   const live = textureShare.window();
-  if (key === textureShareKey && live && !live.isDestroyed() && textureShare.status().running) {
+  const wanted = textureOutputs.list(t);
+  // Bir kaynağın gizli penceresi kapandıysa anahtar aynı olsa da yeniden açılır
+  const whole = textureShare.windows().length >= wanted.length;
+  if (key === textureShareKey && live && !live.isDestroyed() && textureShare.status().running && whole) {
     return Promise.resolve(textureShare.status());
   }
   textureShareKey = key;
-  return textureShare.start(t, { onReady: feedHiddenOutput }).then((st) => {
+  const hooks = { onReady: feedHiddenOutput };
+  return textureShare.start(Object.assign({}, t, wanted[0]), hooks).then((st) => {
+    /* Bu sistemde Spout/Syphon yoksa ek pencere de açılmaz. Sayfa yüklenirken ayar
+       değiştiyse eski liste yenisinin üstüne yazılmaz. */
+    return st.running && textureShareKey === key ? textureShare.syncOutputs(wanted.slice(1), hooks) : null;
+  }).then(() => {
+    const st = textureShare.status();
     notifyAdmin('texture-share-status', st);
     /* Pencere yeni açıldıysa yakalama gerekiyor olabilir. */
     syncCapture();
@@ -9478,7 +9544,8 @@ function syncNowPlaying() {
   const streamWants = streamServer.status && streamServer.status().running && typeof streamServer.clientCount === 'function' && streamServer.clientCount() > 0;
   // Köprü çalan parçayı alıcılara da veriyor (#813)
   const bridgeWants = !!(bridge.sender && (bridge.sender.peerCount() > 0 || (BRIDGE_ONLY && bridgeWinVisible())));
-  const want = adminWantsNowPlaying || wantsNowPlaying(currentConfig) || streamWants || bridgeWants;
+  const want = adminWantsNowPlaying || wantsNowPlaying(currentConfig) || streamWants || bridgeWants
+    || pinnedSceneData().some((d) => wantsNowPlaying(Object.assign({}, currentConfig, d)));
   if (want) mediaSession.start();
   else mediaSession.stop();
 }
@@ -9605,6 +9672,7 @@ ipcMain.handle('openrgb:rescan', () => {
 ipcMain.handle('texture:status', () => textureShare.status());
 ipcMain.handle('texture:sync', () => syncTextureShare());
 ipcMain.handle('texture:senders', () => textureShare.listSenders());
+ipcMain.handle('texture:test', (e, id) => textureShare.testDelivery(id));
 ipcMain.handle('vcam:status', () => virtualCamera.status());
 ipcMain.handle('vcam:retry', () => syncVirtualCamera(true));
 
@@ -10222,8 +10290,7 @@ function readSprites() {
 function sendSpriteCommand(c) {
   const cmd = Object.assign({ id: ++mdSpriteSeq }, c);
   for (const win of openWindows()) win.webContents.send('md-sprite', cmd);
-  const ts = textureShare.window();
-  if (ts && !ts.isDestroyed()) ts.webContents.send('md-sprite', cmd);
+  for (const ts of textureShare.windows()) ts.webContents.send('md-sprite', cmd);
   if (adminWin && !adminWin.isDestroyed()) adminWin.webContents.send('md-sprite', cmd);
   streamServer.broadcast({ type: 'md-sprite', cmd }, 'overlay');
   return cmd;
@@ -12634,6 +12701,8 @@ app.whenReady().then(async () => {
   }
 
   // Ekran değişikliklerini admin'e bildir
+  screen.on('display-added', () => syncScreenScenes());
+  screen.on('display-removed', () => syncScreenScenes());
   screen.on('display-added', () => notifyAdmin('displays-changed', getDisplayList()));
   screen.on('display-removed', () => notifyAdmin('displays-changed', getDisplayList()));
   screen.on('display-metrics-changed', () => notifyAdmin('displays-changed', getDisplayList()));

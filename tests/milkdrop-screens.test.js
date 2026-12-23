@@ -164,14 +164,14 @@ test('ana süreç: liderin seçimi diğer pencerelere, Spout/Syphon\'a ve web\'e
   const f = fn[0];
   assert.match(f, /if \(ctl && ctl\.independent === true\) return;/, '"her ekran kendi seçer" açıkken dağıtılmamalı');
   assert.match(f, /if \(key === mdFollowSent\.key && now - mdFollowSent\.at < 250\) return;/);
-  assert.match(f, /for \(const win of openWindows\(\)\) \{\s*if \(win\.webContents !== sender\) win\.webContents\.send\('md-follow', follow\);/);
-  assert.match(f, /if \(ts && ts\.webContents !== sender\) ts\.webContents\.send\('md-follow', follow\);/);
+  assert.match(f, /for \(const win of openWindows\(\)\) \{\s*if \(win\.webContents !== sender && followsProgram\(win\)\) win\.webContents\.send\('md-follow', follow\);/);
+  assert.match(f, /for \(const ts of textureShare\.windows\(\)\) \{\s*if \(ts\.webContents !== sender && followsProgram\(ts\)\) ts\.webContents\.send\('md-follow', follow\);/);
   assert.match(f, /streamServer\.broadcast\(\{ type: 'md-follow', follow: redundancy\.withoutStart\(follow\) \}, 'overlay'\);/);
   assert.match(M, /function mdFollowOf\(mp\) \{[\s\S]*?seed: Number\.isInteger\(mp\.seed\) \? mp\.seed : null/);
   // Lider: ölçer mesajı geçirilen pencere. Birincil pencere yoksa Spout/Syphon.
-  assert.match(M, /if \(primary && e\.sender !== primary\.webContents\) return;\s*if \(data && \(data\.mdPreset \|\| data\.mdLayers\)\) relayMdFollow\(e\.sender, data\.mdPreset, data\.mdLayers\);/);
+  assert.match(M, /if \(primary && e\.sender !== primary\.webContents\) return;\s*if \(data && viewSceneSent\.has\(e\.sender\.id\)\) \{ delete data\.mdPreset; delete data\.mdLayers; \}\s*if \(data && \(data\.mdPreset \|\| data\.mdLayers\)\) relayMdFollow\(e\.sender, data\.mdPreset, data\.mdLayers\);/);
   // Pencere ve Spout/Syphon yokken lider önizleme
-  assert.match(M, /ipcMain\.on\('md-live', \(e, mp, layers\) => \{\s*if \(openWindows\(\)\.length \|\| textureShare\.window\(\)\) return;\s*relayMdFollow\(e\.sender, mp, layers\);/);
+  assert.match(M, /ipcMain\.on\('md-live', \(e, mp, layers\) => \{\s*if \(openWindows\(\)\.some\(followsProgram\) \|\| textureShare\.window\(\)\) return;\s*relayMdFollow\(e\.sender, mp, layers\);/);
 });
 
 test('pencereler ve web çıkışı izleme mesajını SVMdFollow yapıyor', () => {

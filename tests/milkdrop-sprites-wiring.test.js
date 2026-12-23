@@ -23,7 +23,7 @@ test('ana süreç: dört IPC, komut her motora, sayfaya yol gitmiyor', () => {
   }
   const send = /function sendSpriteCommand\(c\) \{([\s\S]*?)\n\}/.exec(M)[1];
   assert.match(send, /for \(const win of openWindows\(\)\) win\.webContents\.send\('md-sprite', cmd\);/);
-  assert.match(send, /textureShare\.window\(\)/, 'Spout/Syphon');
+  assert.match(send, /for \(const ts of textureShare\.windows\(\)\) ts\.webContents\.send\('md-sprite', cmd\);/, 'Spout/Syphon');
   assert.match(send, /adminWin\.webContents\.send\('md-sprite', cmd\)/, 'panel önizlemesi');
   assert.match(send, /streamServer\.broadcast\(\{ type: 'md-sprite', cmd \}, 'overlay'\)/, 'web çıkışı');
   // Sayfaya giden tanımda `img` resmin kimliği, dosya yolu değil
