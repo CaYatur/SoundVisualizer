@@ -1221,6 +1221,7 @@
       width: 1920,
       height: 1080,
       fps: 60,
+      outputs: {}, // ekran başına ek kaynak (#511): ekran kimliği → { name, width, height }
     },
 
     // Sanal kamera: görüntü Zoom, Discord, Teams ve tarayıcıların kamera

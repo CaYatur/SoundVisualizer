@@ -119,6 +119,13 @@ function hasAudioStream(ff, file) {
 }
 
 const TEMP_PREFIX = 'sv-tl-mix-';
+// Klasör adında süreç kimliği: aynı anda çalışan başka bir örneğin karışımı silinmez
+const newTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX + process.pid + '-'));
+function ownerAlive(name) {
+  const m = /^(\d+)-/.exec(name.slice(TEMP_PREFIX.length));
+  if (!m || Number(m[1]) === process.pid) return false;
+  try { process.kill(Number(m[1]), 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
 let tempDir = null;
 function cleanup() {
   const d = tempDir;
@@ -133,7 +140,7 @@ function sweepStale(base) {
   try { names = fs.readdirSync(dir); } catch { return 0; }
   let n = 0;
   for (const name of names) {
-    if (!name.startsWith(TEMP_PREFIX)) continue;
+    if (!name.startsWith(TEMP_PREFIX) || ownerAlive(name)) continue;
     const full = path.join(dir, name);
     if (tempDir && path.resolve(full) === path.resolve(tempDir)) continue;
     try { fs.rmSync(full, { recursive: true, force: true }); n++; } catch { /* kilitli: sonra */ }
@@ -174,7 +181,7 @@ async function mixdown(ff, tracks, opts) {
   const filter = A.ffmpegFilter(desc, (s) => inputs.indexOf(s));
   cleanup();
   sweepStale();
-  try { tempDir = fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)); } catch (e) { return { ok: false, error: isDiskFull(e.code + ' ' + e.message) ? 'disk' : String(e.message || e) }; }
+  try { tempDir = newTempDir(); } catch (e) { return { ok: false, error: isDiskFull(e.code + ' ' + e.message) ? 'disk' : String(e.message || e) }; }
   const out = path.join(tempDir, 'timeline-mix.wav');
   // Uzun süzgeç komut satırına sığmayabilir: dosyadan okunur
   const script = path.join(tempDir, 'mix.txt');
@@ -204,7 +211,7 @@ async function silence(ff, seconds) {
   if (!(sec > 0)) return { ok: false, error: 'empty' };
   cleanup();
   sweepStale();
-  try { tempDir = fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)); } catch (e) { return { ok: false, error: isDiskFull(e.code + ' ' + e.message) ? 'disk' : String(e.message || e) }; }
+  try { tempDir = newTempDir(); } catch (e) { return { ok: false, error: isDiskFull(e.code + ' ' + e.message) ? 'disk' : String(e.message || e) }; }
   const out = path.join(tempDir, 'timeline-silence.wav');
   const res = await new Promise((resolve) => {
     let err = '';

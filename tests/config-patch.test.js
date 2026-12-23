@@ -152,7 +152,7 @@ test('görselleştirici ve web sayfası yamayı ilk tam yapılandırmanın üst�
 
 test('Spout penceresi ayarları değişmedikçe her gönderimde yeniden kurulmaz', () => {
   const fn = sliceFn(MAIN, 'syncTextureShare');
-  assert.match(fn, /if \(key === textureShareKey && live && !live\.isDestroyed\(\) && textureShare\.status\(\)\.running\)/);
+  assert.match(fn, /if \(key === textureShareKey && live && !live\.isDestroyed\(\) && textureShare\.status\(\)\.running && whole\)/);
 });
 
 test('MCP preset yoklaması yedek: 3 sn, pencere gizliyken yok', () => {

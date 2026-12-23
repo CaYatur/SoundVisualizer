@@ -35,6 +35,7 @@ const oscQuery = require('./osc-query');
 const oscTree = require('../shared/osc-tree');
 const openrgb = require('./openrgb');
 const textureShare = require('./texture-share');
+const textureOutputs = require('../shared/texture-outputs.js');
 const virtualCamera = require('./virtual-camera');
 const layerSourcesLib = require('./layer-sources');
 let layerSources = null; // Spout/Syphon girişi ve web katmanı (app hazır olunca)
@@ -1160,8 +1161,9 @@ function anyVisualizerOpen() {
 
 // Işık/seviye bildirimini gönderecek pencere (ilk açılan)
 function meterWindow() {
-  const wins = openWindows();
-  return wins.length ? wins[0] : null;
+  /* Ekran penceresi yokken Spout/Syphon'un ana kaynağı. Eskiden boş dönüyordu ve her
+     gizli pencerenin ölçeri geçiyordu: iki kaynakta ışıklara çift kare, MilkDrop'a iki lider. */
+  return openWindows()[0] || textureShare.window();
 }
 
 // Tüm görselleştirme pencerelerine mesaj yolla
@@ -1314,8 +1316,10 @@ function sendToVisualizers(channel, payload) {
   /* Spout/Syphon penceresi görünmez ve visualizerWins içinde DEĞİL
      (orası ekranlara ait). Ama aynı yapılandırmayı ve aynı ses
      karelerini alması gerekiyor, yoksa donmuş bir kare yayınlar. */
-  const ts = textureShare.window();
-  if (ts) ts.webContents.send(channel, (channel === 'config' || channel === 'config-patch') ? configForTextureShare(payload) : payload);
+  const shares = textureShare.windows();
+  if (!shares.length) return;
+  const out = channel === 'config' || channel === 'config-patch' ? configForTextureShare(payload) : payload;
+  for (const ts of shares) if (!ts.webContents.isCrashed()) ts.webContents.send(channel, out);
 }
 
 // İstenen ekran kimliklerini çöz. Boş veya bilinmeyen seçim boş döner;
@@ -4995,8 +4999,9 @@ function relayMdFollow(sender, mp, mpLayers) {
   for (const win of openWindows()) {
     if (win.webContents !== sender) win.webContents.send('md-follow', follow);
   }
-  const ts = textureShare.window();
-  if (ts && ts.webContents !== sender) ts.webContents.send('md-follow', follow);
+  for (const ts of textureShare.windows()) {
+    if (ts.webContents !== sender) ts.webContents.send('md-follow', follow);
+  }
   // Başka makinedeki web sayfasının saati ayrı: geçiş anı ona gitmiyor
   streamServer.broadcast({ type: 'md-follow', follow: redundancy.withoutStart(follow) }, 'overlay');
   /* Yedeğe preset içerik özeti ve seçim anı da gider (#812): yedek kendi
@@ -7846,8 +7851,7 @@ function onPrimaryMessage(msg) {
     noteMdParity(msg.follow);
     const follow = redundancy.localFollow(msg.follow, (ms) => f.toLocal(ms));
     for (const win of openWindows()) win.webContents.send('md-follow', follow);
-    const ts = textureShare.window();
-    if (ts) ts.webContents.send('md-follow', follow);
+    for (const ts of textureShare.windows()) ts.webContents.send('md-follow', follow);
     // Başka makinedeki web sayfasının saati ayrı: geçiş anı ona gitmiyor
     streamServer.broadcast({ type: 'md-follow', follow: redundancy.withoutStart(follow) }, 'overlay');
     return;
@@ -9101,7 +9105,8 @@ function ensureLayerSources() {
     loadBridge: textureShare.bridge,
     ownSenderNames: () => {
       const t = (currentConfig && currentConfig.textureShare) || {};
-      return [t.name || textureShare.DEFAULTS.name, textureShare.status().name].filter(Boolean);
+      const st = textureShare.status();
+      return textureOutputs.list(t).map((x) => x.name).concat(st.name, st.published, st.outputs.map((x) => x.name), st.outputs.map((x) => x.published)).filter(Boolean);
     },
     appPorts: layerSourcePorts,
     log: (m) => console.log('[sources] ' + m),
@@ -9151,11 +9156,20 @@ function syncTextureShare() {
   }
   const key = JSON.stringify(t);
   const live = textureShare.window();
-  if (key === textureShareKey && live && !live.isDestroyed() && textureShare.status().running) {
+  const wanted = textureOutputs.list(t);
+  // Bir kaynağın gizli penceresi kapandıysa anahtar aynı olsa da yeniden açılır
+  const whole = textureShare.windows().length >= wanted.length;
+  if (key === textureShareKey && live && !live.isDestroyed() && textureShare.status().running && whole) {
     return Promise.resolve(textureShare.status());
   }
   textureShareKey = key;
-  return textureShare.start(t, { onReady: feedHiddenOutput }).then((st) => {
+  const hooks = { onReady: feedHiddenOutput };
+  return textureShare.start(Object.assign({}, t, wanted[0]), hooks).then((st) => {
+    /* Bu sistemde Spout/Syphon yoksa ek pencere de açılmaz. Sayfa yüklenirken ayar
+       değiştiyse eski liste yenisinin üstüne yazılmaz. */
+    return st.running && textureShareKey === key ? textureShare.syncOutputs(wanted.slice(1), hooks) : null;
+  }).then(() => {
+    const st = textureShare.status();
     notifyAdmin('texture-share-status', st);
     /* Pencere yeni açıldıysa yakalama gerekiyor olabilir. */
     syncCapture();
@@ -9568,6 +9582,7 @@ ipcMain.handle('openrgb:rescan', () => {
 ipcMain.handle('texture:status', () => textureShare.status());
 ipcMain.handle('texture:sync', () => syncTextureShare());
 ipcMain.handle('texture:senders', () => textureShare.listSenders());
+ipcMain.handle('texture:test', (e, id) => textureShare.testDelivery(id));
 ipcMain.handle('vcam:status', () => virtualCamera.status());
 ipcMain.handle('vcam:retry', () => syncVirtualCamera(true));
 
@@ -10185,8 +10200,7 @@ function readSprites() {
 function sendSpriteCommand(c) {
   const cmd = Object.assign({ id: ++mdSpriteSeq }, c);
   for (const win of openWindows()) win.webContents.send('md-sprite', cmd);
-  const ts = textureShare.window();
-  if (ts && !ts.isDestroyed()) ts.webContents.send('md-sprite', cmd);
+  for (const ts of textureShare.windows()) ts.webContents.send('md-sprite', cmd);
   if (adminWin && !adminWin.isDestroyed()) adminWin.webContents.send('md-sprite', cmd);
   streamServer.broadcast({ type: 'md-sprite', cmd }, 'overlay');
   return cmd;

@@ -1511,6 +1511,13 @@ machine over the GPU: no window capture, no CPU copy.
 - Pick the **source name**, resolution and frame rate.
 - It renders in its own hidden window, so the feed keeps running even when no visualization window
   is open.
+- **One source per display.** Any display can also be published under its own name, with its own
+  mapping and aspect correction. Two sources never share a name, and names are kept across restarts.
+  Each extra source draws the scene once more.
+- **See whether it is slow or broken.** The panel shows the real frame rate, the age of the last frame
+  and the hand-over time. **Measure Latency** opens a receiver of its own and times the picture from
+  drawing to reading. Neither protocol reports how many receivers are connected.
+- These two come with the next release; v4.0.1 has one source and a frame counter.
 - Spout and Syphon stay opaque: a shared GPU texture cannot carry alpha without dropping the sender.
 - **Not available on Linux**, which has no built-in equivalent. The panel says so and points at the
   OBS browser source, which works everywhere.

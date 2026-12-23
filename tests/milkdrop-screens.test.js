@@ -165,7 +165,7 @@ test('ana süreç: liderin seçimi diğer pencerelere, Spout/Syphon\'a ve web\'e
   assert.match(f, /if \(ctl && ctl\.independent === true\) return;/, '"her ekran kendi seçer" açıkken dağıtılmamalı');
   assert.match(f, /if \(key === mdFollowSent\.key && now - mdFollowSent\.at < 250\) return;/);
   assert.match(f, /for \(const win of openWindows\(\)\) \{\s*if \(win\.webContents !== sender\) win\.webContents\.send\('md-follow', follow\);/);
-  assert.match(f, /if \(ts && ts\.webContents !== sender\) ts\.webContents\.send\('md-follow', follow\);/);
+  assert.match(f, /for \(const ts of textureShare\.windows\(\)\) \{\s*if \(ts\.webContents !== sender\) ts\.webContents\.send\('md-follow', follow\);/);
   assert.match(f, /streamServer\.broadcast\(\{ type: 'md-follow', follow: redundancy\.withoutStart\(follow\) \}, 'overlay'\);/);
   assert.match(M, /function mdFollowOf\(mp\) \{[\s\S]*?seed: Number\.isInteger\(mp\.seed\) \? mp\.seed : null/);
   // Lider: ölçer mesajı geçirilen pencere. Birincil pencere yoksa Spout/Syphon.

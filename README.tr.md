@@ -1520,6 +1520,13 @@ verilebiliyor: pencere yakalama yok, CPU kopyası yok.
   MadMapper var — iki protokolden birini konuşan her şey.
 - **Kaynak adını**, çözünürlüğü ve kare hızını seçin.
 - Kendi gizli penceresinde çiziliyor; hiçbir görselleştirme penceresi açık değilken de akış sürüyor.
+- **Ekran başına kaynak.** Her ekran kendi adıyla ayrıca yayınlanabilir; haritalaması ve en boy
+  düzeltmesi de uygulanır. İki kaynak aynı adı taşımaz, adlar yeniden başlatınca korunur. Her ek
+  kaynak sahneyi bir kez daha çizer.
+- **Yavaş mı, bozuk mu.** Panel gerçek kare hızını, son karenin yaşını ve aktarma süresini gösterir.
+  **Gecikmeyi Ölç** kendi alıcısını açar ve görüntünün çizilmesinden okunmasına kadar geçen süreyi
+  ölçer. İki protokol de kaç alıcının bağlı olduğunu bildirmez.
+- Bu ikisi sonraki sürümle geliyor; v4.0.1'de tek kaynak ve kare sayacı var.
 - Spout ve Syphon opak kalıyor: paylaşılan bir GPU dokusu göndereni düşürmeden alfa taşıyamıyor.
 - **Linux'ta yok**; orada yerleşik bir karşılığı yok. Panel bunu söylüyor ve her yerde çalışan OBS
   tarayıcı kaynağını gösteriyor.

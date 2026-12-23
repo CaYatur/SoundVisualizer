@@ -210,6 +210,8 @@ Bunların hepsi siz açana kadar kapalıdır.
 - **Yayın Çıkışı (OBS / Web)** görselleri bir web sayfası olarak sunar. Adresini OBS'ye **Tarayıcı
   Kaynağı** olarak ekleyin; **Şeffaf Arkaplan** açıkken yayınınızın üstüne yalnız görseller biner.
 - **Spout / Syphon Çıkışı** görüntüyü aynı bilgisayardaki başka bir programa GPU üzerinden verir.
+  v4.0.1'den sonraki sürümde **Ekran Başına Kaynak** bir ekranı kendi adıyla ayrıca yayınlar,
+  **Gecikmeyi Ölç** karelerin gerçekten ulaşıp ulaşmadığını gösterir.
 - **Kayıt ve Anlık Görüntü** ekrandakini olduğu anda kaydeder.
 - **Dosyaya** başlığındaki profiller (YouTube, Reels / Shorts / TikTok, Instagram, GIF döngü ve
   başkaları) **Video Dışa Aktar**'ı açar: bir ses dosyası seçersiniz, sahne parçanın tamamı için

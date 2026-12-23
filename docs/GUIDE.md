@@ -217,7 +217,8 @@ On the **Output** page:
   **Browser Source**; with **Transparent Background** on, only the visuals are laid over your
   stream.
 - **Spout / Syphon Output** hands the picture to another program on the same computer through the
-  GPU.
+  GPU. From the next release after v4.0.1, **Source per Display** also publishes a display under its
+  own name, and **Measure Latency** shows whether frames really arrive.
 - **Virtual Camera** (Windows, from the next release after v4.0.1) offers the picture as a webcam
   named **CaYaDev SoundVisualizer** to apps that take a camera.
 - **Recording & Snapshot** records what is on screen as it happens.
