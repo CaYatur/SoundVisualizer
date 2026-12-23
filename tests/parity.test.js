@@ -48,6 +48,7 @@ const LIVE_ONLY = {
   'src/shared/adaptive-scale.js': 'uyarlanır çözünürlük yalnız canlı çıkış penceresi; video hep tam çözünürlükte',
   'src/shared/frame-strain.js': 'kaçan kare ölçümü panel önizlemesinin Otomatik kipi için; dışa aktarım kare saatiyle çizer',
   'src/shared/perf-meter.js': 'canlı çıkışın ve önizlemenin süre ölçeri (#454); video dışa aktarımı ölçülmez',
+  'src/shared/stream-view.js': 'ekrana sabitlenen sahne (#1179) canlı çıkışın ekranına ait; dışa aktarım tek sahne çizer',
   'src/shared/hotkeys.js': 'çıkış penceresinin sprite kipi tuşları (Ayarlar, Kısayollar); dışa aktarımda tuş yok',
   'src/shared/matrix-picture.js': 'DDP matris örneklemesi yalnız canlı ışık ölçerinde; video karesi ışık paketi üretmez',
 };

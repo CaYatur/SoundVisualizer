@@ -25,7 +25,7 @@ test('kilitliyken çubuk gizli, kilit ayardan canlı izleniyor', () => {
   const apply = vis.slice(vis.indexOf('function applyConfig(newCfg)'), vis.indexOf('/* Ana opaklık sahnenin'));
   assert.match(apply, /classList\.toggle\('sv-float-locked', !!\(cfg\.floating && cfg\.floating\.locked\)\)/);
   // Yama yolu da applyConfig'ten geçiyor: panelde kilidi değiştirmek pencereye anında yansır
-  assert.match(vis, /rawCfg = Object\.assign\(\{\}, rawCfg, p\);\s*applyConfig\(rawCfg\);/);
+  assert.match(vis, /rawCfg = Object\.assign\(\{\}, rawCfg, p\);\s*applyConfig\(viewed\(rawCfg\)\);/);
 });
 
 test('pencere çubuğunun komutu kilitliyken yok sayılır, panelinki çalışır', () => {

@@ -1812,6 +1812,38 @@
     return el('div', { class: 'ctrl' }, [list, toolbar]);
   }
 
+  /* Ekrana sabitlenen sahne (#1179): seçilen ekran kayıtlı bir sahneyi gösterir, ötekiler
+     canlı sahneyi izler. Tek ekranda anlamı yok; kayıtlı sabit varsa yine görünür. */
+  function displaySceneCtrl() {
+    const D = window.SVDisplayScenes;
+    if (!D) return null;
+    const scenes = (cfg.scenes || []).filter((s) => s && s.id && s.data);
+    const pins = D.pins(cfg.display, displays);
+    if (!pins.size && (displays.length < 2 || !scenes.length)) return null;
+    const box = el('div', { class: 'disp-scenes' }, [
+      el('div', { class: 'disp-scenes-title', text: 'Ekrana Sahne Sabitle' }),
+    ]);
+    displays.forEach((d) => {
+      const cur = pins.get(d.id) || '';
+      const known = scenes.some((s) => s.id === cur);
+      const sel = el('select', {
+        'aria-label': d.label,
+        onchange: (e) => {
+          cfg.display = cfg.display || {};
+          D.setPin(cfg.display, d, e.target.value, displays);
+          push(true);
+          render();
+        },
+      }, [el('option', { value: '', text: 'Canlı sahneyi izle' })]);
+      scenes.forEach((s) => sel.appendChild(el('option', { value: s.id, text: s.name || s.id })));
+      sel.value = known ? cur : '';
+      box.appendChild(el('div', { class: 'row' }, [el('label', { class: 'lbl', text: d.label }), sel]));
+      if (cur && !known) box.appendChild(el('div', { class: 'settings-io-note warn', text: 'Bu ekrana sabitlenen sahne silinmiş; ekran canlı sahneyi izliyor.' }));
+    });
+    box.appendChild(el('div', { class: 'settings-io-note', text: 'Sabitlenen ekran, canlı sahne değişse de seçtiğiniz kayıtlı sahnede kalır; sahneyi güncellerseniz ekran da güncellenir. Karartma ve dondurma bütün ekranlarda geçerlidir. Zaman çizelgesi, Otomatik VJ ve geçiş kolu sabitlenen ekranı değiştirmez.' }));
+    return box;
+  }
+
   // --- Ekran seçici (üst çubuktakiyle aynı listeyi kart içinde gösterir) ---
   function displayPickerCtrl() {
     const wrap = el('div', { class: 'ctrl' });
@@ -1844,6 +1876,8 @@
       list.appendChild(row);
     });
     wrap.appendChild(list);
+    const pinCtl = displaySceneCtrl();
+    if (pinCtl) wrap.appendChild(pinCtl);
     wrap.appendChild(
       el('div', { class: 'settings-io-note', style: 'margin-top:10px', text: 'Seçtiğiniz her ekranda ayrı bir tam ekran görselleştirme açılır. ESC hepsini kapatır.' })
     );

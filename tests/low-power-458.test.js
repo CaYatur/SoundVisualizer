@@ -95,7 +95,7 @@ test('pencere ve önizleme: çizim kopyaya, güç kaynağı değişince yeniden'
   const V = read('src/visualizer/visualizer.js');
   assert.match(V, /cfg = window\.SV\.deepMerge\(window\.SV\.defaultConfig\(\), newCfg\);\s*\/\*[\s\S]*?\*\/\s*if \(window\.SVLowPower && window\.api\.getPowerSource\) cfg = window\.SVLowPower\.apply\(cfg, onBattery\);/);
   assert.match(V, /window\.api\.onPowerSource\(followPower\)/);
-  assert.match(V, /applyConfig\(rawCfg\)/);
+  assert.match(V, /applyConfig\(viewed\(rawCfg\)\)/);
   const P = read('src/admin/preview.js');
   assert.match(P, /if \(window\.SVLowPower\) cfg = window\.SVLowPower\.apply\(cfg, onBattery\);/);
   const M = read('src/main/main.js');

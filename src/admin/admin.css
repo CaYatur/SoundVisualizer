@@ -1649,6 +1649,31 @@ input.tl-tab-rename {
 .cd-cell.filled.noref { border-style: dashed; background: var(--card); color: var(--muted); }
 
 
+/* Ekrana sabitlenen sahne */
+.disp-scenes { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 4px; padding: 14px; border-radius: 10px; background: rgb(var(--fg-rgb) / .03); }
+.disp-scenes-title { font-weight: 600; }
+
+/* Spout/Syphon: canlı sayılar, gecikme ölçümü ve ekran başına kaynaklar */
+.tex-live { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin: 8px 0; border-radius: 10px; background: rgb(var(--fg-rgb) / .04); }
+.tex-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; }
+.tex-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tex-stat-lbl { color: var(--muted); margin-right: 8px; }
+.tex-health { font-size: 11px; line-height: 1.5; color: var(--muted); }
+.tex-health:empty { display: none; }
+.tex-live[data-health="ok"] .tex-health { color: var(--ok); }
+.tex-live[data-health="slow"] .tex-health, .tex-live[data-health="still"] .tex-health { color: var(--warn-text); }
+.tex-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
+.tex-test-out { font-size: 12px; font-variant-numeric: tabular-nums; }
+.tex-test-out.err { color: var(--warn-text); }
+.tex-outs { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 14px; }
+.tex-outs-title { font-weight: 600; }
+.tex-out { padding: 12px 14px; border-radius: 10px; background: rgb(var(--fg-rgb) / .03); }
+.tex-out .tex-live { background: rgb(var(--fg-rgb) / .04); }
+.tex-out-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tex-out-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.tex-out-title .orgb-meta { opacity: .85; }
+.tex-out.on .tex-out-head { margin-bottom: 10px; }
+
 /* OpenRGB aygıt listesi. Sürülemeyen aygıtlar sönük çizilir: renk kabul
    etmeyen bir aygıta anahtar sunmak, çalışmayan bir düğme sunmaktır. */
 .orgb-devices { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }

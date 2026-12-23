@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5560%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5572%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1513,6 +1513,11 @@ sunar.
   saydamlığı, uygulama sürümünü ve son hatayı görmek için adrese `?debug=1` ekleyin.
 - Erişim jetonlarla korunuyor; katmanın ve telefon kumandasının ayrı jetonları var.
 
+**Ekran başına ayrı sahne.** **Çıktı → Ekran** kartında herhangi bir ekrana kayıtlı bir sahne
+sabitleyin; ötekiler canlı sahneyi izler. Sabitlenen ekranı zaman çizelgesi, Otomatik VJ ve geçiş kolu
+değiştirmez; kendi Spout / Syphon kaynağı da aynı sahneyi gösterir. Karartma ve dondurma bütün
+ekranlarda geçerlidir. Sonraki sürümle geliyor, v4.0.1'de yok.
+
 **GPU çıkışı — Spout ve Syphon.** Görüntü aynı makinedeki başka bir uygulamaya GPU üzerinden
 verilebiliyor: pencere yakalama yok, CPU kopyası yok.
 
@@ -1520,6 +1525,13 @@ verilebiliyor: pencere yakalama yok, CPU kopyası yok.
   MadMapper var — iki protokolden birini konuşan her şey.
 - **Kaynak adını**, çözünürlüğü ve kare hızını seçin.
 - Kendi gizli penceresinde çiziliyor; hiçbir görselleştirme penceresi açık değilken de akış sürüyor.
+- **Ekran başına kaynak.** Her ekran kendi adıyla ayrıca yayınlanabilir; haritalaması ve en boy
+  düzeltmesi de uygulanır. İki kaynak aynı adı taşımaz, adlar yeniden başlatınca korunur. Her ek
+  kaynak sahneyi bir kez daha çizer.
+- **Yavaş mı, bozuk mu.** Panel gerçek kare hızını, son karenin yaşını ve aktarma süresini gösterir.
+  **Gecikmeyi Ölç** kendi alıcısını açar ve görüntünün çizilmesinden okunmasına kadar geçen süreyi
+  ölçer. İki protokol de kaç alıcının bağlı olduğunu bildirmez.
+- Bu ikisi sonraki sürümle geliyor; v4.0.1'de tek kaynak ve kare sayacı var.
 - Spout ve Syphon opak kalıyor: paylaşılan bir GPU dokusu göndereni düşürmeden alfa taşıyamıyor.
 - **Linux'ta yok**; orada yerleşik bir karşılığı yok. Panel bunu söylüyor ve her yerde çalışan OBS
   tarayıcı kaynağını gösteriyor.
@@ -2722,7 +2734,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5560 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5572 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

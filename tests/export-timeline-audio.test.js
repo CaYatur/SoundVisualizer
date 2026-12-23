@@ -152,6 +152,13 @@ test('geçici karışım: eski oturumların klasörleri silinir, disk dolu ileti
     assert.strictEqual(M.sweepStale(base), 1);
     assert.ok(!fs.existsSync(path.join(base, M.TEMP_PREFIX + 'old1')));
     assert.ok(fs.existsSync(path.join(base, 'other-dir')));
+    // Çalışan başka bir örneğin klasörü kalır, ölmüş sürecinki silinir
+    const live = path.join(base, M.TEMP_PREFIX + process.ppid + '-abc123');
+    const dead = path.join(base, M.TEMP_PREFIX + '4194999-abc123');
+    fs.mkdirSync(live);
+    fs.mkdirSync(dead);
+    assert.strictEqual(M.sweepStale(base), 1);
+    assert.ok(fs.existsSync(live) && !fs.existsSync(dead));
     assert.strictEqual(M.sweepStale(path.join(base, 'yok')), 0);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
   assert.ok(M.isDiskFull('av_interleaved_write_frame(): No space left on device'));

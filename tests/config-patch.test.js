@@ -142,7 +142,7 @@ test('pencerelere sahne listesi ve renk şablonları gitmez', () => {
 
 test('görselleştirici ve web sayfası yamayı ilk tam yapılandırmanın üstüne koyar', () => {
   const V = read('src/visualizer/visualizer.js');
-  assert.match(V, /window\.api\.onConfig\(\(c\) => \{ rawCfg = c; applyConfig\(c\); \}\);/);
+  assert.match(V, /window\.api\.onConfig\(\(c\) => \{ rawCfg = c; applyConfig\(viewed\(c\)\); \}\);/);
   assert.match(V, /if \(!rawCfg \|\| !p \|\| typeof p !== 'object'\) return;\s*rawCfg = Object\.assign\(\{\}, rawCfg, p\);/);
   assert.match(read('src/main/preload-visualizer.js'), /onConfigPatch: \(cb\) => ipcRenderer\.on\('config-patch'/);
   const W = read('src/web/web-shim.js');
@@ -152,7 +152,7 @@ test('görselleştirici ve web sayfası yamayı ilk tam yapılandırmanın üst�
 
 test('Spout penceresi ayarları değişmedikçe her gönderimde yeniden kurulmaz', () => {
   const fn = sliceFn(MAIN, 'syncTextureShare');
-  assert.match(fn, /if \(key === textureShareKey && live && !live\.isDestroyed\(\) && textureShare\.status\(\)\.running\)/);
+  assert.match(fn, /if \(key === textureShareKey && live && !live\.isDestroyed\(\) && textureShare\.status\(\)\.running && whole\)/);
 });
 
 test('MCP preset yoklaması yedek: 3 sn, pencere gizliyken yok', () => {
