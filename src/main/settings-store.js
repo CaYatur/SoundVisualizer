@@ -107,6 +107,18 @@ function create(dir, opts) {
     }
     return snap;
   }
+  /* Var olan ama okunamayan dosyaların baytları yanına kopyalanır (scenes.json.broken): uygulama
+     onsuz açılıyor ve ilk kayıt üstüne yazıyordu, elle düzeltilebilecek içerik gidiyordu.
+     Dönüş: kopyalanan dosya adları. */
+  function keepBroken(snap) {
+    const out = [];
+    for (const name of Object.keys(snap)) {
+      if (!snap[name] || !snap[name].length) continue;
+      try { parseText(snap[name]); continue; } catch { /* bozuk */ }
+      try { F.writeFileSync(fileOf(name + '.broken'), snap[name]); out.push(name); } catch { /* yazılamadı: bildirecek bir şey yok */ }
+    }
+    return out;
+  }
   function restore(snap) {
     for (const name of Object.keys(snap)) {
       const file = fileOf(name);
@@ -115,7 +127,7 @@ function create(dir, opts) {
     }
   }
 
-  return { mainFile, fileOf, files, merge, serialize, write, snapshot, restore };
+  return { mainFile, fileOf, files, merge, serialize, write, snapshot, restore, keepBroken };
 }
 
 module.exports = { PARTS, filled, create };

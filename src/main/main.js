@@ -12435,6 +12435,11 @@ app.whenReady().then(async () => {
       }
     } catch { recovery = null; }
   }
+  // Bozuk dosya ilk kayıtla silinmesin; kullanıcı ne olduğunu görsün
+  if (!AUTOMATION_RUN) {
+    const broken = settingsStore.keepBroken(startupFiles);
+    if (broken.length) recoveryNotice = Object.assign({}, recoveryNotice, { broken });
+  }
   // Göç kurtarmadan sonra: geri gelen kopya eski sürümden olabilir
   sanitizeLoaded(migrateLoaded(currentConfig)); // v4 göçü (#905), stray layer settings.postfx (#768)
   if (currentConfig?.lighting?.enabled) {

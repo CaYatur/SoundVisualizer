@@ -88,3 +88,15 @@ test('panel değişmeyen ağır anahtarı göndermiyor, ana süreç tamamlıyor'
   assert.match(fn, /KEPT_KEYS\.has\(k\)/, 'panelin yolladığı adla rastgele anahtar kopyalanmasın');
   assert.match(main, /settingsGuards = new Map/);
 });
+
+test('bozuk dosyanın içeriği ilk kayıttan önce yanına kopyalanır; sağlam ve olmayan dosyaya dokunulmaz', () => {
+  const dir = tmp();
+  const st = Store.create(dir);
+  fs.writeFileSync(path.join(dir, 'settings.json'), '\uFEFF{"a":1}');
+  fs.writeFileSync(path.join(dir, 'scenes.json'), '[{"id":"s1"},');
+  assert.deepStrictEqual(st.keepBroken(st.snapshot()), ['scenes.json']);
+  st.write(st.serialize(cfg()));
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'scenes.json.broken'), 'utf8'), '[{"id":"s1"},');
+  assert.ok(!fs.existsSync(path.join(dir, 'settings.json.broken')));
+  assert.deepStrictEqual(st.keepBroken(st.snapshot()), []);
+});
