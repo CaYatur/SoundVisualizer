@@ -232,6 +232,13 @@
     return copy;
   }
 
+  function splitFades(left, right, leftDur, rightDur) {
+    left.fadeIn = Math.min(num(left.fadeIn, 0), leftDur);
+    left.fadeOut = 0;
+    right.fadeIn = 0;
+    right.fadeOut = Math.min(num(right.fadeOut, 0), rightDur);
+  }
+
   function splitClip(clip, t) {
     if (!clip) return null;
     t = num(t, NaN);
@@ -255,6 +262,13 @@
     if (clip.color) right.color = clip.color;
     isolateLocal(right);
     clip.dur = leftDur;
+    // Kesim yeri kesintisiz: giriş solması solda, çıkış solması sağda kalır (ses klipleriyle aynı)
+    splitFades(clip, right, leftDur, right.dur);
+    if (clip.audio && right.audio) {
+      clip.audio = Object.assign({}, clip.audio);
+      right.audio = Object.assign({}, right.audio);
+      splitFades(clip.audio, right.audio, leftDur, right.dur);
+    }
     return right;
   }
 
@@ -269,13 +283,16 @@
     if (Math.abs(sa - (num(b.speed, 1) || 1)) > 1e-6) return false;
     if (Math.abs(num(a.inPoint, 0) + a.dur * sa - num(b.inPoint, 0)) > 1e-3) return false;
     const same = (k) => JSON.stringify(a[k] || null) === JSON.stringify(b[k] || null);
-    return ['transform', 'crop', 'fit', 'audio', 'target', 'opacity'].every(same) && (a.loop !== false) === (b.loop !== false);
+    // Ses solmaları karşılaştırılmaz: bölmede giriş solda, çıkış sağda kalıyor
+    const snd = (c) => (c.audio ? JSON.stringify([c.audio.on === true, num(c.audio.gain, 0), c.audio.mute === true]) : '');
+    return snd(a) === snd(b) && ['transform', 'crop', 'fit', 'target', 'opacity'].every(same) && (a.loop !== false) === (b.loop !== false);
   }
   function joinVideo(a, b) {
     if (!canJoinVideo(a, b)) return false;
     a.dur = a.dur + b.dur;
     a.outPoint = b.outPoint != null ? b.outPoint : a.outPoint;
     a.fadeOut = b.fadeOut || 0;
+    if (a.audio && b.audio) a.audio = Object.assign({}, a.audio, { fadeOut: num(b.audio.fadeOut, 0) });
     return true;
   }
 
