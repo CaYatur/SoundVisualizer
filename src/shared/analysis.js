@@ -888,7 +888,10 @@
       }
       const d = this._yin;
       d[0] = 1;
+      const THRESHOLD = 0.15;
       let running = 0;
+      let best = -1;
+      let falling = false;
       for (let tau = 1; tau <= maxTau; tau++) {
         let sum = 0;
         const lim = n - tau;
@@ -898,18 +901,17 @@
         }
         running += sum;
         d[tau] = running > 1e-12 ? (sum * tau) / running : 1;
-      }
-
-      const THRESHOLD = 0.15;
-      let best = -1;
-      for (let tau = minTau; tau <= maxTau; tau++) {
-        if (d[tau] < THRESHOLD) {
-          // Vadinin dibine kadar in (yerel en küçük)
-          while (tau + 1 <= maxTau && d[tau + 1] < d[tau]) tau++;
+        /* Eşiğin altındaki ilk vadinin dibi (yerel en küçük) bulununca dur: sonraki
+           gecikmeler sonucu değiştirmez, hesabın pahalı kısmı da onlar. */
+        if (falling) {
+          if (!(d[tau] < d[tau - 1])) break;
           best = tau;
-          break;
+        } else if (tau >= minTau && d[tau] < THRESHOLD) {
+          falling = true;
+          best = tau;
         }
       }
+
       if (best < 0) {
         // Eşiğin altına inen yoksa genel en küçüğü al
         let lo = Infinity;

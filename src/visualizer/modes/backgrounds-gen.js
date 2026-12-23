@@ -20,6 +20,11 @@
   const { colorsOf, rgba, lerpColor, gset, mset, rng, vignette, basePalette } = U;
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // Merkeze uzaklık ve açı yalnız boyuta bağlı: her karede piksel başına yeniden hesaplanmasın
+  const fillTable = (a, w, h, f) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = f(x / w - 0.5, y / h - 0.5);
+  };
+  const angleAt = (x, y) => Math.atan2(y, x);
 
   // ============================ SIVI METAL ============================
   // Perlin benzeri alan üzerinde eşyükselti bantları: akışkan metal görünümü
@@ -35,6 +40,9 @@
       this.buf.height = h;
       this.bctx = this.buf.getContext('2d');
       this.img = this.bctx.createImageData(w, h);
+      this.sx = new Float64Array(w);
+      this.dist = new Float64Array(w * h);
+      fillTable(this.dist, w, h, Math.hypot);
     }
     draw(ctx, audio, cfg, t, W, H) {
       const g = gset(cfg);
@@ -50,15 +58,19 @@
       const cols = [];
       for (let i = 0; i < 16; i++) cols.push(lerpColor(cfg, i / 15));
 
+      // Yalnız sütuna ya da satıra bağlı terimler kare başına bir kez hesaplanır
+      const sx = this.sx;
+      const dist = this.dist;
+      for (let x = 0; x < w; x++) sx[x] = Math.sin(((x / w) * 6.1 + T) * warp);
       for (let y = 0; y < h; y++) {
         const fy = y / h;
+        const sy = Math.sin((fy * 5.3 - T * 0.8) * warp);
         for (let x = 0; x < w; x++) {
           const fx = x / w;
           // Üç sinüs katmanının toplamı: ucuz ama akışkan görünen alan
-          let v = Math.sin((fx * 6.1 + T) * warp) +
-            Math.sin((fy * 5.3 - T * 0.8) * warp) +
+          let v = sx[x] + sy +
             Math.sin(((fx + fy) * 4.2 + T * 1.3) * warp) +
-            Math.sin(Math.hypot(fx - 0.5, fy - 0.5) * 14 - T * 2) * (0.6 + lvl);
+            Math.sin(dist[y * w + x] * 14 - T * 2) * (0.6 + lvl);
           v = v / 4 * 0.5 + 0.5;
           // Eşyükselti bantları: metalik parlama hissi buradan geliyor
           const band = Math.abs(Math.sin(v * Math.PI * m.bands));
@@ -94,6 +106,11 @@
       this.buf.height = h;
       this.bctx = this.buf.getContext('2d');
       this.img = this.bctx.createImageData(w, h);
+      this.sx = new Float64Array(w);
+      this.dist = new Float64Array(w * h);
+      fillTable(this.dist, w, h, Math.hypot);
+      this.ang = new Float64Array(w * h);
+      fillTable(this.ang, w, h, angleAt);
     }
     draw(ctx, audio, cfg, t, W, H) {
       const g = gset(cfg);
@@ -109,16 +126,16 @@
       const cols = [];
       for (let i = 0; i < 32; i++) cols.push(lerpColor(cfg, i / 31));
 
+      const { sx, dist, ang } = this;
+      for (let x = 0; x < w; x++) sx[x] = Math.sin((x / w - 0.5) * sc + T);
       for (let y = 0; y < h; y++) {
-        const fy = y / h - 0.5;
+        const sy = Math.sin((y / h - 0.5) * sc * 0.8 - T * 1.2);
         for (let x = 0; x < w; x++) {
-          const fx = x / w - 0.5;
-          const r = Math.hypot(fx, fy);
-          const a = Math.atan2(fy, fx);
+          const r = dist[y * w + x];
+          const a = ang[y * w + x];
           // Klasik demoscene plazması: sinüslerin toplamı, kutupsal terimle
           const v =
-            Math.sin(fx * sc + T) +
-            Math.sin(fy * sc * 0.8 - T * 1.2) +
+            sx[x] + sy +
             Math.sin(r * sc * 1.4 - T * 1.7) +
             Math.sin((a * 3 + r * sc) * m.swirl + T * 0.9);
           const k = (v / 4) * 0.5 + 0.5;
@@ -441,6 +458,7 @@
       this.buf.height = h;
       this.bctx = this.buf.getContext('2d');
       this.img = this.bctx.createImageData(w, h);
+      this.sx = new Float64Array(w);
     }
     draw(ctx, audio, cfg, t, W, H) {
       const g = gset(cfg);
@@ -455,14 +473,17 @@
       const deep = lerpColor(cfg, 0.08);
       const light = lerpColor(cfg, 0.9);
 
+      const sx = this.sx;
+      for (let x = 0; x < w; x++) sx[x] = Math.sin(((x / w) * sc + T) * 1.0);
       for (let y = 0; y < h; y++) {
         const fy = y / h;
+        const sy = Math.sin((fy * sc - T * 0.7) * 1.1);
         for (let x = 0; x < w; x++) {
           const fx = x / w;
           /* Kostik deseni: birkaç dalganın toplamının MUTLAK değeri alınıp
              kuvvetlendirilir. Sıfır geçişleri ince parlak çizgilere dönüşür
              ve su yüzeyinden kırılan ışığın izine benzer. */
-          const a = Math.sin((fx * sc + T) * 1.0) + Math.sin((fy * sc - T * 0.7) * 1.1);
+          const a = sx[x] + sy;
           const b = Math.sin(((fx + fy) * sc * 0.7 + T * 1.3));
           const c2 = Math.sin(((fx - fy) * sc * 0.9 - T * 0.9));
           const v = Math.abs(a + b + c2) / 3;
@@ -574,13 +595,14 @@
         const maxD = R * 0.34 * m.links;
         for (let i = 0; i < this.N; i++) {
           if (pz[i] < -0.1) continue;
+          const c = lerpColor(cfg, (i / this.N + 0.3) % 1);
           for (let j = i + 1; j < this.N; j++) {
             if (pz[j] < -0.1) continue;
             const dx = px[i] - px[j];
             const dy = py[i] - py[j];
+            if (dx > maxD || dx < -maxD || dy > maxD || dy < -maxD) continue; // çiftlerin çoğu burada elenir
             const d = Math.hypot(dx, dy);
             if (d > maxD) continue;
-            const c = lerpColor(cfg, (i / this.N + 0.3) % 1);
             ctx.strokeStyle = rgba(c, (1 - d / maxD) * 0.16 * g.bright);
             ctx.lineWidth = 1;
             ctx.beginPath();
