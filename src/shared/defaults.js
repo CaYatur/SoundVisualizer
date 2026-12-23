@@ -1227,7 +1227,7 @@
     // Sanal kamera: görüntü Zoom, Discord, Teams ve tarayıcıların kamera
     // listesine girer. YALNIZ Windows (src/main/virtual-camera.js); başka
     // sistemde ve web sürümünde ayar durur, kart çizilmez, hiçbir şey açılmaz.
-    virtualCamera: { enabled: false, width: 1280, height: 720, fps: 30 },
+    virtualCamera: { enabled: false, width: 1280, height: 720, fps: 30, flipX: false, flipY: false },
 
     // Ses kablosuna aktarma: görselleştiricinin sesi kurulu bir sanal ses kablosuna
     // çalınır. YALNIZ Windows (src/main/audio-cable.js); kart başka yerde çizilmez.

@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5601%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5603%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1547,11 +1547,12 @@ the next release.
 - Turn it on in **Output → Virtual Camera** and choose the resolution (landscape, 4:3 or portrait)
   and frame rate. It is registered for your Windows account only, so no administrator permission is
   needed, and it leaves the camera list when you turn it off.
+- **Mirror Horizontally** and **Mirror Vertically** flip the picture that goes to the camera only.
 - An app that was already open may need a restart before it lists the camera. Discord keeps running
   when its window is closed: quit it from the icon next to the clock.
 - The Cameras page of Windows Settings does not list this type of camera; that is expected.
 - While no app is using the camera, its hidden window drops to 2 frames a second.
-- If you close the app while it is on, the camera shows a plain placeholder and the picture returns
+- If you close the app while it is on, the camera shows the app's logo and the picture returns
   when the app is open again.
 - It carries the picture only, with no sound and no transparency. It is a DirectShow camera, so
   apps that list only the newer Windows camera type, such as some Microsoft Store apps, may not
@@ -2737,7 +2738,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5601 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5603 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

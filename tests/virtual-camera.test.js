@@ -85,12 +85,26 @@ for (const p of ['linux', 'darwin']) {
 
 test('sanal kamera: ayarlar sınırdan geçer', () => {
   const VC = require(VC_PATH);
-  const def = { width: 1280, height: 720, fps: 30 };
+  const def = { width: 1280, height: 720, fps: 30, flipX: false, flipY: false };
   for (const bad of [null, 'x', {}, { width: 5000, height: 5000, fps: 0 }, { width: 1279, height: 720, fps: NaN }]) assert.deepStrictEqual(VC.normalize(bad), def);
-  assert.deepStrictEqual(VC.normalize({ width: '1080', height: '1920', fps: 500 }), { width: 1080, height: 1920, fps: 60 });
+  assert.deepStrictEqual(VC.normalize({ width: '1080', height: '1920', fps: 500, flipX: 'evet', flipY: true }), { width: 1080, height: 1920, fps: 60, flipX: false, flipY: true });
   assert.strictEqual(VC.normalize({ fps: 1 }).fps, 10);
-  assert.match(read('src/shared/defaults.js'), /virtualCamera: \{ enabled: false, width: 1280, height: 720, fps: 30 \}/);
+  assert.match(read('src/shared/defaults.js'), /virtualCamera: \{ enabled: false, width: 1280, height: 720, fps: 30, flipX: false, flipY: false \}/);
 });
+
+test('sanal kamera: aynalama yeniden kayıt olmadan uygulanır, iki çevirme yolu da onu kullanır', () => withPlatform('win32', async () => {
+  const n = fakeNative();
+  n.open = (...a) => { n.calls.push(['open'].concat(a)); return ''; };
+  const x = loadModule(n);
+  try {
+    await x.VC.start({}, { userData: x.user });
+    await x.VC.start({ flipX: true, flipY: true }, { userData: x.user });
+    assert.deepStrictEqual(n.calls.map((c) => c.slice(0, 1).concat(c.slice(4))), [['register'], ['open', false, false], ['open', true, true]]);
+  } finally { await x.done(); }
+  const cpp = read('native/virtual-camera/addon.cpp');
+  assert.match(cpp, /writeFrame\(o, \(const uint8_t\*\)m\.pData, m\.RowPitch\)/, 'GPU yolu');
+  assert.match(cpp, /if \(flip\) writeFrame\(d, full, g_w\)/, 'işlemci yolu');
+}));
 
 test('sanal kamera: bir kez kaydolur, kapatınca kayıt silinir, uygulama kapanınca durur', () => withPlatform('win32', async () => {
   const n = fakeNative();
@@ -171,6 +185,17 @@ test('sanal kamera: kullanan yokken kare çevrilmez; aynı anda tek kare', () =>
     assert.strictEqual(names(n).pop(), 'close');
   } finally { await x.done(); }
 }));
+
+test('sanal kamera: uygulama kapalıyken görünen logo assets/icon.svg ile aynı ölçü ve renkte', () => {
+  const svg = read('assets/icon.svg'), h = read('native/virtual-camera/placeholder.h');
+  const bars = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="72" height="(\d+)" rx="36"\/>/g)].map((m) => [+m[1] + 36, +m[3] / 2]);
+  assert.strictEqual(bars.length, 5);
+  assert.ok(h.includes('{ ' + bars.map((b) => '{ ' + b.join(', ') + ' }').join(', ') + ' }'), bars.join(' | '));
+  const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)).join(', ');
+  assert.ok(h.includes('over(t, ' + rgb(svg.match(/<g fill="(#\w+)">/)[1]) + ', cover('), 'çubuk rengi');
+  assert.ok(h.includes('Rgb t = { ' + rgb(svg.match(/rx="224" fill="(#\w+)"/)[1]) + ' }'), 'karo rengi');
+  assert.match(read('native/virtual-camera/camera.cpp'), /svcam::drawPlaceholder\(s->view, f\.w, f\.h\)/);
+});
 
 // ---- ortak gizli pencere ------------------------------------------------
 function loadShare() {

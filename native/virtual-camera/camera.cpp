@@ -17,6 +17,7 @@
  * Kareler frame-share.h'deki ortak alandan NV12 gelir; alıcının seçtiği boyut
  * ve biçime burada çevrilir. */
 #include "frame-share.h"
+#include "placeholder.h"
 #include <dshow.h>
 #include <ks.h>
 #include <ksmedia.h>
@@ -194,22 +195,6 @@ class Share {
   }
 };
 
-/* Uygulama kapalıyken: koyu zemin, ortada duran beş çubuk. */
-static void placeholder(uint8_t* d, uint32_t w, uint32_t h) {
-  svcam::fillNv12(d, w, h, 24, 132, 126);
-  const uint32_t unit = (h < w ? h : w) / 24;
-  if (unit < 2) return;
-  static const uint32_t tall[5] = { 3, 6, 9, 6, 3 };
-  const uint32_t left = (w - unit * 9) / 2;
-  for (uint32_t i = 0; i < 5; i++) {
-    const uint32_t bh = tall[i] * unit & ~1u, x = (left + i * unit * 2) & ~1u, y = ((h - bh) / 2) & ~1u, bw = unit & ~1u;
-    for (uint32_t r = y; r < y + bh; r++) memset(d + (size_t)r * w + x, 96, bw);
-    for (uint32_t r = y / 2; r < (y + bh) / 2; r++) {
-      uint8_t* c = d + (size_t)w * h + (size_t)r * w + x;
-      for (uint32_t k = 0; k + 1 < bw; k += 2) { c[k] = 170; c[k + 1] = 130; }
-    }
-  }
-}
 /* stride: alıcının satır boyu (piksel). */
 static void writeOut(const uint8_t* s, const Format& f, uint8_t* d, uint32_t stride) {
   const uint32_t w = f.w, h = f.h;
@@ -745,7 +730,7 @@ static DWORD WINAPI streamMain(void* arg) {
       // --- görüntü: alıcı beklerken de "kullanılıyor" işareti gider ---
       const int got = share.read(s->src, sw, sh, last);
       if (got == 1) { svcam::scaleNv12(s->src, sw, sh, s->view, f.w, f.h); if (svcam::wants601(f.w, f.h)) svcam::to601(s->view, f.w, f.h); live = shown = true; }
-      else if (got == 0 && (live || !shown)) { placeholder(s->view, f.w, f.h); live = false; shown = true; last = 0; }
+      else if (got == 0 && (live || !shown)) { svcam::drawPlaceholder(s->view, f.w, f.h); live = false; shown = true; last = 0; }
 
       bool run; REFERENCE_TIME t0; IReferenceClock* clock;
       {

@@ -104,6 +104,15 @@
     }
     nodes.push(P().row('Kare Hızı', fps));
 
+    for (const [key, text] of [['flipX', 'Yatay Aynala'], ['flipY', 'Dikey Aynala']]) {
+      const inp = el('input', { type: 'checkbox', 'aria-label': text, onchange: (e) => { v[key] = !!e.target.checked; apply(); } });
+      inp.checked = v[key] === true;
+      nodes.push(P().row(text, el('label', { class: 'switch small' }, [inp, el('span', { class: 'track' })])));
+    }
+    if (v.flipX || v.flipY) {
+      nodes.push(el('div', { class: 'studio-note', text: 'Aynalama karşı tarafın gördüğü görüntüyü de çevirir; ekranı, Spout\'u ve kaydı değiştirmez.' }));
+    }
+
     nodes.push(el('div', {
       class: 'settings-io-note',
       text: 'Alıcı uygulamada kamera olarak "CaYaDev SoundVisualizer" seçin; listede yoksa o uygulamadan tamamen çıkıp yeniden açın (Discord gibi pencere kapanınca arka planda kalanlarda saatin yanındaki simgeden çıkın). Kamera yalnız görüntü taşır, ses gitmez.',
