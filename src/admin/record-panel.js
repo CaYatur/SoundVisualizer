@@ -33,6 +33,14 @@
      dönüştürme hatası bütün kaydı siliyordu. Yazılana, silinene ya da yeni bir kayıt bitene kadar
      bellekte durur; yeniden denenince o anki biçim ayarı kullanılır. */
   let unsaved = null;
+  let toldHeld = false;
+  // Ana süreç kapanışta sorsun diye: süren ya da yazılmamış kayıt var mı
+  function tellHeld() {
+    const on = !!unsaved || saving || !!(rec && rec.recording);
+    if (on === toldHeld) return;
+    toldHeld = on;
+    if (window.api && window.api.recordingHeld) window.api.recordingHeld(on);
+  }
 
   const FORMAT_LABELS = [['mp4', 'MP4 (H.264)'], ['webm', 'WebM'], ['gif', 'GIF']];
 
@@ -330,6 +338,7 @@
   async function dropUnsaved() {
     if (!(await askDrop())) return;
     unsaved = null;
+    tellHeld();
     status = '';
     P().rerender();
   }
@@ -366,6 +375,7 @@
     } else {
       status = '';
     }
+    tellHeld();
     P().rerender();
   }
 
@@ -386,6 +396,7 @@
     } finally {
       saving = false;
       busy = false;
+      tellHeld();
       P().rerender();
     }
   }
