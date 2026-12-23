@@ -5486,10 +5486,6 @@ async function handleSnapshotSave(dataUrl) {
   }
 }
 
-ipcMain.handle('record:snapshot', async (e, payload) => {
-  return await handleSnapshotSave((payload && payload.dataUrl) ? payload.dataUrl : payload);
-});
-
 ipcMain.handle('snapshot:save', async (e, payload) => {
   return await handleSnapshotSave((payload && payload.dataUrl) ? payload.dataUrl : payload);
 });
