@@ -66,7 +66,11 @@ function load(opts) {
         executeJavaScript: async (code) => {
           if (/createElement/.test(code)) mark = 0;
           else if (/\.remove\(\)/.test(code)) mark = null;
-          else { mark = /#fff/.test(code) ? 255 : 0; setTimeout(() => { if (!o.frozen) this.paint(); }, 12); }
+          else {
+            // Renk çizimle birlikte görünür: önceki turdan kalan çizim yeni rengi erken göstermesin
+            const next = /#fff/.test(code) ? 255 : 0;
+            setTimeout(() => { mark = next; if (!o.frozen) this.paint(); }, 12);
+          }
           return Date.now();
         },
       });
