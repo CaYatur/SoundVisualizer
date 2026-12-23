@@ -1,0 +1,43 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
+'use strict';
+/* YARIM KALMAYAN YAZIM. writeFileSync var olan dosyayı önce boşaltır: yazarken uygulama kapanırsa
+   ya da disk dolarsa eskisi de gider. Kitaplık dizininde bu bütün listeyi siliyordu: bozuk dosya
+   boş okunuyor, sonraki ekleme onu tek öğeyle yazıyordu.
+
+   Metin önce yandaki geçici dosyaya yazılır, sonra yeniden adlandırılır. Geçici yazım olmazsa
+   eski dosyaya hiç dokunulmaz ve hata yukarı gider. Yalnız yeniden adlandırma olmazsa (dosyayı
+   virüs tarayıcısı ya da başka bir kopya açık tutuyor) eskisi gibi doğrudan yazılır.
+
+   flush: elektrik kesintisine karşı diske indirir; seyrek yazılan kitaplıklar için. Sürekli
+   yazılan ayarlarda yok: eşzamanlı bekleme olay döngüsünü durdurur. */
+const nodeFs = require('fs');
+
+let seq = 0;
+
+function writeFileSafe(file, data, opts) {
+  const o = opts || {};
+  const F = o.fs || nodeFs;
+  let target = file;
+  // Sembolik bağ bağ olarak kalsın
+  try { target = F.realpathSync(file); } catch { /* yeni dosya */ }
+  const tmp = target + '.' + process.pid + '-' + (++seq) + '.tmp';
+  const drop = () => { try { F.unlinkSync(tmp); } catch { /* yok */ } };
+  try {
+    F.writeFileSync(tmp, data, { encoding: 'utf8', flush: !!o.flush });
+  } catch (e) {
+    drop();
+    throw e;
+  }
+  try {
+    F.renameSync(tmp, target);
+  } catch {
+    try { F.writeFileSync(target, data, 'utf8'); } finally { drop(); }
+  }
+}
+
+module.exports = { writeFileSafe };

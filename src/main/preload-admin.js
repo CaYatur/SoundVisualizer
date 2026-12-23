@@ -428,6 +428,8 @@ contextBridge.exposeInMainWorld('api', {
   onExternalConfig: (cb) => ipcRenderer.on('external-config', (e, c) => cb(c)),
 
   // Canlı kayıt ve anlık görüntü
+  // Süren ya da dosyaya yazılmamış kayıt var mı: kapanışta sorulur
+  recordingHeld: (on) => ipcRenderer.send('record:held', on === true),
   saveRecording: (bytes, opts) => ipcRenderer.invoke('record:save', bytes, opts),
   saveSnapshot: (dataUrl) => ipcRenderer.invoke('snapshot:save', dataUrl),
   // YouTube küçük resmi (#839): açık bir çıkış penceresinin kendi karesinden

@@ -13,6 +13,7 @@
    burada: main.js Electron olmadan yüklenemez; test bu dosyayı çalıştırır. */
 const fs = require('fs');
 const path = require('path');
+const { writeFileSafe } = require('./safe-write.js');
 const crypto = require('crypto');
 
 const EXT = ['.lrc', '.srt', '.txt'];
@@ -65,7 +66,7 @@ function loadManifest(dir) {
 
 function saveManifest(dir, man) {
   ensureDir(dir);
-  fs.writeFileSync(manifestPath(dir), JSON.stringify({ items: man.items || [] }, null, 2), 'utf8');
+  writeFileSafe(manifestPath(dir), JSON.stringify({ items: man.items || [] }, null, 2), { flush: true });
   invalidateCache(dir);
 }
 
@@ -191,7 +192,7 @@ function update(dir, id, patch) {
     if (bytes <= 0 || bytes > MAX_BYTES) return { ok: false, error: 'SIZE' };
     const resolved = resolveId(dir, sid);
     if (!resolved) return { ok: false, error: 'MISSING' };
-    try { fs.writeFileSync(resolved.file, body, 'utf8'); }
+    try { writeFileSafe(resolved.file, body, { flush: true }); }
     catch (e) { return { ok: false, error: e.message || 'WRITE' }; }
     it.size = bytes;
     invalidateCache(dir);

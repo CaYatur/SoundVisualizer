@@ -910,6 +910,36 @@ ipcMain.on('confirm-close-approved', () => {
   else app.quit();
 });
 
+/* Süren ya da dosyaya yazılamamış kayıt panelin belleğinde (record-panel.js): panel kapanınca
+   gider. Eskiden sormadan kapanıyordu. true: kapat. */
+let recordingHeld = false;
+let askingRecording = false;
+ipcMain.on('record:held', (e, on) => {
+  if (adminWin && !adminWin.isDestroyed() && e.sender === adminWin.webContents) recordingHeld = on === true;
+});
+const recordingBlocksClose = () => recordingHeld && !forceQuitApp && !signalQuit && !SMOKE && !!adminWin && !adminWin.isDestroyed();
+async function confirmRecordingLoss() {
+  if (askingRecording) return false;
+  askingRecording = true;
+  try {
+    const r = await dialog.showMessageBox(adminWin, {
+      type: 'none', // sahnede bildirim sesi çalmaz
+      title: trUi('Kaydedilmemiş Kayıt', 'Unsaved Recording'),
+      message: trUi('Kaydedilmemiş bir kayıt var. Kapatırsanız silinir.', 'There is an unsaved recording. It will be deleted if you close.'),
+      detail: trUi('Kaydı durdurup dosyaya yazmak için Çıktı sayfasındaki Kayıt ve Anlık Görüntü kartını açın.', 'To stop it and write it to a file, open the Recording & Snapshot card on the Output page.'),
+      buttons: [trUi('Kaydı Sil ve Kapat', 'Delete and Close'), trUi('İptal', 'Cancel')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (r.response !== 0) return false;
+    recordingHeld = false;
+    return true;
+  } finally {
+    askingRecording = false;
+  }
+}
+
 async function confirmCloseIfNeeded(parentWin) {
   if (forceQuitApp || signalQuit || SMOKE) return true;
   const cfg = currentConfig || loadSettings();
@@ -1090,6 +1120,11 @@ function createAdminWindow() {
 
   adminWin.on('close', (e) => {
     if (forceQuitApp || signalQuit || SMOKE) return;
+    if (recordingBlocksClose()) {
+      e.preventDefault();
+      confirmRecordingLoss().then((ok) => { if (ok && adminWin && !adminWin.isDestroyed()) adminWin.close(); });
+      return;
+    }
     const cfg = currentConfig || loadSettings();
     if (cfg?.power?.confirmClose && anyVisualizerOpen()) {
       e.preventDefault();
@@ -1108,10 +1143,11 @@ function createAdminWindow() {
      durumda bundan sonra gelir, bırakma onu silemez. */
   const dropAppMeters = () => { adminWantsAppMeters = false; syncAppMeters(); };
   adminWin.webContents.on('did-start-navigation', (details) => {
-    if (details && details.isMainFrame && !details.isSameDocument) { dropAppMeters(); latencySession.release(); shaderFile.stop(); }
+    if (details && details.isMainFrame && !details.isSameDocument) { recordingHeld = false; dropAppMeters(); latencySession.release(); shaderFile.stop(); }
   });
   // Panel gidince yeniden yüklenir; abonelikler yeni sayfayla yeniden kurulur (#1290)
   adminWin.webContents.on('render-process-gone', dropAppMeters);
+  adminWin.webContents.on('render-process-gone', () => { recordingHeld = false; }); // kayıt da sayfayla gitti
   attachRenderRecovery(adminWin, 'ADMIN', { onReload: () => { previewSubscribed = false; latencySession.release(); } });
 
   adminWin.on('closed', () => {
@@ -5422,6 +5458,7 @@ async function saveRecording(buffer, opts) {
   try {
     fs.writeFileSync(tmp, Buffer.from(buffer));
   } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* hiç oluşmadı */ }
     return { ok: false, error: 'geçici dosya yazılamadı: ' + err.message };
   }
   if (fmt === 'webm') {
@@ -5430,6 +5467,7 @@ async function saveRecording(buffer, opts) {
       fs.unlinkSync(tmp);
       return { ok: true, path: r.filePath };
     } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* yok */ }
       return { ok: false, error: err.message };
     }
   }
@@ -12461,6 +12499,11 @@ app.whenReady().then(async () => {
       }
     } catch { recovery = null; }
   }
+  // Bozuk dosya ilk kayıtla silinmesin; kullanıcı ne olduğunu görsün
+  if (!AUTOMATION_RUN) {
+    const broken = settingsStore.keepBroken(startupFiles);
+    if (broken.length) recoveryNotice = Object.assign({}, recoveryNotice, { broken });
+  }
   // Göç kurtarmadan sonra: geri gelen kopya eski sürümden olabilir
   sanitizeLoaded(migrateLoaded(currentConfig)); // v4 göçü (#905), stray layer settings.postfx (#768)
   if (currentConfig?.lighting?.enabled) {
@@ -15645,6 +15688,11 @@ app.on('before-quit', (e) => {
       updateReadyFile = null;
     } else if (!signalQuit && !SMOKE && armSilentInstall(e)) return;
     shutdownCleanup();
+    return;
+  }
+  if (recordingBlocksClose()) {
+    e.preventDefault();
+    confirmRecordingLoss().then((ok) => { if (ok) app.quit(); });
     return;
   }
   const cfg = currentConfig || loadSettings();

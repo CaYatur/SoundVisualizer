@@ -3630,6 +3630,10 @@
     'YouTube Küçük Resmi': 'YouTube Thumbnail',
     'Görünen kareden 1280×720 JPEG, 2 MB altında': '1280×720 JPEG of the frame on screen, under 2 MB',
     'Kaydetme iptal edildi.': 'Saving cancelled.',
+    'Son kayıt dosyaya yazılmadı; uygulama açık kaldıkça bellekte duruyor. Biçimi değiştirip yeniden kaydedebilirsiniz.': 'The last recording was not written to a file; it stays in memory while the app is open. You can change the format and save it again.',
+    'Yeniden Kaydet': 'Save Again',
+    'Kaydı Sil': 'Delete Recording',
+    'Dosyaya yazılmamış son kayıt silinecek.': 'The last recording, which was not written to a file, will be deleted.',
 
     // ---- Katman grupları, maskeler, bayraklar ----
     'A/B Çapraz Geçiş Etkin': 'A/B Crossfade Enabled',
@@ -4513,6 +4517,7 @@
     'Köşe aşaması iki kez tanımlanmış.': 'The vertex stage is defined twice.',
     'Köşe aşamasından önce mainImage kodu olmalı.': 'There must be mainImage code before the vertex stage.',
     'Köşe aşamasında mainVertex(inout vec4 position, inout vec2 uv) bulunamadı.': 'mainVertex(inout vec4 position, inout vec2 uv) was not found in the vertex stage.',
+    'Bozuk ayar dosyası okunamadı, onsuz açıldı. Bir kopyası ayar klasöründe .broken uzantısıyla duruyor. Çıkmadan önceki hâline Oturum Geçmişi kartından dönebilirsiniz.': 'A damaged settings file could not be read, so the app opened without it. A copy is kept in the settings folder with the .broken extension. You can go back to an earlier state in the Session History card.',
     'Oturum Geçmişi': 'Session History', 'Bu Oturuma Dön': 'Return to This Session', 'Oturum geri yüklendi.': 'The session was restored.',
     'Henüz önceki bir oturum yok. Uygulama her açıldığında bir önceki oturumun son hâli buraya eklenir.': 'There is no earlier session yet. Every time the app starts, the final state of the previous session is added here.',
     'Son 12 oturumun kapanıştaki hâli bu bilgisayarda saklanır: ayarlar, sahneler ve zaman çizelgesi. Kurtarma kopyaları kapalıysa yeni kayıt eklenmez.': 'The state in which the last 12 sessions closed is kept on this computer: settings, scenes and the timeline. No new entry is added while recovery copies are off.',
