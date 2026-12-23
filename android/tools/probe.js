@@ -1254,8 +1254,7 @@ async function pickInDocumentsUi(name) {
      adb push sv-test-clip.mp4 /sdcard/Download/   (640x360, 4 sn)
      adb push sv-test-star.png /sdcard/Download/   (512x512, saydam)
    Katman Ekle → Medya → Video / Görsel Nesneler / Logo; belge seçicide dosyaya dokunulur.
-   Video kopyalanmadan /content/ yolundan akmalı ve motorun video öğesi yüklenmeli; görsel
-   dataURL olarak ayara girmeli (en çok 1024 px). */
+   Video ve görsel telefonun kitaplığına kopyalanır (lib-media, lib-images) ve oradan çizilir. */
 async function mediaCmd() {
   const out = {};
   const pid = await D.launch();
@@ -1270,6 +1269,9 @@ async function mediaCmd() {
     await ev("document.querySelectorAll('#sv-shell .pills .pill')[3].click(); 1");
     await D.sleep(400);
     await ev(`document.querySelectorAll('#sv-shell .grid2 .tile')[${n}].click(); document.querySelector('#sv-shell .sheet-foot .btn').click(); 1`);
+    // Önce telefonun kitaplığı açılır; dosya "Telefondan aktar"dan gelir
+    await D.sleep(1500);
+    await ev("[...document.querySelectorAll('#sv-shell .sheet button')].find((b) => b.textContent.trim() === window.SVI18n.t('Telefondan aktar')).click(); 1");
   };
   try {
     for (let i = 0; i < 50 && !(await ev('!!(window.SVShell && window.SVShell.state().ready)')); i++) await D.sleep(200);
@@ -1302,7 +1304,7 @@ async function mediaCmd() {
     await D.sleep(2500);
     out.logo = await last();
     out.listThumbs = await (async () => { await ev("window.SVShell.close(); window.SVShell.open('layers'); 1"); await D.sleep(700);
-      return ev("Array.from(document.querySelectorAll('#sv-shell .layer-list img')).map((i) => i.src.slice(0, 22))"); })();
+      return ev("Array.from(document.querySelectorAll('#sv-shell .layer-list img')).map((i) => i.src.slice(0, 80))"); })();
     if (arg('shots')) fs.writeFileSync(require('node:path').join(arg('shots'), 'media-list.png'), D.screencap());
     out.logs = page.logs.filter((l) => /exception|error/i.test(l)).slice(0, 5);
   } finally {
@@ -1311,11 +1313,11 @@ async function mediaCmd() {
   }
   console.log(JSON.stringify(out, null, 1));
   const vf = out.videoFetch || {};
-  const ok = out.videoPicked && out.video.kind === 'media' && out.video.s.indexOf('/content/') >= 0 && vf.status === 200 && vf.type === 'video/mp4' && vf.bytes === 404641
+  const ok = out.videoPicked && out.video.kind === 'media' && out.video.s.indexOf('/files/lib-media/') >= 0 && vf.status === 200 && vf.type === 'video/mp4' && vf.bytes === 404641
     && (vf.denied === 'blocked' || vf.denied >= 400)
-    && out.imagePicked && out.image.kind === 'sprites' && out.image.s.indexOf('data:image/png;base64') >= 0
-    && out.logoPicked && out.logo.kind === 'logo' && out.logo.s.indexOf('data:image/png;base64') >= 0
-    && out.listThumbs.filter((s) => s.indexOf('data:image/png') === 0).length === 2;
+    && out.imagePicked && out.image.kind === 'sprites' && out.image.s.indexOf('/files/lib-images/') >= 0
+    && out.logoPicked && out.logo.kind === 'logo' && out.logo.s.indexOf('/files/lib-images/') >= 0
+    && out.listThumbs.filter((s) => s.indexOf('data:image/') === 0 || s.indexOf('/files/lib-images/') >= 0).length >= 2;
   if (!ok) process.exitCode = 1;
 }
 

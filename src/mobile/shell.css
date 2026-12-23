@@ -122,7 +122,8 @@
 #sv-shell .hud.compact .bpm-unit { font-size: 9.5px; }
 #sv-shell .hud.compact .tl-mode-chip { flex: none; width: 48px; padding: 0; justify-content: center; }
 #sv-shell .hud.compact .tl-mode-chip .label { display: none; }
-#sv-shell .hud.tight.tl-on .source-chip .label { display: none; }
+#sv-shell .hud.compact.tl-on .source-chip .label { display: none; }
+#sv-shell .hud.compact.tl-on .source-chip { flex: none; max-width: none; }
 /* Dar üst bilgi: hedef ve kaynak çipleri birbirinin üstüne yazmasın */
 #sv-shell .target-chip, #sv-shell .source-chip { min-width: 48px; max-width: 46%; overflow: hidden; }
 #sv-shell .target-chip .label, #sv-shell .source-chip .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

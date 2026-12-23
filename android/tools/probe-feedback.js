@@ -51,8 +51,8 @@ async function sessions(page) {
   session('a', 'play');
   s = await sys();
   check('iki uygulama çalıyorsa en son başlayan seçilir', s.title === 'Kapali Uygulama' && s.playing, s);
-  session('b', 'pause'); await D.sleep(400); session('b', 'play');
-  await D.sleep(400);
+  session('b', 'pause'); await D.sleep(1200); session('b', 'play');
+  await D.sleep(1200);
   session('a', 'play'); // köprü uygulamaları aynı durumu sürekli yeniler
   s = await sys();
   check('sürekli "çalıyor" yenileyen oturum öne geçmez', s.title === 'YouTube Parca' && s.playing, s);

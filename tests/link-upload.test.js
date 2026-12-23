@@ -79,3 +79,23 @@ test('sınır ve temizlik: telefon başına iki aktarım, boşta kalan silinir, 
   assert.strictEqual(U.cleanName('a/b:c*.lrc', 'lrc'), 'a b c .lrc');
   assert.strictEqual(U.cleanName('', 'mp3'), 'telefon.mp3');
 });
+
+test('kitaplıkta zaten olan dosya: içe alma var olan öğeyi verir, bağlantı bunu hata saymaz', () => {
+  const fsx = require('fs');
+  const os = require('os');
+  const p = require('path');
+  const logos = require('../src/main/logo-library');
+  const dir = fsx.mkdtempSync(p.join(os.tmpdir(), 'sv-linkdup-'));
+  try {
+    const src = p.join(dir, 'a.png');
+    fsx.writeFileSync(src, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]), Buffer.alloc(64, 7)]));
+    const lib = p.join(dir, 'lib');
+    const one = logos.importFile(lib, src, 'a.png');
+    const two = logos.importFile(lib, src, 'b.png');
+    assert.strictEqual(one.ok, true);
+    assert.strictEqual(two.error, 'DUPLICATE');
+    assert.strictEqual(two.item.id, one.item.id);
+  } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+  const main = fsx.readFileSync(p.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+  assert.match(main, /if \(r && r\.error === 'DUPLICATE' && r\.item\) r = \{ ok: true, item: r\.item, duplicate: true \};\s+if \(!r \|\| r\.ok === false\) throw/);
+});

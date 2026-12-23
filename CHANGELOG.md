@@ -83,7 +83,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   and a refresh waits while you type or hold a control, so the code field keeps the keyboard, the QR
   camera does not restart and export choices are not reset. The camera closes when you change tabs.
 - **Videos, pictures and logos from the phone's library work on the PC.** They are sent to the
-  computer's library first, once. Before, the new layer stayed empty.
+  computer's library first, once. Before, the new layer stayed empty. Sending a file that the computer
+  already has no longer fails.
 - **Undo takes back a slider drag** made for the computer in one step.
 - PC audio played on the phone starts at full level instead of silent, and PC videos are included in a
   video exported on the phone.

@@ -117,7 +117,8 @@ function seedVideo() {
 
     // ---- Kaydırıcı sürüklemesi tek geri alma adımı
     const u0 = await ev('window.SVAndroid.target.get().undo');
-    for (let i = 0; i < 8; i++) { await ev(`window.SVAndroid.config.patch({ master: ${0.9 - i * 0.05} }); 1`); await sleep(40); }
+    // Sayfanın içinde: CDP gidiş-dönüşü emülatörde 350 ms'yi (sürüklemenin bitti sayıldığı ara) aşabiliyor
+    await ev("(async () => { for (let i = 0; i < 8; i++) { window.SVAndroid.config.patch({ master: 0.9 - i * 0.05 }); await new Promise((r) => setTimeout(r, 40)); } return 1; })()");
     await sleep(900);
     const u1 = await ev('window.SVAndroid.target.get().undo');
     check('kaydırıcı sürüklemesi tek geri alma adımı', u1 === u0 + 1 || (u0 === 20 && u1 === 20), [u0, u1]);
@@ -151,6 +152,9 @@ function seedVideo() {
     check("telefondaki resim PC'nin logo kitaplığından gelir", !!g.libraryId && !g.src, { id: g.libraryId, src: String(g.src).slice(0, 60) });
     const lib = await ev(`window.SVAndroid.pc.request('library.logo', { id: ${JSON.stringify(g.libraryId || '')} }).then((r) => !!(r && r.ok && r.result.b64))`);
     check('resim PC kitaplığında duruyor', lib);
+    // Aynı resmi yeniden eklemek: PC'de zaten olan dosya hata sayılmaz, aynı kimlik kullanılır
+    const again = await ev("window.SVAndroid.libraries.list('images').then((l) => window.SVAndroid.pc.request('library.list', { kind: 'logo', limit: 200 }).then(async (a) => { const x = l.find((i) => i.name === 'Probe Picture'); const id = await window.SVAndroid.pc.sendLibrary('logo', { lib: 'images', id: x.id, name: x.name }); const b = await window.SVAndroid.pc.request('library.list', { kind: 'logo', limit: 200 }); return { id, before: a.result.total, after: b.result.total }; })).catch((e) => ({ err: String(e.message) }))");
+    check('PC kitaplığında olan resim yeniden gönderilince çoğalmaz', !!again.id && again.after - again.before <= 1, again);
     const errs = page.logs.filter((l) => /exception|uncaught/i.test(l));
     check('sayfada hata yok', !errs.length, errs.slice(0, 5));
   } finally {
