@@ -4212,7 +4212,7 @@
         rd.readAsText(f);
       },
     });
-    const nf = (n) => Number(n).toLocaleString(window.SVI18n && window.SVI18n.isEnglish && window.SVI18n.isEnglish() ? 'en' : 'tr');
+    const nf = (n) => Number(n).toLocaleString((window.SVI18n && window.SVI18n.locale) || 'tr');
     return el('div', { class: 'ctrl geo-model' }, [
       el('label', { class: 'lbl', text: tr('Model Dosyası') }),
       el('div', { class: 'geo-model-name', 'data-no-i18n': '', text: m ? m.name + ' · ' + nf(m.tris) + ' ' + tr('üçgen') : tr('Model yüklenmedi') }),

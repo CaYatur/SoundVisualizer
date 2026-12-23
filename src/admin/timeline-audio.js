@@ -1034,7 +1034,7 @@
           vol.value = String(pass.gain);
           volFill(vol);
           upd((x) => { x.volume = pts; x.gain = pass.gain; });
-          if (P().toast) P().toast(tr('Ses otomasyonu kaydedildi:') + ' ' + pts.length, 'ok');
+          if (window.SVPanel && window.SVPanel.toast) window.SVPanel.toast(tr('Ses otomasyonu kaydedildi:') + ' ' + pts.length, 'ok');
           return;
         }
         upd((x) => { x.gain = Number(vol.value); });
