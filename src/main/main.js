@@ -1144,7 +1144,8 @@ function createAdminWindow() {
     if (details && details.isMainFrame && !details.isSameDocument) { recordingHeld = false; dropAppMeters(); latencySession.release(); shaderFile.stop(); }
   });
   // Panel gidince yeniden yüklenir; abonelikler yeni sayfayla yeniden kurulur (#1290)
-  adminWin.webContents.on('render-process-gone', () => { recordingHeld = false; dropAppMeters(); }); // kayıt da sayfayla gitti
+  adminWin.webContents.on('render-process-gone', dropAppMeters);
+  adminWin.webContents.on('render-process-gone', () => { recordingHeld = false; }); // kayıt da sayfayla gitti
   attachRenderRecovery(adminWin, 'ADMIN', { onReload: () => { previewSubscribed = false; latencySession.release(); } });
 
   adminWin.on('closed', () => {
