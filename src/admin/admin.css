@@ -1657,8 +1657,8 @@ input.tl-tab-rename {
 .tex-live { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin: 8px 0; border-radius: 10px; background: rgb(var(--fg-rgb) / .04); }
 .tex-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; }
 .tex-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tex-stat-lbl { color: var(--muted2); margin-right: 8px; }
-.tex-health { font-size: 11px; line-height: 1.5; color: var(--muted2); }
+.tex-stat-lbl { color: var(--muted); margin-right: 8px; }
+.tex-health { font-size: 11px; line-height: 1.5; color: var(--muted); }
 .tex-health:empty { display: none; }
 .tex-live[data-health="ok"] .tex-health { color: var(--ok); }
 .tex-live[data-health="slow"] .tex-health, .tex-live[data-health="still"] .tex-health { color: var(--warn-text); }
@@ -1671,6 +1671,7 @@ input.tl-tab-rename {
 .tex-out .tex-live { background: rgb(var(--fg-rgb) / .04); }
 .tex-out-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tex-out-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.tex-out-title .orgb-meta { opacity: .85; }
 .tex-out.on .tex-out-head { margin-bottom: 10px; }
 
 /* OpenRGB aygıt listesi. Sürülemeyen aygıtlar sönük çizilir: renk kabul
