@@ -46,7 +46,8 @@ Status: **Real** (implemented, phase in brackets) · **Local** (answered inside 
 | `onMomentaryFx` | Empty | Momentary effects are a VJ tool that is not on Android (D6). |
 | `onMediaScrub` | Local (5) | Scrubbing a media layer from the timeline. |
 | `onTbar` | Empty | No T-bar on Android (D6). |
-| `onViewScene`, `requestViewScene` | Empty | A saved scene pinned to one display (#1179); desktop only. |
+| `onViewScene` | Empty | A saved scene pinned to one display (#1179); desktop only. |
+| `requestViewScene` | Empty | The same, asked before the first frame; answers `null`. |
 | `onPerfWatch` | Empty | Performance measurement card (#454); desktop only. |
 | `onOutputSafety` | Empty | Output freeze/mute from the desktop preview mode (#1168); desktop only. |
 | `onSharedClock` | Empty | Redundancy session clock, desktop only. |

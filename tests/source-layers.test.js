@@ -508,7 +508,7 @@ test('dağıtıcı: kuyruktaki sahnenin kaynakları dışa aktarım boyunca aç�
 
 test('dışa aktarım: kuyruk işinin kaynakları eşitlenir, panel kapanışı merkezi yeniden açmaz', () => {
   const main = read('src/main/main.js');
-  assert.match(main, /hub\.sync\(BRIDGE_ONLY \? null : \(exportSourceCfg \? \[currentConfig, exportSourceCfg\] : currentConfig\)\);/);
+  assert.match(main, /hub\.sync\(BRIDGE_ONLY \? null : \(more\.length \? \[currentConfig\]\.concat\(more\) : currentConfig\)\);/);
   assert.match(main, /if \(jobCfg !== currentConfig\) \{\s*\n\s*exportSourceCfg = jobCfg;\s*\n\s*syncLayerSources\(\);/);
   assert.match(main, /exportState = null;\s*\n\s*if \(exportSourceCfg\) \{\s*\n\s*exportSourceCfg = null;\s*\n\s*syncLayerSources\(\);/);
   assert.match(main, /sourceWait: exportSourceCfg \? 5000 : 0,/);

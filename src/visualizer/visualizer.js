@@ -1024,7 +1024,7 @@
     let rawCfg = saved || null;
     /* Bu ekrana sabitlenen kayıtlı sahne (#1179). Canlı ayar aynen gelir ve saklanır; sahne
        alanları burada değişir. Karartma ve sahneye ait olmayan her ayar canlıdan. */
-    let viewScene = window.api.requestViewScene ? await window.api.requestViewScene().catch(() => null) : null;
+    let viewScene = window.api.requestViewScene ? await Promise.resolve(window.api.requestViewScene()).catch(() => null) : null;
     const viewed = (raw) => {
       const V = window.SVStreamView;
       if (!viewScene || !V || !raw) return raw;
