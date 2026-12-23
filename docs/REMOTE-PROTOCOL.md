@@ -55,7 +55,7 @@ app's clock).
 | `presets` | After `config` | `presets`: user presets (MilkDrop entries carry no source) |
 | `presets-delta` | When presets change | `delta.upsert`, `delta.remove` |
 | `now-playing` | When the track changes | `state`: `has`, `title`, `artist`, `album`, `app`, `artwork` (data URL or empty) |
-| `live` | Up to five times a second, only when something changed | `state`: `level`, `bass`, `mid`, `treble` (0–1), `bpm` (0 = unknown), `timeline` (playing), `blackout` |
+| `live` | Up to five times a second, only when something changed | `state`: `level`, `bass`, `mid`, `treble` (0–1), `bpm` (0 = unknown), `timeline` (playing), `blackout`, `deck` (playing clip deck cells as `row:col`, separated by commas) |
 | `tick` | Once a second | `serverNow`. If nothing arrives for 1.5 s, treat the connection as dead and reconnect |
 | `status` | On server-side status changes | free-form; ignore if unused |
 
@@ -127,6 +127,8 @@ that does not exist is dropped. Values are clamped to the same ranges as the pan
 | `milkdrop/preset` | `["<name>"]` | Loads a MilkDrop preset by name |
 | `layer/<n>/opacity` | `[0–1]` | Layer *n* (1 = bottom) opacity |
 | `layer/<n>/enabled` | `[0 \| 1]` | Layer *n* on / off |
+| `macro/<n>` | `[0–1]` | Modulation macro *n* (1–8) |
+| `tempo/tap` | `[1]` | One tap of the tempo; a few taps set and lock the BPM |
 | `deck/launch` | `[row, col]` | Clip deck cell |
 | `deck/stop` | `[1]` | Stops the clip deck |
 | `timeline/playing` | `[0 \| 1]` | Pauses / plays the timeline |

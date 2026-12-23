@@ -67,6 +67,8 @@ function liveState(ctx, meter, now) {
     bpm: Number.isFinite(c.bpm) && c.bpm > 0 ? Math.round(c.bpm * 10) / 10 : 0,
     timeline: show.timeline === true,
     blackout: show.blackout === true,
+    // Çalan deste yuvaları: 'satır:sütun,…'
+    deck: show.deck && typeof show.deck.active === 'string' ? show.deck.active.slice(0, 200) : '',
   };
 }
 

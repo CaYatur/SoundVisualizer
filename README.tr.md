@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5548%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5551%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1467,7 +1467,9 @@ gelen bir sayfa; telefon, tablet ya da başka bir bilgisayar için. Beş sayfa: 
 ve kapat, karartma, ana opaklık, Otomatik VJ, sahne adımı, A/B geçişi, zaman çizelgesi, MilkDrop
 önceki / sonraki / rastgele), **Sahneler** (aranabilir kartlar), **Katmanlar** (katman başına
 göster/gizle ve opaklık), **Görünüm** (küçük resimli görselleştirici ve arkaplan modları, renk
-şablonları, Studio presetleri) ve **Ses**. Üstte çalan parça, tempo ve üç bantlı seviye görünür.
+şablonları, Studio presetleri) ve **Ses**. Canlı sayfasında, kullanıyorsanız modülasyon makroları,
+klip destesi, gösteri listesi ve vuruşa dokunma da var; **Sayfayı Düzenle** kartların sırasını değiştirir
+ya da gizler, her telefon kendi yerleşimini saklar. Üstte çalan parça, tempo ve üç bantlı seviye görünür.
 Komutlar OSC ve MQTT ile aynı sabit denetim ağacından geçer ve uygulanmadan önce ana süreçte
 denetlenir. Kendi denetleyicinizi yazmak için iletiler
 [docs/REMOTE-PROTOCOL.md](docs/REMOTE-PROTOCOL.md) sayfasında (İngilizce). **Çoklu Kopya Kumandası**
@@ -2720,7 +2722,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5548 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5551 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

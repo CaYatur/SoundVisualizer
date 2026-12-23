@@ -40,9 +40,8 @@
       </div>
 
       <section class="page on" id="pageLive" aria-labelledby="navLive">
-        <div class="cols">
-          <div>
-            <div class="card" id="nowCard">
+        <div class="cols" id="liveCards">
+            <div class="card" id="nowCard" data-card="now" data-card-name="Çalan Parça">
               <div class="now">
                 <img id="nowArt" class="now-art" src="" alt="" hidden />
                 <div id="nowArtNone" class="now-art none" data-icon="music" aria-hidden="true"></div>
@@ -59,7 +58,7 @@
               <div class="meter-l" aria-hidden="true"><span>Bas</span><span>Orta</span><span>Tiz</span></div>
             </div>
 
-            <div class="card">
+            <div class="card" data-card="output">
               <div class="card-h"><h2>Çıkış</h2><span class="aux" id="modeNow" data-user-text></span></div>
               <div class="row">
                 <button class="btn primary" data-action="openVisualizer" data-icon="play">Aç</button>
@@ -74,10 +73,8 @@
                 <label class="sw"><input type="checkbox" id="autovj" aria-label="Otomatik VJ" /><i></i></label>
               </div>
             </div>
-          </div>
 
-          <div>
-            <div class="card">
+            <div class="card" data-card="scene">
               <div class="card-h"><h2>Sahne</h2><span class="aux" id="sceneCount"></span></div>
               <div class="stepper">
                 <button class="ib" data-step="scene:-1" title="Önceki sahne" aria-label="Önceki sahne" data-icon="chevron-left"></button>
@@ -86,7 +83,7 @@
               </div>
             </div>
 
-            <div class="card" id="mdCard" hidden>
+            <div class="card" id="mdCard" data-card="milkdrop" data-off>
               <div class="card-h"><h2>MilkDrop</h2></div>
               <div class="stepper">
                 <button class="ib" data-run="mdPrev" title="Önceki preset" aria-label="Önceki preset" data-icon="chevron-left"></button>
@@ -96,13 +93,37 @@
               </div>
             </div>
 
-            <div class="card">
+            <div class="card" id="macroCard" data-card="macros" data-off>
+              <div class="card-h"><h2>Makrolar</h2></div>
+              <div id="macros"></div>
+            </div>
+
+            <div class="card" id="deckCard" data-card="deck" data-off>
+              <div class="card-h"><h2>Klip Destesi</h2><span class="aux" id="deckName" data-user-text></span></div>
+              <div class="deck" id="deck"></div>
+              <button class="btn wide" data-run="deckStopAll" data-icon="stop">Tümünü Durdur</button>
+            </div>
+
+            <div class="card" id="setCard" data-card="setlist" data-off>
+              <div class="card-h"><h2>Gösteri Listesi</h2><span class="aux" id="setCount"></span></div>
+              <div class="row">
+                <button class="btn" data-run="setlistPrev" data-icon="prev">Önceki</button>
+                <button class="btn primary" data-run="setlistNext" data-icon="next">Sonraki</button>
+              </div>
+            </div>
+
+            <div class="card" data-card="tempo">
+              <div class="card-h"><h2>Tempo</h2><span class="aux" id="tapBpm">—</span></div>
+              <button class="btn wide tap" id="tapBtn">Vuruşa Dokun</button>
+            </div>
+
+            <div class="card" data-card="xfade">
               <div class="card-h"><h2>A / B Geçişi</h2><span class="aux" id="vXf">—</span></div>
               <input type="range" id="xfade" min="0" max="1" step="0.01" aria-label="A / B Geçişi" />
               <div class="xf-ends" aria-hidden="true"><span>A</span><span>B</span></div>
             </div>
 
-            <div class="card">
+            <div class="card" data-card="timeline">
               <div class="card-h"><h2>Zaman Çizelgesi</h2><span class="aux" id="tlState"></span></div>
               <div class="row">
                 <button class="ib" data-run="tlPrevMarker" title="Önceki işaret" aria-label="Önceki işaret" data-icon="prev"></button>
@@ -111,7 +132,10 @@
                 <button class="ib" data-run="tlNextMarker" title="Sonraki işaret" aria-label="Sonraki işaret" data-icon="next"></button>
               </div>
             </div>
-          </div>
+        </div>
+        <div class="edit-bar">
+          <button class="btn" id="editBtn" data-icon="sliders" aria-pressed="false">Sayfayı Düzenle</button>
+          <button class="btn" id="editReset" data-icon="undo" hidden>Sıfırla</button>
         </div>
       </section>
 

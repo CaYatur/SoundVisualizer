@@ -21,7 +21,7 @@ test('belge: her adlı eylem ve her izinli ayar yolu yazılı', () => {
 test('belge: sabit ağaçtaki adresler yazılı, ağacın bilmediği adres yazılmamış', () => {
   global.window = global.window || {};
   const tree = require('../src/shared/osc-tree.js');
-  const cfg = { layers: [{ id: 'a' }, { id: 'b' }] };
+  const cfg = { layers: [{ id: 'a' }, { id: 'b' }], modulation: { macros: [{ name: '', value: 0 }] } };
   const rows = [...DOC.matchAll(/^\| `([a-z/<>n]+)` \| `\[([^\]]*)\]`/gm)].map((m) => m[1]);
   assert.ok(rows.length >= 15, 'tablo okunamadı: ' + rows.length);
   const sample = { 'show/palette': ['theme'], 'show/transition': ['crossfade'], scene: ['A'], visualizer: ['bars'], background: ['ink'], 'milkdrop/preset': ['x'], 'deck/launch': [0, 0] };
