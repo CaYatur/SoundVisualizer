@@ -3,6 +3,93 @@
 What changed in each release, grouped by area. Numbers in brackets are pull requests or issues on
 GitHub. The full reasoning and the measurements behind each change are in [ROADMAP.md](ROADMAP.md).
 
+## v4.0.2 — not released yet
+
+### Visuals
+
+- **34 new visualizers and 14 new backgrounds** (#1361, #1362, #1367, #1369). There are 111 visualizers
+  and 65 backgrounds now. The new ones range from plain meters (Horizontal Bars, 10-Band Equalizer,
+  LED Ring, Voice Recorder) through lit 3D scenes (3D Bar Ring, Gemstone, Chrome Drops) to generative
+  pieces (Fluid Paint, Game of Life, Growing Tree, Piano Roll, Ferrofluid).
+- **3D geometry** (#1370). Copies, materials, reflections, fog, depth of field and your own OBJ models.
+- **Blend between two scenes** and **warp one layer with another** (#1370).
+- **Text along curves** and **numbered PNG or JPEG sequences** as a video layer (#1371).
+- **Fixes**: the Sand background draws sand (#1361), Snow no longer disappears at high depth (#1363),
+  and Mirror keeps the middle bar when the bar count is odd (#1364).
+
+### MilkDrop
+
+- **MilkDrop 3 presets draw much closer to MilkDrop 3** (#1342). `.milk2` double presets use its 30
+  blend patterns (#1345). Wave modes 8 to 17, `get_fft`, `get_fft_peak`, `get_wave` and `sound(a, b)`
+  work (#1344, #1346, #1347, #1353), as do back drawing, shape capture, per-channel decay and per-axis
+  wrap (#1351, #1352).
+- **Sprites embedded in presets are drawn**, with their layers and blend modes (#1354, #1358).
+- **More preset shaders translate** (#1343), and a 0/0 in one no longer blacks out the picture (#1357).
+- MilkDrop 3's placeholder presets say why they look empty (#1355), and the preset search box keeps the
+  focus while you type (#1350).
+
+### Output
+
+- **Virtual camera on Windows** (#1359). The picture appears as a camera named "CaYaDev
+  SoundVisualizer" for video call and streaming programs. It needs no administrator rights.
+- **One Spout or Syphon source per display**, a scene pinned to a display, and a delivery rate and
+  latency measurement (#1376). A running source can be renamed (#1377).
+- **Resolution and frame rate limit per display**, and a measurement that shows what each layer and
+  effect costs (#1371).
+- **Browser sources pinned** to a scene or to chosen layers (#1370).
+- **Projection mapping**: ready venue layouts, and video export with the mapping applied (#1368).
+
+### Live use
+
+- **Setlist with notes**, pictures on Clip Deck slots, slots fired from the timeline, clip speed fitted
+  to the beat, and a session history (#1371).
+- **Phone remote**: macros, the Clip Deck, the setlist, tap tempo and a layout you can edit (#1373).
+- **Trigger actions**, camera motion as a modulation source and DMX light profiles (#1370).
+- **Every keyboard shortcut can be changed or removed** under Settings → App → Shortcuts (#1356).
+
+### Scenes, timeline and Studio
+
+- **Choose which scenes to export and import** (#1360), and pack scenes with the videos, logos, presets
+  and fonts they use into one `.svscenes` file (#1372).
+- **Find Tempo** measures the tempo of a song on the timeline (#1372).
+- **Studio** has sliders from shader uniforms, a snippet library, watched files and a vertex stage
+  (#1368, #1371).
+- **Splitting a clip that has fades** no longer darkens the picture or dips the sound at the cut
+  (#1382).
+
+### Video export
+
+- **Cancel works while the export is being prepared**, and a second export cannot start during that
+  time (#1382). Before, Cancel did nothing until the audio was mixed and the videos were copied.
+- **Closing the app during an export asks first** (#1382). It used to cancel the export and delete the
+  part written so far without a word.
+- Retrying a queued export keeps its file name instead of adding "(2)" (#1382).
+
+### Reliability
+
+- **Recordings are not lost.** A recording that could not be saved stays available, the app asks before
+  closing with an unsaved one, and conversion to MP4 or GIF never replaces the original with a broken
+  file (#1375, #1377).
+- **Settings and libraries survive a failed write.** Files are replaced only after the new one is
+  complete, and a file that cannot be read is kept as a `.broken` copy (#1375, #1377).
+- The Clip Deck draws while the timeline is in use (#1366), and the active scene stays marked correctly
+  after a delete (#1365).
+
+### Windows start
+
+- **The app starts where Windows blocked it** (#1335). On some computers the install folder did not let
+  Chromium's sandboxed processes read it, so no window opened. The installer, the portable build and
+  the app itself now set that access (#1341).
+- When something still blocks the app, it says so and writes a log (#1336), and a startup launcher tries
+  other ways to open it and prepares a report (#1337, #1339, #1340).
+
+### Performance
+
+- **Less processor work per frame** in several backgrounds, colour lookups and pitch tracking (#1380),
+  and in the control panel, where pitch and harmonic ratio are measured only when something uses them
+  (#1382).
+- Electron 44.13.3 (#1379).
+
 ## v4.0.1 — 2026-12-11
 
 ### Visuals
