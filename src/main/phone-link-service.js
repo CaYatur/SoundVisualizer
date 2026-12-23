@@ -219,7 +219,17 @@ function createService(deps) {
     dropConns(host.forgetAll());
     notify('phonelink-state', status());
   }
-  function setLevel(id, level) { return host ? host.setLevel(String(id), String(level)) : false; }
+  /* Düzey değişince bağlı telefona da söylenir. Eskiden yeni düzey yalnız yeniden bağlanınca
+     öğreniliyordu: menüler tam yetkili görünüyor, dokunuşlar reddediliyordu. */
+  function setLevel(id, level) {
+    if (!host || !host.setLevel(String(id), String(level))) return false;
+    for (const c of host.connections()) {
+      if (c.stage === 'session' && !c.closed && c.client && c.device && c.device.id === String(id)) {
+        stream.linkSendBinary(c.client, c.encrypt({ ev: 'level', level: String(level) }));
+      }
+    }
+    return true;
+  }
   function disconnect(id) {
     if (!host) return;
     dropConns(host.connections().filter((c) => c.device && c.device.id === id));

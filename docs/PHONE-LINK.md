@@ -235,6 +235,7 @@ Events:
                               timeline { playing, time }, playing clip deck cells ("row:col,…"),
                               MilkDrop preset name; when it changes
 { ev:"export", p }            export phase and progress, and how it ended (done | error | cancelled)
+{ ev:"level", level }         this phone's access level changed on the desktop (view | control | edit | full)
 { ev:"updates", state }       update state (as updates.state); when it changes, at most once a second while downloading
 ```
 

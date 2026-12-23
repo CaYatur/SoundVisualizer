@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit
 object PcLink {
     private const val CONNECT_MS = 3000
     private const val REQUEST_MS = 15000L
+    private val LEVELS = setOf("view", "control", "edit", "full")
     private val exec = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "sv-link").apply { isDaemon = true } }
 
     @Volatile private var emit: (String, Any?) -> Unit = { _, _ -> }
@@ -411,6 +412,15 @@ object PcLink {
         val m = try { JSONObject(String(plain, Charsets.UTF_8)) } catch (e: Exception) { return }
         val re = m.optString("re", "")
         if (re.isNotEmpty()) { waiting.remove(re)?.invoke(m); return }
+        if (m.optString("ev") == "level") {
+            // Bilgisayarda erişim düzeyi değişti: kayda ve sayfanın durumuna yansır
+            val lv = m.optString("level")
+            if (lv !in LEVELS) return
+            level = lv
+            pc?.optString("id")?.let { store.touch(it, lv, null, null, null) }
+            publish()
+            return
+        }
         if (m.has("ev")) emit("linkEvent", m)
     }
 
