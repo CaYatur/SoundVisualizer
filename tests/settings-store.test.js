@@ -26,7 +26,7 @@ test('üç dosyaya ayrılıyor, okununca tek nesne', () => {
 test('yalnız değişen dosya yazılıyor, aynı nesne yeniden metne çevrilmiyor', () => {
   const dir = tmp();
   const writes = [];
-  const st = Store.create(dir, { fs: Object.assign({}, fs, { writeFileSync: (f, t, o) => { writes.push(path.basename(f)); fs.writeFileSync(f, t, o); } }) });
+  const st = Store.create(dir, { fs: Object.assign({}, fs, { renameSync: (a, f) => { writes.push(path.basename(f)); fs.renameSync(a, f); } }) });
   const c = cfg();
   st.write(st.serialize(c));
   assert.strictEqual(writes.length, 3);
@@ -46,7 +46,7 @@ test('yalnız değişen dosya yazılıyor, aynı nesne yeniden metne çevrilmiyo
 test('parçalar önce yazılıyor; eksik yapılandırma sahneleri silmiyor', () => {
   const dir = tmp();
   const order = [];
-  const st = Store.create(dir, { fs: Object.assign({}, fs, { writeFileSync: (f, t, o) => { order.push(path.basename(f)); fs.writeFileSync(f, t, o); } }) });
+  const st = Store.create(dir, { fs: Object.assign({}, fs, { renameSync: (a, f) => { order.push(path.basename(f)); fs.renameSync(a, f); } }) });
   st.write(st.serialize(cfg()));
   assert.strictEqual(order[order.length - 1], 'settings.json');
   st.write(st.serialize({ audio: { sensitivity: 3 } }));
@@ -87,4 +87,16 @@ test('panel değişmeyen ağır anahtarı göndermiyor, ana süreç tamamlıyor'
   assert.match(fn, /delete config\.__keep/);
   assert.match(fn, /KEPT_KEYS\.has\(k\)/, 'panelin yolladığı adla rastgele anahtar kopyalanmasın');
   assert.match(main, /settingsGuards = new Map/);
+});
+
+test('bozuk dosyanın içeriği ilk kayıttan önce yanına kopyalanır; sağlam ve olmayan dosyaya dokunulmaz', () => {
+  const dir = tmp();
+  const st = Store.create(dir);
+  fs.writeFileSync(path.join(dir, 'settings.json'), '\uFEFF{"a":1}');
+  fs.writeFileSync(path.join(dir, 'scenes.json'), '[{"id":"s1"},');
+  assert.deepStrictEqual(st.keepBroken(st.snapshot()), ['scenes.json']);
+  st.write(st.serialize(cfg()));
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'scenes.json.broken'), 'utf8'), '[{"id":"s1"},');
+  assert.ok(!fs.existsSync(path.join(dir, 'settings.json.broken')));
+  assert.deepStrictEqual(st.keepBroken(st.snapshot()), []);
 });

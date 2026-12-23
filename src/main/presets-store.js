@@ -33,6 +33,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeFileSafe } = require('./safe-write.js');
 const { app } = require('electron');
 const { leanPreset } = require('../shared/preset-lean.js');
 
@@ -414,7 +415,7 @@ function save(preset) {
   const r = prepare(preset);
   if (!r.ok) return r;
   try {
-    fs.writeFileSync(r.file, r.json, 'utf-8');
+    writeFileSafe(r.file, r.json, { flush: true });
     remember(r.file, r.p);
     return { ok: true, preset: r.p };
   } catch (e) {

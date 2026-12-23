@@ -153,6 +153,10 @@
     try {
       const n = await window.api.recoveryStatus();
       if (!n) return;
+      if (n.broken && !n.restored) {
+        P().toast(T('Bozuk ayar dosyası okunamadı, onsuz açıldı. Bir kopyası ayar klasöründe .broken uzantısıyla duruyor. Çıkmadan önceki hâline Oturum Geçmişi kartından dönebilirsiniz.') + ' (' + n.broken.join(', ') + ')', 'warn');
+        return;
+      }
       const text = n.restored
         ? 'Önceki oturum beklenmedik biçimde kapandı; ayarlar son kurtarma kopyasından geri yüklendi.'
         : n.intact
