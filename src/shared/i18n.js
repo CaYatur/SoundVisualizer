@@ -5702,7 +5702,6 @@
     '{n} sahne taşındı:': '{n} scene(s) moved:',
     'Gruba taşı': 'Move to group',
     'Canlı sahne bu grupta': 'The live scene is in this group',
-    'Çift tıklayınca adı değişir': 'Double-click to rename',
     'Sahne Taşı': 'Move Scenes',
     'Bu grupta sahne yok. “Kaydet” mevcut görünümü bu gruba ekler; başka gruplardaki sahneleri de taşıyabilirsiniz.': 'This group has no scenes. "Save" adds the current view to it; you can also move scenes from other groups.',
     'Bu sahneyi uygula': 'Apply this scene',
