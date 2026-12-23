@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5543%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5548%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1259,7 +1259,8 @@ one playhead drives every screen together, and offline export plays the same sho
   visual tracks with a waveform. Audio plays only from the control panel (never from output windows),
   locked to the playhead, on the default or a chosen output device. Tracks have gain, balance, mute,
   solo and a level meter; clips have trim, gain, fade in/out (linear, equal power, exponential) and
-  mute. <kbd>S</kbd> splits at the playhead, <kbd>J</kbd> joins two pieces of the same source,
+  mute. **Find Tempo** analyses the whole song and fits the timeline grid to its beats.
+  <kbd>S</kbd> splits at the playhead, <kbd>J</kbd> joins two pieces of the same source,
   <kbd>Shift</kbd>+<kbd>Delete</kbd> closes the gap, <kbd>Alt</kbd>+click adds a volume point
   (right-click removes it), and **ducking** lowers a track while another one plays (amount,
   threshold, attack, release and hold; the resulting gain curve is drawn on the lane and **Bake to
@@ -1993,6 +1994,9 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
   panel says so.
 - **Idle screensaver** (off by default) — after a silence you choose, the output dims and shows a
   drifting clock and your text.
+- **Scene packs.** Exporting scenes can put the files they use (videos, logos, presets, fonts, textures)
+  into one `.svscenes` file. Importing it on another computer puts every file in place; your settings and
+  other scenes are not touched.
 - **Full backup and restore** — the settings, scenes, color presets and every file the scenes use
   (user presets, logos, videos, lyrics, MilkDrop textures) in one `.svbackup` file, videos optional.
   Restoring on another computer puts the files in place and points the scenes at them; items that
@@ -2703,7 +2707,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5543 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5548 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

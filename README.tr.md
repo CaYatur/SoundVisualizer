@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5543%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5548%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1265,7 +1265,8 @@ gösteriyi oynatıyor.
   parçaların altına dalga biçimiyle yerleştirir. Ses yalnız denetim panelinden çalar (çıkış
   pencerelerinden asla), oynatma kafasına kilitli, varsayılan ya da seçilen çıkış aygıtında.
   Parçalarda kazanç, denge, sessiz, solo ve seviye ölçer; kliplerde kırpma, kazanç, giriş/çıkış
-  geçişi (doğrusal, eşit güç, üstel) ve sessiz var. <kbd>S</kbd> oynatma kafasında böler,
+  geçişi (doğrusal, eşit güç, üstel) ve sessiz var. **Tempoyu Bul** şarkının tamamını çözümleyip
+  çizelgenin ızgarasını vuruşlarına oturtur. <kbd>S</kbd> oynatma kafasında böler,
   <kbd>J</kbd> aynı kaynağın iki parçasını birleştirir, <kbd>Shift</kbd>+<kbd>Delete</kbd> boşluğu
   kapatır, <kbd>Alt</kbd>+tık ses noktası ekler (sağ tık siler); **kısma** başka bir parça çalarken
   parçayı kısar (miktar, eşik, saldırı, bırakma ve tutma; ortaya çıkan kazanç eğrisi şeritte
@@ -2007,6 +2008,9 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
   söylüyor.
 - **Boşta ekran koruyucu** (varsayılan kapalı) — seçtiğiniz süre kadar ses gelmezse çıkış kararıyor,
   gezinen bir saat ve sizin metniniz görünüyor.
+- **Sahne paketleri.** Sahneleri dışa aktarırken kullandıkları dosyalar (videolar, logolar, presetler,
+  yazı tipleri, dokular) da tek bir `.svscenes` dosyasına girebiliyor. Başka bilgisayarda içe aktarınca
+  her dosya yerine oturur; ayarlarınıza ve diğer sahnelerinize dokunulmaz.
 - **Tam yedek ve geri yükleme** — ayarlar, sahneler, renk şablonları ve sahnelerin kullandığı her
   dosya (kullanıcı presetleri, logolar, videolar, sözler, MilkDrop dokuları) tek bir `.svbackup`
   dosyasında, videolar isteğe bağlı. Başka bir bilgisayarda geri yükleme dosyaları yerine koyar ve
@@ -2716,7 +2720,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5543 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5548 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

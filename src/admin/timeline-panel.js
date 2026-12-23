@@ -3072,6 +3072,8 @@
     },
     refreshInspector: () => refreshInspector(),
     row: (label, input) => P().row(label, input),
+    // Ses klibinin bulunan temposu ızgaraya (#373); geri al ile tek adım
+    alignTempo: (start, end, down, bpm) => applyTempo(TE().alignTempo(ensureTransport().tl.tempo, start, end, down, bpm)),
     commitAudio: () => {
       history_().push(TE().snapshot(tlCfg()));
       P().push(true);

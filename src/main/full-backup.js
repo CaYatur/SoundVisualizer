@@ -42,6 +42,30 @@ const mediaUrl = require('../shared/media-url');
 const TYPE = 'cayadev-visualizer-backup';
 const FORMAT = 1;
 const EXT = '.svbackup';
+/* SAHNE PAKETİ (#449): seçilen sahneler ve YALNIZ onların kullandığı dosyalar, aynı arşiv
+   düzeninde. Tür ayrı: eski sürüm bu dosyayı tam yedek sanıp ayarları değiştirmesin. */
+const SCENE_TYPE = 'cayadev-visualizer-scene-pack';
+const SCENE_EXT = '.svscenes';
+
+/* Sahnelerin kaynağı: tam yedeğin kaynağı `src` (backupSource), başvurularla süzülür.
+   refs: preshow-refs collect çıktısı; raw(adres) → dosya yolu. */
+function sceneSource(src, scenes, refs, raw) {
+  const norm = (f) => { const r = path.resolve(String(f)); return src.caseInsensitive ? r.toLowerCase() : r; };
+  const ids = (kind) => new Set(refs.filter((r) => r.kind === kind).map((r) => r.id));
+  const presets = ids('preset'), logos = ids('logo'), fonts = ids('font');
+  const media = [...new Set([...ids('media'), ...ids('audio')].map((u) => raw(u)).filter(Boolean))];
+  const files = new Set(media.map(norm));
+  const pick = { logos: (it) => logos.has(it.id), fonts: (it) => fonts.has(it.id), media: (it, lib) => files.has(norm(it.src || path.join(lib.dir, it.file))) };
+  return Object.assign({}, src, {
+    type: SCENE_TYPE,
+    settings: { scenes },
+    presetIds: presets,
+    eachPreset: (fn) => src.eachPreset(async (p) => { if (p && presets.has(p.id)) await fn(p); }),
+    libraries: src.libraries.filter((l) => pick[l.key]).map((l) => Object.assign({}, l, { items: l.items.filter((it) => pick[l.key](it, l)) })),
+    media,
+    includeVideos: true,
+  });
+}
 // fonts (#1176): eski sürüm bu anahtarı tanımaz, kitaplığı atlar; ayarlar yine açılır
 const LIB_KEYS = ['logos', 'media', 'lyrics', 'fonts'];
 const MAX_JSON = 256 * 1024 * 1024;
@@ -134,7 +158,7 @@ async function writeBackup(outFile, src, onProgress) {
   const tick = (phase) => { if (typeof onProgress === 'function') onProgress({ phase, done, total }); };
   const onBytes = (n) => { done += n; };
   const meta = {
-    type: TYPE, format: FORMAT,
+    type: s.type || TYPE, format: FORMAT,
     appVersion: String(s.appVersion || ''), platform: String(s.platform || ''),
     createdAt: new Date().toISOString(),
     settings: s.settings || {},
@@ -207,7 +231,7 @@ class BackupError extends Error {
   constructor(code, detail) { super(code + (detail ? ': ' + detail : '')); this.code = code; }
 }
 
-function openBackup(file) {
+function openBackup(file, type) {
   let zr;
   try { zr = ZipReader.open(file); } catch (err) { throw new BackupError('NOT_BACKUP', err && err.code); }
   try {
@@ -217,7 +241,7 @@ function openBackup(file) {
     if (!head) throw new BackupError('NOT_BACKUP');
     let meta;
     try { meta = JSON.parse(zr.read(head, MAX_JSON).toString('utf8')); } catch { throw new BackupError('NOT_BACKUP', 'json'); }
-    if (!meta || meta.type !== TYPE) throw new BackupError('NOT_BACKUP');
+    if (!meta || meta.type !== (type || TYPE)) throw new BackupError('NOT_BACKUP');
     if (meta.format !== FORMAT) throw new BackupError('FORMAT', String(meta.format));
     if (!meta.settings || typeof meta.settings !== 'object' || Array.isArray(meta.settings)) throw new BackupError('NOT_BACKUP', 'settings');
     return { zr, byName, meta };
@@ -256,10 +280,13 @@ function summary(meta, byName) {
 }
 
 /* Arşivi açıp ne geri yükleneceğini söyler; hiçbir şey yazmaz. */
-function inspect(file) {
-  const b = openBackup(file);
+function inspect(file, type) {
+  const b = openBackup(file, type);
   try {
-    return summary(b.meta, b.byName);
+    const s = summary(b.meta, b.byName);
+    // Sahne paketinde seçim penceresi sahneleri gösterir
+    if (type === SCENE_TYPE) s.list = Array.isArray(b.meta.settings.scenes) ? b.meta.settings.scenes : [];
+    return s;
   } finally {
     b.zr.close();
   }
@@ -312,7 +339,7 @@ async function extract(b, entry, dest, onBytes) {
    Dönen: { settings (videolar bu makineye eşlenmiş), counts }. */
 async function restore(file, dst, onProgress) {
   const d = dst || {};
-  const b = openBackup(file);
+  const b = openBackup(file, d.type);
   const exists = d.exists || ((p) => fs.existsSync(p));
   const counts = { presets: 0, logos: 0, media: 0, lyrics: 0, fonts: 0, textures: 0, videos: 0, skipped: 0 };
   let done = 0;
@@ -422,4 +449,4 @@ async function restore(file, dst, onProgress) {
   }
 }
 
-module.exports = { TYPE, FORMAT, EXT, LIB_KEYS, plan, writeBackup, inspect, restore, BackupError, slug, portableName };
+module.exports = { TYPE, FORMAT, EXT, SCENE_TYPE, SCENE_EXT, sceneSource, LIB_KEYS, plan, writeBackup, inspect, restore, BackupError, slug, portableName };

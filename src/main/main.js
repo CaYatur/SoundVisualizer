@@ -4915,17 +4915,27 @@ ipcMain.handle('file:export-json-many', async (e, files) => {
   }
 });
 
+const scenePacksOpened = new Map(); // token → dosya; yol panelden gelmez
 ipcMain.handle('file:import-json-many', async (e, title) => {
   try {
     const r = await dialog.showOpenDialog(adminWin, {
       title: appLocale() === 'tr' ? (title || 'İçe Aktar') : ({ 'Sahneleri İçe Aktar': 'Import Scenes' }[title] || 'Import'),
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'JSON', extensions: ['json'] }],
+      filters: [{ name: trUi('Sahneler', 'Scenes'), extensions: ['json', fullBackup.SCENE_EXT.slice(1)] }],
     });
     if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
     // Bozuk bir dosya ötekileri düşürmesin: her biri kendi sonucunu taşır
     const files = r.filePaths.map((file) => {
       const name = path.basename(file);
+      // Dosyalarıyla paket (#449): burada yalnız sahneler okunur, dosyalar seçimden sonra açılır
+      if (path.extname(file).toLowerCase() === fullBackup.SCENE_EXT) {
+        try {
+          const s = fullBackup.inspect(file, fullBackup.SCENE_TYPE);
+          const token = require('crypto').randomBytes(12).toString('hex');
+          scenePacksOpened.set(token, file);
+          return { name, ok: true, pack: token, data: { type: 'sv-scenes', scenes: s.list } };
+        } catch (err) { return { name, ok: false, error: (err && err.code) || err.message, newer: !!err && err.code === 'FORMAT' }; }
+      }
       try { return { name, ok: true, data: JSON.parse(fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '')) }; } catch (err) { return { name, ok: false, error: err.message }; }
     });
     return { ok: true, files };
@@ -8010,11 +8020,11 @@ async function buildPackageEntries(kinds) {
    presetlerinin ADIYLA istedikleri (klasör binlerce dosya olabilir). Ad
    çakışırsa motorun sırası: önce kullanıcının klasörü. */
 const texWantCache = new Map(); // kimlik|güncelleme -> presetin istediği doku adları
-async function showTextureFiles() {
+async function showTextureFiles(only) {
   const wanted = new Set();
   let i = 0;
   for (const lean of presetsStore.list()) {
-    if (!lean || !lean.id || lean.builtin) continue;
+    if (!lean || !lean.id || lean.builtin || (only && !only.has(lean.id))) continue;
     const key = lean.id + '|' + (lean.updatedAt || 0);
     let names = texWantCache.get(key);
     if (!names) {
@@ -8039,7 +8049,8 @@ async function showTextureFiles() {
   };
   const user = textureDir();
   if (user) for (const n of mdTex.listTextures(user).names) if (wanted.has(n.replace(/\.[^.]+$/, '').toLowerCase())) add(user, n);
-  for (const n of mdTex.listTextures(managedTextureDir()).names) add(managedTextureDir(), n);
+  // Sahne paketi (#449) yalnız kendi presetlerinin dokularını taşır
+  for (const n of mdTex.listTextures(managedTextureDir()).names) if (!only || wanted.has(n.replace(/\.[^.]+$/, '').toLowerCase())) add(managedTextureDir(), n);
   return out;
 }
 
@@ -10700,6 +10711,84 @@ ipcMain.handle('backup:open', async () => {
   }
 });
 
+/* SAHNE PAKETİ (#449). Sahneler panelden gelir (kayıtlı sahneler); hangi dosyaların
+   gireceğini gösteri öncesi denetimin gezdiği yuvalar belirler. */
+async function scenePackSource(scenes, light) {
+  const list = JSON.parse(JSON.stringify(Array.isArray(scenes) ? scenes : [])).filter((s) => s && s.data && typeof s.data === 'object');
+  const refs = PreshowRefs.collect({ scenes: list }, { all: true });
+  const src = fullBackup.sceneSource(await backupSource(true, true), list, refs, (u) => mediaUrl.fromMediaUrl(u));
+  src.textures = light || !src.presetIds.size ? [] : await showTextureFiles(src.presetIds);
+  return src;
+}
+ipcMain.handle('scene-pack:plan', async (e, scenes) => {
+  try {
+    const src = await scenePackSource(scenes, true);
+    const p = await fullBackup.plan(src);
+    const files = p.media.length + Object.values(p.libraries).reduce((n, l) => n + l.items.length, 0) + src.presetIds.size;
+    return { ok: true, files, bytes: p.bytes };
+  } catch { return { ok: false }; }
+});
+ipcMain.handle('scene-pack:export', async (e, opts) => {
+  if (backupBusy) return { ok: false, error: 'BUSY' };
+  const o = opts || {};
+  backupBusy = true;
+  try {
+    const src = await scenePackSource(o.scenes);
+    if (!src.settings.scenes.length) return { ok: false };
+    const base = path.basename(String(o.name || 'sahneler')).replace(/\.json$/i, '');
+    const r = await dialog.showSaveDialog(adminWin, {
+      title: trUi('Sahne Paketini Kaydet', 'Save Scene Pack'),
+      defaultPath: base + fullBackup.SCENE_EXT,
+      filters: [{ name: trUi('Sahne Paketi', 'Scene Pack'), extensions: [fullBackup.SCENE_EXT.slice(1)] }],
+    });
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    const res = await fullBackup.writeBackup(r.filePath, src);
+    return Object.assign({ ok: true }, res);
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err).slice(0, 160) };
+  } finally {
+    backupBusy = false;
+  }
+});
+/* Paketin dosyalarını kitaplıklara açar; yolları bu makineye eşlenmiş sahneler döner. */
+ipcMain.handle('scene-pack:restore', async (e, token) => {
+  const file = scenePacksOpened.get(String(token || ''));
+  if (!file) return { ok: false, error: 'NO_FILE' };
+  if (red.isolated) return { ok: false, error: 'REDUNDANCY_ROLE' };
+  if (backupBusy) return { ok: false, error: 'BUSY' };
+  backupBusy = true;
+  try {
+    const res = await fullBackup.restore(file, Object.assign(backupTarget(), { type: fullBackup.SCENE_TYPE }));
+    scenePacksOpened.delete(String(token));
+    if (res.counts.fonts) broadcastFonts();
+    return { ok: true, scenes: res.settings.scenes || [], counts: res.counts };
+  } catch (err) {
+    return { ok: false, error: (err && err.code) || String(err && err.message || err).slice(0, 160) };
+  } finally {
+    backupBusy = false;
+  }
+});
+
+// Arşivin açılacağı yerler: tam yedek ve sahne paketi aynı kitaplıklara yazar
+function backupTarget() {
+  const lib = (l, extra) => Object.assign({ invalidateCache: l.invalidateCache }, extra);
+  return {
+    savePresets: async (list) => {
+      const saved = await presetsStore.saveManyAsync(list);
+      broadcastPresetDelta(saved, []);
+      return saved;
+    },
+    libraries: {
+      logos: { dir: logoLibDir(), lib: lib(logoLibrary, { isFile: logoLibrary.isFile }) },
+      media: { dir: mediaLibDir(), lib: lib(mediaLibrary, { isFile: mediaLibrary.isFile }) },
+      lyrics: { dir: lyricsLibDir(), lib: lib(lyricsLibrary, { isFile: lyricsLibrary.isLyricFile }) },
+      fonts: { dir: fontLibDir(), lib: lib(fontLibrary, { isFile: fontLibrary.isFile }) },
+    },
+    textureDir: managedTextureDir(),
+    restoredMediaDir: path.join(app.getPath('userData'), 'restored-media'),
+    caseInsensitive: process.platform === 'win32',
+  };
+}
 ipcMain.handle('backup:restore', async (e, token) => {
   const file = backupOpened.get(String(token || ''));
   if (!file) return { ok: false, error: 'NO_FILE' };
@@ -10708,23 +10797,7 @@ ipcMain.handle('backup:restore', async (e, token) => {
   if (backupBusy) return { ok: false, error: 'BUSY' };
   backupBusy = true;
   try {
-    const lib = (l, extra) => Object.assign({ invalidateCache: l.invalidateCache }, extra);
-    const res = await fullBackup.restore(file, {
-      savePresets: async (list) => {
-        const saved = await presetsStore.saveManyAsync(list);
-        broadcastPresetDelta(saved, []);
-        return saved;
-      },
-      libraries: {
-        logos: { dir: logoLibDir(), lib: lib(logoLibrary, { isFile: logoLibrary.isFile }) },
-        media: { dir: mediaLibDir(), lib: lib(mediaLibrary, { isFile: mediaLibrary.isFile }) },
-        lyrics: { dir: lyricsLibDir(), lib: lib(lyricsLibrary, { isFile: lyricsLibrary.isLyricFile }) },
-        fonts: { dir: fontLibDir(), lib: lib(fontLibrary, { isFile: fontLibrary.isFile }) },
-      },
-      textureDir: managedTextureDir(),
-      restoredMediaDir: path.join(app.getPath('userData'), 'restored-media'),
-      caseInsensitive: process.platform === 'win32',
-    }, backupProgress);
+    const res = await fullBackup.restore(file, backupTarget(), backupProgress);
     backupOpened.delete(String(token));
     publishLyricsLib();
     if (res.counts && res.counts.fonts) broadcastFonts();
@@ -11329,6 +11402,12 @@ ipcMain.handle('timeline-audio:peaks', async (e, src) => {
   if (!raw || !(timelineAudioPicked.has(path.resolve(raw)) || isConfiguredMedia(currentConfig, raw, mediaUrl))) return null;
   const p = await timelineAudio.peaks(resolveFfmpeg(), raw);
   return p ? { rate: p.rate, dur: p.dur, data: p.data } : null;
+});
+
+ipcMain.handle('timeline-audio:tempo', async (e, src) => {
+  const raw = mediaUrl.fromMediaUrl(String(src || ''));
+  if (!raw || !(timelineAudioPicked.has(path.resolve(raw)) || isConfiguredMedia(currentConfig, raw, mediaUrl))) return null;
+  return timelineAudio.tempo(resolveFfmpeg(), raw);
 });
 
 ipcMain.handle('export:pick-output', async (e, defaultName, formatId) => {
