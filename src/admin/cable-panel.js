@@ -97,7 +97,8 @@
       start: 'Aktarmayı Aç', stop: 'Aktarmayı Kapat',
       toggle: (next) => {
         // Tek kablo varsa seçim istemeden o kullanılır
-        if (next && !v.device && cables.length === 1) choose(cables[0]);
+        const plain = cables.filter((d) => !R().isChatMic(d.label));
+        if (next && !v.device && plain.length === 1) choose(plain[0]);
         v.enabled = !!next;
         apply();
       },
@@ -127,6 +128,7 @@
 
     if (n.enabled && !n.device) nodes.push(el('div', { class: 'studio-note', text: 'Aktarmanın başlaması için bir ses kablosu seçin.' }));
     if (hit && !R().isCable(hit.label)) nodes.push(el('div', { class: 'studio-note', text: 'Seçilen çıkış bir ses kablosu gibi görünmüyor: ses oradan duyulur.' }));
+    if (hit && R().isChatMic(hit.label)) nodes.push(el('div', { class: 'studio-note', text: 'Bu, Voicemod\'un mikrofonudur: giden sesi Voicemod mikrofonunu kullanan herkes duyar (oyun ve Discord sohbeti dahil).' }));
     if (n.enabled && BLOCK_TEXT[status.block]) nodes.push(el('div', { class: 'studio-note', text: BLOCK_TEXT[status.block] }));
     if (n.enabled && status.state === 'missing') nodes.push(el('div', { class: 'studio-note', text: 'Seçilen kablo şu an yok. Ses başka bir çıkışa verilmez; kablo geri gelince aktarma sürer.' }));
     if (n.enabled && status.state === 'error') nodes.push(el('div', { class: 'studio-note', text: 'Windows bu çıkışı açmadı. Başka bir program onu tek başına kullanıyor olabilir.' }));

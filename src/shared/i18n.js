@@ -38,6 +38,7 @@
     'Ses kabloları': 'Audio cables',
     'Diğer çıkışlar': 'Other outputs',
     'Aktarmanın başlaması için bir ses kablosu seçin.': 'Choose an audio cable to start sending.',
+    'Bu, Voicemod\'un mikrofonudur: giden sesi Voicemod mikrofonunu kullanan herkes duyar (oyun ve Discord sohbeti dahil).': 'This is Voicemod\'s microphone: everyone who listens to the Voicemod microphone hears the audio you send (game and Discord chat included).',
     'Seçilen çıkış bir ses kablosu gibi görünmüyor: ses oradan duyulur.': 'The chosen output does not look like an audio cable: the audio will be heard from it.',
     'Seçilen kablo şu an yok. Ses başka bir çıkışa verilmez; kablo geri gelince aktarma sürer.': 'The chosen cable is not available now. The audio is not sent to any other output; sending goes on when the cable is back.',
     'Windows bu çıkışı açmadı. Başka bir program onu tek başına kullanıyor olabilir.': 'Windows did not open this output. Another program may be using it exclusively.',

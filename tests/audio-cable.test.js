@@ -23,9 +23,17 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
 test('kablo adları: bilinen markalar tanınır, gerçek hoparlör kablo sayılmaz', () => {
   for (const n of [CABLE.label, 'VoiceMeeter Input (VB-Audio VoiceMeeter VAIO)', 'Line 1 (Virtual Audio Cable)', 'CABLE-A Input (VB-Audio Cable A)', 'Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)']) assert.ok(R.isCable(n), n);
-  for (const n of [SPK.label, 'Hoparlör (Realtek(R) Audio)', 'NVIDIA Output (NVIDIA High Definition Audio)', 'SteelSeries (Arctis Vacuum)', 'NVIDIA Virtual Audio Device (Wave Extensible) (WDM)', 'Headphones (Oculus Virtual Audio Device)', 'Dummy Output (Voicemod)', '']) assert.ok(!R.isCable(n), n);
+  for (const n of [SPK.label, 'Hoparlör (Realtek(R) Audio)', 'NVIDIA Output (NVIDIA High Definition Audio)', 'SteelSeries (Arctis Vacuum)', 'NVIDIA Virtual Audio Device (Wave Extensible) (WDM)', 'Headphones (Oculus Virtual Audio Device)', '']) assert.ok(!R.isCable(n), n);
   assert.strictEqual(R.driverOf('Hoparlör (2- Realtek(R) Audio)'), 'realtek(r) audio');
   assert.strictEqual(R.clean(SPK.label), 'Hoparlör (Logitech G733 Gaming Headset)');
+});
+
+test('Voicemod: kablo sayılır, öbür ucu döngü denetiminde tanınır, kendiliğinden seçilmez', () => {
+  const vm = 'Dummy Output (Voicemod)';
+  assert.ok(R.isCable(vm) && R.isChatMic(vm));
+  assert.ok(!R.isChatMic(CABLE.label));
+  assert.strictEqual(R.captureBlock({ output: vm, sources: ['Mikrofon (Voicemod)'], defaultLabel: SPK.label }), 'source');
+  assert.match(read('src/admin/cable-panel.js'), /plain = cables\.filter\(\(d\) => !R\(\)\.isChatMic\(d\.label\)\);\s+if \(next && !v\.device && plain\.length === 1\) choose\(plain\[0\]\)/);
 });
 
 test('ayar sınırlardan geçer', () => {

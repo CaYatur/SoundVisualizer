@@ -10,7 +10,10 @@
    biçimindedir ve kablonun iki ucu farklı addadır ("CABLE Input (…)" / "CABLE Output (…)"):
    aynı kablo olduğunu sürücü adı söyler. */
 (function () {
-  const CABLE_RE = /vb-?audio|vb-?cable|voicemeeter|virtual (audio )?cable|sanal ses kablo|audio cable|\bcable (input|in|output|out)\b|blackhole|synchronous audio router|\bvac\b/i;
+  const CABLE_RE = /vb-?audio|vb-?cable|voicemeeter|virtual (audio )?cable|sanal ses kablo|audio cable|\bcable (input|in|output|out)\b|blackhole|synchronous audio router|\bvac\b|voicemod/i;
+  /* Ses değiştirici: "Dummy Output (Voicemod)" çıkışına çalınan ses "Mikrofon (Voicemod)" ucundan
+     çıkar (ölçüldü). Kablo gibi çalışır ama kullanıcının sohbet mikrofonudur: kendiliğinden seçilmez. */
+  const CHAT_MIC_RE = /voicemod/i;
   const LATENCY = { min: 40, max: 500, def: 80 };
 
   // Chromium USB aygıtlarının sonuna "(046d:0ab5)" ekler; Windows'un kendi adında yok
@@ -19,6 +22,7 @@
   }
   const low = (s) => clean(s).toLowerCase();
   function isCable(label) { return CABLE_RE.test(clean(label)); }
+  function isChatMic(label) { return CHAT_MIC_RE.test(clean(label)); }
   /* "Hoparlör (2- Realtek(R) Audio)" -> "realtek(r) audio". İlk açılan ayraçtan son kapanana. */
   function driverOf(label) {
     const s = clean(label);
@@ -95,7 +99,7 @@
     return '';
   }
 
-  const api = { LATENCY, clean, isCable, driverOf, sameDevice, normalize, resolve, defaultOutput, captureBlock, timelineBlock };
+  const api = { LATENCY, clean, isCable, isChatMic, driverOf, sameDevice, normalize, resolve, defaultOutput, captureBlock, timelineBlock };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SVCableAudio = api;
 })();

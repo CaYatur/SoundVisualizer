@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5600 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5601 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4243,8 +4243,9 @@ change with its pull request; this section keeps what was measured and what is s
   - The output opens only after the chosen device is confirmed and is muted when the device goes away, so
     captured system audio never reaches the speakers by mistake. Loops through the cable are detected
     from the driver name shared by its two ends.
-  - Checked with live system audio on a normal output at zero volume. No virtual cable was installed on
-    the test computer, so the path through a real cable is not tested yet.
+  - Checked with live system audio on a normal output at zero volume, and through a real virtual device:
+    a 1 kHz tone sent to Voicemod's output arrived at its microphone end (−150 dB before, −32 dB while
+    sending). Other brands of cable are not tested yet.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
 - **3D geometry: models, materials, copies.** OBJ import stored in the scene (#333); matte, metal, glass,
