@@ -379,3 +379,21 @@ test('metinlerin İngilizcesi var', () => {
     assert.ok(new RegExp("'" + esc + "':").test(dictSrc), 'sözlükte yok: ' + s);
   }
 });
+
+test('solmalı klip bölününce kesim yerinde kararmaz; birleşince solmalar geri gelir', () => {
+  const T = require('../src/shared/timeline.js');
+  const mk = () => T.makeClip({ type: 'video', ref: 'v', start: 0, dur: 10, fadeIn: 2, fadeOut: 3, audio: { on: true, gain: 0, fadeIn: 1, fadeOut: 2 } });
+  const op = (c, t) => T.entryOpacity ? T.entryOpacity({ tracks: [] }, { id: 'x' }, c, t) : null;
+  const a = mk();
+  const b = TE.splitClip(a, 5);
+  assert.deepStrictEqual([a.fadeIn, a.fadeOut, b.fadeIn, b.fadeOut], [2, 0, 0, 3]);
+  assert.deepStrictEqual([a.audio.fadeIn, a.audio.fadeOut, b.audio.fadeIn, b.audio.fadeOut], [1, 0, 0, 2]);
+  if (op(a, 1) != null) { assert.strictEqual(op(a, 4.99), 1); assert.strictEqual(op(b, 5), 1); }
+  assert.strictEqual(TE.joinVideo(a, b), true, 'bölünen klip yine birleşebilmeli');
+  const o = mk();
+  assert.deepStrictEqual([a.dur, a.fadeIn, a.fadeOut, a.audio], [o.dur, o.fadeIn, o.fadeOut, o.audio]);
+  // Solmanın içinden bölme: solma parçaya sığar
+  const c = mk();
+  const d = TE.splitClip(c, 1);
+  assert.deepStrictEqual([c.fadeIn, d.fadeIn], [1, 0]);
+});

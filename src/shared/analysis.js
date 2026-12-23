@@ -377,7 +377,22 @@
       this._buildCQ();
     }
 
+    /* OKUNUNCA HESAPLANAN ÖLÇÜMLER. Perde ve armonik/vurmalı oranı karenin en pahalı iki
+       işi, ama çoğu sahnede okuyan yok (çözümleme paneli kapalı, yönlendirme bağlı değil).
+       Kare yalnız girdisini saklar; değer ilk okumada, saklanan girdiden hesaplanır.
+       Sonuç her karede hesaplamakla aynıdır. */
+    get pitch() {
+      if (this._pitchDue) { this._pitchDue = false; this._pitchSolve(); }
+      return this._pitch;
+    }
+    set pitch(v) { this._pitchDue = false; this._pitch = v; }
+    get harmonic() { if (this._hpssDue) this._hpssSolve(); return this._harmonic; }
+    set harmonic(v) { this._hpssDue = false; this._harmonic = v; }
+    get percussive() { if (this._hpssDue) this._hpssSolve(); return this._percussive; }
+    set percussive(v) { this._hpssDue = false; this._percussive = v; }
+
     reset() {
+      if (this._hpssDue) this._hpssSolve(); // geçmiş siliniyor: bekleyen değer ondan hesaplanır
       this._prevSpec = null;
       this._hist.length = 0;
       this._histPos = 0;
@@ -757,7 +772,14 @@
         this._timeOut = new Float32Array(this.histSize);
       }
       this._hist[this._histPos].set(spec);
+      this._histLast = this._histPos;
       this._histPos = (this._histPos + 1) % this.histSize;
+      this._hpssDue = true;
+    }
+    _hpssSolve() {
+      this._hpssDue = false;
+      const spec = this._hist[this._histLast];
+      const n = spec.length;
 
       // Frekans ekseninde medyan -> vurmalı vurgusu
       median(spec, this._percBuf, 8);
@@ -863,6 +885,17 @@
       // İlk karede de koşsun: _frames 1'den başlıyor
       if (((this._frames - 1) % this.pitchEvery) !== 0) return;
       const n = Math.min(1536, time.length);
+      const Buf = time instanceof Float32Array ? Float32Array : Float64Array;
+      let b = this._pitchBuf;
+      if (!b || b.length !== n || !(b instanceof Buf)) b = this._pitchBuf = new Buf(n);
+      for (let i = 0; i < n; i++) b[i] = time[i]; // çağıran tamponunu her karede yeniden dolduruyor
+      this._pitchSilent = this.silent;
+      this._pitchGuard = this.humGuard;
+      this._pitchDue = true;
+    }
+    _pitchSolve() {
+      const time = this._pitchBuf;
+      const n = time.length;
       const minHz = 55;
       const maxHz = 1200;
       const maxTau = Math.min(n >> 1, Math.floor(this.sampleRate / minHz));
@@ -870,8 +903,8 @@
 
       let energy = 0;
       for (let i = 0; i < n; i++) energy += time[i] * time[i];
-      const minEnergy = (this.humGuard !== false) ? 0.1 : 1e-6;
-      if (this.silent || energy < minEnergy || maxTau <= minTau) {
+      const minEnergy = (this._pitchGuard !== false) ? 0.1 : 1e-6;
+      if (this._pitchSilent || energy < minEnergy || maxTau <= minTau) {
         this.pitch = { hz: 0, note: '—', midi: 0, cents: 0, confidence: 0 };
         return;
       }
@@ -1025,6 +1058,20 @@
     /* Modülasyon matrisine açılan kaynaklar. Hepsi 0..1 (korelasyon -1..1
        olduğu için taşınır). */
     sources() {
+      return Object.assign(this.liveSources(), {
+        anHarmonic: this.harmonic,
+        anPercussive: this.percussive,
+        anPitch: this.pitchUnit(),
+      });
+    }
+
+    pitchUnit() {
+      const hz = this.pitch.hz;
+      return hz > 0 ? clamp01(Math.log2(hz / 55) / 5) : 0;
+    }
+
+    // Okununca hesaplananlar (LAZY_SOURCES) dışındaki kaynaklar
+    liveSources() {
       return {
         anCentroid: this.centroid,
         anRolloff: this.rolloff,
@@ -1036,11 +1083,8 @@
         anLufs: this.loudnessMeter ? lufsUnit(this.loudnessMeter.momentary) : 0,
         anPeak: this.peak,
         anDynamics: this.dynamics,
-        anHarmonic: this.harmonic,
-        anPercussive: this.percussive,
         anWidth: this.width,
         anCorrelation: this.correlation * 0.5 + 0.5,
-        anPitch: this.pitch.hz > 0 ? clamp01(Math.log2(this.pitch.hz / 55) / 5) : 0,
         anKeyConf: this.key.confidence,
         anChordConf: this.chord.confidence,
         anKick: this.bands.kick,

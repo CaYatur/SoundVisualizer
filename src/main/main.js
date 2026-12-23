@@ -940,6 +940,38 @@ async function confirmRecordingLoss() {
   }
 }
 
+/* Süren dışa aktarma kapanışta iptal ediliyor ve yazılan kısım siliniyor; saatler süren bir
+   video sormadan gidiyordu. Onay o iş içindir: sonradan başlayan iş yeniden sorar. */
+let exportLossOk = null;
+let askingExport = false;
+const exportBlocksClose = () => {
+  const job = exportState || exportPrep;
+  return !!job && !job.cancel && exportLossOk !== job
+    && !forceQuitApp && !signalQuit && !SMOKE && !!adminWin && !adminWin.isDestroyed();
+};
+async function confirmExportLoss() {
+  if (askingExport) return false;
+  askingExport = true;
+  try {
+    const waiting = exportQueue.items.filter((it) => it.status === 'waiting').length;
+    const r = await dialog.showMessageBox(adminWin, {
+      type: 'none', // sahnede bildirim sesi çalmaz
+      title: trUi('Dışa Aktarma Sürüyor', 'Export in Progress'),
+      message: trUi('Bir dışa aktarma sürüyor. Kapatırsanız iptal edilir ve yazılan kısım silinir.', 'An export is running. If you close, it is cancelled and the part written so far is deleted.'),
+      detail: waiting ? trUi('Kuyrukta bekleyen iş: ', 'Jobs waiting in the queue: ') + waiting : undefined,
+      buttons: [trUi('İptal Et ve Kapat', 'Cancel Export and Close'), trUi('Dışa Aktarmaya Devam Et', 'Keep Exporting')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (r.response !== 0) return false;
+    exportLossOk = exportState || exportPrep;
+    return true;
+  } finally {
+    askingExport = false;
+  }
+}
+
 async function confirmCloseIfNeeded(parentWin) {
   if (forceQuitApp || signalQuit || SMOKE) return true;
   const cfg = currentConfig || loadSettings();
@@ -1123,6 +1155,11 @@ function createAdminWindow() {
     if (recordingBlocksClose()) {
       e.preventDefault();
       confirmRecordingLoss().then((ok) => { if (ok && adminWin && !adminWin.isDestroyed()) adminWin.close(); });
+      return;
+    }
+    if (exportBlocksClose()) {
+      e.preventDefault();
+      confirmExportLoss().then((ok) => { if (ok && adminWin && !adminWin.isDestroyed()) adminWin.close(); });
       return;
     }
     const cfg = currentConfig || loadSettings();
@@ -4466,7 +4503,7 @@ function ensureMcp() {
     stopClips: () => mcpAdminCall('(() => { const C = window.SVClipDeckPanel; if (!C || !C.stopAll) return { ok:false, error:"Clip deck is not loaded." }; C.stopAll(); return { ok:true }; })()'),
     startExport: (opts) => startExportJob(opts),
     startAnalysis: (opts) => startAnalysisJob(opts),
-    cancelExport: () => { if (exportState) exportState.cancel = true; return true; },
+    cancelExport: () => { if (exportState) exportState.cancel = true; cancelExportPrep(); return true; },
     outPathGuard: (file, overwrite) => mcpServer.outPathGuard(file, overwrite, [app.getPath('userData'), path.dirname(process.execPath), app.getAppPath()]),
     writeText: (file, text) => { fs.writeFileSync(file, text, 'utf8'); return true; },
     writeBinary: (file, buf) => { fs.writeFileSync(file, buf); return true; },
@@ -6169,7 +6206,7 @@ function linkManageOps() {
       if (!fmt) throw bad();
       const res = typeof args.resolution === 'string' && exportFormats.RESOLUTIONS[args.resolution] ? args.resolution : '1080p';
       const fps = exportFormats.FPS.includes(Number(args.fps)) ? Number(args.fps) : 60;
-      if (exportQueue.running || exportState) throw bad('busy');
+      if (exportQueue.running || exportBusy()) throw bad('busy');
       fs.mkdirSync(exportDir(), { recursive: true });
       const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
       const base = song.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 60) || 'telefon';
@@ -6179,8 +6216,8 @@ function linkManageOps() {
       if (!r || r.ok === false) throw Object.assign(new Error('failed'), { code: 'failed', detail: String((r && r.error) || '').slice(0, 64) });
       return { started: true, file: path.basename(outputPath) };
     },
-    'export.cancel': () => { if (exportState) exportState.cancel = true; return { cancelled: !!exportState }; },
-    'export.status': () => ({ running: !!exportState, last: linkExportLast, songs: Array.from(linkSongs.entries()).map(([id, s]) => ({ id, name: s.name, size: s.size })) }),
+    'export.cancel': () => { if (exportState) exportState.cancel = true; cancelExportPrep(); return { cancelled: exportBusy() }; },
+    'export.status': () => ({ running: exportBusy(), last: linkExportLast, songs: Array.from(linkSongs.entries()).map(([id, s]) => ({ id, name: s.name, size: s.size })) }),
     // Kitaplık listeleri (kimlik ve ad; yol yok) ve mod küçük resmi
     'library.list': async (args) => {
       const kind = args.kind;
@@ -10970,6 +11007,18 @@ ipcMain.on('report-video-devices', (e, devices) => notifyAdmin('video-devices', 
 // ----------------------------------------------------------------------------
 let exportWin = null;
 let ffmpegProc = null;
+/* Hazırlanan iş: ses karıştırılırken, kodlayıcı yoklanırken ve video ara kopyaları yapılırken
+   dolu. exportState ancak ffmpeg açılınca kuruluyor; iptal ve "tek iş" kuralı o arada
+   yalnız ona baktığı için boşa düşüyordu. */
+let exportPrep = null; // { cancel }
+let exportPrepProc = null;
+const exportBusy = () => !!(exportState || exportPrep);
+function cancelExportPrep() {
+  if (!exportPrep) return;
+  exportPrep.cancel = true;
+  timelineAudio.abort();
+  if (exportPrepProc) { try { exportPrepProc.kill(); } catch { /* kapandı */ } }
+}
 let exportState = null; // { outputPath, ffErr } — aktifken dolu, biter bitmez null
 let lastExportProfile = null; // son ölçümlü işin aşama süreleri (#531)
 const exportDoneWaiters = []; // finalizeExport sonucu bekleyenler (kuyruk)
@@ -10999,8 +11048,8 @@ function queueNotify() { notifyAdmin('export-queue', queueState()); }
 
 /* Aynı adlı çıktı kuyrukta ya da diskte varsa "(2)" eklenir: on şarkı aynı
    klasöre giderken biri ötekinin üstüne yazmasın. */
-function queueUniquePath(p) {
-  const taken = (q) => fs.existsSync(q) || exportQueue.items.some((it) => it.status !== 'done' && it.outputPath === q);
+function queueUniquePath(p, self) {
+  const taken = (q) => fs.existsSync(q) || exportQueue.items.some((it) => it !== self && it.status !== 'done' && it.outputPath === q);
   if (!taken(p)) return p;
   const ext = path.extname(p);
   const stem = p.slice(0, p.length - ext.length);
@@ -11052,7 +11101,7 @@ async function queueRun() {
       const item = exportQueue.items.find((it) => it.status === 'waiting');
       if (!item) break;
       // Elle başlatılmış bir iş sürüyorsa bitmesini bekle
-      while (exportState) await new Promise((r) => setTimeout(r, 300));
+      while (exportBusy()) await new Promise((r) => setTimeout(r, 300));
       item.status = 'running';
       item.message = '';
       queueNotify();
@@ -11068,8 +11117,8 @@ async function queueRun() {
         // Başlamadı: bekleyeni geri al, sonraki işe geç
         const i = exportDoneWaiters.indexOf(resolveDone);
         if (i >= 0) exportDoneWaiters.splice(i, 1);
-        item.status = 'error';
-        item.message = (res && res.error) || 'error';
+        item.status = res && res.cancelled ? 'cancelled' : 'error';
+        item.message = res && res.cancelled ? '' : (res && res.error) || 'error';
         queueNotify();
         continue;
       }
@@ -11092,6 +11141,7 @@ function queueStop() {
   if (!exportQueue.running) return { ok: true };
   exportQueue.stopping = true;
   if (exportState) exportState.cancel = true;
+  cancelExportPrep();
   queueNotify();
   return { ok: true };
 }
@@ -11115,7 +11165,7 @@ function queueRetry(id) {
   if (it && it.status !== 'running' && it.status !== 'waiting') {
     it.status = 'waiting';
     it.message = '';
-    it.outputPath = queueUniquePath(it.outputPath);
+    it.outputPath = queueUniquePath(it.outputPath, it); // kendi adı dolu sayılmasın
   }
   queueNotify();
   return { ok: !!it };
@@ -11552,9 +11602,11 @@ function runFfmpegCapture(ff, args) {
     let proc;
     try { proc = spawn(ff, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }); }
     catch { return resolve({ code: -1, err: 'spawn failed' }); }
+    if (exportPrep) exportPrepProc = proc; // uzun ara kopya iptalde beklenmesin
+    const end = (code) => { if (exportPrepProc === proc) exportPrepProc = null; resolve({ code, err }); };
     proc.stderr.on('data', (d) => { if (err.length < 64000) err += d.toString(); });
-    proc.on('error', () => resolve({ code: -1, err }));
-    proc.on('close', (code) => resolve({ code, err }));
+    proc.on('error', () => end(-1));
+    proc.on('close', end);
   });
 }
 
@@ -11568,6 +11620,7 @@ async function prepareExportMedia(ff, cfg, maxSec, w, h) {
   cleanupExportMedia();
   let i = 0;
   for (const file of files) {
+    if (exportPrep && exportPrep.cancel) return map;
     const raw = mediaUrl.fromMediaUrl(file);
     if (!raw || !fs.existsSync(raw)) continue;
     const probe = await runFfmpegCapture(ff, ['-hide_banner', '-i', raw]);
@@ -11612,9 +11665,14 @@ async function exportTimelineTags(cfg) {
    başladıysa finalizeExport siler. Başka bir iş sürerken o işin karışımına
    dokunulmaz. */
 async function startExportJob(opts, bench, extra) {
+  if (exportBusy()) return { ok: false, error: trUi('Zaten bir dışa aktarma sürüyor.', 'An export is already running.') };
+  const prep = { cancel: false };
+  exportPrep = prep;
   let r;
   try { r = await startExportJobInner(opts, bench, extra); }
   catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+  finally { exportPrep = null; }
+  if (prep.cancel && (!r || !r.ok)) r = { ok: false, cancelled: true, error: trUi('İptal edildi.', 'Cancelled.') };
   if ((!r || !r.ok) && !exportState) timelineAudio.cleanup();
   return r;
 }
@@ -11692,7 +11750,10 @@ async function startExportJobInner(opts, bench, extra) {
   /* Kodlayıcı: GPU istendiyse bu makinede çalışan ilk GPU kodlayıcısı
      (NVIDIA, AMD, Intel sırasıyla), yoksa CPU. Deneme kodlamasını geçmemiş
      bir kodlayıcı hiç seçilmez. */
+  const prep = exportPrep;
+  const stopped = { ok: false, cancelled: true };
   const okMap = await probeEncoders();
+  if (prep && prep.cancel) return stopped;
   // Bölümleme zorunlu anahtar kare istiyor; AMF onu yok sayıyor (#527)
   const wantChapters = opts.chapters === true && fmt.kind === 'video';
   const encoderId = exportFormats.pickEncoder(fmt, opts.encoder === 'gpu' ? 'gpu' : 'cpu', (e) => okMap[e],
@@ -11737,7 +11798,8 @@ async function startExportJobInner(opts, bench, extra) {
     }
     const mix = silent
       ? await timelineAudio.silence(ff, tlLen)
-      : await timelineAudio.mixdown(ff, tlAudio, { srcPath: (s) => mediaUrl.fromMediaUrl(String(s || '')) });
+      : await timelineAudio.mixdown(ff, tlAudio, { srcPath: (s) => mediaUrl.fromMediaUrl(String(s || '')), cancelled: () => !!(prep && prep.cancel) });
+    if (prep && prep.cancel) return stopped;
     if (!mix.ok) {
       if (mix.error === 'missing') {
         const names = (mix.missing || []).map((f) => path.basename(String(f || '?'))).slice(0, 5).join(', ');
@@ -11892,6 +11954,8 @@ async function startExportJobInner(opts, bench, extra) {
     meta: { title: track.title, artist: track.artist, album: track.album, scene: sceneName, bpm: bpmMeta },
   });
 
+  // Buradan sonrası tek solukta: iş kurulduktan sonra iptal exportState'ten geçer
+  if (prep && prep.cancel) return stopped;
   if (workDir) {
     try {
       fs.mkdirSync(workDir, { recursive: true });
@@ -12060,20 +12124,20 @@ function writeAnalysisFiles(base, data) {
     [base + '.mid', () => Buffer.from(AE.toMidi(data))],
   ];
   const done = [];
+  const out = [];
   try {
     for (const [file, make] of files) {
       const tmp = exportFormats.partialPath(file);
+      done.push(tmp); // yazma yarıda kalırsa o da silinsin
       fs.writeFileSync(tmp, make());
-      done.push(tmp);
     }
-    const out = [];
     for (let i = 0; i < files.length; i++) {
       fs.renameSync(done[i], files[i][0]);
       out.push(files[i][0]);
     }
     return { ok: true, paths: out };
   } catch (err) {
-    for (const f of done) { try { fs.unlinkSync(f); } catch { /* yok */ } }
+    for (const f of done.concat(out)) { try { fs.unlinkSync(f); } catch { /* yok */ } }
     return { ok: false, error: err.message };
   }
 }
@@ -12083,7 +12147,7 @@ function writeAnalysisFiles(base, data) {
    yanına yazılanla birebir aynı. Aynı anda tek iş kuralı da ortak; ilerleme
    ve iptal aynı yoldan. */
 async function startAnalysisJob(opts) {
-  if (exportState) return { ok: false, error: trUi('Zaten bir dışa aktarma sürüyor.', 'An export is already running.') };
+  if (exportBusy()) return { ok: false, error: trUi('Zaten bir dışa aktarma sürüyor.', 'An export is already running.') };
   opts = opts || {};
   const audioPath = opts.audioPath;
   const outputPath = opts.outputPath;
@@ -12174,7 +12238,7 @@ ipcMain.handle('export:queue-state', () => queueState());
 ipcMain.handle('export:queue-add', (e, items) => queueAdd(items));
 ipcMain.handle('export:queue-start', () => {
   if (exportQueue.running) return { ok: false, error: 'running' };
-  if (exportState) return { ok: false, error: trUi('Bir dışa aktarma sürüyor.', 'An export is already running.') };
+  if (exportBusy()) return { ok: false, error: trUi('Bir dışa aktarma sürüyor.', 'An export is already running.') };
   queueRun().catch(() => {});
   return { ok: true };
 });
@@ -12204,6 +12268,7 @@ ipcMain.handle('export:pick-folder', async (e, defaultPath) => {
 
 ipcMain.handle('export:cancel', () => {
   if (exportState) exportState.cancel = true;
+  cancelExportPrep();
   return true;
 });
 
@@ -15653,6 +15718,7 @@ function shutdownCleanup() {
   // Kuyruk da durmalı: iptal edilen işin ardından sıradaki başlamasın
   exportQueue.stopping = true;
   if (exportState) finalizeExport('cancelled');
+  cancelExportPrep();
   quitting = true; // kapanış sırasında kaza koruması devreye girmemeli
   flushSettings(); // birleştirilmiş kayıt beklemede kalmasın
   if (recovery) {
@@ -15697,6 +15763,11 @@ app.on('before-quit', (e) => {
   if (recordingBlocksClose()) {
     e.preventDefault();
     confirmRecordingLoss().then((ok) => { if (ok) app.quit(); });
+    return;
+  }
+  if (exportBlocksClose()) {
+    e.preventDefault();
+    confirmExportLoss().then((ok) => { if (ok) app.quit(); });
     return;
   }
   const cfg = currentConfig || loadSettings();

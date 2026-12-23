@@ -127,6 +127,8 @@ function ownerAlive(name) {
   try { process.kill(Number(m[1]), 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
 let tempDir = null;
+let mixProc = null; // süren karışım: iptalde durdurulur
+function abort() { if (mixProc) { try { mixProc.kill(); } catch { /* kapandı */ } } }
 function cleanup() {
   const d = tempDir;
   tempDir = null;
@@ -168,13 +170,21 @@ async function mixdown(ff, tracks, opts) {
   /* Ses akışı olmayan kaynak (sesi açık bırakılmış sessiz video, #1175) karışımdan
      çıkar: ffmpeg [n:a] bulamayınca bütün dışa aktarma düşerdi. */
   const silent = new Set();
-  for (const [src, f] of files) if ((await hasAudioStream(ff, f)) === false) silent.add(src);
+  const cancelled = () => !!(o.cancelled && o.cancelled());
+  for (const [src, f] of files) {
+    if (cancelled()) return { ok: false, error: 'cancelled' };
+    if ((await hasAudioStream(ff, f)) === false) silent.add(src);
+  }
   if (silent.size) {
     for (const t of list) t.clips = t.clips.filter((c) => !silent.has(c.src));
     for (const s of silent) files.delete(s);
   }
   const pk = new Map();
-  for (const [src, f] of files) pk.set(src, await peaks(ff, f));
+  for (const [src, f] of files) {
+    if (cancelled()) return { ok: false, error: 'cancelled' };
+    pk.set(src, await peaks(ff, f));
+  }
+  if (cancelled()) return { ok: false, error: 'cancelled' };
   const desc = A.mixDescription(list, { from: 0, to: o.to, peaksOf: (s) => pk.get(s) });
   if (!desc.sources.length) return { ok: false, error: 'empty' };
   const inputs = Array.from(new Set(desc.sources.map((s) => s.src)));
@@ -193,9 +203,10 @@ async function mixdown(ff, tracks, opts) {
     let err = '';
     let p;
     try { p = spawn(ff, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }); } catch { return resolve({ code: -1, err: 'spawn failed' }); }
+    mixProc = p;
     p.stderr.on('data', (d) => { if (err.length < 8000) err += d.toString(); });
     p.on('error', () => resolve({ code: -1, err }));
-    p.on('close', (code) => resolve({ code, err }));
+    p.on('close', (code) => { if (mixProc === p) mixProc = null; resolve({ code, err }); });
   });
   if (res.code !== 0 || !fs.existsSync(out)) {
     cleanup();
@@ -233,4 +244,4 @@ async function silence(ff, seconds) {
 
 module.exports = {
   tempo,
-  hasAudioStream, peaks, mixdown, silence, cleanup, sweepStale, isDiskFull, TEMP_PREFIX, PEAK_RATE, isTemp: (f) => !!(tempDir && f && path.resolve(f).startsWith(path.resolve(tempDir))) };
+  hasAudioStream, peaks, mixdown, silence, cleanup, abort, sweepStale, isDiskFull, TEMP_PREFIX, PEAK_RATE, isTemp: (f) => !!(tempDir && f && path.resolve(f).startsWith(path.resolve(tempDir))) };

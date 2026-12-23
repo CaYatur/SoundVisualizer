@@ -2337,7 +2337,7 @@
     const cancelBtn = el('button', {
       class: 'btn ghost small', id: 'exportCancelBtn', icon: 'stop', text: 'İptal',
       title: 'Süren dışa aktarmayı iptal et. Kuyrukta bekleyen işler sırayla sürer; hepsini durdurmak için Kuyruğu Durdur.',
-      onclick: () => window.api.cancelExport(),
+      onclick: () => { setExportStatus('İptal ediliyor…'); window.api.cancelExport(); },
     });
     cancelBtn.style.display = exporting ? 'inline-flex' : 'none';
     cancelBtn.style.marginLeft = '8px';
@@ -8206,7 +8206,10 @@
     push(true); // en güncel görsel ayarları ana sürece gönder
 
     // Karışım işin ilk aşaması: başlamadan önce birkaç saniye sürebilir
-    if (audioFrom === 'timeline') setExportStatus('Zaman çizelgesi sesi karıştırılıyor…');
+    // Düğmeler hemen geçer: hazırlık sürerken de iptal edilebilsin, ikinci iş başlamasın
+    exporting = true;
+    setExportUI(true);
+    setExportStatus(audioFrom === 'timeline' ? 'Zaman çizelgesi sesi karıştırılıyor…' : 'Hazırlanıyor…');
     const r = await window.api.startExport({
       audioFrom,
       audioPath: audioFrom === 'file' ? exportAudioPath : undefined,
@@ -8228,12 +8231,11 @@
       speed: cfg.export.speed,
     });
     if (!r || !r.ok) {
-      setExportStatus((r && r.error) || 'Başlatılamadı', 'err', 'warning');
-      return;
+      exporting = false;
+      setExportUI(false);
+      if (r && r.cancelled) setExportStatus('İptal edildi.');
+      else setExportStatus((r && r.error) || 'Başlatılamadı', 'err', 'warning');
     }
-    exporting = true;
-    setExportUI(true);
-    setExportStatus('Hazırlanıyor…');
   };
 
   /* Yalnız ses analizi: seçili ses dosyası, dışa aktarmanın kare hızıyla.

@@ -338,7 +338,7 @@
   // ==========================================================================
   class Modulator {
     constructor() {
-      this.values = {};        // kaynak kimliği -> anlık değer
+      this.values = this._newValues(); // kaynak kimliği -> anlık değer
       this.smoothed = {};      // yönlendirme kimliği -> yumuşatılmış değer
       this.triggers = {};      // tetik kaynakları için bu karede ateşlendi mi
       this.onset = null;       // paylaşılan vuruş algılayıcısı (varsa)
@@ -350,13 +350,33 @@
     }
 
     reset() {
-      this.values = {};
+      this._an = null;
+      this.values = this._newValues();
       this.smoothed = {};
       this.triggers = {};
       this._beatAcc = 0;
       this.counts = [0, 0];
       this.frame = 0;
       if (this.onset) this.onset.reset();
+    }
+
+    /* Perde ve armonik/vurmalı oranı pahalı: yalnız bir yönlendirme, panel ya da katman
+       okuyunca hesaplanır (analysis.js). Atanan değer (eski gömmeler) aynen kalır. */
+    _newValues() {
+      const v = {};
+      const lazy = (key, read) => {
+        let own = 0;
+        Object.defineProperty(v, key, {
+          enumerable: false,
+          configurable: true,
+          get: () => (this._an ? read(this._an) : own),
+          set: (x) => { own = x; },
+        });
+      };
+      lazy('anHarmonic', (a) => a.harmonic);
+      lazy('anPercussive', (a) => a.percussive);
+      lazy('anPitch', (a) => a.pitchUnit());
+      return v;
     }
 
     /* Kare başına bir kez: tüm kaynakları hesapla.
@@ -501,7 +521,8 @@
          yönlendirmeler sessizce çalışmaya devam eder. */
       const an = audio && audio.analysis;
       if (an) {
-        const s = an.sources();
+        const s = an.liveSources ? an.liveSources() : an.sources();
+        this._an = an.liveSources ? an : null;
         for (const k in s) v[k] = s[k];
         for (let i = 0; i < 12; i++) v['chroma' + i] = an.chromaSmooth[i] || 0;
         this.triggers.kickTrig = an.hits.kick || 0;

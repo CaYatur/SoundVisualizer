@@ -42,8 +42,8 @@ test('iş eklendiği anın sahnesini taşıyor', () => {
 
 test('hata kuyruğu durdurmuyor; başlamayan iş bekleyiciyi geri alıyor', () => {
   const run = fn('queueRun');
-  assert.match(run, /if \(!res \|\| !res\.ok\) \{[\s\S]*?exportDoneWaiters\.indexOf\(resolveDone\)[\s\S]*?item\.status = 'error';[\s\S]*?continue;/);
-  assert.match(run, /while \(exportState\) await/, 'elle başlatılmış iş bitene kadar bekliyor');
+  assert.match(run, /if \(!res \|\| !res\.ok\) \{[\s\S]*?exportDoneWaiters\.indexOf\(resolveDone\)[\s\S]*?item\.status = res && res\.cancelled \? 'cancelled' : 'error';[\s\S]*?continue;/);
+  assert.match(run, /while \(exportBusy\(\)\) await/, 'elle başlatılmış iş bitene kadar bekliyor');
   assert.match(run, /finally \{\s*exportQueue\.running = false;/);
 });
 
@@ -57,7 +57,7 @@ test('durdurma, kapanış ve tek iş', () => {
 
 test('aynı ad diskte ya da kuyrukta varsa numaralanıyor', () => {
   const u = fn('queueUniquePath');
-  assert.match(u, /fs\.existsSync\(q\) \|\| exportQueue\.items\.some\(\(it\) => it\.status !== 'done' && it\.outputPath === q\)/);
+  assert.match(u, /fs\.existsSync\(q\) \|\| exportQueue\.items\.some\(\(it\) => it !== self && it\.status !== 'done' && it\.outputPath === q\)/);
   assert.match(u, /stem \+ ' \(' \+ n \+ '\)' \+ ext/);
 });
 
