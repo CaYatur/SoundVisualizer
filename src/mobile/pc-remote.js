@@ -63,7 +63,7 @@
     for (const s of next) {
       if (!s || !s.id) continue;
       const old = byPrev.get(s.id);
-      if (!old) { added++; ops.push({ op: 'scene.create', args: { name: String(s.name || ''), data: s.data || null } }); continue; }
+      if (!old) { added++; ops.push({ op: 'scene.create', args: Object.assign({ name: String(s.name || ''), data: s.data || null }, s.group ? { group: s.group } : null) }); continue; }
       if (String(old.name || '') !== String(s.name || '') && String(s.name || '').trim()) ops.push({ op: 'scene.rename', args: { id: s.id, name: String(s.name) } });
       if (json(old.data) !== json(s.data) && s.data) ops.push({ op: 'scene.save', args: { id: s.id, data: s.data } });
     }

@@ -6761,7 +6761,7 @@ function linkEditOps() {
     'scene.create': (args) => {
       const name = nameOf(args.name);
       const data = sceneData(args.data);
-      return linkPanelRun('sceneCreate', { id: newId('sc_'), name: name || '', data }).then((r) => ({ id: r.id }));
+      return linkPanelRun('sceneCreate', { id: newId('sc_'), name: name || '', data, group: typeof args.group === 'string' && ID_RE.test(args.group) ? args.group : '' }).then((r) => ({ id: r.id }));
     },
     'scene.save': (args) => {
       if (!sceneOf(args.id)) throw bad();

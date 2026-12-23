@@ -501,6 +501,37 @@
     const c = cfg();
     return c && Array.isArray(c.scenes) ? c.scenes : [];
   }
+  /* Sahne grubu (src/shared/scene-groups.js): bu telefonun görünümü, ayar değil. Boş: bütün sahneler.
+     Ana ekran şeridi, Kitaplık ve Canlı aynı seçimi kullanır. */
+  const GROUP_KEY = 'sv-shell-scene-group';
+  function sceneGroup() {
+    const G = window.SVSceneGroups;
+    let id = '';
+    try { id = localStorage.getItem(GROUP_KEY) || ''; } catch (e) { /* depo yok */ }
+    return G && G.list(cfg()).some((g) => g.id === id) ? id : '';
+  }
+  function shownScenes() {
+    const id = sceneGroup();
+    return id ? window.SVSceneGroups.scenesOf(cfg(), id) : scenes();
+  }
+  /** Grup seçme düğmesi; tek grup varsa null. */
+  function groupButton(onPick) {
+    const G = window.SVSceneGroups;
+    const gs = G ? G.list(cfg()) : [];
+    if (gs.length < 2) return null;
+    const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+    const names = gs.map((g, i) => [g.id, g.name || tr('Grup') + ' ' + G.letter(i)]);
+    const cur = sceneGroup();
+    const label = cur ? names.find((n) => n[0] === cur)[1] : tr('Tüm sahneler');
+    return h('button', { class: 'select-btn scene-group', 'aria-haspopup': 'listbox', 'aria-label': tr('Sahne grupları') + ': ' + label, onclick: () => {
+      chooseBox('Sahne grupları', [['', tr('Tüm sahneler')]].concat(names), sceneGroup()).then((v) => {
+        if (v == null) return;
+        try { localStorage.setItem(GROUP_KEY, v); } catch (e) { /* depo yok */ }
+        renderScenes();
+        if (onPick) onPick();
+      });
+    } }, [h('span', { class: 'grow-text', text: label }), icon('chevron-down')]);
+  }
   function activeScene() {
     const c = cfg();
     const id = c && c._activeSceneId;
@@ -636,7 +667,7 @@
     const left = refs.scenes.scrollLeft;
     refs.scenes.textContent = '';
     // İlk kurulumda sahne yok: hazır şablonlara götüren kutu
-    if (!list.length && window.SVShellLibrary) {
+    if (!scenes().length && window.SVShellLibrary) {
       refs.scenes.appendChild(h('button', { class: 'scene glass live start', onclick: () => window.SVShellLibrary.templates() }, [
         h('div', { class: 'art', 'aria-hidden': 'true' }, [icon('sparkles')]),
         h('div', { class: 'cap', text: 'Şablonlar' }),
@@ -652,7 +683,7 @@
     refs.scenes.scrollLeft = left;
   }
   function renderScenes() {
-    const list = scenes();
+    const list = shownScenes();
     const act = activeScene();
     paintSceneStrip(list, act);
     const c = cfg();
@@ -1041,6 +1072,10 @@
     // Bilgi kutusu: hata ve sonuç iletileri için tek düğme
     alert: (text, okText) => confirmBox(text, okText, false, true),
     choose: chooseBox,
+    /** Sahne grupları: seçili grubun sahneleri ve seçme düğmesi */
+    shownScenes: () => shownScenes(),
+    sceneGroup: () => sceneGroup(),
+    groupButton: (onPick) => groupButton(onPick),
     prompt: promptBox,
     /** Sahnenin küçük resmi: sahneden alınan kare; yoksa en üstteki görselleştiricinin mod resmi. */
     grabSceneThumb: (id, now) => grabSceneThumb(id, 0, !!now),

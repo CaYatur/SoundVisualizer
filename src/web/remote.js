@@ -96,9 +96,35 @@
   // --------------------------------------------------------------------------
   // Kitaplık listeleri — hepsi aynı "sıra" mantığını paylaşır
   // --------------------------------------------------------------------------
-  function scenes() {
+  function allScenes() {
     return (cfg && cfg.scenes) || [];
   }
+  /* Sahne grubu bu cihazın görünümü (boş: bütün sahneler); ızgara ve ◀ ▶ onun içinde. */
+  const GROUP_KEY = 'sv-remote-scene-group';
+  let group = '';
+  try { group = localStorage.getItem(GROUP_KEY) || ''; } catch (e) { /* depo yok */ }
+  const groups = () => window.SVSceneGroups.list(cfg);
+  function scenes() {
+    return group && groups().some((g) => g.id === group) ? window.SVSceneGroups.scenesOf(cfg, group) : allScenes();
+  }
+  const T = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+  let groupsKey = '';
+  function renderGroups() {
+    const sel = $('sceneGroup');
+    const gs = groups();
+    sel.hidden = gs.length < 2;
+    const key = JSON.stringify([gs, group]);
+    if (key === groupsKey) return;
+    groupsKey = key;
+    sel.replaceChildren(h('option', { value: '', text: T('Tüm sahneler') }),
+      ...gs.map((g, i) => h('option', { value: g.id, text: g.name || T('Grup') + ' ' + window.SVSceneGroups.letter(i), 'data-user-text': true })));
+    sel.value = gs.some((g) => g.id === group) ? group : '';
+  }
+  $('sceneGroup').addEventListener('change', (e) => {
+    group = e.target.value;
+    try { localStorage.setItem(GROUP_KEY, group); } catch (err) { /* depo yok */ }
+    renderScenes();
+  });
   function palettes() {
     return BUILTIN_PALETTES.concat(((cfg && cfg.userPresets) || []).map((p) => [p.name || 'Şablonum', p.colors]));
   }
@@ -139,6 +165,9 @@
     return !sc || sameColors(sc, currentColors());
   }
   function activeSceneIndex() {
+    // Canlı sahne başka gruptaysa bu grupta işaret yok (görünümü benzeyen sahne işaretlenmesin)
+    const id = selectedSceneId || (cfg && cfg._activeSceneId);
+    if (id && !scenes().some((s) => s.id === id) && allScenes().some((s) => s.id === id)) return -1;
     if (selectedSceneId) {
       const idx = scenes().findIndex((s) => s.id === selectedSceneId);
       if (idx !== -1) return idx;
@@ -302,14 +331,17 @@
   }
 
   function renderScenes() {
+    renderGroups();
     const host = $('scenes');
     const list = scenes();
     const active = activeSceneIndex();
+    const everything = allScenes();
     const count = $('sceneCount');
     count.textContent = '';
     if (list.length) { count.appendChild(document.createTextNode(list.length + ' ')); count.appendChild(h('span', { text: 'kayıtlı' })); }
     const now = $('sceneNow');
-    now.textContent = active >= 0 ? (list[active].name || '') : '—';
+    const live = active >= 0 ? list[active] : everything.find((s) => cfg && s.id === (selectedSceneId || cfg._activeSceneId));
+    now.textContent = live ? live.name || '' : '—';
     const sub = $('sceneSub');
     sub.textContent = '';
     if (!list.length) sub.appendChild(h('span', { text: 'sahne yok' }));
@@ -317,7 +349,7 @@
 
     const q = fold($('sceneSearch').value);
     host.textContent = '';
-    $('scenesEmpty').hidden = list.length > 0;
+    $('scenesEmpty').hidden = everything.length > 0;
     list.forEach((s, i) => {
       const name = s.name || '';
       if (q && fold(name).indexOf(q) < 0) return;
@@ -536,7 +568,7 @@
   function slotNode(s) {
     if (s.name) return h('span', { class: 'nm', text: s.name, 'data-user-text': true });
     if (s.type === 'scene') {
-      const sc = scenes().find((x) => x.id === s.ref);
+      const sc = allScenes().find((x) => x.id === s.ref);
       if (sc && sc.name) return h('span', { class: 'nm', text: sc.name, 'data-user-text': true });
       return h('span', { class: 'nm', text: 'Sahne' });
     }

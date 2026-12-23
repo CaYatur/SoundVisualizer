@@ -78,6 +78,8 @@ test('sahne listesi: ekle, sil, yeniden adlandır, veri, sıra ayrı işlemler',
     { op: 'scene.delete', args: { id: 'b' } },
     { op: 'scene.create', args: { name: 'Telefondan', data: { master: 1 } } },
   ]);
+  // Telefonda grup seçiliyken kaydedilen sahne o gruba gider
+  assert.strictEqual(R.diffScenes(a, a.concat([{ id: 'g', name: 'Gruplu', data: {}, group: 'g2' }]))[0].args.group, 'g2');
   const cur = R.view(pcCfg(), phone());
   const d = R.diff(cur, Object.assign({}, cur, { scenes: b }));
   assert.ok(!('scenes' in d.patch), 'sahne listesi yamaya girmez');

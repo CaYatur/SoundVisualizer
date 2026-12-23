@@ -191,7 +191,7 @@ almaz.
 | `timeline.transport` | `{ action }` `play`, `pause`, `stop`, `next`, `prev` (işaretler) ya da `{ action: "seek", t }` | kumanda |
 | `run` | `{ id }` `src/main/remote-commands.js`'teki adlı eylem | kumanda |
 | `config.patch` | `{ patch, final }` değişen üst anahtarlar; sürüklerken `final: false` | düzenleme (çıkış, ses, ışık ve güç anahtarları: tam) |
-| `scene.create` | `{ name, data? }` veri yoksa masaüstünün o anki görünümü | düzenleme |
+| `scene.create` | `{ name, data?, group? }` veri yoksa masaüstünün o anki görünümü; `group`: sahne grubunun kimliği | düzenleme |
 | `scene.save` | `{ id, data? }` | düzenleme |
 | `scene.rename` | `{ id, name }` | düzenleme |
 | `scene.delete` | `{ id }` | düzenleme |

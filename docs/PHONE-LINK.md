@@ -181,7 +181,7 @@ for a change made in the panel.
 | `timeline.transport` | `{ action }` `play`, `pause`, `stop`, `next`, `prev` (markers), or `{ action: "seek", t }` | control |
 | `run` | `{ id }` a named action from `src/main/remote-commands.js` | control |
 | `config.patch` | `{ patch, final }` changed top-level keys; `final: false` while dragging | edit (output, audio, lighting and power keys: full) |
-| `scene.create` | `{ name, data? }` without data: the desktop's current look | edit |
+| `scene.create` | `{ name, data?, group? }` without data: the desktop's current look; `group`: scene group id | edit |
 | `scene.save` | `{ id, data? }` | edit |
 | `scene.rename` | `{ id, name }` | edit |
 | `scene.delete` | `{ id }` | edit |

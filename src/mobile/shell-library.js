@@ -379,13 +379,17 @@
   function renderScenes(body, ctx) {
     const c = cfg();
     const SC = window.SVShellScene;
-    const list = Array.isArray(c.scenes) ? c.scenes : [];
-    const act = list.find((x) => x && x.id === c._activeSceneId) || null;
+    const all = Array.isArray(c.scenes) ? c.scenes : [];
+    const list = S.shownScenes ? S.shownScenes() : all;
+    const act = all.find((x) => x && x.id === c._activeSceneId) || null;
     const btns = [];
     if (act && SC) btns.push(h('button', { class: 'btn primary', onclick: () => { SC.update(act.id); ctx.refresh(); } }, [icon('save'), 'Sahneyi Güncelle']));
     btns.push(h('button', { class: 'btn' + (act ? '' : ' primary'), onclick: () => { if (SC) SC.askSaveNew().then((n) => { if (n) ctx.refresh(); }); } }, [icon('plus'), 'Yeni Sahne Olarak Kaydet']));
     body.appendChild(h('div', { class: 'btn-row' }, btns));
-    if (!list.length) { body.appendChild(h('div', { class: 'empty', text: 'Kayıtlı sahne yok.' })); return; }
+    if (!all.length) { body.appendChild(h('div', { class: 'empty', text: 'Kayıtlı sahne yok.' })); return; }
+    const gb = S.groupButton && S.groupButton(() => ctx.refresh());
+    if (gb) body.appendChild(gb);
+    if (!list.length) { body.appendChild(h('div', { class: 'empty', text: 'Bu grupta sahne yok.' })); return; }
     body.appendChild(h('div', { class: 'hint', text: 'Dokununca sahne açılır. Ana ekrandaki sahne şeridinden de geçebilirsiniz.' }));
     const grid = h('div', { class: 'grid2' });
     for (const sc of list) {
