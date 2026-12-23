@@ -115,10 +115,16 @@ test('Sonraki Sahne seçili grubun içinde döner, grup değişince baştan baş
     delete require.cache[file];
     require(file);
     const run = () => global.window.SVControl.runAction('nextScene', cfg);
-    run(); run();
-    assert.deepStrictEqual(applied, ['e', 'a']);
+    // İlk basış, canlı sahne başka gruptayken: grubun ilk sahnesi atlanmaz
     grp = 'y';
     run(); run(); run();
-    assert.deepStrictEqual(applied.slice(2), ['b', 'd', 'b']);
+    assert.deepStrictEqual(applied, ['b', 'd', 'b']);
+    grp = 'x';
+    active = 'c';
+    run(); run();
+    assert.deepStrictEqual(applied.slice(3), ['e', 'a']);
+    grp = 'y';
+    run();
+    assert.deepStrictEqual(applied.slice(5), ['b']);
   } finally { global.window = had; }
 });

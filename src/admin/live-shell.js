@@ -586,7 +586,7 @@
     const el = P().el;
     const group = P().sceneGroup();
     if (group !== shownGroup) {
-      if (shownGroup && cue && cue === autoCue) cue = '';
+      if (shownGroup && cue && cue === autoCue && !tb.live) cue = '';
       if (shownGroup && lower === 'scenes') lowerScroll = 0;
       shownGroup = group;
     }

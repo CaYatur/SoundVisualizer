@@ -53,7 +53,7 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Scenes, timeline and Studio
 
-- **Scene groups.** Keep each event's scenes in its own group, name it, and switch between groups from the
+- **Scene groups.** Keep each event's scenes in its own group, name and reorder them, and switch between groups from the
   Scene shelf, the Live page, the Timeline or the library; the choice is the same everywhere. F1 to F12,
   the next scene and Auto VJ stay inside the chosen group. Groups replace the automatic A to D banks on
   the Live page. Existing scenes start in the first group, and deleting a group keeps its scenes.

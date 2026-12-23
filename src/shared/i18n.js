@@ -5692,6 +5692,7 @@
     'Yeni sahne grubu': 'New scene group',
     'Grup adı': 'Group name',
     'Grubu taşı': 'Move group',
+    'Seçili sahne grubunda sahne yok. Başka bir grup seçin ya da bu gruba sahne ekleyin.': 'The selected scene group has no scenes. Choose another group or add scenes to this one.',
     'Grubu yeniden adlandır': 'Rename group',
     'Başka gruptan sahne taşı': 'Move scenes here from another group',
     'Bu gruba sahne taşı': 'Move scenes to this group',

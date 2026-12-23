@@ -291,6 +291,7 @@
     const d = R().diagnose(cfg0(), ctx);
     if (!d.ok) {
       statusWarn = true;
+      if (a.source === 'scenes' && (cfg0().scenes || []).length) return T('Seçili sahne grubunda sahne yok. Başka bir grup seçin ya da bu gruba sahne ekleyin.');
       if (a.source === 'scenes') return T('Kayıtlı sahne yok. Canlı sayfasında “Örnek sahneleri ekle”ye basın, “Kaydet” ile kendi sahnenizi saklayın ya da başka bir kaynak seçin.');
       if (a.source === 'palettes') return T('Seçilen kaynakta renk şablonu yok.');
       return T('Bu kaynakta değiştirilecek bir şey yok.');

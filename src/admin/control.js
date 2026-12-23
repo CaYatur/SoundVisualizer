@@ -239,7 +239,7 @@
       if (!list.length) return false;
       const grp = panel && panel.sceneGroup ? panel.sceneGroup() : '';
       const act = panel && panel.activeSceneId ? list.findIndex((s) => s && s.id === panel.activeSceneId()) : -1;
-      const fresh = runAction._group !== undefined && runAction._group !== grp;
+      const fresh = !!grp && runAction._group !== grp;
       const idx = ((act >= 0 ? act : fresh ? -1 : runAction._scene || 0) + 1) % list.length;
       runAction._scene = idx;
       runAction._group = grp;

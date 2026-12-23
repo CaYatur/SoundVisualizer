@@ -153,9 +153,10 @@
       if (done) return;
       done = true;
       if (save && G().cleanName(inp.value) !== name && G().rename(P().cfg(), id, inp.value)) { P().pushSceneList(); refresh(); }
-      if (menu) repaint();
+      if (menu && menu.endEdit) { menu.endEdit = null; repaint(); }
     };
-    if (menu) menu.endEdit = () => end(true);
+    const flush = () => end(true);
+    if (menu) menu.endEdit = flush;
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); end(true); }
     });
@@ -174,6 +175,10 @@
     document.body.appendChild(box);
     const paint = (editing) => {
       if (!menu || menu.box !== box) return;
+      // Açık ad kutusu satırlar yenilenmeden kaydedilir; gecikmiş blur yeni kutuyu silmesin
+      const pending = menu.endEdit;
+      menu.endEdit = null;
+      if (pending) pending();
       fill(box, paint, editing);
       const b = box.getBoundingClientRect();
       box.style.left = Math.max(8, Math.min(window.innerWidth - b.width - 8, left ? at.left : at.right - b.width)) + 'px';
