@@ -28,7 +28,8 @@ function createCable(d) {
   const wanted = () => supported && !d.blocked && !closed && cfg.enabled && !!cfg.device;
   const alive = () => !!win && !win.isDestroyed();
   const defaultLabel = () => { const o = rules.defaultOutput(outputs); return o ? o.label : ''; };
-  const outputLabel = () => cfg.deviceLabel || (player && player.label) || '';
+  // Gerçekte açık olan çıkışın adı; kayıtlı ad eski olabilir (aygıt yeniden adlandırılmış)
+  const outputLabel = () => (player && player.state === 'open' && player.label) || cfg.deviceLabel;
   const block = () => rules.captureBlock({ output: outputLabel(), sources: d.sources(), defaultLabel: defaultLabel() });
 
   function status() {

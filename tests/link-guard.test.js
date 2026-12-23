@@ -29,7 +29,7 @@ test('Anahtarlar: düzenleme düzeyi sahne ve çizelge alanları; tam düzey ç�
   assert.ok(G.check({ timeline: { tracks: [] } }, cur(), 'edit').ok);
   no(G.check({ audio: { source: 'mic' } }, cur(), 'edit'), 'not-allowed', 'audio');
   assert.ok(G.check({ audio: { source: 'mic' } }, cur(), 'full').ok);
-  for (const k of ['stream', 'phoneLink', 'mcp', 'redundancy', 'bridge', 'mqtt', 'control', 'scenes', 'milkdropLibrary', 'updates', 'version', 'ui']) {
+  for (const k of ['stream', 'phoneLink', 'mcp', 'redundancy', 'bridge', 'audioCable', 'mqtt', 'control', 'scenes', 'milkdropLibrary', 'updates', 'version', 'ui']) {
     no(G.check({ [k]: {} }, cur(), 'full'), 'not-allowed', k);
   }
   no(G.check({}, cur(), 'full'), 'bad-args');

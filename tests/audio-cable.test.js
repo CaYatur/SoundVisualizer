@@ -23,7 +23,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
 test('kablo adları: bilinen markalar tanınır, gerçek hoparlör kablo sayılmaz', () => {
   for (const n of [CABLE.label, 'VoiceMeeter Input (VB-Audio VoiceMeeter VAIO)', 'Line 1 (Virtual Audio Cable)', 'CABLE-A Input (VB-Audio Cable A)', 'Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)']) assert.ok(R.isCable(n), n);
-  for (const n of [SPK.label, 'Hoparlör (Realtek(R) Audio)', 'NVIDIA Output (NVIDIA High Definition Audio)', 'SteelSeries (Arctis Vacuum)', '']) assert.ok(!R.isCable(n), n);
+  for (const n of [SPK.label, 'Hoparlör (Realtek(R) Audio)', 'NVIDIA Output (NVIDIA High Definition Audio)', 'SteelSeries (Arctis Vacuum)', 'NVIDIA Virtual Audio Device (Wave Extensible) (WDM)', 'Headphones (Oculus Virtual Audio Device)', 'Dummy Output (Voicemod)', '']) assert.ok(!R.isCable(n), n);
   assert.strictEqual(R.driverOf('Hoparlör (2- Realtek(R) Audio)'), 'realtek(r) audio');
   assert.strictEqual(R.clean(SPK.label), 'Hoparlör (Logitech G733 Gaming Headset)');
 });
@@ -54,6 +54,8 @@ test('döngü: varsayılan çıkış kablo, kaynak kablonun bir ucu, varsayılan
   assert.strictEqual(b(['default'], { defaultLabel: '' }), 'unknown');
   assert.strictEqual(b([CABLE_REC]), 'source');
   assert.strictEqual(b([CABLE.label]), 'source');
+  assert.strictEqual(b([{ kind: 'app', mode: 'exclude', match: 'spotify' }]), 'exclude');
+  assert.strictEqual(b([{ kind: 'app', mode: 'exclude', match: 'x', self: true }]), '', 'kendimizi hariç tutan sistem sesi döngü değil');
   assert.strictEqual(b(['Mikrofon (Realtek(R) Audio)', { kind: 'app', name: 'Spotify' }], { defaultLabel: '' }), '');
   assert.strictEqual(b(['Mikrofon (Realtek(R) Audio)'], { output: 'Hoparlör (Realtek(R) Audio)' }), '', 'kablo olmayan aygıtın mikrofonu döngü değil');
   assert.strictEqual(R.timelineBlock({ carried: true }), 'carried');
@@ -134,6 +136,22 @@ test('ana süreç: ses yalnız çıkış açıkken gider; döngüde yakalama dur
   x.c.onPlayer({}, { state: 'open' });
   assert.strictEqual(x.c.status().state, 'missing', 'yabancı pencerenin iletisi sayılmaz');
 });
+test('ana süreç: aktarırken varsayılan çıkış kabloya çevrilirse yakalama hemen durur', () => {
+  const x = rig();
+  x.c.sync(ON);
+  x.open();
+  assert.strictEqual(x.c.capture(PCM, 48000, 2), true);
+  x.c.onOutputs(x.w.webContents, [{ id: 'default', label: 'Default - ' + CABLE.label }, SPK, CABLE]);
+  assert.deepStrictEqual([x.c.capture(PCM, 48000, 2), x.c.timeline(PCM, 48000), x.c.status().block], [false, false, 'default']);
+  assert.match(read('src/cable-audio/player.js'), /setInterval\(listOutputs, 2500\)/);
+});
+test('ana süreç: döngü denetimi gerçekte açık olan çıkışın adını kullanır', () => {
+  const x = rig({ sources: ['Yeni Ad (Aygıt)'] });
+  x.c.sync({ enabled: true, device: 's9', deviceLabel: 'Eski Ad (Aygıt)' });
+  x.open();
+  x.c.onPlayer(x.w.webContents, { state: 'open', label: 'Yeni Ad (Aygıt)' });
+  assert.strictEqual(x.c.status().block, 'source');
+});
 test('ana süreç: zaman çizelgesi bir kez gider', () => {
   const x = rig({ carried: true });
   x.c.sync(ON);
@@ -169,6 +187,7 @@ test('bağlantılar: yakalama, telefon, köprü ve çizelge besler; kart yalnız
   assert.match(HELP_URL, /^https:\/\/vb-audio\.com\//);
   assert.match(read('src/admin/admin.js'), /id: 'audioCable',\s+category: 'audio',[\s\S]{0,60}wide: true,\s+show: isWindows,/);
   assert.match(read('src/web-app/web-host.js'), /audioCable: false,/);
+  assert.match(read('src/admin/admin.js'), /incoming\.audioCable = JSON\.parse\(JSON\.stringify\(cfg\.audioCable\)\)/, 'içe aktarılan ayar bu makinenin seçimini değiştirmez');
   assert.match(read('src/shared/mcp.js'), /audioCable: 'never'/);
   assert.ok(require('../src/main/link-live.js').PRIVATE_KEYS.includes('audioCable'));
 });

@@ -100,6 +100,9 @@
   }
   if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', listOutputs);
   listOutputs();
+  /* Olaya tek başına güvenilmez: varsayılan çıkış kabloya çevrilirse döngü denetimi bunu hemen
+     bilmeli; başka programın tuttuğu çıkış da burada yeniden denenir. */
+  setInterval(listOutputs, 2500);
   setInterval(report, 500);
   B.ready();
 })();

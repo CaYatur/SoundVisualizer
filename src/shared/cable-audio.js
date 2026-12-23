@@ -10,7 +10,7 @@
    biçimindedir ve kablonun iki ucu farklı addadır ("CABLE Input (…)" / "CABLE Output (…)"):
    aynı kablo olduğunu sürücü adı söyler. */
 (function () {
-  const CABLE_RE = /vb-?audio|vb-?cable|voicemeeter|virtual (audio )?cable|virtual audio|sanal ses|audio cable|\bcable (input|in|output|out)\b|blackhole|synchronous audio router|\bvac\b/i;
+  const CABLE_RE = /vb-?audio|vb-?cable|voicemeeter|virtual (audio )?cable|sanal ses kablo|audio cable|\bcable (input|in|output|out)\b|blackhole|synchronous audio router|\bvac\b/i;
   const LATENCY = { min: 40, max: 500, def: 80 };
 
   // Chromium USB aygıtlarının sonuna "(046d:0ab5)" ekler; Windows'un kendi adında yok
@@ -73,10 +73,13 @@
   /* Yakalanan ses kabloya gidebilir mi? '' = evet; yoksa neden.
      'default': varsayılan çıkış kablonun kendisi (sistem sesi zaten orada, geri verilirse döner).
      'source' : seçili kaynak kablonun bir ucu.
+     'exclude': "şu uygulama dışında her şey" kaynağı bizim kabloya çaldığımızı da yakalar
+                (kendimizi hariç tutan sistem sesi, `self`, sorun değil).
      'unknown': varsayılan çıkış henüz bilinmiyor; bilinene kadar susulur. */
   function captureBlock(o) {
     const sources = Array.isArray(o.sources) ? o.sources : [];
     for (const s of sources) {
+      if (s && typeof s === 'object' && s.mode === 'exclude' && s.self !== true) return 'exclude';
       if (typeof s !== 'string' || s === 'demo') continue;
       if (s === 'default') {
         if (!o.defaultLabel) return 'unknown';

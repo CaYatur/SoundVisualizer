@@ -30,6 +30,7 @@
     'Bağlanıyor': 'Connecting',
     'Windows\'un varsayılan çıkışı bu kablo. Sistem sesi zaten kabloya gidiyor; yankı olmasın diye yeniden aktarılmıyor. Varsayılan çıkışı hoparlör ya da kulaklık yapın.': 'This cable is the default output in Windows. System audio already goes to it, so it is not sent again to avoid an echo. Make your speakers or headphones the default output.',
     'Ses Kaynakları\'nda bu kablonun kendisi seçili. Yankı olmasın diye o ses kabloya geri verilmiyor. Başka bir kaynak seçin.': 'This cable itself is selected in Audio Sources. That audio is not sent back to the cable, to avoid an echo. Choose another source.',
+    'Ses Kaynakları\'nda bir uygulama dışındaki bütün sesler seçili; kabloya giden ses de buna girer. Yankı olmasın diye aktarılmıyor. Varsayılan sistem sesini ya da tek bir uygulamayı seçin.': 'Audio Sources is set to everything except one app, which includes the audio sent to the cable. It is not sent, to avoid an echo. Choose the default system audio or a single app.',
     'Bu bilgisayarda sanal ses kablosu bulunamadı. Uygulama kablo kurmaz; ücretsiz bir kabloyu üreticisinin sayfasından kendiniz kurabilirsiniz. Kurulan kablo burada kendiliğinden görünür (bazıları bilgisayarı yeniden başlatmak ister).': 'No virtual audio cable was found on this computer. The app does not install one; you can install a free cable yourself from its maker\'s page. An installed cable appears here on its own (some need a restart).',
     'Ses kablosu nasıl kurulur': 'How to install an audio cable',
     'Ses Kablosu': 'Audio Cable',

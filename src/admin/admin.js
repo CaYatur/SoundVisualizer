@@ -7982,6 +7982,9 @@
     if (incoming && typeof incoming === 'object') {
       if (cfg && cfg.phoneLink) incoming.phoneLink = JSON.parse(JSON.stringify(cfg.phoneLink));
       else delete incoming.phoneLink;
+      // Ses kablosu da öyle: gelen dosya bu bilgisayarın sesini başka programlara açmasın
+      if (cfg && cfg.audioCable) incoming.audioCable = JSON.parse(JSON.stringify(cfg.audioCable));
+      else delete incoming.audioCable;
     }
     const imported = window.SV.deepMerge(window.SV.defaultConfig(), incoming);
     cfg = window.SVTimelineTarget ? window.SVTimelineTarget.adoptIncoming(imported, cfg) : imported;

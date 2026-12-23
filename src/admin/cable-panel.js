@@ -19,9 +19,11 @@
   const BLOCK_TEXT = {
     default: 'Windows\'un varsayılan çıkışı bu kablo. Sistem sesi zaten kabloya gidiyor; yankı olmasın diye yeniden aktarılmıyor. Varsayılan çıkışı hoparlör ya da kulaklık yapın.',
     source: 'Ses Kaynakları\'nda bu kablonun kendisi seçili. Yankı olmasın diye o ses kabloya geri verilmiyor. Başka bir kaynak seçin.',
+    exclude: 'Ses Kaynakları\'nda bir uygulama dışındaki bütün sesler seçili; kabloya giden ses de buna girer. Yankı olmasın diye aktarılmıyor. Varsayılan sistem sesini ya da tek bir uygulamayı seçin.',
   };
   function stateText(s) {
-    if (s.state === 'open') return s.block && s.block !== 'unknown' ? 'Yakalanan ses aktarılmıyor' : 'Aktarılıyor';
+    if (s.state === 'open' && s.block === 'unknown') return 'Bağlanıyor';
+    if (s.state === 'open') return s.block ? 'Yakalanan ses aktarılmıyor' : 'Aktarılıyor';
     if (s.state === 'missing') return 'Kablo bulunamadı';
     if (s.state === 'error') return 'Kablo açılamadı';
     if (s.state === 'opening') return 'Bağlanıyor';
