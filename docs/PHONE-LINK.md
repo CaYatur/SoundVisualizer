@@ -310,6 +310,9 @@ the desktop. The shared reference is the id of a video in the desktop's video li
   returns its library id. The phone then writes the layer (or the video clip) with that `libraryId`
   and its own address. The desktop replaces the phone's address with its own file before the settings
   rules run (`src/main/link-media.js`), so a phone address never reaches the desktop's settings.
+  A video, logo or picture from the phone's own library goes the same way (`sendLibrary` in
+  `src/mobile/android-host.js`), pictures as `kind: "logo"`. It is not sent again while
+  `library.list` still has its id. The device needs the `full` level, like every `file.*` request.
 - **Desktop to phone.** The phone's own engine needs a local copy. It asks `media.fetch { id, at }`
   (or `{ file, at }` for a video that is in the settings but not in the library) part by part, writes
   the file into its own library under the same id and draws its own address. Only a library video or

@@ -69,7 +69,7 @@ function devtoolsSocket(pid) {
 /** Sayfaya CDP bağlantısı; `evaluate`, `screenshot`, `logs` ve `close` döner.
     `notId`: bu kimlikteki sayfa atlanır (çizim süreci çöktükten sonra ölü hedef
     bir süre listede kalıyor; yeniden kurulan sayfa yeni kimlikle gelir). */
-async function connect(pid, notId) {
+async function connect(pid, notId, opts) {
   const sock = devtoolsSocket(pid || pidOf());
   if (!sock) throw new Error('DevTools soketi yok (geliştirme sürümü mü?)');
   const port = adb(['forward', 'tcp:0', 'localabstract:' + sock]);
@@ -110,6 +110,17 @@ async function connect(pid, notId) {
   await call('Page.enable');
   // Tarayıcının kendi uyarıları (ör. "Too many active WebGL contexts") burada gelir
   await call('Log.enable');
+  /* Karşılama ve tur temiz kurulumda ekranın üstünde açılıyor, yoklamanın dokunuşlarını yutuyordu.
+     Kabuk sayfasında "görüldü" yazılır, açıksa Atla'ya basılır (blank ve dışa aktarma sayfasında yok). */
+  if (!(opts && opts.keepOnboarding)) await call('Runtime.evaluate', { awaitPromise: true, timeout: 15000, expression: `(async () => {
+    for (let i = 0; i < 60 && !(window.SVShell && window.SVShellOnboarding && window.SVShell.state().ready); i++) { if (i === 10 && !window.SVShell) return; await new Promise((r) => setTimeout(r, 100)); }
+    const O = window.SVShellOnboarding; const C = window.SVAndroid && window.SVAndroid.config; if (!O || !C) return;
+    const st = O._state(); if (st.welcome === 'done' && st.tour === 'done' && !O.isOpen()) return;
+    await new Promise((r) => setTimeout(r, 1200));
+    for (let i = 0; i < 3 && O.isOpen(); i++) { const b = document.querySelector('#sv-shell [data-onb="skip"], #sv-shell .onb-bubble .btn'); if (b) b.click(); await new Promise((r) => setTimeout(r, 300)); }
+    const local = C.local ? C.local() : C.get();
+    (C.patchLocal || C.patch)({ ui: window.SVOnboardingRules.withState(local.ui, 'onboardingMobile', { welcome: 'done', tour: 'done' }) });
+  })()` });
   return {
     port,
     id: page.id,
@@ -146,4 +157,14 @@ function screencap() {
   return execFileSync(adbPath(), ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 });
 }
 
-module.exports = { PKG, ORIGIN, sdkDir, adb, adbPath, launch, pidOf, connect, sleep, screencap };
+/* BİLDİRİM ERİŞİMİ. Dinleyici hizmeti kapalı kurulur (Play Protect, #1334) ve sistem kapalı
+   hizmete erişim vermez; uygulama onu "Erişim ver"e dokunulunca açar. Burada da önce o yol. */
+async function allowListener() {
+  const page = await connect(await launch());
+  try { await page.evaluate("window.SVAndroid.nowPlaying.openAccess().then(() => 1, () => 0)"); await sleep(900); } finally { page.close(); }
+  adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK']);
+  adb(['shell', 'cmd', 'notification', 'allow_listener', PKG + '/' + PKG + '.media.NowPlayingService']);
+  await sleep(500);
+}
+
+module.exports = { PKG, ORIGIN, sdkDir, adb, adbPath, launch, pidOf, connect, sleep, screencap, allowListener };

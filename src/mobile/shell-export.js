@@ -105,7 +105,9 @@
     error = '';
     ctx.refresh();
     const sz = size();
-    const cfg = JSON.parse(JSON.stringify(A().config.get() || {}));
+    // Hedef PC'yken PC'nin videoları telefona inen kopyalarından çizilir (PC'nin adresi burada açılmaz)
+    const src = A().config.get() || {};
+    const cfg = JSON.parse(JSON.stringify(A().config.playable ? A().config.playable(src) : src));
     /* Zaman çizelgesiyle (src/mobile/shell-timeline.js): dışa aktarıcı çizelgenin tam bileşimini
        kare kare çizer (masaüstündeki exportJobConfig includeTimeline, geçişler dahil). */
     const TLi = window.SVShellTimeline && window.SVShellTimeline.info();

@@ -342,7 +342,7 @@
   }
   /* Kaynak, sessizlik ya da çalar değişince sayfa yeniden çizilir (açıksa). */
   function paint() {
-    if (refs && refs.ctx && refs.root && refs.root.isConnected) refs.ctx.refresh();
+    if (refs && refs.ctx && refs.root && refs.root.isConnected) S.softRefresh();
   }
 
   const page = {
@@ -356,6 +356,12 @@
   if (A()) {
     A().audio.onStatus(paint);
     A().audio.onSilence(paint);
+    // PC bağlantısı: bağlanma, kopma ve PC'de değişen ses girişi ayarı karta gelir
+    if (A().target) {
+      const key = () => { const t = A().target.get(); return JSON.stringify([t.target, t.state, t.name, t.audioSend, t.usePcAudio, t.playPc, t.pcGain, t.audioIn]); };
+      let last = key();
+      A().target.onChange(() => { const k = key(); if (k !== last) { last = k; paint(); } });
+    }
     if (A().player.onState) A().player.onState(paint);
     // Çalan parça değişince kart yenilenir; erişim ayarlardan dönünce yeniden sorulur
     if (A().nowPlaying) A().nowPlaying.onChange(() => { npEnabled = null; paint(); });

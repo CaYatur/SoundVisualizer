@@ -384,7 +384,7 @@ async function profileCmd() {
   const ready = async (page) => { for (let i = 0; i < 50 && !(await page.evaluate('!!(window.__svHost && window.__svHost.state.hello)')); i++) await D.sleep(200); };
   D.adb(['shell', 'pm', 'clear', D.PKG]);
   const pid = await D.launch();
-  let page = await D.connect(pid);
+  let page = await D.connect(pid, undefined, { keepOnboarding: true }); // karşılama kaydı da ilk yazımdır
   const marker = 'p' + Date.now();
   try {
     await ready(page);
@@ -496,15 +496,19 @@ async function lifecycleCmd() {
     }
     // Pil: şarj kablosu çıkarılmış gibi
     try {
+      // Emülatör şarjda görünmeyebilir: önce takılı say
+      D.adb(['shell', 'dumpsys', 'battery', 'set', 'ac', '1']);
+      await D.sleep(1500);
       out.power0 = await page.evaluate('window.api.getPowerSource()');
       D.adb(['shell', 'dumpsys', 'battery', 'unplug']);
       await D.sleep(1500);
       out.power1 = await page.evaluate('window.api.getPowerSource()');
+      D.adb(['shell', 'dumpsys', 'battery', 'set', 'ac', '1']);
+      await D.sleep(1500);
+      out.power2 = await page.evaluate('window.api.getPowerSource()');
     } finally {
       D.adb(['shell', 'dumpsys', 'battery', 'reset']);
     }
-    await D.sleep(1500);
-    out.power2 = await page.evaluate('window.api.getPowerSource()');
     out.budget = await page.evaluate('window.SVAndroid.gl()');
     out.logs = page.logs.filter((l) => /exception|error/i.test(l)).slice(0, 5);
   } finally { page.close(); }
@@ -997,7 +1001,7 @@ async function layersCmd() {
     // MilkDrop iki kez: ikincisi kendi presetini alır (masaüstündeki gibi)
     for (let k = 0; k < 2; k++) {
       await ev('window.SVShell.back(); 1');
-      await D.sleep(400);
+      await D.sleep(900); // yeni sayfa kısa süre dokunuş almaz (guardTaps)
       await tap('#sv-shell .sheet-actions .btn');
       await tap('#sv-shell .pills .pill:nth-child(4)');
       await tap('#sv-shell .sheet-foot .btn');
@@ -1152,7 +1156,7 @@ async function pagesCmd() {
     out.display = { open: await ev("(document.querySelector('#sv-shell .sheet h2') || {}).textContent || ''"), check: await ev(check) };
     shot('5-display');
     await tapSel('#sv-shell .seg button:nth-child(3)', 400);
-    await tapSel('#sv-shell .card.big.primary', 2000);
+    await tapSel('#sv-shell .card.big:nth-child(3)', 2500);
     const fs0 = await ev('window.SVAndroid.floating.state()');
     out.display.floating = { showing: fs0.showing, width: fs0.bounds && fs0.bounds[2] };
     // Ekranı açık tut yüzen pencerede de (pencere bayrağı; kök görünümünkü pencereye geçmiyordu)
@@ -1648,7 +1652,7 @@ async function nowPlayingCmd() {
     await D.sleep(1200);
     out.askCard = await ev("!!Array.from(document.querySelectorAll('#sv-shell .np-card .btn')).find((b) => /Erişim ver|Grant access/.test(b.textContent))");
   } finally { page.close(); }
-  D.adb(['shell', 'cmd', 'notification', 'allow_listener', comp]);
+  await D.allowListener();
   pid = await D.launch();
   page = await D.connect(pid);
   try {

@@ -317,7 +317,7 @@ async function resets(page) {
   await page.evaluate(`(() => {
     const np = window.SVLayers.makeNowPlayingLayer({ name: 'NP' }); np.id = 'np_r';
     np.settings = { nowplaying: { coverOverlay: true, mode: 'onChange', oneLine: true } };
-    const tx = { id: 'tx_r', kind: 'visualizer', type: 'text', enabled: true, opacity: 1, blend: 'normal', name: 'Soz', settings: { text: { enabled: true, source: 'lyrics', lyricsFollow: true, karaoke: true, karaokeHold: true, colorMode: 'custom', useCustomColor: true, perCharacter: true } } };
+    const tx = { id: 'tx_r', kind: 'visualizer', type: 'text', enabled: true, opacity: 1, blend: 'normal', name: 'Soz', settings: { text: { enabled: true, source: 'lyrics', size: 0.07, y: 0.82, lyricsFollow: true, karaoke: true, karaokeHold: true, colorMode: 'custom', useCustomColor: true, perCharacter: true } } };
     const c = window.SVAndroid.config.get();
     window.SVAndroid.config.patch({ layers: (c.layers || []).concat([np, tx]) });
     window.SVShell.open('layers'); return 1; })()`);
@@ -375,6 +375,8 @@ async function studio(page) {
   check('Studio bölümünde bütün presetler var', n === want[0] + want[1], { n, want });
   let l = await page.evaluate(`window.SVAndroid.config.get().layers.slice(-1)[0]`);
   check('Studio görselleştiricisi eklenir', l.kind === 'visualizer' && l.type === 'custom' && !!l.presetId && !!l.id, { kind: l.kind, type: l.type, preset: l.presetId });
+  // Ağır presetin ilk derlemesi emülatörde sayfayı saniyelerce geciktirebiliyor: alanlar gelene dek beklenir
+  for (let i = 0; i < 20 && !(await page.evaluate("document.querySelectorAll('#sv-shell .edit-pane .seg button').length >= 3")); i++) await D.sleep(400);
   const ui = await page.evaluate(`({ sel: !!document.querySelector('#sv-shell .edit-pane .select-btn'), seg: document.querySelectorAll('#sv-shell .edit-pane .seg button').length, sliders: document.querySelectorAll('#sv-shell .edit-pane input[type=range]').length })`);
   check('preset seçimi ve renk kipi görünür', ui.sel && ui.seg >= 3, ui);
   // Kitaplıktan Seç: resimli sayfadan başka preset seçilir, katmana yazılır
@@ -463,7 +465,7 @@ async function dynamic(page) {
 
 (async () => {
   // Erişim uygulama açılmadan verilir: uygulama izlemeye açılışta ve ön plana dönünce başlar
-  D.adb(['shell', 'cmd', 'notification', 'allow_listener', D.PKG + '/' + D.PKG + '.media.NowPlayingService']);
+  await D.allowListener();
   const page = await open();
   try {
     if (on('sessions')) await sessions(page);

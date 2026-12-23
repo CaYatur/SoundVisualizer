@@ -22,11 +22,15 @@
   const { h, icon, A } = S;
   const en = () => !!(window.SVI18n && window.SVI18n.locale === 'en');
   const cfg = () => (A() && A().config.get()) || {};
+  /* Performans ve "Ekranı açık tut" bu telefonundur. Hedef PC iken config.get PC'nin ayarını
+     verir: eskiden bu bölüm PC'nin kare sınırını ve ölçeğini değiştiriyor, telefona hiç
+     dokunmuyordu. */
+  const own = () => (A() && A().config.local()) || {};
+  const pcTarget = () => !!(A() && A().target && A().target.get().target === 'pc');
   const env = window.__SV_ANDROID || {};
 
   function patchPower(p) {
-    const c = cfg();
-    A().config.patch({ power: Object.assign({}, c.power, p) });
+    A().config.patchLocal({ power: Object.assign({}, own().power, p) });
   }
 
   // ---- Tema örnekleri: temanın kendi zemini ve vurgusu ----
@@ -135,14 +139,23 @@
     },
   };
 
+  // "PC'ye Bağlan" satırının alt yazısı bağlantıyla birlikte değişir
+  let linkSub = '';
+  function watchLink() {
+    const L = window.SVShellPcLink;
+    if (linkSub || !L) return;
+    linkSub = L.rowSub();
+    L.onChange(() => { const s = L.rowSub(); if (s !== linkSub) { linkSub = s; S.softRefresh(page); } });
+  }
   const page = {
     size: 'screen',
     title: 'Ayarlar',
     lead(slot) { slot.appendChild(h('img', { class: 'logo', src: '../../assets/icon.svg', alt: '' })); },
     render(body, ctx) {
+      watchLink();
       const T = window.SVUiThemes;
       const c = cfg();
-      const power = Object.assign({ renderScale: 1, fpsCap: 0, lowPower: 'off' }, c.power);
+      const power = Object.assign({ renderScale: 1, fpsCap: 0, lowPower: 'off' }, own().power);
       const current = T ? T.normalizeId(c.ui && c.ui.theme) : 'cayadev';
       // Yeni sürüm varken en üstte şerit (src/mobile/shell-updates.js)
       const UP = window.SVShellUpdates;
@@ -175,7 +188,8 @@
           }),
         ]),
         U.toggle({ label: 'Ekranı açık tut', value: power.keepAwake !== false, def: true, onChange: (v) => patchPower({ keepAwake: v }) }),
-      ]));
+        pcTarget() ? h('div', { class: 'hint', text: 'Bu ayarlar telefonundur. Bilgisayarınkiler: üstteki hedef düğmesi → PC Ayarları.' }) : null,
+      ].filter(Boolean)));
       body.appendChild(h('div', { class: 'section-label', text: 'Veri ve bağlantı' }));
       body.appendChild(h('div', { class: 'card nav-card' }, [
         // data-tour: ilk açılış turunun son adımı bu satırı gösterir (#1118)

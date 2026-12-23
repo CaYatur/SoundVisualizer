@@ -90,7 +90,7 @@ test('uygulama: indirme yalnız kimlik ya da özetle adlandırılır, kitaplığ
 
 test('çizelge video klibi: kitaplıktan kimlikle, hedef PC\'yken galeriden önce PC\'ye yollanarak', () => {
   const s = read('src/mobile/shell-timeline-forms.js');
-  assert.match(s, /name: it\.name \|\| file, target: firstTarget\(core, 'video'\), libraryId: it\.id \|\| '' \}/);
+  assert.match(s, /name: it\.name \|\| file, target: firstTarget\(core, 'video'\), libraryId: id \|\| '' \}/);
   assert.match(s, /try \{ libraryId = await A\(\)\.pc\.sendVideo\(f\); \} catch \(e\) \{[^\n]*return null; \}/, 'yollanamazsa klip değişmez');
   assert.match(s, /if \(c\.type === 'video' && r\.libraryId\) c\.libraryId = r\.libraryId; else delete c\.libraryId;/, 'eski kimlik yeni kaynağa taşınmaz');
 });

@@ -1122,6 +1122,36 @@
       uploadWait.set(r.key, { resolve, reject, url: f.url || '' });
     }));
   }
+  /* Telefonun kitaplığındaki dosya PC'ye: PC'nin kitaplığında zaten varsa (yedekten ya da daha
+     önce gönderildiği için) yeniden gönderilmez. item: { lib: media | logos | images, id, name, url }.
+     PC'deki kimlik döner; katman ya da klip o kimlikle yazılır. */
+  const pcSent = new Map(); // lib:id → PC'deki kimlik
+  async function pcHas(kind, id) {
+    for (let offset = 0; offset < 5000; offset += 200) {
+      const r = await pcAsk('library.list', { kind, limit: 200, offset });
+      const items = (r && r.ok && r.result && r.result.items) || [];
+      if (items.some((x) => x && x.id === id)) return true;
+      if (items.length < 200) return false;
+    }
+    return false;
+  }
+  async function sendLibrary(kind, item) {
+    const it = item || {};
+    if (!it.id || !it.lib) throw new Error('no-file');
+    const key = it.lib + ':' + it.id;
+    // "pc-…": PC'den inen video, kimliği PC'ninki
+    const known = pcSent.get(key) || String(it.id);
+    let id = (await pcHas(kind, known)) ? known : '';
+    if (!id) {
+      const r = await request('linkUpload', { lib: it.lib, id: it.id, name: it.name || '', kind });
+      id = await new Promise((resolve, reject) => {
+        if (!r || !r.key) { reject(new Error('failed')); return; }
+        uploadWait.set(r.key, { resolve, reject, url: kind === 'video' ? it.url || '' : '' });
+      });
+      pcSent.set(key, id);
+    } else if (kind === 'video' && it.url) pcMedia.byId[id] = it.url;
+    return id;
+  }
   /* Çizelge sesi: aynı parça parça aktarım. Bitince PC'nin sv-media adresi ve süresi. */
   function sendTimelineAudio(f) {
     if (!f || !f.uri) return Promise.reject(new Error('no-uri'));
@@ -1356,8 +1386,9 @@
     const live = window.SVShellTimelineAudio;
     if (live && live.syncSource) live.syncSource();
   }
+  // Kayıt yoksa %100: Number(null) 0'dır, yeni kurulumda PC'nin sesi sıfırla çarpılıyordu
   let pcGain = 1;
-  try { const g = Number(localStorage.getItem('sv-link-pc-gain')); if (Number.isFinite(g)) pcGain = Math.max(0, Math.min(2, Math.round(g * 100) / 100)); } catch (e) { /* */ }
+  try { const raw = localStorage.getItem('sv-link-pc-gain'); const g = Number(raw); if (raw !== null && raw !== '' && Number.isFinite(g)) pcGain = Math.max(0, Math.min(2, Math.round(g * 100) / 100)); } catch (e) { /* */ }
   let pcPresetSig = '';
   let pcPresetIds = [];
   let presetPullTimer = 0;
@@ -1475,7 +1506,9 @@
      göndermeye başlar, kapanınca ya da başka telefon seçilince durur. */
   function followPcAudioIn(ai) {
     if (!ai || typeof ai !== 'object' || pc.state !== 'connected') return;
+    const before = JSON.stringify(pcIn);
     takeAudioIn(ai);
+    if (JSON.stringify(pcIn) !== before) emitTarget(); // PC'de değişti: açık sayfa da görsün
     const want = ai.mine === true;
     if (want === audioSend || Date.now() - audioLocalAt < 8000) return; // telefondaki değişiklik PC'ye henüz yazılıyor
     audioSend = want;
@@ -1632,6 +1665,7 @@
       return;
     }
     if (final && Object.keys(d.patch).length) {
+      if (Object.keys(dragPrev).length) flushDrag(true); // yarım kalan sürükleme kendi adımıyla
       const prev = {};
       for (const k of Object.keys(d.patch)) prev[k] = pc.cfg[k] === undefined ? null : JSON.parse(JSON.stringify(pc.cfg[k]));
       pushUndo(prev);
@@ -1639,6 +1673,8 @@
     const keys = Object.keys(d.patch);
     if (keys.length) {
       const t = Date.now();
+      // Sürükleme tek geri alma adımıdır: anahtarların sürükleme başındaki değeri
+      if (!final) for (const k of keys) if (!(k in dragPrev)) dragPrev[k] = pc.cfg[k] === undefined ? null : JSON.parse(JSON.stringify(pc.cfg[k]));
       for (const k of keys) pc.writing[k] = t;
       pc.cfg = Object.assign({}, pc.cfg, d.patch);
       ev.configPatch.emit(pcEnginePatch(d.patch));
@@ -1655,14 +1691,18 @@
     for (const o of d.ops) serial(o.op, o.args);
   }
   let dragSent = {};
+  let dragPrev = {};
   function flushDrag(final) {
     if (final) { clearTimeout(pc.finalTimer); pc.finalTimer = 0; clearTimeout(pc.dragTimer); pc.dragTimer = 0; }
     const p = pc.drag;
     if (final) {
       // Kesin yazım: sürükleme boyunca değişen bütün anahtarların son hâli
       const all = Object.assign({}, dragSent, p || {});
+      const prev = dragPrev;
       dragSent = {};
+      dragPrev = {};
       pc.drag = null;
+      if (Object.keys(prev).length) pushUndo(prev);
       if (!Object.keys(all).length) return;
       const out = {};
       for (const k of Object.keys(all)) out[k] = pc.cfg[k];
@@ -1711,6 +1751,8 @@
       local: () => config,
       /** Telefonun kendi ayarına yazar, hedef PC iken de (ilk açılış durumu PC'ye gitmez, #1118) */
       patchLocal: (p) => patchConfig(p),
+      /** Ayarın burada çizilebilir hali: PC'nin video adresleri telefona inen kopyalarla değişir */
+      playable: (c) => (pc.on ? localMedia(c) : c),
       /** Profil bu açılışta yeni mi kuruldu (settings.json yoktu). Okunamayıp kenara alınan
          dosya "yeni" sayılmaz: kullanıcının profili vardı. Yüklenmeden önce null. */
       firstRun: () => (profile.state.loaded && !profile.state.readError ? !!(profile.state.fresh && !profile.state.broken) : null),
@@ -1761,6 +1803,8 @@
       sendVideo: (file) => sendVideo(file),
       /** Galerideki resmi PC logo kitaplığına yollar; bitince kitaplık kimliği. */
       sendLogo: (file) => sendLogo(file),
+      /** Telefonun kitaplığındaki video ya da resim PC'nin kitaplığına (varsa gönderilmez); PC'deki kimlik. */
+      sendLibrary: (kind, item) => sendLibrary(kind, item),
       /** Çizelgeye konacak ses: PC'ye gider, dönen adres klibin kaynağıdır. */
       sendTimelineAudio: (file) => sendTimelineAudio(file),
       cancelUpload: (key) => request('linkUploadCancel', { key }),

@@ -41,11 +41,17 @@ object LinkUpload {
     } catch (e: Exception) { -1L }
 
     /** Başlatır; anahtar döner. Hata ve ilerleme olayla gelir. */
-    fun start(ctx: Context, uri: Uri, kind: String, name: String, use: String = ""): String {
-        val size = sizeOf(ctx, uri)
+    fun start(ctx: Context, uri: Uri, kind: String, name: String, use: String = ""): String =
+        start(sizeOf(ctx, uri), kind, name, use) { ctx.contentResolver.openInputStream(uri) }
+
+    /** Telefonun kitaplığındaki dosya (galeri adresi yok). */
+    fun start(file: java.io.File, kind: String, name: String): String =
+        start(file.length(), kind, name, "") { file.inputStream() }
+
+    private fun start(size: Long, kind: String, name: String, use: String, open: () -> InputStream?): String {
         val key = "up" + (++seq)
         if (size <= 0) { emit(key, kind, name, 0, 0, "error", "no-size"); return key }
-        val input = try { ctx.contentResolver.openInputStream(uri) } catch (e: Exception) { null }
+        val input = try { open() } catch (e: Exception) { null }
         if (input == null) { emit(key, kind, name, size, 0, "error", "read"); return key }
         val j = Job(key, kind, name, size, input)
         jobs[key] = j

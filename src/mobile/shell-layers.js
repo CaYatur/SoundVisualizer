@@ -644,6 +644,20 @@
     const url = (saved && saved.url) || f.dataUrl;
     return { select: true, url, dataUrl: url, label: (saved && saved.name) || f.name || '' };
   }
+  /* Telefonun kitaplığından seçilen öğe, hedef bilgisayarken onun kitaplığına gider: telefonun
+     dosyası ve kimliği orada yok, katman boş kalıyordu. Bilgisayardaki kimlik döner; hedef
+     telefonsa aynı kimlik, gönderilemezse null (katman yazılmaz). */
+  async function libForPc(kind, item) {
+    const onPc = A().target && A().target.get && A().target.get().target === 'pc';
+    if (!onPc || !A().pc || !A().pc.sendLibrary) return item.id;
+    S.toast(tr('PC\'ye gönderiliyor') + ': ' + (item.name || ''));
+    try { return await A().pc.sendLibrary(kind, item); } catch (e) {
+      const code = String((e && e.message) || e);
+      S.toast(tr('Gönderilemedi') + ': ' + (item.name || '') + ' (' + ((S.pcErrText && S.pcErrText(code)) || code) + ')');
+      return null;
+    }
+  }
+  const libVideoUrl = (file) => 'https://appassets.androidplatform.net/files/lib-media/' + encodeURIComponent(file || '');
   function chooseAddedMedia(ctx, kind) {
     const onPc = A().target && A().target.get && A().target.get().target === 'pc';
     if (kind === 'video') {
@@ -653,7 +667,11 @@
         addLabel: 'Telefondan aktar',
         items: (list || []).filter((x) => x && x.file).map((x) => ({ id: x.id, label: x.name || x.file, user: true, icon: 'video', file: x.file, libraryId: x.id })),
         onAdd: () => bringPicked('video'),
-      }));
+      })).then(async (it) => {
+        if (!it || it.url) return it; // az önce aktarılan video zaten gitti
+        const id = await libForPc('video', { lib: 'media', id: it.libraryId, name: it.label, url: libVideoUrl(it.file) });
+        return id ? Object.assign({}, it, { libraryId: id }) : null;
+      });
     }
     const images = onPc ? Promise.resolve([]) : libraryList('images');
     const logos = kind !== 'logo' ? Promise.resolve([])
@@ -761,9 +779,12 @@
         out.push(libraryButton(() => libraryList('media').then((list) => pickTile(ctx, {
           title: 'Video', value: m.libraryId, empty: 'Kitaplıkta video yok. Bilgisayar yedeğinden gelen videolar burada görünür.',
           items: list.map((it) => ({ id: it.id, label: it.name || it.file, icon: 'video', file: it.file })),
-        })).then((it) => {
+        })).then(async (it) => {
           if (!it) return;
-          setMany({ enabled: true, source: 'file', file: 'https://appassets.androidplatform.net/files/lib-media/' + encodeURIComponent(it.file), fileName: it.label, libraryId: it.id });
+          const url = libVideoUrl(it.file);
+          const id = await libForPc('video', { lib: 'media', id: it.id, name: it.label, url });
+          if (!id) return;
+          setMany({ enabled: true, source: 'file', file: url, fileName: it.label, libraryId: id });
           ctx.refresh();
         })));
       }
@@ -860,10 +881,12 @@
     out.push(libraryButton(() => libraryList('logos').then((list) => pickTile(ctx, {
       title: 'Logo', value: lg.libraryId, empty: 'Kitaplıkta logo yok. Bilgisayar yedeğinden gelen logolar burada görünür.',
       items: list.map((it) => ({ id: it.id, label: it.name || it.file, kind: it.kind || '', art: () => logoArt(it.id) })),
-    })).then((it) => {
+    })).then(async (it) => {
       if (!it) return;
-      set((x) => { x.settings = x.settings || {}; x.settings.logo = Object.assign({}, x.settings.logo, { enabled: true, source: 'manual', src: '', libraryId: it.id, kind: it.kind }); });
-      if (window.SVLogoRuntime && window.SVLogoRuntime.warm) window.SVLogoRuntime.warm(it.id);
+      const id = await libForPc('logo', { lib: 'logos', id: it.id, name: it.label });
+      if (!id) return;
+      set((x) => { x.settings = x.settings || {}; x.settings.logo = Object.assign({}, x.settings.logo, { enabled: true, source: 'manual', src: '', libraryId: id, kind: it.kind }); });
+      if (window.SVLogoRuntime && window.SVLogoRuntime.warm) window.SVLogoRuntime.warm(id);
       ctx.refresh();
     })));
     const dl = def.logo || {};
@@ -1378,5 +1401,5 @@
   }
 
   S.tab('layers', listPage);
-  window.SVShellLayers = Object.freeze({ pickStudio, pickRef, pickTile, clipEditor, thumbKey, thumbsReady: () => thumbsReady, typeLabel, cameraWarning: (id) => camWarning(id), fxControls });
+  window.SVShellLayers = Object.freeze({ libForPc, pickStudio, pickRef, pickTile, clipEditor, thumbKey, thumbsReady: () => thumbsReady, typeLabel, cameraWarning: (id) => camWarning(id), fxControls });
 })();

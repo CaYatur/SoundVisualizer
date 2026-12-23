@@ -156,6 +156,22 @@ object LibraryRestore {
         return try { JSONObject(File(dir, "manifest.json").readText()).optJSONArray("items") ?: JSONArray() } catch (_: Exception) { JSONArray() }
     }
 
+    /** Kitaplık öğesinin dosyası (PC'ye gönderim için); kayıt, ad ve klasör denetlenir. */
+    fun fileOf(filesDir: File, key: String, id: String): File? {
+        if (!SAFE_ID.matches(id)) return null
+        val dir = dirOf(filesDir, key) ?: return null
+        val items = list(filesDir, key)
+        for (i in 0 until items.length()) {
+            val it = items.optJSONObject(i) ?: continue
+            if (it.optString("id") != id) continue
+            val file = it.optString("file")
+            if (!plainName(file)) return null
+            val f = File(dir, file)
+            return if (f.isFile && f.canonicalFile.parentFile == dir.canonicalFile) f else null
+        }
+        return null
+    }
+
     private fun dirOf(filesDir: File, key: String): File? = when (key) {
         "logos" -> File(filesDir, "logo-library")
         "media" -> File(File(filesDir, "media"), "lib-media")
