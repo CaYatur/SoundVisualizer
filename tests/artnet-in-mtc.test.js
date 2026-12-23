@@ -69,10 +69,13 @@ test('loopback: seçili evrenin değişen kanalları toplu iletilir, başka evre
   assert.strictEqual(st.listening, true);
   try {
     await sendTo(port, dmxPacket(5, [255, 255]));
+    // Sabit süre değil sonuç beklenir: yüklü makinede iki paket tek iletide birleşiyordu
+    const until = async (n) => { for (let i = 0; i < 300 && got.length < n; i++) await new Promise((r) => setTimeout(r, 10)); };
     await sendTo(port, dmxPacket(2, [0, 128, 255]));
-    await new Promise((r) => setTimeout(r, 60));
+    await until(1);
     await sendTo(port, dmxPacket(2, [0, 128, 200]));
-    await new Promise((r) => setTimeout(r, 60));
+    await until(2);
+    await new Promise((r) => setTimeout(r, 40)); // fazladan ileti gelmemeli
     assert.strictEqual(got.length, 2);
     assert.strictEqual(got[0].universe, 2);
     assert.deepStrictEqual(got[0].changes.slice(0, 3), [[1, 0], [2, 128], [3, 255]]);
