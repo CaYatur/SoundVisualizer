@@ -6761,7 +6761,7 @@ function linkEditOps() {
     'scene.create': (args) => {
       const name = nameOf(args.name);
       const data = sceneData(args.data);
-      return linkPanelRun('sceneCreate', { id: newId('sc_'), name: name || '', data }).then((r) => ({ id: r.id }));
+      return linkPanelRun('sceneCreate', { id: newId('sc_'), name: name || '', data, group: typeof args.group === 'string' && ID_RE.test(args.group) ? args.group : '' }).then((r) => ({ id: r.id }));
     },
     'scene.save': (args) => {
       if (!sceneOf(args.id)) throw bad();
@@ -6780,6 +6780,18 @@ function linkEditOps() {
       const ids = Array.isArray(args.ids) ? args.ids : null;
       if (!ids || ids.length > 5000 || ids.some((id) => typeof id !== 'string' || !ID_RE.test(id))) throw bad();
       return linkPanelRun('sceneReorder', { ids }).then(() => ({ n: ids.length }));
+    },
+    /* Sahne grupları: tek iş, panelin listesine ortak kurallarla uygulanır (scene-groups.js).
+       Metinler burada süzülür; tanınmayan grup ve sahne kimliği panelde bir şey değiştirmez. */
+    'scene.groups': (args) => {
+      const action = ['add', 'rename', 'remove', 'order', 'assign'].indexOf(args.action) >= 0 ? args.action : '';
+      const listed = action === 'order' || action === 'assign';
+      const id = typeof args.id === 'string' && ID_RE.test(args.id) ? args.id : '';
+      const ids = Array.isArray(args.ids) ? args.ids : [];
+      const name = nameOf(args.name);
+      if (!action || (action !== 'order' && !id) || ((action === 'add' || action === 'rename') && !name)) throw bad();
+      if (listed && (!ids.length || ids.length > 5000 || ids.some((x) => typeof x !== 'string' || !ID_RE.test(x)))) throw bad();
+      return linkPanelRun('sceneGroups', { action, id, name, ids: listed ? ids : [] }).then(() => ({ id }));
     },
     'palette.save': (args) => {
       const name = nameOf(args.name) || 'Palette';

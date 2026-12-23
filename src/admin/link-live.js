@@ -144,7 +144,7 @@
       case 'sceneCreate': {
         const list = P().scenes();
         if (a.data) {
-          list.push({ id: a.id, name: a.name, createdAt: Date.now(), group: P().sceneGroup(), data: a.data });
+          list.push({ id: a.id, name: a.name, createdAt: Date.now(), group: a.group ? window.SVSceneGroups.valid(cfg(), a.group) : P().sceneGroup(), data: a.data });
           P().push(true);
           P().renderScenes();
           return { ok: true, id: a.id };
@@ -184,6 +184,19 @@
         c.scenes = a.ids.map((id) => by.get(id));
         P().push(true);
         P().renderScenes();
+        return { ok: true };
+      }
+      case 'sceneGroups': {
+        const G = window.SVSceneGroups;
+        const c = cfg();
+        const done = a.action === 'add' ? G.list(c).length < 200 && G.add(c, a.id, a.name)
+          : a.action === 'rename' ? G.rename(c, a.id, a.name)
+            : a.action === 'remove' ? !!G.remove(c, a.id)
+              : a.action === 'order' ? G.order(c, a.ids, window.SVSceneGroupBar.nameById)
+                : a.action === 'assign' ? G.assign(c, a.ids, a.id) > 0 : false;
+        if (!done) return { ok: false, error: 'bad-args' };
+        P().pushSceneList();
+        P().refreshSceneViews();
         return { ok: true };
       }
       case 'paletteSave': {

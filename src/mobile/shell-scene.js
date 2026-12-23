@@ -43,7 +43,7 @@
   /** Şu anki görünümü yeni sahne olarak kaydeder; kimliği döner. */
   function saveNew(name) {
     const id = uid('sc_');
-    A().config.patch({ scenes: scenes().concat([{ id, name: name || nextName(), createdAt: Date.now(), data: snapshot() }]), _activeSceneId: id });
+    A().config.patch({ scenes: scenes().concat([Object.assign({ id, name: name || nextName(), createdAt: Date.now(), data: snapshot() }, S.sceneGroup && S.sceneGroup() ? { group: S.sceneGroup() } : null)]), _activeSceneId: id });
     if (S.grabSceneThumb) S.grabSceneThumb(id, true);
     return id;
   }

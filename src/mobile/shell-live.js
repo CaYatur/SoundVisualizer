@@ -314,12 +314,15 @@
       label: 'Sahneye dokununca', value: mode, options: [['cue', 'Sıraya al'], ['cut', 'Hemen geç']],
       onChange: (v) => { try { localStorage.setItem(TAP_KEY, v); } catch (e) { /* */ } },
     }));
-    const grid = h('div', { class: 'lv-scenes' }, scenes().map((sc) => {
+    const gb = S.groupButton && S.groupButton(ctx);
+    if (gb) body.appendChild(gb);
+    const shown = S.shownScenes ? S.shownScenes() : scenes();
+    const grid = h('div', { class: 'lv-scenes' }, shown.map((sc) => {
       const b = h('button', { class: 'lv-scene', 'data-id': sc.id, onclick: () => ask(tapMode() === 'cut' ? 'scene.apply' : 'cue.set', { id: sc.id }) }, [S.sceneArt(sc), h('span', { class: 'lv-name', text: sc.name || '' })]);
       refs.scenes.push(b);
       return b;
     }));
-    if (!scenes().length) grid.appendChild(h('div', { class: 'hint', text: 'PC\'de kayıtlı sahne yok.' }));
+    if (!shown.length) grid.appendChild(h('div', { class: 'hint', text: scenes().length ? 'Bu grupta sahne yok.' : 'PC\'de kayıtlı sahne yok.' }));
     body.appendChild(grid);
 
     // Anlık efektler

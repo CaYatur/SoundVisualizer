@@ -149,6 +149,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bord
 .seg button.on { background: var(--card3); color: var(--text-strong); box-shadow: 0 1px 5px rgb(var(--shadow-rgb) / .28), inset 0 0 0 1px rgb(var(--fg-rgb) / .06); }
 
 /* Izgaralar: sahneler, modlar, renkler */
+.group-pick { width: 100%; height: 44px; margin-top: 10px; padding: 0 12px; border: 0; border-radius: 13px; background: var(--r-fill); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; }
+.group-pick option { background: var(--card3); color: var(--text); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin-top: 10px; }
 .tile { position: relative; display: grid; grid-template-rows: auto auto; min-width: 0; padding: 0; border-radius: 14px; background: var(--r-fill); overflow: hidden; text-align: left; transition: transform .08s; }
 .tile:active { transform: scale(.97); }

@@ -379,13 +379,17 @@
   function renderScenes(body, ctx) {
     const c = cfg();
     const SC = window.SVShellScene;
-    const list = Array.isArray(c.scenes) ? c.scenes : [];
-    const act = list.find((x) => x && x.id === c._activeSceneId) || null;
+    const all = Array.isArray(c.scenes) ? c.scenes : [];
+    const list = S.shownScenes ? S.shownScenes() : all;
+    const act = all.find((x) => x && x.id === c._activeSceneId) || null;
     const btns = [];
     if (act && SC) btns.push(h('button', { class: 'btn primary', onclick: () => { SC.update(act.id); ctx.refresh(); } }, [icon('save'), 'Sahneyi Güncelle']));
     btns.push(h('button', { class: 'btn' + (act ? '' : ' primary'), onclick: () => { if (SC) SC.askSaveNew().then((n) => { if (n) ctx.refresh(); }); } }, [icon('plus'), 'Yeni Sahne Olarak Kaydet']));
     body.appendChild(h('div', { class: 'btn-row' }, btns));
-    if (!list.length) { body.appendChild(h('div', { class: 'empty', text: 'Kayıtlı sahne yok.' })); return; }
+    if (!all.length) { body.appendChild(h('div', { class: 'empty', text: 'Kayıtlı sahne yok.' })); return; }
+    const gb = S.groupButton && S.groupButton(ctx, true);
+    if (gb) body.appendChild(gb);
+    if (!list.length) { body.appendChild(h('div', { class: 'empty', text: 'Bu grupta sahne yok.' })); return; }
     body.appendChild(h('div', { class: 'hint', text: 'Dokununca sahne açılır. Ana ekrandaki sahne şeridinden de geçebilirsiniz.' }));
     const grid = h('div', { class: 'grid2' });
     for (const sc of list) {
@@ -408,9 +412,11 @@
   function sceneMenu(sc, ctx) {
     const SC = window.SVShellScene;
     if (!SC || !S.choose) return;
-    S.choose(sc.name || '', [['rename', tr('Yeniden Adlandır')], ['update', tr('Mevcut görünümle güncelle')], ['delete', tr('Sil')]], '').then((v) => {
+    const many = !!window.SVShellGroups && window.SVSceneGroups.list(cfg()).length > 1;
+    S.choose(sc.name || '', [['rename', tr('Yeniden Adlandır')], ['update', tr('Mevcut görünümle güncelle')]].concat(many ? [['move', tr('Gruba taşı')]] : [], [['delete', tr('Sil')]]), '').then((v) => {
       if (v === 'rename') SC.askRename(sc).then((n) => { if (n) ctx.refresh(); });
       else if (v === 'update') { SC.update(sc.id); ctx.refresh(); }
+      else if (v === 'move') window.SVShellGroups.askMove(sc).then((ok) => { if (ok) ctx.refresh(); });
       else if (v === 'delete') SC.askRemove(sc).then((ok) => { if (ok) ctx.refresh(); });
     });
   }

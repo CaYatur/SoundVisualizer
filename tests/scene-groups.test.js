@@ -128,3 +128,36 @@ test('Sonraki Sahne seçili grubun içinde döner, grup değişince baştan baş
     assert.deepStrictEqual(applied.slice(5), ['b']);
   } finally { global.window = had; }
 });
+
+test('telefondan grup düzenleme: PC panelinde aynı kurallarla uygulanır, sahneler durur', async () => {
+  const had = global.window;
+  const cfg = { sceneGroups: [{ id: 'x', name: 'A' }, { id: 'y', name: 'B' }], scenes: [{ id: 'a' }, { id: 'b', group: 'y' }] };
+  let pushed = 0;
+  let painted = 0;
+  global.window = Object.assign({}, had, {
+    addEventListener() {},
+    SVSceneGroups: G,
+    SVSceneGroupBar: { nameById: (id) => G.list(cfg).find((g) => g.id === id).name },
+    SVPanel: { cfg: () => cfg, scenes: () => cfg.scenes, pushSceneList: () => { pushed++; }, refreshSceneViews: () => { painted++; } },
+  });
+  try {
+    const file = require.resolve('../src/admin/link-live.js');
+    delete require.cache[file];
+    require(file);
+    const run = (a) => global.window.SVLinkLive.run('sceneGroups', a);
+    assert.deepStrictEqual(await run({ action: 'add', id: 'z', name: 'Etkinlik 3', ids: [] }), { ok: true });
+    assert.strictEqual((await run({ action: 'rename', id: 'y', name: 'Etkinlik 2', ids: [] })).ok, true);
+    assert.strictEqual((await run({ action: 'assign', id: 'z', ids: ['a'] })).ok, true);
+    assert.strictEqual((await run({ action: 'order', id: '', ids: ['z', 'y', 'x'] })).ok, true);
+    assert.deepStrictEqual(cfg.sceneGroups.map((g) => g.name), ['Etkinlik 3', 'Etkinlik 2', 'A']);
+    assert.strictEqual((await run({ action: 'remove', id: 'z', ids: [] })).ok, true);
+    assert.deepStrictEqual(cfg.scenes.map((s) => [s.id, s.group]), [['a', 'y'], ['b', 'y']]);
+    assert.deepStrictEqual([pushed, painted], [5, 5]);
+    // Bilinmeyen grup, eksik sıra ve bilinmeyen iş hiçbir şey yazmaz
+    for (const a of [{ action: 'rename', id: 'yok', name: 'n' }, { action: 'order', ids: ['x'] }, { action: 'assign', id: 'yok', ids: ['a'] }, { action: 'sil' }]) {
+      assert.strictEqual((await run(a)).ok, false);
+    }
+    assert.strictEqual(pushed, 5);
+  } finally { global.window = had; }
+  assert.strictEqual(require('../src/main/phone-link.js').OPS['scene.groups'], 'edit');
+});

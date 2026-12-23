@@ -142,6 +142,7 @@
       <section class="page" id="pageScenes" aria-labelledby="navScenes">
         <div class="card">
           <label class="search"><span data-icon="search" aria-hidden="true"></span><input type="search" id="sceneSearch" placeholder="Sahne ara" aria-label="Sahne ara" /></label>
+          <select id="sceneGroup" class="group-pick" aria-label="Sahne grupları" hidden></select>
           <div class="grid" id="scenes"></div>
           <div class="empty" id="scenesEmpty" hidden>Kayıtlı sahne yok. Bilgisayardaki panelden sahne kaydedin.</div>
         </div>
@@ -196,6 +197,7 @@
     <script src="/app/shared/icons.js"></script>
     <script src="/app/shared/i18n.js"></script>
     <script src="/app/shared/text-fold.js"></script>
+    <script src="/app/shared/scene-groups.js"></script>
     <script src="/app/shared/ui-themes.js"></script>
     <script src="/app/web/web-shim.js"></script>
     <script src="/app/shared/mode-catalog.js"></script>

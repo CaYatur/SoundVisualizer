@@ -191,11 +191,12 @@ almaz.
 | `timeline.transport` | `{ action }` `play`, `pause`, `stop`, `next`, `prev` (işaretler) ya da `{ action: "seek", t }` | kumanda |
 | `run` | `{ id }` `src/main/remote-commands.js`'teki adlı eylem | kumanda |
 | `config.patch` | `{ patch, final }` değişen üst anahtarlar; sürüklerken `final: false` | düzenleme (çıkış, ses, ışık ve güç anahtarları: tam) |
-| `scene.create` | `{ name, data? }` veri yoksa masaüstünün o anki görünümü | düzenleme |
+| `scene.create` | `{ name, data?, group? }` veri yoksa masaüstünün o anki görünümü; `group`: sahne grubunun kimliği | düzenleme |
 | `scene.save` | `{ id, data? }` | düzenleme |
 | `scene.rename` | `{ id, name }` | düzenleme |
 | `scene.delete` | `{ id }` | düzenleme |
 | `scene.reorder` | `{ ids }` her sahne kimliği bir kez | düzenleme |
+| `scene.groups` | `{ action, id, name?, ids? }` sahne grupları: `add` ve `rename` (`id`, `name`), `remove` (`id`; sahneleri yanındaki gruba geçer), `order` (`ids`: her grup bir kez), `assign` (`ids`: `id` grubuna taşınacak sahneler) | düzenleme |
 | `palette.save` | `{ name, colors? }` 2–5 `#rrggbb` | düzenleme |
 | `palette.delete` | `{ id }` | düzenleme |
 | `audio.bridge` | `{ on, fallback? }` bu telefonun sesi masaüstünün ses girişi | tam |

@@ -177,6 +177,7 @@ object WebShell {
         "web/src/shared/mode-catalog.js",
         "web/src/shared/autovj.js",
         "web/src/shared/layer-factory.js",
+        "web/src/shared/scene-groups.js",
         "web/src/shared/text-fold.js",
         // Zaman çizelgesi düzenleme işlemleri (böl, çoğalt, geri al): src/mobile/shell-timeline.js
         "web/src/shared/timeline-edit.js",
@@ -203,6 +204,7 @@ object WebShell {
         "web/src/mobile/shell-layers.js",
         "web/src/mobile/dynamic-theme.js",
         "web/src/mobile/shell-scene.js",
+        "web/src/mobile/shell-groups.js",
         "web/src/mobile/shell-audio.js",
         "web/src/mobile/shell-lyrics.js",
         "web/src/mobile/shell-library.js",
