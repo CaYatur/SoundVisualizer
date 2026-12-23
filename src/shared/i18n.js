@@ -3605,6 +3605,10 @@
     'YouTube Küçük Resmi': 'YouTube Thumbnail',
     'Görünen kareden 1280×720 JPEG, 2 MB altında': '1280×720 JPEG of the frame on screen, under 2 MB',
     'Kaydetme iptal edildi.': 'Saving cancelled.',
+    'Son kayıt dosyaya yazılmadı; uygulama açık kaldıkça bellekte duruyor. Biçimi değiştirip yeniden kaydedebilirsiniz.': 'The last recording was not written to a file; it stays in memory while the app is open. You can change the format and save it again.',
+    'Yeniden Kaydet': 'Save Again',
+    'Kaydı Sil': 'Delete Recording',
+    'Dosyaya yazılmamış son kayıt silinecek.': 'The last recording, which was not written to a file, will be deleted.',
 
     // ---- Katman grupları, maskeler, bayraklar ----
     'A/B Çapraz Geçiş Etkin': 'A/B Crossfade Enabled',

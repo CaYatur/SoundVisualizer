@@ -29,6 +29,10 @@
      sıfırlamaz. Eskiden kaydetme penceresi açıkken panel yeniden çizilince
      Anlık Görüntü düğmesi açılıyor, ikinci bir pencere açılabiliyordu. */
   let saving = false;
+  /* Dosyaya yazılamayan kayıt. Kaydetme penceresinde yanlışlıkla İptal'e basmak, dolan disk ya da
+     dönüştürme hatası bütün kaydı siliyordu. Yazılana, silinene ya da yeni bir kayıt bitene kadar
+     bellekte durur; yeniden denenince o anki biçim ayarı kullanılır. */
+  let unsaved = null;
 
   const FORMAT_LABELS = [['mp4', 'MP4 (H.264)'], ['webm', 'WebM'], ['gif', 'GIF']];
 
@@ -233,7 +237,7 @@
         type: 'button',
         icon: busy ? '' : (recording ? 'stop' : 'record'), text: busy ? 'Kaydediliyor…' : (recording ? 'Durdur' : 'Kayda Başla'),
         disabled: (busy || saving) && !recording,
-        onclick: () => (recording ? stop() : start(cfg)),
+        onclick: () => (recording ? stop() : startByHand(cfg)),
       }),
       el('button', {
         class: 'btn ghost', type: 'button', icon: 'camera', text: 'Anlık Görüntü',
@@ -263,6 +267,13 @@
     if (status) {
       const [si, stx] = Array.isArray(status) ? status : ['', status];
       nodes.push(el('div', { class: 'studio-note rec-status', icon: si, text: stx }));
+    }
+    if (unsaved && !busy && !saving && !recording) {
+      nodes.push(el('div', { class: 'studio-note', text: 'Son kayıt dosyaya yazılmadı; uygulama açık kaldıkça bellekte duruyor. Biçimi değiştirip yeniden kaydedebilirsiniz.' }));
+      nodes.push(el('div', { class: 'row rec-row' }, [
+        el('button', { class: 'btn primary', type: 'button', icon: 'save', text: 'Yeniden Kaydet', onclick: () => { if (unsaved) finish(unsaved, cfg); } }),
+        el('button', { class: 'btn ghost', type: 'button', text: 'Kaydı Sil', onclick: () => dropUnsaved() }),
+      ]));
     }
 
     nodes.push(SP().miniSelect('Biçim', FORMAT_LABELS, () => r.format || 'mp4', (v) => { r.format = v; }, () => P().apply()));
@@ -313,6 +324,21 @@
   function fmt(sec) {
     const s = Math.floor(sec || 0);
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  const askDrop = () => P().confirm('Dosyaya yazılmamış son kayıt silinecek.', { danger: true, okText: 'Kaydı Sil' });
+  async function dropUnsaved() {
+    if (!(await askDrop())) return;
+    unsaved = null;
+    status = '';
+    P().rerender();
+  }
+  /* Düğme sorar. Uzaktan (MIDI, OSC, MCP) ve çizelgeyle başlayan kayıt soru bekleyemez: eski kayıt
+     yenisi bitene kadar durur. */
+  async function startByHand(cfg) {
+    if (unsaved && !(await askDrop())) return;
+    unsaved = null;
+    return start(cfg);
   }
 
   async function start(cfg) {
@@ -383,6 +409,7 @@
       P().rerender();
       return;
     }
+    unsaved = blob;
     try {
       const buf = await blob.arrayBuffer();
       const r = cfg.recording || {};
@@ -393,6 +420,7 @@
       });
       busy = false;
       if (out && out.ok) {
+        unsaved = null;
         status = ['check', 'Kaydedildi: ' + out.path];
         P().toast('Kayıt tamamlandı.');
       } else if (out && out.canceled) {
@@ -486,6 +514,7 @@
   // Kayıt sürüyor mu: önizleme yüzeyi kayda gidiyor (medya hata yazısı gizlenir)
   window.SVRecordPanel = {
     panel: panel, start: start, stop: stop, snap: snap, isRecording: () => pumpRaf !== 0,
+    finish: finish, hasUnsaved: () => !!unsaved,
     followDecision: followDecision, ensureFollow: ensureFollow,
   };
 })();

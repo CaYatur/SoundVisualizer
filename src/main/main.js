@@ -5369,6 +5369,7 @@ async function saveRecording(buffer, opts) {
   try {
     fs.writeFileSync(tmp, Buffer.from(buffer));
   } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* hiç oluşmadı */ }
     return { ok: false, error: 'geçici dosya yazılamadı: ' + err.message };
   }
   if (fmt === 'webm') {
@@ -5377,6 +5378,7 @@ async function saveRecording(buffer, opts) {
       fs.unlinkSync(tmp);
       return { ok: true, path: r.filePath };
     } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* yok */ }
       return { ok: false, error: err.message };
     }
   }
