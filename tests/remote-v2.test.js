@@ -66,11 +66,47 @@ test('adlı eylem: yalnız kısa listedekiler; yedeklilik ve deste yuvası yok',
 
 test('canlı özet: seviye sıkıştırılır, eski ölçüm sıfır sayılır', () => {
   const now = 100000;
-  const s = RC.liveState({ bpm: 127.94, show: { timeline: true, blackout: false } }, { level: 0.5, bass: 1.7, mid: -1, treble: 0.333, at: now - 100 }, now);
-  assert.deepStrictEqual(s, { level: 0.5, bass: 1, mid: 0, treble: 0.33, bpm: 127.9, timeline: true, blackout: false });
+  const s = RC.liveState({ bpm: 127.94, show: { timeline: true, blackout: false, deck: { active: '0:1,2:3' } } }, { level: 0.5, bass: 1.7, mid: -1, treble: 0.333, at: now - 100 }, now);
+  assert.deepStrictEqual(s, { level: 0.5, bass: 1, mid: 0, treble: 0.33, bpm: 127.9, timeline: true, blackout: false, deck: '0:1,2:3' });
   const old = RC.liveState({ bpm: 0, show: {} }, { level: 0.9, bass: 0.9, mid: 0.9, treble: 0.9, at: now - 5000 }, now);
-  assert.deepStrictEqual(old, { level: 0, bass: 0, mid: 0, treble: 0, bpm: 0, timeline: false, blackout: false });
-  assert.deepStrictEqual(RC.liveState(null, null, now), { level: 0, bass: 0, mid: 0, treble: 0, bpm: 0, timeline: false, blackout: false });
+  assert.deepStrictEqual(old, { level: 0, bass: 0, mid: 0, treble: 0, bpm: 0, timeline: false, blackout: false, deck: '' });
+  assert.deepStrictEqual(RC.liveState(null, null, now), { level: 0, bass: 0, mid: 0, treble: 0, bpm: 0, timeline: false, blackout: false, deck: '' });
+});
+
+test('makro ve tempo vuruşu: ağaçtan geçer, değer sıkışır, olmayan makro atılır', () => {
+  const cfg = { modulation: { macros: [{ name: '', value: 0 }, { name: 'Glow', value: 0.2 }] } };
+  const t = require('../src/shared/osc-tree.js');
+  const go = (path, args) => { const m = RC.oscMessage({ path, args }, cfg, t); return m && t.plan([m], cfg).steps[0]; };
+  assert.deepStrictEqual(go('macro/2', [1.7]), { kind: 'set', path: 'modulation.macros.1.value', value: 1 });
+  assert.deepStrictEqual(go('tempo/tap', [1]), { kind: 'op', op: 'tap' });
+  for (const [p, a] of [['macro/3', [0.5]], ['macro/0', [0.5]], ['macro/2', ['x']], ['macro/2/name', [1]], ['tempo/tap', [0]]]) assert.ok(!go(p, a), p);
+  assert.ok(!RC.oscMessage({ path: 'macro/1', args: [1] }, {}, t), 'makrosuz yapılandırma bozulmaz');
+  const q = JSON.stringify(t.queryTree(cfg, {}));
+  assert.ok(q.includes('/cayadev/macro/2') && !q.includes('/cayadev/macro/3') && q.includes('/cayadev/tempo/tap'));
+});
+
+test('panel: deste adımı destenin gerçekten sunduğu işlevi çağırır', () => {
+  // `press` diye aranıyordu, panel onu launchSlot adıyla sunuyor: OSC, MQTT ve telefon komutları boşa gidiyordu
+  const control = read('src/admin/control.js');
+  const deck = read('src/admin/clipdeck-panel.js');
+  const api = deck.slice(deck.indexOf('  const api = {'), deck.indexOf('window.SVClipDeckPanel = api'));
+  const used = [...control.matchAll(/\bdp\.(\w+)\(/g)].map((m) => m[1]);
+  assert.ok(used.includes('launchSlot'));
+  for (const f of used) assert.match(api, new RegExp('^    ' + f + '\\b', 'm'), f);
+});
+
+test('sayfa: canlı kartlarının sırası ve görünürlüğü telefonda saklanır', () => {
+  const html = read('src/web/remote.html');
+  const js = read('src/web/remote.js');
+  const cards = [...html.matchAll(/data-card="([a-z]+)"/g)].map((m) => m[1]);
+  assert.strictEqual(new Set(cards).size, cards.length);
+  for (const id of ['now', 'output', 'scene', 'macros', 'deck', 'setlist', 'tempo', 'xfade', 'timeline']) assert.ok(cards.includes(id), id);
+  // Saklanan yerleşim: tanınmayan ve yinelenen kart düşer, yeni eklenen kart yerine girer
+  const src = js.slice(js.indexOf('  function cleanLayout(raw)'), js.indexOf('  let editing = false;'));
+  const clean = new Function('DEFAULT_CARDS', src + '; return cleanLayout;')(['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(clean(null), { order: ['a', 'b', 'c', 'd'], hidden: [] });
+  assert.deepStrictEqual(clean({ order: ['d', 'zz', 'a', 'd', 'c'], hidden: ['c', 'yok'] }), { order: ['d', 'a', 'b', 'c'], hidden: ['c'] });
+  assert.deepStrictEqual(clean({ order: 'bozuk', hidden: 7 }), { order: ['a', 'b', 'c', 'd'], hidden: [] });
 });
 
 test('ana süreç: komutlar doğrulayıcıdan geçer, panele OSC ağacı iletisi olarak gider', () => {

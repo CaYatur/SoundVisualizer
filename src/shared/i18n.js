@@ -6017,6 +6017,7 @@
     'A / B Geçişi': 'A / B Crossfade',
     'Bu sahnede katman yok. Katmanları bilgisayardaki panelden ekleyin.': 'This scene has no layers. Add layers from the panel on the computer.',
     'Rastgele preset': 'Random preset',
+    'Sayfayı Düzenle': 'Edit Page', 'Kartı göster': 'Show card', 'Vuruşa Dokun': 'Tap the Beat', 'Tümünü Durdur': 'Stop All',
     'Sahne ara': 'Search scenes',
     'kayıtlı': 'saved',
     'Katmanı göster': 'Show layer',

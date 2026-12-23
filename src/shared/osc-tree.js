@@ -260,6 +260,17 @@ function match(parts, args, cfg, opt) {
     }
     return null;
   }
+  if (parts[0] === 'macro' && parts.length === 2) {
+    // Modülasyon makroları (1..8): çok parametreyi süren tek düğme
+    const n = Number(parts[1]);
+    const v = finite(args[0]);
+    const list = cfg && cfg.modulation && Array.isArray(cfg.modulation.macros) ? cfg.modulation.macros : [];
+    if (v == null || !Number.isInteger(n) || n < 1 || n > 8 || !list[n - 1]) return null;
+    return { kind: 'set', path: 'modulation.macros.' + (n - 1) + '.value', value: clamp(v, 0, 1) };
+  }
+  if (key === 'tempo/tap') {
+    return asBool(args[0]) ? { kind: 'op', op: 'tap' } : null;
+  }
   if (key === 'deck/launch') {
     const row = asInt(args[0]);
     const col = asInt(args[1]);
@@ -377,6 +388,12 @@ function leaves(cfg, opt) {
     add('layer/' + n + '/opacity', leaf(pre + '/layer/' + n + '/opacity', 'f', 3, Number.isFinite(Number(layer.opacity)) ? Number(layer.opacity) : 1, [{ MIN: 0, MAX: 1 }], 'Layer opacity'));
     add('layer/' + n + '/enabled', leaf(pre + '/layer/' + n + '/enabled', 'i', 3, layer.enabled === false ? 0 : 1, [{ MIN: 0, MAX: 1 }], 'Layer enabled'));
   }
+  const macros = cfg && cfg.modulation && Array.isArray(cfg.modulation.macros) ? cfg.modulation.macros : [];
+  for (let i = 0; i < Math.min(8, macros.length); i++) {
+    const v = Number(macros[i] && macros[i].value);
+    add('macro/' + (i + 1), leaf(pre + '/macro/' + (i + 1), 'f', 3, Number.isFinite(v) ? clamp(v, 0, 1) : 0, [{ MIN: 0, MAX: 1 }], 'Modulation macro'));
+  }
+  add('tempo/tap', leaf(pre + '/tempo/tap', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Tap the tempo'));
   add('deck/launch', leaf(pre + '/deck/launch', 'ii', 2, undefined, [{ MIN: 0, MAX: 64 }, { MIN: 0, MAX: 64 }], 'Launch clip row and column'));
   add('deck/active', leaf(pre + '/deck/active', 's', 3, live.deck || '', null, 'Playing cells, row:col'));
   add('deck/stop', leaf(pre + '/deck/stop', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Stop the deck'));

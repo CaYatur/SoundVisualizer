@@ -7,7 +7,8 @@
 'use strict';
 /* UZAKTAN KUMANDA (#443).
 
-   Beş sayfa: Canlı (çıkış, karartma, ana opaklık, sahne, A/B, zaman çizelgesi), Sahneler,
+   Beş sayfa: Canlı (çıkış, karartma, ana opaklık, sahne, makrolar, deste, tempo, A/B, zaman
+   çizelgesi; kartların sırası ve görünürlüğü telefonda düzenlenir), Sahneler,
    Katmanlar, Görsel (modlar, renkler, Studio presetleri) ve Ses.
 
    KOMUTLAR dört tür, hepsi ana süreçte doğrulanır (main.js applyRemoteCommand):
@@ -480,6 +481,215 @@
   $('tlPlay').addEventListener('click', () => run(live.timeline ? 'tlPause' : 'tlPlay'));
 
   // --------------------------------------------------------------------------
+  // Makrolar, klip destesi, gösteri listesi, tempo
+  // --------------------------------------------------------------------------
+  // İçeriği olmayan kart sayfada yer tutmaz (düzenleme kipinde de görünmez)
+  function setCard(id, on) { $(id).toggleAttribute('data-off', !on); }
+
+  /* Kullanılan makrolar: adı ya da değeri olan veya bir yönlendirmenin kaynağı olan */
+  let macroSig = '';
+  let macroRows = [];
+  function renderMacros() {
+    const m = (cfg && cfg.modulation) || {};
+    const list = Array.isArray(m.macros) ? m.macros.slice(0, 8) : [];
+    const routed = JSON.stringify(m.routes || []);
+    const used = list.map((x, i) => i).filter((i) => {
+      const x = list[i] || {};
+      return !!x.name || Number(x.value) > 0 || routed.indexOf('"macro' + (i + 1) + '"') >= 0;
+    });
+    // Sürüklenen kaydırıcı sıfıra inince satırı kaybolmasın: listeden yalnız ad ya da sayı değişince düşer
+    macroRows.forEach((r) => { if (r.i < list.length && used.indexOf(r.i) < 0) used.push(r.i); });
+    used.sort((a, b) => a - b);
+    setCard('macroCard', used.length > 0);
+    const sig = used.map((i) => i + ':' + (list[i].name || '')).join('|');
+    if (sig !== macroSig) {
+      macroSig = sig;
+      const host = $('macros');
+      host.textContent = '';
+      macroRows = used.map((i) => {
+        const id = 'macro' + (i + 1);
+        const range = h('input', { type: 'range', id, min: '0', max: '1', step: '0.01' });
+        const out = h('output');
+        const label = h('label', { for: id });
+        if (list[i].name) { label.setAttribute('data-user-text', ''); label.textContent = list[i].name; }
+        else { label.appendChild(h('span', { text: 'Makro' })); label.appendChild(document.createTextNode(' ' + (i + 1))); }
+        hold(range);
+        range.addEventListener('input', () => {
+          const v = +range.value;
+          out.textContent = pct(v);
+          paint(range);
+          later(id, () => tree('macro/' + (i + 1), v));
+        });
+        host.appendChild(h('div', { class: 'fader' }, [label, out, range]));
+        return { i, range, out };
+      });
+    }
+    for (const r of macroRows) {
+      if (r.range.dataset.hold) continue;
+      const v = Math.max(0, Math.min(1, Number((list[r.i] || {}).value) || 0));
+      r.range.value = String(v);
+      r.out.textContent = pct(v);
+      paint(r.range);
+    }
+  }
+
+  function slotNode(s) {
+    if (s.name) return h('span', { class: 'nm', text: s.name, 'data-user-text': true });
+    if (s.type === 'scene') {
+      const sc = scenes().find((x) => x.id === s.ref);
+      if (sc && sc.name) return h('span', { class: 'nm', text: sc.name, 'data-user-text': true });
+      return h('span', { class: 'nm', text: 'Sahne' });
+    }
+    if (s.type === 'visualizer' || s.type === 'background') {
+      const label = MC.label ? MC.label(s.type, s.ref) : '';
+      if (label) return h('span', { class: 'nm', text: label });
+    }
+    if (s.type === 'palette') return h('span', { class: 'nm', text: s.ref });
+    const p = presets.find((x) => x && x.id === s.ref);
+    return p ? h('span', { class: 'nm', text: p.name, 'data-user-text': true }) : h('span', { class: 'nm', text: 'Klip' });
+  }
+  let deckSig = '';
+  function renderDeck() {
+    const cd = (cfg && cfg.clipdeck) || {};
+    const decks = Array.isArray(cd.decks) ? cd.decks : [];
+    const d = decks.find((x) => x && x.id === cd.activeDeck) || decks[0] || {};
+    const slots = (Array.isArray(d.slots) ? d.slots : Object.keys(d.slots || {}).map((k) => d.slots[k])).filter((s) => s && Number.isInteger(s.row) && Number.isInteger(s.col));
+    setCard('deckCard', cd.enabled === true && slots.length > 0);
+    $('deckName').textContent = decks.length > 1 ? d.name || '' : '';
+    const host = $('deck');
+    const nodes = slots.map((s) => [s, slotNode(s)]);
+    const sig = JSON.stringify(nodes.map(([s, n]) => [s.row, s.col, s.color, n.textContent]));
+    if (sig !== deckSig) {
+      deckSig = sig;
+      host.textContent = '';
+      // Yalnız dolu satır ve sütunlar: telefonda boş hücre yer yemesin, komşuluk korunsun
+      const at = (k) => Array.from(new Set(slots.map((s) => s[k]))).sort((a, b) => a - b);
+      const rows = at('row');
+      const cols = at('col');
+      host.style.setProperty('--cols', String(cols.length || 1));
+      nodes.sort((a, b) => a[0].row - b[0].row || a[0].col - b[0].col).forEach(([s, n]) => {
+        const b = h('button', { class: 'cell', type: 'button', 'data-cell': s.row + ':' + s.col, 'aria-pressed': 'false' }, [n]);
+        b.style.gridRow = String(rows.indexOf(s.row) + 1);
+        b.style.gridColumn = String(cols.indexOf(s.col) + 1);
+        if (/^#[0-9a-f]{6}$/i.test(s.color || '')) b.style.setProperty('--cell', s.color);
+        b.addEventListener('click', () => tree('deck/launch', s.row, s.col));
+        host.appendChild(b);
+      });
+    }
+    markDeck();
+  }
+  function markDeck() {
+    const on = String(live.deck || '').split(',');
+    $('deck').querySelectorAll('.cell').forEach((b) => {
+      const is = on.indexOf(b.dataset.cell) >= 0;
+      b.classList.toggle('on', is);
+      b.setAttribute('aria-pressed', is ? 'true' : 'false');
+    });
+  }
+  function renderSetlist() {
+    const items = (cfg && cfg.setlist && cfg.setlist.items) || [];
+    setCard('setCard', items.length > 0);
+    $('setCount').textContent = items.length ? String(items.length) : '';
+  }
+  // Vuruş parmağın değdiği an sayılır, kalktığı an değil
+  $('tapBtn').addEventListener('pointerdown', () => tree('tempo/tap', 1));
+  $('tapBtn').addEventListener('click', (e) => { if (e.detail === 0) tree('tempo/tap', 1); }); // klavye
+
+  // --------------------------------------------------------------------------
+  // Canlı sayfasının yerleşimi: kartların sırası ve görünürlüğü BU telefonda saklanır
+  // --------------------------------------------------------------------------
+  const liveHost = $('liveCards');
+  const cardOf = (id) => liveHost.querySelector('[data-card="' + id + '"]');
+  const DEFAULT_CARDS = Array.from(liveHost.querySelectorAll('[data-card]')).map((n) => n.dataset.card);
+  let layout = { order: DEFAULT_CARDS.slice(), hidden: [] };
+  function cleanLayout(raw) {
+    const known = (a) => (Array.isArray(a) ? a.filter((x, i) => DEFAULT_CARDS.indexOf(x) >= 0 && a.indexOf(x) === i) : []);
+    const order = known(raw && raw.order);
+    // Sonradan eklenen kart, varsayılan sırada kendinden önce gelenin ardına girer
+    DEFAULT_CARDS.forEach((id, i) => {
+      if (order.indexOf(id) >= 0) return;
+      const prev = i ? order.indexOf(DEFAULT_CARDS[i - 1]) : -1;
+      order.splice(prev + 1, 0, id);
+    });
+    return { order, hidden: known(raw && raw.hidden) };
+  }
+  let editing = false;
+  function applyLayout(save) {
+    layout.order.forEach((id) => {
+      const n = cardOf(id);
+      if (liveHost.lastElementChild !== n) liveHost.appendChild(n);
+      n.toggleAttribute('data-hidden', layout.hidden.indexOf(id) >= 0);
+    });
+    if (save) remember('layout', JSON.stringify(layout));
+    if (editing) syncEditors();
+  }
+  // Ekranda duran kartlar: içeriği olmayanlar sıralamada atlanır
+  const shownCards = () => layout.order.filter((id) => !cardOf(id).hasAttribute('data-off'));
+  function moveCard(id, dir) {
+    const vis = shownCards();
+    const to = vis[vis.indexOf(id) + dir];
+    if (!to) return;
+    layout.order.splice(layout.order.indexOf(id), 1);
+    layout.order.splice(layout.order.indexOf(to) + (dir > 0 ? 1 : 0), 0, id);
+    applyLayout(true);
+    const n = cardOf(id);
+    if (n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
+  }
+  function syncEditors() {
+    const vis = shownCards();
+    vis.forEach((id, i) => {
+      const bar = cardOf(id).querySelector('.card-edit');
+      if (!bar) return;
+      const off = layout.hidden.indexOf(id) >= 0;
+      bar.querySelector('[data-move="-1"]').disabled = i === 0;
+      bar.querySelector('[data-move="1"]').disabled = i === vis.length - 1;
+      const eye = bar.querySelector('[data-eye]');
+      eye.setAttribute('aria-pressed', off ? 'false' : 'true');
+      eye.textContent = '';
+      if (window.SVIcons) eye.appendChild(window.SVIcons.el(off ? 'eye-off' : 'eye'));
+    });
+  }
+  function setEditing(on) {
+    editing = on;
+    liveHost.toggleAttribute('data-editing', on);
+    liveHost.querySelectorAll('.card-edit').forEach((n) => n.remove());
+    liveHost.querySelectorAll('[data-card]').forEach((card) => {
+      // Düzenlerken denetimler çalışmaz: sıralarken yanlışlıkla sahne değişmesin
+      Array.from(card.children).forEach((c) => { c.inert = on; });
+      if (!on) return;
+      const id = card.dataset.card;
+      const title = card.dataset.cardName || (card.querySelector('h2') || {}).textContent || '';
+      const btn = (icon, label, attr, fn) => {
+        const b = h('button', Object.assign({ class: 'ib', type: 'button', icon, title: label, 'aria-label': label }, attr));
+        b.addEventListener('click', fn);
+        return b;
+      };
+      card.insertBefore(h('div', { class: 'card-edit' }, [
+        h('b', { text: title }),
+        btn('chevron-up', 'Yukarı taşı', { 'data-move': '-1' }, () => moveCard(id, -1)),
+        btn('chevron-down', 'Aşağı taşı', { 'data-move': '1' }, () => moveCard(id, 1)),
+        btn('eye', 'Kartı göster', { 'data-eye': '' }, () => {
+          const at = layout.hidden.indexOf(id);
+          if (at >= 0) layout.hidden.splice(at, 1); else layout.hidden.push(id);
+          applyLayout(true);
+        }),
+      ]), card.firstChild);
+    });
+    const b = $('editBtn');
+    b.textContent = '';
+    if (window.SVIcons) b.appendChild(window.SVIcons.el(on ? 'check' : 'sliders'));
+    b.appendChild(h('span', { text: on ? 'Bitti' : 'Sayfayı Düzenle' }));
+    b.classList.toggle('primary', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('editReset').hidden = !on;
+    if (on) syncEditors();
+  }
+  $('editBtn').addEventListener('click', () => setEditing(!editing));
+  $('editReset').addEventListener('click', () => { layout = cleanLayout(null); applyLayout(true); });
+  try { layout = cleanLayout(JSON.parse(recall('layout', 'null'))); } catch (e) { layout = cleanLayout(null); }
+  applyLayout(false);
+
+  // --------------------------------------------------------------------------
   // Durum senkronu
   // --------------------------------------------------------------------------
   // Panelin arayüz teması: aynı tablo, aynı seçim (cihaz varsayılanı burada da cihazı izler)
@@ -515,6 +725,9 @@
     renderPalettes();
     renderStudio();
     renderLayers();
+    renderMacros();
+    renderDeck();
+    renderSetlist();
     for (const s of sliders) {
       const v = s.read(c);
       if (v == null || s.el.dataset.hold) continue;
@@ -530,8 +743,9 @@
     if (cols[1] || cols[0]) amb.style.setProperty('--amb-b', cols[1] || cols[0]); else amb.style.removeProperty('--amb-b');
     // MilkDrop çizerken preset adımlayıcısı
     const md = shownType(c, 'visualizer') === 'milkdrop';
-    $('mdCard').hidden = !md;
+    setCard('mdCard', md);
     if (md) $('mdNow').textContent = (c.milkdrop && c.milkdrop.name) || '—';
+    if (editing) syncEditors();
     // "Bağlı" ve mod adı ayrı düğümlerde: birleşik metin çevrilemezdi
     const st = $('statusText');
     st.textContent = '';
@@ -567,6 +781,8 @@
     const bpm = Number(live.bpm);
     $('bpmBox').hidden = !(bpm > 0);
     if (bpm > 0) $('bpmVal').textContent = String(Math.round(bpm));
+    $('tapBpm').textContent = bpm > 0 ? Math.round(bpm) + ' BPM' : '—';
+    markDeck();
     const playing = live.timeline === true;
     const b = $('tlPlay');
     if (b.dataset.playing !== String(playing)) {
