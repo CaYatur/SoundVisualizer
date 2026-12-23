@@ -26,7 +26,7 @@ test('üç dosyaya ayrılıyor, okununca tek nesne', () => {
 test('yalnız değişen dosya yazılıyor, aynı nesne yeniden metne çevrilmiyor', () => {
   const dir = tmp();
   const writes = [];
-  const st = Store.create(dir, { fs: Object.assign({}, fs, { writeFileSync: (f, t, o) => { writes.push(path.basename(f)); fs.writeFileSync(f, t, o); } }) });
+  const st = Store.create(dir, { fs: Object.assign({}, fs, { renameSync: (a, f) => { writes.push(path.basename(f)); fs.renameSync(a, f); } }) });
   const c = cfg();
   st.write(st.serialize(c));
   assert.strictEqual(writes.length, 3);
@@ -46,7 +46,7 @@ test('yalnız değişen dosya yazılıyor, aynı nesne yeniden metne çevrilmiyo
 test('parçalar önce yazılıyor; eksik yapılandırma sahneleri silmiyor', () => {
   const dir = tmp();
   const order = [];
-  const st = Store.create(dir, { fs: Object.assign({}, fs, { writeFileSync: (f, t, o) => { order.push(path.basename(f)); fs.writeFileSync(f, t, o); } }) });
+  const st = Store.create(dir, { fs: Object.assign({}, fs, { renameSync: (a, f) => { order.push(path.basename(f)); fs.renameSync(a, f); } }) });
   st.write(st.serialize(cfg()));
   assert.strictEqual(order[order.length - 1], 'settings.json');
   st.write(st.serialize({ audio: { sensitivity: 3 } }));

@@ -18,6 +18,7 @@
    yazabilir; boş liste parçayı ezmez. */
 const fs = require('fs');
 const path = require('path');
+const { writeFileSafe } = require('./safe-write.js');
 
 const PARTS = [
   { key: 'scenes', file: 'scenes.json' },
@@ -90,7 +91,7 @@ function create(dir, opts) {
     for (const name of names) {
       const file = fileOf(name);
       if (written.get(name) === texts[name] && F.existsSync(file) && (!ours || ours(name))) continue;
-      F.writeFileSync(file, texts[name], 'utf-8');
+      writeFileSafe(file, texts[name], { fs: F });
       written.set(name, texts[name]);
       if (wrote) wrote(name, texts[name]);
     }

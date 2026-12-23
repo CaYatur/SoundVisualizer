@@ -19,6 +19,7 @@
    main.js Electron olmadan yüklenemez; test bu dosyayı çalıştırır. */
 const fs = require('fs');
 const path = require('path');
+const { writeFileSafe } = require('./safe-write.js');
 const crypto = require('crypto');
 
 function createLibrary(spec) {
@@ -84,7 +85,7 @@ function createLibrary(spec) {
 
   function saveManifest(dir, man) {
     ensureDir(dir);
-    fs.writeFileSync(manifestPath(dir), JSON.stringify({ items: man.items || [] }, null, 2), 'utf8');
+    writeFileSafe(manifestPath(dir), JSON.stringify({ items: man.items || [] }, null, 2), { flush: true });
     invalidateCache(dir);
   }
 
