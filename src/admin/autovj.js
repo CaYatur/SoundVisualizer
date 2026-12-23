@@ -91,10 +91,13 @@
   }
 
   /* Kural modülünün dış dünyaya bakan bağlamı: sahneler ve paletler. */
-  function ctxOf(cfg) {
+  /* Elle sahne seçilmediyse çalışırken yalnız seçili sahne grubu dolaşılır (`all`: seçim listesi
+     bütün sahneleri gösterir). */
+  function ctxOf(cfg, all) {
     const a = R().normalize(cfg.autovj);
+    const grouped = !all && !a.picks.scenes.length && P().groupScenes;
     return {
-      scenes: cfg.scenes || [],
+      scenes: (grouped ? P().groupScenes() : cfg.scenes) || [],
       builtinPalettes: window.SV.GRADIENT_PRESETS || [],
       userPalettes: cfg.userPresets || [],
       paletteSource: a.paletteSource,
@@ -288,6 +291,7 @@
     const d = R().diagnose(cfg0(), ctx);
     if (!d.ok) {
       statusWarn = true;
+      if (a.source === 'scenes' && (cfg0().scenes || []).length) return T('Seçili sahne grubunda sahne yok. Başka bir grup seçin ya da bu gruba sahne ekleyin.');
       if (a.source === 'scenes') return T('Kayıtlı sahne yok. Canlı sayfasında “Örnek sahneleri ekle”ye basın, “Kaydet” ile kendi sahnenizi saklayın ya da başka bir kaynak seçin.');
       if (a.source === 'palettes') return T('Seçilen kaynakta renk şablonu yok.');
       return T('Bu kaynakta değiştirilecek bir şey yok.');
@@ -584,7 +588,7 @@
     if (!cfg.autovj) cfg.autovj = window.SV.defaultConfig().autovj;
     const raw = cfg.autovj;
     const a = R().normalize(raw);
-    const ctx = ctxOf(cfg);
+    const ctx = ctxOf(cfg, true);
     const rerender = () => P().apply();
     const nodes = [];
 
@@ -625,7 +629,7 @@
     // --- otomatik VJ ---
     /* Durum satırı — kapalıyken de duruyor ki kullanıcı nereye bakacağını
        bilsin. Döngü bunu yerinde günceller. */
-    const stText = statusText(a, ctx);
+    const stText = statusText(a, ctxOf(cfg));
     nodes.push(P().moduleHead({
       id: 'autovj', title: 'Otomatik VJ', on: !!a.enabled,
       status: el('div', {

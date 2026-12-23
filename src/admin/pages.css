@@ -463,10 +463,13 @@ body[data-page='time'] .dock-block:first-child { order: 1; overflow: hidden; dis
 body[data-page='time'] .dock-block:nth-child(2) { display: none; }
 body[data-page='time'] #svTimeSide { order: 2; display: block; padding: 8px 12px 12px; }
 body[data-page='time'] #dockScenes { order: 0; display: flex; flex-direction: column; padding: 0 0 8px; border-radius: 16px; }
-body[data-page='time'] #dockScenes .dock-head { height: 46px; padding: 0 10px 0 14px; margin: 0; min-width: 0; overflow: hidden; gap: 8px; }
+body[data-page='time'] #dockScenes .dock-head { flex-wrap: wrap; padding: 9px 10px 8px 14px; margin: 0; min-width: 0; overflow: hidden; gap: 8px; }
 body[data-page='time'] #dockScenes .dock-head h3 { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 body[data-page='time'] #dockScenes #sceneSaveBtn { flex: none; }
 body[data-page='time'] #dockScenes .scene-view { display: none; }
+body[data-page='time'] #dockScenes .scene-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Dar sütun: grup düğmesi başlığın altında */
+body[data-page='time'] #dockScenes .sv-gbar-host { order: 9; flex: 1 0 100%; margin-left: -6px; }
 body[data-page='time'] #dockScenes .scene-toolbar { display: none; }
 body[data-page='time'] #dockScenes .scene-list { padding: 0 6px; display: block; }
 body[data-page='time'] #dockScenes .scene-item { margin: 0 0 1px; padding: 4px 8px; min-height: 38px; border: 0; border-radius: 8px; background: none; box-shadow: none; }

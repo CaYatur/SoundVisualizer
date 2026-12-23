@@ -53,6 +53,12 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Scenes, timeline and Studio
 
+- **Scene groups.** Keep each event's scenes in its own group, name and reorder them, and switch between groups from the
+  Scene shelf, the Live page, the Timeline or the library; the choice is the same everywhere. F1 to F12,
+  the next scene and Auto VJ stay inside the chosen group. Groups replace the automatic A to D banks on
+  the Live page. Existing scenes start in the first group, and deleting a group keeps its scenes.
+- **The scene shelf's grid view is readable again**: picture cards with the name on top, and the shelf's
+  buttons share one row.
 - **Choose which scenes to export and import** (#1360), and pack scenes with the videos, logos, presets
   and fonts they use into one `.svscenes` file (#1372).
 - **Find Tempo** measures the tempo of a song on the timeline (#1372).

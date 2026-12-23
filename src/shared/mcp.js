@@ -208,7 +208,7 @@
     audio: 'sceneEdit', background: 'sceneEdit', visualizer: 'sceneEdit', logo: 'sceneEdit',
     images: 'sceneEdit', layers: 'sceneEdit', layerStack: 'sceneEdit', layerGroups: 'sceneEdit',
     crossfade: 'sceneEdit', text: 'sceneEdit', nowplaying: 'sceneEdit', transition: 'sceneEdit',
-    geometry: 'sceneEdit', media: 'sceneEdit', scenes: 'sceneEdit', dynamicTheme: 'sceneEdit',
+    geometry: 'sceneEdit', media: 'sceneEdit', scenes: 'sceneEdit', sceneGroups: 'sceneEdit', dynamicTheme: 'sceneEdit',
   };
   function groupRank(group) {
     const need = minMode(group);

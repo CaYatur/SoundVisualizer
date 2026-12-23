@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5603%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5613%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -328,7 +328,7 @@ uygulama yeni sürüm çıkınca haber verir.
   seçili katmanın okuduğunu gösteren bir denetçi, bütün sahne için geri al ve yinele, katman
   ayarlarını da bulan arama, <kbd>?</kbd> ile kısayol listesi ve boyutu ayarlanabilen paneller. v3
   ayarları ilk açılışta bir kez, yedeği alınarak dönüştürülüyor. [→ Yönetici paneli](#yönetici-paneli)
-- **Görüntü mikseri gibi kurulmuş bir Canlı sayfası.** Bankalı ve F tuşlu sahne ızgarası, Sırada
+- **Görüntü mikseri gibi kurulmuş bir Canlı sayfası.** Adlandırılabilir sahne grupları ve F tuşlarıyla sahne ızgarası, Sırada
   ve Canlı ekranları ve bir **T-bar**: çekerek sıradaki sahneyi elle karıştırın, yarıda bırakıp iki
   sahnenin karışımını istediğiniz kadar tutun, başa döndürüp hiçbir şeyi baştan başlatmadan
   değişikliği geri alın. AL düğmesi aynı geçişi kendi süresinde yapıyor. Çubuk **OSC / Companion**
@@ -1228,7 +1228,7 @@ OBS katmanı ve video dışa aktarımı onu çizer.
 
 </div>
 
-**Canlı sayfası ve T-bar.** Bankalı ve F tuşlu sahne ızgarası, Sırada ve Canlı ekranları, Otomatik
+**Canlı sayfası ve T-bar.** Adlandırılabilir sahne grupları ve F tuşlarıyla sahne ızgarası, Sırada ve Canlı ekranları, Otomatik
 VJ, anlık efektler ve katman faderleri tek sayfada. Sırada ekranı sahnenin çıkıştaki son karesini
 gösteriyor; hiç canlıya çıkmamış bir sahnede MilkDrop presetinin resmi ya da en üst katmanının
 çizilmiş önizlemesi geliyor, bunun için GPU'da ikinci bir motor çalışmıyor. **AL** sıradaki sahneyi kendi geçişiyle canlıya
@@ -2749,7 +2749,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5603 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5613 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

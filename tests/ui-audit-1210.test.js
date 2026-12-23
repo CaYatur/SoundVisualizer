@@ -49,10 +49,10 @@ test('Canlı sayfası: değiştiricili Enter ve başkasının kullandığı Ente
   assert.match(deck, /if \(down && e\.stopPropagation\) e\.stopPropagation\(\);/);
 });
 
-test('Canlı sayfası: F tuşları ve F etiketleri görünen bankayı izler (1.10)', () => {
+test('Canlı sayfası: F tuşları ve F etiketleri seçili sahne grubunu izler (1.10)', () => {
   const src = read('src/admin/live-shell.js');
-  assert.match(src, /scenes\(\)\[bank \* PER_BANK \+ n - 1\]/);
-  assert.match(src, /const inBank = i - bank \* PER_BANK;/);
+  assert.match(src, /shown\(\)\[n - 1\]/);
+  assert.match(src, /const shown = \(\) => P\(\)\.groupScenes\(\);/);
 });
 
 test('Canlı sayfası: çift tıklama tıklama sayısından, elle boşaltılan sıra boş kalır (1.4)', () => {

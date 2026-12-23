@@ -22,7 +22,7 @@
 (function () {
   const SCENE = ((typeof window !== 'undefined' && window.SVSchema) || require('./schema.js')).SCENE_KEYS;
   const LIVE = SCENE.concat(['master', 'nowplaying', 'dynamicTheme', 'isBlackout', '_activeSceneId']);
-  const SHOW = ['scenes', 'userPresets', 'timeline', 'clipdeck', 'setlist', 'autovj', 'milkdropLibrary'];
+  const SHOW = ['scenes', 'sceneGroups', 'userPresets', 'timeline', 'clipdeck', 'setlist', 'autovj', 'milkdropLibrary'];
   const REPLICATED = LIVE.concat(SHOW);
 
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }

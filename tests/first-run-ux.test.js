@@ -63,10 +63,10 @@ test('örnek sahneler: sekiz farklı ve var olan şablon, boş durumlarda düğm
   assert.match(admin, /const next = T\.apply\(cfg, tpl, env\);/);
   assert.match(admin, /addStarterScenes: \(\) => actions\.addStarterScenes\(\)/);
   // Üç boş durum da düğmeyi gösteriyor: Zaman listesi, Kitaplık › Sahneler ve Canlı ızgarası
-  assert.match(admin, /el\('div', \{ class: 'scene-empty' \}, \[[\s\S]{0,200}starterButton\(\)/);
-  assert.match(admin, /cfg\.scenes\.length \? null : starterButton\(\),/);
+  assert.strictEqual((admin.match(/appendChild\(GB\.empty\(/g) || []).length, 2, 'raf ve Kitaplık listesi');
+  assert.match(read('src/admin/scene-group-bar.js'), /if \(!P\(\)\.scenes\(\)\.length\) return el\('div', \{ class: 'scene-empty' \}, \[[\s\S]{0,80}P\(\)\.starterButton\(\)/);
   const live = read('src/admin/live-shell.js');
-  assert.match(live, /P\(\)\.starterButton \? P\(\)\.starterButton\(\) : null/);
+  assert.match(live, /SVSceneGroupBar\.empty\(/);
 });
 
 test('yeni ve değişen metinlerin İngilizcesi var', () => {

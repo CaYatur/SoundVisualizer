@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5603%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5613%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -330,7 +330,7 @@ WebView; the app tells you when a new version is out.
   that shows only what the selected layer reads, undo and redo for the whole scene, search that finds
   layer settings, a shortcut list on <kbd>?</kbd>, and panels you can resize. Settings from v3 are
   converted once on the first start, with a backup copy. [→ The control panel](#the-control-panel)
-- **A Live page built like a vision mixer.** A scene grid with banks and F-keys, Cued and Live
+- **A Live page built like a vision mixer.** A scene grid with named scene groups and F-keys, Cued and Live
   monitors, and a **T-bar**: drag it to mix the next scene in by hand, stop halfway to hold a blend
   of two scenes for as long as you like, pull it back to undo the change without restarting
   anything. TAKE does the same on its own clock. The bar can also be a hardware fader over
@@ -1223,7 +1223,7 @@ OBS overlay and video export draw.
 
 </div>
 
-**Live page and T-bar.** A scene grid with banks and F-keys, Cued and Live monitors, Auto VJ,
+**Live page and T-bar.** A scene grid with named scene groups and F-keys, Cued and Live monitors, Auto VJ,
 momentary effects and layer faders on one page. The Cued monitor shows the scene's last frame from the
 output; a scene that has never been live shows its MilkDrop preset's picture or a rendered preview
 of its top layer, without starting a second engine on the GPU. **TAKE** puts the cued scene live with its
@@ -2738,7 +2738,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5603 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5613 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
