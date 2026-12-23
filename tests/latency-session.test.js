@@ -132,11 +132,16 @@ function harness(opts) {
           if (o.failStart) return { ok: true, restarted: true, ready: false };
           const name = sources[0];
           const silent = o.silentMic && name === 'USB Mic';
+          let fed = Date.now();
           feeder = setInterval(() => {
+            /* Yoğun makinede zamanlayıcı gecikir; gerçek sürücü o arada biriken kareleri de verir.
+               Yoksa sessizlik kararı için gereken 10 kare gelmiyordu. */
+            const due = silent ? Math.max(1, Math.min(50, Math.floor((Date.now() - fed) / 4))) : 1;
+            fed = Date.now();
             const freq = new Uint8Array(1024);
             const time = new Uint8Array(2048).fill(128);
             if (!silent) { freq.fill(5); time[0] = 130; if (state.click && Date.now() >= state.click) freq.fill(200); }
-            for (const cb of listeners) cb({ freq, time, sampleRate: 48000, mainAt: Date.now() - 2 });
+            for (let k = 0; k < due; k++) for (const cb of listeners) cb({ freq, time, sampleRate: 48000, mainAt: Date.now() - 2 });
           }, 4);
           if (feeder.unref) feeder.unref();
         }

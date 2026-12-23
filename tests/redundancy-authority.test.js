@@ -144,7 +144,7 @@ test('istemci: HMAC sınaması; birincil parolayı kanıtlamazsa bağlanılmaz',
     ws.onmessage({ data: JSON.stringify({ type: 'peer-challenge', nonce: 'n1' }) });
   });
   const c = R.createClient({ urls: ['ws://h/ws?kind=peer&auth=hmac', 'ws://h/ws?kind=peer&token=x'], secret, WebSocket: WS, onOpen: () => opened++, onMessage: (m) => msgs.push(m) });
-  await wait(20);
+  await until(() => opened && msgs.length, 5000, 'HMAC eşleşmesi');
   assert.strictEqual(opened, 1);
   assert.strictEqual(c.mode, 'hmac');
   assert.deepStrictEqual(msgs.map((m) => m.seq), [1]);
@@ -170,7 +170,7 @@ test('istemci: eski birincil sınama vermeden kapatırsa açık parolalı eski a
     ws.readyState = 1; ws.onopen();
   });
   const c = R.createClient({ urls: [R.peerUrlHmac({ host: 'h', secret: 'x' }), R.peerUrl({ host: 'h', secret: 'x' })], secret: 'x', WebSocket: WS, onOpen: () => opened++ });
-  await wait(300);
+  await until(() => opened, 5000, 'eski adrese düşüş');
   assert.strictEqual(opened, 1);
   assert.strictEqual(c.mode, 'token');
   assert.ok(/auth=hmac/.test(made[0].url) && /token=/.test(made[1].url));
@@ -198,7 +198,7 @@ test('yayın sunucusu: HMAC eşleşmesi gerçek bağlantıda; yanlış parola d�
     let open1 = 0;
     const hello = [];
     const c = R.createClient({ urls: [R.peerUrlHmac(cfg)], secret, onOpen: () => open1++, onMessage: (m) => hello.push(m.type) });
-    await wait(300);
+    await until(() => open1 && hello.length, 5000, 'eşleşme');
     assert.strictEqual(open1, 1, 'iki yönlü kanıt');
     assert.strictEqual(S.peerCount(), 1);
     assert.strictEqual(S.legacyPeerCount(), 0);
@@ -206,7 +206,8 @@ test('yayın sunucusu: HMAC eşleşmesi gerçek bağlantıda; yanlış parola d�
     c.send({ type: 'peer-beat', state: 'following', term: 2 });
     c.send({ type: 'ctl', id: 'x', action: 'nextScene' });
     c.send({ type: 'set', path: 'a', value: 1 });
-    await wait(100);
+    await until(() => got.length >= 2, 5000, 'iletiler');
+    await wait(50); // izinsiz ileti gelseydi o da görünsün
     assert.deepStrictEqual(got, ['peer-beat', 'ctl'], 'izin listesi');
     c.close();
     // Yanlış parola: sınama geçilemez, yedek sayılmaz
@@ -218,7 +219,7 @@ test('yayın sunucusu: HMAC eşleşmesi gerçek bağlantıda; yanlış parola d�
     // Eski sürüm: token= bir sürüm daha
     let open3 = 0;
     const old = R.createClient({ urls: [R.peerUrl(cfg)], secret, onOpen: () => open3++ });
-    await wait(300);
+    await until(() => open3, 5000, 'eski sürüm bağlantısı');
     assert.strictEqual(open3, 1);
     assert.strictEqual(S.legacyPeerCount(), 1, 'gösteri öncesi denetim uyarır');
     old.close();
