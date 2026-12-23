@@ -149,7 +149,7 @@ function plan(op, args, cfg, tree, actions) {
 
 /* Ayarın telefona giden kopyası: yalnız ana makinede anlamlı alanlar (jetonlar, yollar, bu
    makinenin bağlantı anahtarları) çıkarılır. Telefon bunları göremez, yazamaz (link-guard). */
-const PRIVATE_KEYS = Object.freeze(['phoneLink', 'mcp', 'stream', 'redundancy', 'updates', 'mqtt', 'bridge', '_lastPaths']);
+const PRIVATE_KEYS = Object.freeze(['phoneLink', 'mcp', 'stream', 'redundancy', 'updates', 'mqtt', 'bridge', 'audioCable', '_lastPaths']);
 function publicConfig(cfg) {
   const out = {};
   for (const k of Object.keys(cfg || {})) {

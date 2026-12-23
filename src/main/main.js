@@ -1845,6 +1845,8 @@ function captureWanted() {
   if (BRIDGE_ONLY) return false;
   // PC'nin sesini dinleyen telefon (B5): çıkış penceresi açık olmasa da ses gerekir
   if (linkWatch.size > 0) return true;
+  // Ses kablosuna aktarma: görselleştirici kapalıyken de sürer
+  if (audioCable.wanted()) return true;
   return (
     anyVisualizerOpen() ||
     previewSubscribed ||
@@ -1867,7 +1869,7 @@ const nativeDrums = new DrumHits();
    bağlandı diye yakalama yeniden kurulmasın (birincil köprüyse görüntü bir
    an durur); dönüşüm ucuz, gönderim yalnız isteyen alıcıya. */
 // Ham ses: köprü yayını ya da PC'nin sesini dinleyen telefon (PC bağlantısı B5, linkWatch)
-function bridgePcmWanted() { return !!bridge.sender || linkWatch.size > 0; }
+function bridgePcmWanted() { return !!bridge.sender || linkWatch.size > 0 || audioCable.wanted(); }
 /* Kayıpsız aktarımda yardımcı PCM'i boru dolunca atmasın. Hızlı yol eskisi gibi atar. */
 function bridgePcmHold() { return linkWatch.size > 0 && phoneLinkCfg().audioIn.lossless === true; }
 let lastCapturePcm = false;
@@ -2074,7 +2076,7 @@ function startVisualizerCapture() {
       lastCaptureStatus = status ? { type: status.type, code: status.code || '', message: String(status.message || '').slice(0, 300), device: status.device || '' } : null;
       notifyBridge();
     },
-    Object.assign(linuxCaptureOpts(), lastCapturePcm ? { pcm: true, pcmHold: lastCaptureHold, onPcm: (buf, sr, ch) => { if (bridge.sender) bridge.sender.pcm(buf, sr, ch); linkWatchPcm(buf, sr, ch); } } : {})
+    Object.assign(linuxCaptureOpts(), lastCapturePcm ? { pcm: true, pcmHold: lastCaptureHold, onPcm: (buf, sr, ch) => { if (bridge.sender) bridge.sender.pcm(buf, sr, ch); linkWatchPcm(buf, sr, ch); audioCable.capture(buf, sr, ch); } } : {})
   );
 }
 
@@ -2112,6 +2114,7 @@ ipcMain.on('timeline-audio:pcm', (e, buf, sr) => {
   const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || []);
   if (b.length < 4) return;
   linkWatchPcm(b, Number(sr) || 48000, 2, true);
+  audioCable.timeline(b, Number(sr) || 48000);
   noteTimelineHeard();
 });
 let timelineChip = false;
@@ -2295,7 +2298,7 @@ function syncBridge() {
   const sig = JSON.stringify([linkCfg, BRIDGE_ONLY, !!bridge.paused]);
   if (sig === bridge.sig) {
     bridge.cfg = c;
-    if (bridge.receiver) bridge.receiver.setAudio(c.play);
+    if (bridge.receiver) bridge.receiver.setAudio(c.play || audioCable.wanted());
     syncBridgePlayer();
     notifyBridge();
     return;
@@ -2318,8 +2321,11 @@ function syncBridge() {
   if (c.receive && !BRIDGE_ONLY) {
     bridge.input = createInputSwitch({ fallback: c.fallback });
     bridge.receiver = audioBridge.createReceiver({
-      host: c.host, port: c.port, secret: c.secret, audio: c.play, name: bridgeName(c),
-      onPcm: (data, info) => bridgePlayPcm(data, info),
+      host: c.host, port: c.port, secret: c.secret, audio: c.play || audioCable.wanted(), name: bridgeName(c),
+      onPcm: (data, info) => {
+        if (bridge.cfg.play) bridgePlayPcm(data, info);
+        if (bridge.input && bridge.input.useBridge) audioCable.remote(data, info.sampleRate, info.channels);
+      },
       onFrame: (frame) => {
         const changed = bridge.input.frame(Date.now());
         if (bridge.input.useBridge) deliverAudioFrame(frame);
@@ -2458,6 +2464,39 @@ ipcMain.on('bridge-audio:outputs', (e, list) => {
   bridgePlayer.outputs = list.slice(0, 50).map((d) => ({ id: String((d && d.id) || '').slice(0, 300), label: String((d && d.label) || '').slice(0, 200) }));
   notifyBridge();
 });
+
+/* ---------------------------------------------------------------------------
+   SES KABLOSUNA AKTARMA (audio-cable.js, yalnız Windows). Köprünün çalıcısından
+   ayrı pencere: ikisi aynı anda, farklı çıkışlarda çalışabilir.
+   --------------------------------------------------------------------------- */
+const { createCable, HELP_URL: CABLE_HELP_URL } = require('./audio-cable.js');
+const audioCable = createCable({
+  platform: process.platform,
+  blocked: SMOKE || SHOTS || BRIDGE_ONLY,
+  createWindow: () => {
+    const win = new BrowserWindow({
+      width: 200, height: 100, show: false, skipTaskbar: true, focusable: false,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload-cable-audio.js'),
+        contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
+        autoplayPolicy: 'no-user-gesture-required',
+      },
+    });
+    attachSmoke(win, 'CABLE-AUDIO');
+    win.loadFile(path.join(__dirname, '..', 'cable-audio', 'index.html'));
+    return win;
+  },
+  sources: () => (Array.isArray(lastCaptureSource) ? lastCaptureSource : []),
+  carried: () => captureCarriesSelf(),
+  timelineSink: () => internalFeed.sink(),
+  onStatus: (st) => notifyAdmin('audio-cable-status', st),
+  // Yakalama ham sesi vermeye başlar ya da bırakır; köprü alıcısı da dinlenebilir sesi ister
+  onWanted: () => {
+    if (bridge.receiver) bridge.receiver.setAudio(!!bridge.cfg.play || audioCable.wanted());
+    syncCapture();
+  },
+});
+function syncAudioCable() { audioCable.sync((currentConfig && currentConfig.audioCable) || null); }
 
 // Köprü ↔ yerel giriş geçişi: yakalama açılır/kapanır, parça bilgisi el değiştirir
 function onBridgeInputChanged() {
@@ -3137,6 +3176,7 @@ function closeHelperWindows() {
   closeThumbWin();
   closeModeThumbWin();
   closeBridgePlayer();
+  audioCable.close();
   // Köprü kipinde durum penceresi köprünün kendisidir; panel kapanınca kalır
   if (!BRIDGE_ONLY) closeBridgeWin();
 }
@@ -4889,6 +4929,7 @@ function applyIncomingConfig(config, opts) {
     syncTextureShare();
     syncLayerSources();
     syncVirtualCamera();
+    syncAudioCable();
     syncRemotePeers();
     syncMqtt();
   }
@@ -6503,6 +6544,9 @@ function phoneAudioPacket(client, buf, device) {
     phoneAudio.framers.set(client, fr);
   }
   fr.push(p);
+  if (inp.useBridge && phoneAudio.from === client && audioCable.wanted()) {
+    audioCable.remote(Buffer.from(p.samples.buffer, p.samples.byteOffset, p.samples.byteLength), p.sampleRate, p.channels);
+  }
   // Dinlenebilir ses: giriş telefondayken paketin kendisi (s16, telefonun hızında) çalma penceresine
   if (inp.useBridge && phoneAudio.from === client && phoneLinkPlayWanted()) {
     bridgePlayPcm(Buffer.from(p.samples.buffer, p.samples.byteOffset, p.samples.byteLength), { sampleRate: p.sampleRate, channels: p.channels, seq: p.seq });
@@ -9714,6 +9758,12 @@ ipcMain.handle('texture:senders', () => textureShare.listSenders());
 ipcMain.handle('texture:test', (e, id) => textureShare.testDelivery(id));
 ipcMain.handle('vcam:status', () => virtualCamera.status());
 ipcMain.handle('vcam:retry', () => syncVirtualCamera(true));
+// Ses kablosuna aktarma (audio-cable.js). Yardım adresi sabittir; panelden adres alınmaz.
+ipcMain.handle('cable:status', () => audioCable.status());
+ipcMain.handle('cable:help', () => shell.openExternal(CABLE_HELP_URL).then(() => true, () => false));
+ipcMain.on('cable-audio:ready', (e) => audioCable.onReady(e.sender));
+ipcMain.on('cable-audio:status', (e, st) => audioCable.onPlayer(e.sender, st));
+ipcMain.on('cable-audio:outputs', (e, list) => audioCable.onOutputs(e.sender, list));
 
 // ----------------------------------------------------------------------------
 // MilkDrop doku paketi (#560 madde 2)
@@ -12764,6 +12814,7 @@ app.whenReady().then(async () => {
   syncTextureShare().catch(() => {});
   syncLayerSources();
   syncVirtualCamera().catch(() => {});
+  syncAudioCable();
   syncMqtt();
   }
 

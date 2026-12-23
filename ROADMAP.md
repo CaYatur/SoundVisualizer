@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5587 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5598 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4237,6 +4237,14 @@ change with its pull request; this section keeps what was measured and what is s
     size, 30 and 60 fps, and closing and reopening the app while a receiver stayed connected.
   - macOS, Linux and the web version do not show it. Apps that list only the newer Windows camera
     type are not expected to see it; that would need the Windows 11 virtual camera API.
+- **Send to an audio cable (Windows).** The visualizer's audio is played into an installed virtual audio
+  cable by a hidden window of its own. The app ships no driver: an own cable would need a kernel driver
+  signed by Microsoft.
+  - The output opens only after the chosen device is confirmed and is muted when the device goes away, so
+    captured system audio never reaches the speakers by mistake. Loops through the cable are detected
+    from the driver name shared by its two ends.
+  - Checked with live system audio on a normal output at zero volume. No virtual cable was installed on
+    the test computer, so the path through a real cable is not tested yet.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
 - **3D geometry: models, materials, copies.** OBJ import stored in the scene (#333); matte, metal, glass,

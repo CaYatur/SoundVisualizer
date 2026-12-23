@@ -1229,6 +1229,10 @@
     // sistemde ve web sürümünde ayar durur, kart çizilmez, hiçbir şey açılmaz.
     virtualCamera: { enabled: false, width: 1280, height: 720, fps: 30 },
 
+    // Ses kablosuna aktarma: görselleştiricinin sesi kurulu bir sanal ses kablosuna
+    // çalınır. YALNIZ Windows (src/main/audio-cable.js); kart başka yerde çizilmez.
+    audioCable: { enabled: false, device: '', deviceLabel: '', volume: 1, latencyMs: 80 },
+
     // OpenRGB: ayrı çalışan bir sunucuya bağlanır (kullanıcı kurar ve
     // Settings > General > Enable SDK Server ile açar). Windows Dynamic
     // Lighting'in YERİNE geçmez, yanına eklenir — LampArray'in tanımadığı

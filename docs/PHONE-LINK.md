@@ -162,7 +162,7 @@ for a change made in the panel.
 | Operation | Arguments | Level |
 |---|---|---|
 | `state.get` | | view |
-| `config.get` | → `{ rev, config }` without this machine's keys (`stream`, `mcp`, `phoneLink`, `redundancy`, `bridge`, `mqtt`, `updates`) | view |
+| `config.get` | → `{ rev, config }` without this machine's keys (`stream`, `mcp`, `phoneLink`, `redundancy`, `bridge`, `audioCable`, `mqtt`, `updates`) | view |
 | `live.get` | → `{ meter, show }` | view |
 | `scene.apply` | `{ id }` | control |
 | `cue.set` | `{ id }` (empty clears the cue) | control |

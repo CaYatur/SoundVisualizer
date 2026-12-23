@@ -46,7 +46,8 @@ const HIDDEN_WINDOW_SITES = [
   // Dışa aktarma render penceresi ve MilkDrop küçük resim penceresi (#575)
   // Köprünün çalan penceresi ve köprü kipinin durum penceresi (#813)
   // Görsel/Zemin küçük resim penceresi (#957)
-  { file: 'src/main/main.js', count: 5, teardown: ["finalizeExport('cancelled')", 'closeThumbWin()', 'closeModeThumbWin()', 'closeBridgePlayer()', 'closeBridgeWin()'] },
+  // Ses kablosuna aktarma çalıcısı
+  { file: 'src/main/main.js', count: 6, teardown: ["finalizeExport('cancelled')", 'closeThumbWin()', 'closeModeThumbWin()', 'closeBridgePlayer()', 'closeBridgeWin()', 'audioCable.close()'] },
 ];
 
 /* Ana süreçte gizli pencere açan yerleri sayar: dosya -> adet.

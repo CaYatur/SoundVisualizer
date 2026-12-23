@@ -1005,6 +1005,8 @@
         return window.SVTexturePanel ? window.SVTexturePanel.panel() : null;
       case 'vcampanel':
         return window.SVVirtualCameraPanel ? window.SVVirtualCameraPanel.panel() : null;
+      case 'cablepanel':
+        return window.SVCablePanel ? window.SVCablePanel.panel() : null;
       case 'autovjpanel':
         return window.SVAutoVJ ? window.SVAutoVJ.panel() : null;
       case 'timelinepanel':
@@ -3167,6 +3169,18 @@
         desc: 'Bir makinenin yakaladığı ses ağdaki başka makinelere gider; birincil ve yedek aynı sinyali çözümler.',
         keywords: ['köprü', 'ağ köprüsü', 'ağdan ses', 'alıcı', 'gönderici', 'bridge', 'network bridge', 'receiver', 'sender'],
         controls: [{ type: 'bridgepanel' }],
+      },
+      {
+        /* Yalnız Windows (sanal kamera gibi): başka sistemde ve web'de kart yok. */
+        id: 'audioCable',
+        category: 'audio',
+        icon: 'wave',
+        wide: true,
+        show: isWindows,
+        title: 'Ses Kablosuna Aktar',
+        desc: 'Görselleştiricinin kullandığı sesi kurulu bir sanal ses kablosuna verir: Discord, OBS ya da ses yazılımı onu mikrofon gibi dinler.',
+        roots: ['audioCable'],
+        controls: [{ type: 'cablepanel' }],
       },
       {
         id: 'lighting',
