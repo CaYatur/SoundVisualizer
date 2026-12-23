@@ -387,7 +387,7 @@
     btns.push(h('button', { class: 'btn' + (act ? '' : ' primary'), onclick: () => { if (SC) SC.askSaveNew().then((n) => { if (n) ctx.refresh(); }); } }, [icon('plus'), 'Yeni Sahne Olarak Kaydet']));
     body.appendChild(h('div', { class: 'btn-row' }, btns));
     if (!all.length) { body.appendChild(h('div', { class: 'empty', text: 'Kayıtlı sahne yok.' })); return; }
-    const gb = S.groupButton && S.groupButton(() => ctx.refresh());
+    const gb = S.groupButton && S.groupButton(ctx, true);
     if (gb) body.appendChild(gb);
     if (!list.length) { body.appendChild(h('div', { class: 'empty', text: 'Bu grupta sahne yok.' })); return; }
     body.appendChild(h('div', { class: 'hint', text: 'Dokununca sahne açılır. Ana ekrandaki sahne şeridinden de geçebilirsiniz.' }));
@@ -412,9 +412,11 @@
   function sceneMenu(sc, ctx) {
     const SC = window.SVShellScene;
     if (!SC || !S.choose) return;
-    S.choose(sc.name || '', [['rename', tr('Yeniden Adlandır')], ['update', tr('Mevcut görünümle güncelle')], ['delete', tr('Sil')]], '').then((v) => {
+    const many = !!window.SVShellGroups && window.SVSceneGroups.list(cfg()).length > 1;
+    S.choose(sc.name || '', [['rename', tr('Yeniden Adlandır')], ['update', tr('Mevcut görünümle güncelle')]].concat(many ? [['move', tr('Gruba taşı')]] : [], [['delete', tr('Sil')]]), '').then((v) => {
       if (v === 'rename') SC.askRename(sc).then((n) => { if (n) ctx.refresh(); });
       else if (v === 'update') { SC.update(sc.id); ctx.refresh(); }
+      else if (v === 'move') window.SVShellGroups.askMove(sc).then((ok) => { if (ok) ctx.refresh(); });
       else if (v === 'delete') SC.askRemove(sc).then((ok) => { if (ok) ctx.refresh(); });
     });
   }

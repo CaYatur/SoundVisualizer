@@ -196,6 +196,7 @@ almaz.
 | `scene.rename` | `{ id, name }` | düzenleme |
 | `scene.delete` | `{ id }` | düzenleme |
 | `scene.reorder` | `{ ids }` her sahne kimliği bir kez | düzenleme |
+| `scene.groups` | `{ action, id, name?, ids? }` sahne grupları: `add` ve `rename` (`id`, `name`), `remove` (`id`; sahneleri yanındaki gruba geçer), `order` (`ids`: her grup bir kez), `assign` (`ids`: `id` grubuna taşınacak sahneler) | düzenleme |
 | `palette.save` | `{ name, colors? }` 2–5 `#rrggbb` | düzenleme |
 | `palette.delete` | `{ id }` | düzenleme |
 | `audio.bridge` | `{ on, fallback? }` bu telefonun sesi masaüstünün ses girişi | tam |

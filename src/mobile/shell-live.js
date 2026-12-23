@@ -314,7 +314,7 @@
       label: 'Sahneye dokununca', value: mode, options: [['cue', 'Sıraya al'], ['cut', 'Hemen geç']],
       onChange: (v) => { try { localStorage.setItem(TAP_KEY, v); } catch (e) { /* */ } },
     }));
-    const gb = S.groupButton && S.groupButton(() => ctx.refresh());
+    const gb = S.groupButton && S.groupButton(ctx);
     if (gb) body.appendChild(gb);
     const shown = S.shownScenes ? S.shownScenes() : scenes();
     const grid = h('div', { class: 'lv-scenes' }, shown.map((sc) => {

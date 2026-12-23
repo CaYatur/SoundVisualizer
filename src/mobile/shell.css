@@ -213,6 +213,8 @@ html[data-ui-scheme="light"] #sv-shell .nav button.on .svi { color: var(--accent
 #sv-shell .btn-row { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
 /* Yazı sığmazsa düğme alt satıra geçer (taşmaz) */
 #sv-shell .btn-row .btn { flex: 1 0 auto; }
+#sv-shell .group-scene { width: 100%; padding: 8px 12px; }
+#sv-shell .group-mark { width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--muted); border-radius: 8px; color: var(--text); }
 #sv-shell .layer-list { display: flex; flex-direction: column; gap: 2px; }
 #sv-shell .thumb.sm { width: 44px; height: 44px; border-radius: 11px; }
 #sv-shell .edit-pane { display: flex; flex-direction: column; gap: 10px; }

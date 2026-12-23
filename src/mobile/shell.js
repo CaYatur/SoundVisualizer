@@ -496,6 +496,48 @@
     return false;
   }
 
+  /* Tutamaçtan sürükleme. Satır parmakla birlikte kayar; bırakınca yeni yer satır
+     yüksekliğine göre hesaplanır. touch-action: none ve pointer capture olmadan
+     tarayıcı dikey kaydırmayı alıp pointercancel gönderiyor. */
+  function dragRow(grip, row, onMove) {
+    grip.addEventListener('pointerdown', (e) => {
+      const box = row.parentNode;
+      if (!box) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      const rows = Array.from(box.children);
+      const from = rows.indexOf(row);
+      const pitch = rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : row.getBoundingClientRect().height;
+      const y0 = e.clientY;
+      let to = from;
+      row.classList.add('dragging');
+      const move = (ev) => {
+        const dy = ev.clientY - y0;
+        row.style.transform = 'translateY(' + dy + 'px)';
+        to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / Math.max(1, pitch))));
+        rows.forEach((r, k) => {
+          if (r === row) return;
+          let shift = 0;
+          if (from < to && k > from && k <= to) shift = -pitch;
+          if (from > to && k < from && k >= to) shift = pitch;
+          r.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+        });
+      };
+      const end = (ev) => {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', end);
+        grip.removeEventListener('pointercancel', end);
+        rows.forEach((r) => { r.style.transform = ''; });
+        row.classList.remove('dragging');
+        if (ev.type === 'pointercancel' || to === from) return;
+        onMove(from, to);
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', end);
+      grip.addEventListener('pointercancel', end);
+    });
+  }
+
   // ---- Sahne ----
   function scenes() {
     const c = cfg();
@@ -514,21 +556,24 @@
     const id = sceneGroup();
     return id ? window.SVSceneGroups.scenesOf(cfg(), id) : scenes();
   }
-  /** Grup seçme düğmesi; tek grup varsa null. */
-  function groupButton(onPick) {
+  /* Grup seçme düğmesi. Listenin sonundaki satır düzenleme sayfasını açar (shell-groups.js). Tek
+     grup varken yalnız `manage` isteyen sayfada (Kitaplık) çizilir ve doğrudan düzenlemeye gider. */
+  function groupButton(pg, manage) {
     const G = window.SVSceneGroups;
     const gs = G ? G.list(cfg()) : [];
-    if (gs.length < 2) return null;
+    const edit = () => { if (window.SVShellGroups) pg.push(window.SVShellGroups.page()); };
+    if (gs.length < 2) return manage ? h('button', { class: 'btn', onclick: edit }, [icon('folder'), 'Sahne grupları']) : null;
     const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
     const names = gs.map((g, i) => [g.id, g.name || tr('Grup') + ' ' + G.letter(i)]);
     const cur = sceneGroup();
     const label = cur ? names.find((n) => n[0] === cur)[1] : tr('Tüm sahneler');
     return h('button', { class: 'select-btn scene-group', 'aria-haspopup': 'listbox', 'aria-label': tr('Sahne grupları') + ': ' + label, onclick: () => {
-      chooseBox('Sahne grupları', [['', tr('Tüm sahneler')]].concat(names), sceneGroup()).then((v) => {
+      chooseBox('Sahne grupları', [['', tr('Tüm sahneler')]].concat(names, [['#edit', tr('Grupları düzenle…')]]), sceneGroup()).then((v) => {
         if (v == null) return;
+        if (v === '#edit') { edit(); return; }
         try { localStorage.setItem(GROUP_KEY, v); } catch (e) { /* depo yok */ }
         renderScenes();
-        if (onPick) onPick();
+        pg.refresh();
       });
     } }, [h('span', { class: 'grow-text', text: label }), icon('chevron-down')]);
   }
@@ -1075,7 +1120,9 @@
     /** Sahne grupları: seçili grubun sahneleri ve seçme düğmesi */
     shownScenes: () => shownScenes(),
     sceneGroup: () => sceneGroup(),
-    groupButton: (onPick) => groupButton(onPick),
+    groupButton: (pg, manage) => groupButton(pg, manage),
+    /** Tutamaçtan satır sıralama: onMove(eski yer, yeni yer) */
+    dragRow,
     prompt: promptBox,
     /** Sahnenin küçük resmi: sahneden alınan kare; yoksa en üstteki görselleştiricinin mod resmi. */
     grabSceneThumb: (id, now) => grabSceneThumb(id, 0, !!now),

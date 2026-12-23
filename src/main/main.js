@@ -6781,6 +6781,18 @@ function linkEditOps() {
       if (!ids || ids.length > 5000 || ids.some((id) => typeof id !== 'string' || !ID_RE.test(id))) throw bad();
       return linkPanelRun('sceneReorder', { ids }).then(() => ({ n: ids.length }));
     },
+    /* Sahne grupları: tek iş, panelin listesine ortak kurallarla uygulanır (scene-groups.js).
+       Metinler burada süzülür; tanınmayan grup ve sahne kimliği panelde bir şey değiştirmez. */
+    'scene.groups': (args) => {
+      const action = ['add', 'rename', 'remove', 'order', 'assign'].indexOf(args.action) >= 0 ? args.action : '';
+      const listed = action === 'order' || action === 'assign';
+      const id = typeof args.id === 'string' && ID_RE.test(args.id) ? args.id : '';
+      const ids = Array.isArray(args.ids) ? args.ids : [];
+      const name = nameOf(args.name);
+      if (!action || (action !== 'order' && !id) || ((action === 'add' || action === 'rename') && !name)) throw bad();
+      if (listed && (!ids.length || ids.length > 5000 || ids.some((x) => typeof x !== 'string' || !ID_RE.test(x)))) throw bad();
+      return linkPanelRun('sceneGroups', { action, id, name, ids: listed ? ids : [] }).then(() => ({ id }));
+    },
     'palette.save': (args) => {
       const name = nameOf(args.name) || 'Palette';
       let colors = null;

@@ -204,6 +204,7 @@ object WebShell {
         "web/src/mobile/shell-layers.js",
         "web/src/mobile/dynamic-theme.js",
         "web/src/mobile/shell-scene.js",
+        "web/src/mobile/shell-groups.js",
         "web/src/mobile/shell-audio.js",
         "web/src/mobile/shell-lyrics.js",
         "web/src/mobile/shell-library.js",

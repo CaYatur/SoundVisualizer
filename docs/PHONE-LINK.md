@@ -186,6 +186,7 @@ for a change made in the panel.
 | `scene.rename` | `{ id, name }` | edit |
 | `scene.delete` | `{ id }` | edit |
 | `scene.reorder` | `{ ids }` every scene id once | edit |
+| `scene.groups` | `{ action, id, name?, ids? }` scene groups: `add` and `rename` (`id`, `name`), `remove` (`id`; its scenes move to the group next to it), `order` (`ids`: every group once), `assign` (`ids`: scenes to move into `id`) | edit |
 | `palette.save` | `{ name, colors? }` 2 to 5 `#rrggbb` | edit |
 | `palette.delete` | `{ id }` | edit |
 | `preview.get` | → `{ width, height, jpeg }` the frame an output shows, 480 px wide, base64 JPEG | view |

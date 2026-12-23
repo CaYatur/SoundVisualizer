@@ -196,58 +196,16 @@
     }, [icon(on ? 'eye' : 'eye-off')]);
     const grip = h('span', { class: 'grip', 'aria-hidden': 'true' }, [icon('grip')]);
     const row = h('div', { class: 'row' + (shown ? '' : ' dim'), role: 'listitem', 'data-id': l.id }, [main, eye, grip]);
-    dragHandle(grip, row, ctx);
-    return row;
-  }
-
-  /* Tutamaçtan sürükleme. Satır parmakla birlikte kayar; bırakınca yeni yer satır
-     yüksekliğine göre hesaplanır. touch-action: none ve pointer capture olmadan
-     tarayıcı dikey kaydırmayı alıp pointercancel gönderiyor. */
-  function dragHandle(grip, row, ctx) {
-    grip.addEventListener('pointerdown', (e) => {
-      const box = row.parentNode;
-      if (!box) return;
-      e.preventDefault();
-      grip.setPointerCapture(e.pointerId);
-      const rows = Array.from(box.children);
-      const from = rows.indexOf(row);
-      const pitch = rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : row.getBoundingClientRect().height;
-      const y0 = e.clientY;
-      let to = from;
-      row.classList.add('dragging');
-      const move = (ev) => {
-        const dy = ev.clientY - y0;
-        row.style.transform = 'translateY(' + dy + 'px)';
-        to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / Math.max(1, pitch))));
-        rows.forEach((r, k) => {
-          if (r === row) return;
-          let shift = 0;
-          if (from < to && k > from && k <= to) shift = -pitch;
-          if (from > to && k < from && k >= to) shift = pitch;
-          r.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
-        });
-      };
-      const end = (ev) => {
-        grip.removeEventListener('pointermove', move);
-        grip.removeEventListener('pointerup', end);
-        grip.removeEventListener('pointercancel', end);
-        rows.forEach((r) => { r.style.transform = ''; });
-        row.classList.remove('dragging');
-        if (ev.type === 'pointercancel' || to === from) return;
-        // Görüntü sırası dizinin tersi
-        const list = layers().slice();
-        const n = list.length;
-        const a = n - 1 - from;
-        const b = n - 1 - to;
-        const [it] = list.splice(a, 1);
-        list.splice(b, 0, it);
-        commit(list);
-        ctx.refresh();
-      };
-      grip.addEventListener('pointermove', move);
-      grip.addEventListener('pointerup', end);
-      grip.addEventListener('pointercancel', end);
+    S.dragRow(grip, row, (from, to) => {
+      // Görüntü sırası dizinin tersi
+      const all = layers().slice();
+      const n = all.length;
+      const [it] = all.splice(n - 1 - from, 1);
+      all.splice(n - 1 - to, 0, it);
+      commit(all);
+      ctx.refresh();
     });
+    return row;
   }
 
   // =====================================================================
