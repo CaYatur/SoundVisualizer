@@ -83,3 +83,12 @@
 .br-grid + .br-live { margin-top: 8px; }
 .br-live:empty { display: none; }
 .br-warn { margin-top: 8px; font-size: 11px; color: var(--warn-text); background: rgb(var(--warn-rgb) / .08); border: 1px solid rgb(var(--warn-rgb) / .3); border-radius: var(--radius-sm, 8px); padding: 6px 10px; }
+
+/* SES KABLOSUNA AKTARMA kartı */
+.cable-panel { display: flex; flex-direction: column; gap: 14px; }
+.cable-panel > * { margin-top: 0; margin-bottom: 0; }
+.cable-range { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+.cable-range input { flex: 1 1 auto; min-width: 60px; }
+.cable-range .val { min-width: 52px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cable-meter { position: relative; flex: 1 1 auto; min-width: 60px; height: 8px; border-radius: 4px; background: var(--card3, var(--line)); overflow: hidden; }
+.cable-meter > i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 4px; background: var(--ok); transition: width .3s linear; }

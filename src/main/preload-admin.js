@@ -118,6 +118,10 @@ contextBridge.exposeInMainWorld('api', {
   textureTest: (id) => ipcRenderer.invoke('texture:test', id),
   textureSenders: () => ipcRenderer.invoke('texture:senders'),
   onTextureStatus: (cb) => ipcRenderer.on('texture-share-status', (e, d) => cb(d)),
+  // Ses kablosuna aktarma (Windows, src/main/audio-cable.js)
+  audioCableStatus: () => ipcRenderer.invoke('cable:status'),
+  audioCableHelp: () => ipcRenderer.invoke('cable:help'),
+  onAudioCableStatus: (cb) => ipcRenderer.on('audio-cable-status', (e, d) => cb(d)),
   // Sanal kamera (Windows, src/main/virtual-camera.js)
   virtualCameraStatus: () => ipcRenderer.invoke('vcam:status'),
   virtualCameraRetry: () => ipcRenderer.invoke('vcam:retry'),

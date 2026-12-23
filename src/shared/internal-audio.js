@@ -307,6 +307,7 @@
     let frame = null;
     let at = 0;
     let sinkDefault = true;
+    let sinkId = '';
     let extAt = 0;
     const ducker = createDucker();
     return {
@@ -314,10 +315,12 @@
         frame = f && f.freq ? f : null;
         at = frame ? now : 0;
         sinkDefault = !sink;
+        sinkId = sink || '';
       },
       clear() { frame = null; at = 0; },
       active(now) { return !!frame && now - at <= freshMs; },
       sinkDefault() { return sinkDefault; },
+      sink() { return sinkId; },
       noteExternal(now) { extAt = now; },
       externalFlowing(now) { return extAt > 0 && now - extAt <= externalMs; },
       /* Dış kaynaktan (yakalama, köprü, demo) gelen kare. carriesSelf:

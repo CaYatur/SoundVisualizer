@@ -47,6 +47,7 @@
     stream: ['localServer'],
     textureShare: ['textureShare'],
     virtualCamera: ['virtualCamera'],
+    audioCable: ['audioCable'],
     export: ['videoExport'],
     record: ['recordSave'],
     // Gösteri

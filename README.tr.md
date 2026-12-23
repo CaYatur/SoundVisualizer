@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5587%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5600%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1536,6 +1536,18 @@ verilebiliyor: pencere yakalama yok, CPU kopyası yok.
 - **Linux'ta yok**; orada yerleşik bir karşılığı yok. Panel bunu söylüyor ve her yerde çalışan OBS
   tarayıcı kaynağını gösteriyor.
 
+**Ses kablosuna aktarma (Windows).** Görselleştiricinin kullandığı ses (seçili kaynaklar, telefon, ses
+köprüsü ve zaman çizelgesi) bilgisayarda kurulu bir sanal ses kablosuna verilebilir; Discord, OBS ya da
+ses yazılımı onu mikrofon gibi duyar. v4.0.1'de yok, sonraki sürümle geliyor.
+
+- Kabloyu **Kurulum → Ses → Ses Kablosuna Aktar** kartından seçin, öbür programda da mikrofon ya da
+  giriş olarak kablonun kayıt ucunu seçin. Düzey ve gecikme ayarlanabilir.
+- Uygulama kablo içermez ve kurmaz. Kablo bulunamazsa bir düğme bir kablo üreticisinin sayfasını açar;
+  kurulan kablo listede kendiliğinden görünür.
+- Kablo kaldırılırsa aktarma durur. Ses hiçbir zaman başka bir çıkışa geçmez.
+- Yakalanan ses geri dönecekse gönderilmez: kablo Windows'un varsayılan çıkışıysa ya da ses kaynağı
+  olarak seçiliyse. Kart nedenini söyler.
+
 **Sanal kamera (Windows).** Görüntü **CaYaDev SoundVisualizer** adlı bir web kamerası olarak
 görünür; kamera kabul eden bir uygulama onu arada OBS olmadan gösterebilir. v4.0.1'de yok, sonraki
 sürümle geliyor.
@@ -2734,7 +2746,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5587 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5600 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

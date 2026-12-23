@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5587%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5600%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1527,6 +1527,19 @@ machine over the GPU: no window capture, no CPU copy.
 - **Not available on Linux**, which has no built-in equivalent. The panel says so and points at the
   OBS browser source, which works everywhere.
 
+**Send to an audio cable (Windows).** The audio the visualizer uses (selected sources, the phone, the
+audio bridge and the timeline) can go to a virtual audio cable that is installed on the computer, so
+Discord, OBS or audio software hears it like a microphone. It is not in v4.0.1; it comes with the
+next release.
+
+- Choose the cable in **Setup → Audio → Send to an Audio Cable**, then choose the cable's recording
+  end as the microphone or input in the other program. Level and latency can be set.
+- The app does not contain or install a cable. If none is found, a button opens a cable maker's page;
+  an installed cable appears in the list on its own.
+- If the cable is unplugged or removed, sending stops. The audio never moves to another output.
+- Captured audio is not sent when it would loop back: when the cable is the default output in Windows,
+  or is itself chosen as an audio source. The card says why.
+
 **Virtual camera (Windows).** The picture appears as a webcam named **CaYaDev SoundVisualizer**, so
 an app that takes a camera can show it without OBS in between. It is not in v4.0.1; it comes with
 the next release.
@@ -2163,7 +2176,8 @@ Yes. CaYaDev SoundVisualizer is open source under the MIT licence. There is no p
 no watermark.
 
 **Do I need Stereo Mix or a virtual audio cable?**
-Not on Windows: system audio is captured straight from the output device. On macOS 13 and later,
+Not on Windows: system audio is captured straight from the output device. (A cable is only useful the
+other way round, to send the visualizer's audio to another program.) On macOS 13 and later,
 system audio is captured natively once you allow Screen Recording; BlackHole is only a fallback
 (microphones work directly). On Linux, the PulseAudio or
 PipeWire monitor source is used automatically.
@@ -2721,7 +2735,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5587 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5600 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 
