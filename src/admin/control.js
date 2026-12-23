@@ -1059,13 +1059,20 @@
     }
     if (step.op === 'deck') {
       const dp = window.SVClipDeckPanel;
-      if (dp && dp.press) dp.press(step.row, step.col);
+      // Kapalı deste vuruş ızgarasını yürütmez: yuva hazırlanıp hiç ateşlenmezdi
+      if (dp && dp.launchSlot && cfg.clipdeck && cfg.clipdeck.enabled) dp.launchSlot(step.row, step.col);
       return;
     }
     if (step.op === 'deck-many') {
       const dp = window.SVClipDeckPanel;
-      if (!dp || !dp.press) return;
-      for (const cell of step.cells) dp.press(cell.row, cell.col);
+      if (!dp || !dp.launchSlot || !cfg.clipdeck || !cfg.clipdeck.enabled) return;
+      for (const cell of step.cells) dp.launchSlot(cell.row, cell.col);
+      return;
+    }
+    if (step.op === 'tap') {
+      const A = window.SVAutoVJ;
+      const bpm = A && A.tap ? Math.round(A.tap()) : 0;
+      if (bpm > 0) P().set('autovj.bpmLock', bpm);
       return;
     }
     if (step.op === 'deck-stop') {
