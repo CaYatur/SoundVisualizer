@@ -5429,10 +5429,12 @@ async function saveRecording(buffer, opts) {
     proc.on('close', (code) => resolve(code === 0 ? '' : (log.split('\n').slice(-4).join(' ') || ('ffmpeg ' + code))));
   });
 
+  // Yan dosyaya çevrilir: dönüştürme yarıda kalırsa seçilen adın eski içeriği bozulmaz
+  const out = exportFormats.partialPath(r.filePath);
   let err = '';
   if (fmt === 'mp4') {
     err = await run(['-y', '-i', tmp, '-c:v', 'libx264', '-preset', 'medium', '-crf', '17',
-      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', r.filePath]);
+      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
   } else {
     const pal = path.join(app.getPath('temp'), base + '-pal.png');
     const fps = Math.max(5, Math.min(30, o.gifFps || 15));
@@ -5441,12 +5443,13 @@ async function saveRecording(buffer, opts) {
     err = await run(['-y', '-i', tmp, '-vf', vf + ',palettegen=stats_mode=diff', pal]);
     if (!err) {
       err = await run(['-y', '-i', tmp, '-i', pal, '-lavfi',
-        vf + ' [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=3', r.filePath]);
+        vf + ' [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=3', out]);
     }
     try { fs.unlinkSync(pal); } catch { /* yoksay */ }
   }
   try { fs.unlinkSync(tmp); } catch { /* yoksay */ }
-  if (err) return { ok: false, error: err };
+  if (!err) { try { fs.renameSync(out, r.filePath); } catch (e) { err = e.message; } }
+  if (err) { try { fs.unlinkSync(out); } catch { /* hiç oluşmadı */ } return { ok: false, error: err }; }
   return { ok: true, path: r.filePath };
 }
 

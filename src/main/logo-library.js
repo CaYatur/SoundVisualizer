@@ -19,7 +19,7 @@
    main.js Electron olmadan yüklenemez; test bu dosyayı çalıştırır. */
 const fs = require('fs');
 const path = require('path');
-const { writeFileSafe } = require('./safe-write.js');
+const { writeFileSafe, keepBroken } = require('./safe-write.js');
 const crypto = require('crypto');
 
 function createLibrary(spec) {
@@ -78,7 +78,8 @@ function createLibrary(spec) {
     try {
       const j = JSON.parse(fs.readFileSync(manifestPath(dir), 'utf8'));
       return { items: Array.isArray(j.items) ? j.items : [] };
-    } catch {
+    } catch (e) {
+      keepBroken(manifestPath(dir), e);
       return { items: [] };
     }
   }

@@ -40,4 +40,11 @@ function writeFileSafe(file, data, opts) {
   }
 }
 
-module.exports = { writeFileSafe };
+/* Okunamayan dosyanın baytları yanında kalır (manifest.json.broken): boş sayılıp üstüne
+   yazılınca elle kurtarılabilecek liste gidiyordu. İlk bozuk hâl korunur. */
+function keepBroken(file, err) {
+  if (!(err instanceof SyntaxError)) return; // dosya yok ya da kilitli: bozuk değil
+  try { nodeFs.copyFileSync(file, file + '.broken', nodeFs.constants.COPYFILE_EXCL); } catch { /* zaten var */ }
+}
+
+module.exports = { writeFileSafe, keepBroken };

@@ -55,3 +55,23 @@ test('kitaplıklar, presetler ve ayarlar bu yolu kullanır', () => {
   assert.match(read('presets-store.js'), /writeFileSafe\(r\.file, r\.json/);
   assert.match(read('settings-store.js'), /writeFileSafe\(file, texts\[name\], \{ fs: F \}\)/);
 });
+
+test('bozuk kitaplık dizini üstüne yazılmadan yanına kopyalanır', () => inDir((dir) => {
+  const lib = require('../src/main/lyrics-library.js');
+  const man = path.join(dir, 'manifest.json');
+  assert.deepStrictEqual(lib.loadManifest(dir).items, []);
+  assert.deepStrictEqual(fs.readdirSync(dir), [], 'dosya yokken kopya yok');
+  fs.writeFileSync(man, '{"items":[{"id":"a"}');
+  lib.loadManifest(dir);
+  fs.writeFileSync(man, '{"items":[');
+  lib.loadManifest(dir);
+  assert.strictEqual(fs.readFileSync(man + '.broken', 'utf8'), '{"items":[{"id":"a"}');
+}));
+
+test('canlı kaydın MP4 ve GIF dönüşümü yan dosyaya yapılır', () => {
+  const M = fs.readFileSync(path.join(__dirname, '..', 'src/main/main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const fn = /async function saveRecording\([^)]*\) \{[\s\S]*?\n\}/.exec(M)[0];
+  assert.match(fn, /const out = exportFormats\.partialPath\(r\.filePath\);/);
+  assert.ok(!/faststart', r\.filePath|bayer_scale=3', r\.filePath/.test(fn));
+  assert.match(fn, /fs\.renameSync\(out, r\.filePath\)/);
+});
