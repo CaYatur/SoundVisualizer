@@ -1718,6 +1718,18 @@
      olabiliyor. Böyle bir durumda çökmek yerine beyaz döndürülür — bir
      karenin yanlış renkte çizilmesi, o karenin hiç çizilmemesinden iyidir. */
   function hexToRgb01(hex) {
+    if (typeof hex !== 'string') return parseRgb01(hex);
+    let c = rgbCache.get(hex);
+    if (!c) {
+      // Renk seçicide sürüklerken binlerce ayrı renk gelir; sınırsız büyümesin
+      if (rgbCache.size >= 512) rgbCache.clear();
+      rgbCache.set(hex, c = parseRgb01(hex));
+    }
+    return [c[0], c[1], c[2]]; // her çağıran kendi dizisini alır: üzerine yazan önbelleği bozmasın
+  }
+  // Kare başına binlerce kez aynı birkaç renk soruluyor
+  const rgbCache = new Map();
+  function parseRgb01(hex) {
     const raw = String(hex == null ? '' : hex).trim();
     if (raw.startsWith('rgb')) {
       const m = raw.match(/[\d.]+/g);
