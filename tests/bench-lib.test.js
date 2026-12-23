@@ -80,3 +80,23 @@ test('rapor makineyi, kilit durumunu ve tuval notunu yazıyor; en pahalı satır
   assert.match(md, /Custom \(`custom`\) — draws nothing without user content/);
   assert.match(md, /\| 1 \| 300\.0 \| 5\.00 \| 12 \|/);
 });
+
+test('gerileme denetimi (#469): aynı makinede yavaşlayan sahne bulunur', () => {
+  const run = (fps, over) => Object.assign({
+    uncapped: false, machine: { cpu: 'c', gpu: 'g', display: 'd' },
+    resolutions: [{ name: '1920×1080', canvas: '1920×1080', results: Object.keys(fps).map((k) => ({ group: k.split(':')[0], id: k.split(':')[1], stats: { fps: fps[k], p95: 1500 / fps[k] } })) }],
+  }, over);
+  const base = run({ 'visualizer:bars': 400, 'postfx:bloom': 200 });
+  assert.strictEqual(B.comparable(base, run({})), '');
+  assert.deepStrictEqual(B.regressions(base, run({ 'visualizer:bars': 350, 'postfx:bloom': 210 }), 15), { common: 2, slower: [] });
+  const r = B.regressions(base, run({ 'visualizer:bars': 300, 'postfx:bloom': 200, 'visualizer:yeni': 5 }), 15);
+  assert.deepStrictEqual([r.common, r.slower.map((x) => x.key)], [2, ['visualizer:bars']]);
+  // Karşılaştırılamayan ölçüm geçti sayılmaz
+  assert.match(B.comparable(base, run({}, { machine: { cpu: 'c', gpu: 'başka', display: 'd' } })), /different gpu/);
+  assert.ok(B.comparable(base, run({}, { uncapped: true })));
+  assert.ok(B.comparable({}, base));
+  assert.strictEqual(B.regressions(base, run({ 'visualizer:yeni': 5 }), 15).common, 0);
+  // Sabit listedeki sahneler gerçekten var
+  const have = B.scenarios(CATALOG, ['bloom', 'glitch']).map((s) => s.group + ':' + s.id);
+  for (const k of B.REFERENCE) assert.ok(have.includes(k), k);
+});

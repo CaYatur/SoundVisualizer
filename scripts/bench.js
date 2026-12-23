@@ -41,6 +41,9 @@
      npm run bench -- --soak=20                (20 dk Auto VJ uzun koşusu)
      npm run bench -- --json=sonuc.json --md=sonuc.md
      npm run bench -- --uncapped               (kilitsiz: pay ölçümü, bkz. yukarı)
+     npm run bench -- --reference --json=once.json    (sabit kısa liste)
+     npm run bench -- --reference --check=once.json   (aynı makinede yavaşlayan sahne varsa çıkış 2;
+                                                --tolerance=15; --uncapped ile olmaz)
      npm run bench -- --shots=<klasör>         (her sahnenin son karesi, doğrulama için)
 
    Sayılar YALNIZ ölçülen makineye aittir; makineler arası kıyas için
@@ -57,6 +60,13 @@ const arg = (k, d) => {
   return a ? a.slice(k.length + 3) : d;
 };
 const flag = (k) => argv.indexOf('--' + k) >= 0;
+
+if (flag('help')) {
+  const src = fs.readFileSync(__filename, 'utf8');
+  const at = src.indexOf('   Kullanım:');
+  process.stdout.write(src.slice(at, src.indexOf('*/', at)) + '\n');
+  process.exit(0);
+}
 
 // --- Node tarafı: kendini Electron ile yeniden başlat ------------------------
 
@@ -88,7 +98,9 @@ const SECONDS = Math.max(1, Number(arg('seconds', 3)) || 3);
 const WARM = Math.max(0.5, Number(arg('warm', 1)) || 1);
 const ONLY = arg('only', '');
 // Sahneler bu sırayla (aynısı tekrar edebilir): grup:kimlik,grup:kimlik
-const SCENES = String(arg('scenes', '')).split(',').map((x) => x.trim()).filter(Boolean);
+const SCENES = flag('reference') ? B.REFERENCE : String(arg('scenes', '')).split(',').map((x) => x.trim()).filter(Boolean);
+const CHECK = arg('check', '');
+const TOLERANCE = Math.max(1, Number(arg('tolerance', 15)) || 15);
 const SOAK = Math.max(0, Number(arg('soak', 0)) || 0);
 const SIZES = String(arg('sizes', '1920x1080')).split(',').map((x) => x.trim().split('x').map(Number)).filter((x) => x[0] > 0 && x[1] > 0);
 const NATIVE = flag('native');
@@ -305,7 +317,10 @@ async function soak(win, minutes, errors) {
   return { minutes, what: 'a new visualizer every 2 s, cycling through all ' + ids.length + ' (the way Auto VJ switches)', samples, switches: k };
 }
 
+let exitCode = 0;
 async function run() {
+  // Temel ölçüm okunamıyorsa dakikalar sonra değil, hemen söylensin
+  const base = CHECK ? JSON.parse(fs.readFileSync(CHECK, 'utf8')) : null;
   const errors = [];
   wireIpc(errors);
   /* En çok fiziksel pikseli olan ekran: Windows pencereyi ekranın çalışma
@@ -380,6 +395,16 @@ async function run() {
     if (report.uncapped == null) report.uncapped = UNCAPPED ? fastest > hz * 1.15 : false;
     if (UNCAPPED && !report.uncapped) report.uncappedFailed = true;
     report.resolutions.push(res);
+    // Yavaş görünen sahne bir kez daha ölçülür: tek bir takılma gerileme sayılmasın
+    if (base && !B.comparable(base, report)) {
+      for (const x of B.regressions(base, { resolutions: [res] }, TOLERANCE).slower) {
+        const sc = list.find((s) => s.group + ':' + s.id === x.key);
+        const again = await measureScene(win, sc, errors);
+        say('  again ' + x.key + ' ' + again.stats.fps + ' fps, p95 ' + again.stats.p95 + ' ms');
+        const i = res.results.findIndex((s) => s.group + ':' + s.id === x.key);
+        if (again.stats.fps > res.results[i].stats.fps) res.results[i] = again;
+      }
+    }
     if (pass === passes[passes.length - 1] && SOAK > 0) report.soak = await soak(win, SOAK, errors);
     win.destroy();
   }
@@ -391,9 +416,22 @@ async function run() {
   say('');
   say(md);
   if (report.uncappedFailed) say('\nWARNING: --uncapped did not turn the frame-rate limit off; every figure is capped at the refresh rate.');
+  if (base) {
+    const why = B.comparable(base, report);
+    const r = why ? null : B.regressions(base, report, TOLERANCE);
+    say('');
+    if (why || !r.common) {
+      say('CHECK: not done, ' + (why || 'no scene and size in common'));
+      exitCode = 1;
+    } else if (r.slower.length) {
+      for (const x of r.slower) say('  slower: ' + x.key + ' at ' + x.size + ': ' + x.was.fps + ' -> ' + x.now.fps + ' fps, p95 ' + x.was.p95 + ' -> ' + x.now.p95 + ' ms');
+      say('CHECK: FAIL, ' + r.slower.length + ' of ' + r.common + ' scenes slower by more than ' + TOLERANCE + '%');
+      exitCode = 2;
+    } else say('CHECK: PASS, ' + r.common + ' scenes within ' + TOLERANCE + '%');
+  }
 }
 
-app.whenReady().then(run).then(() => app.exit(0), (e) => {
+app.whenReady().then(run).then(() => app.exit(exitCode), (e) => {
   say('bench failed: ' + (e && e.stack || e));
   app.exit(1);
 });

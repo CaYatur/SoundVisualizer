@@ -16,6 +16,23 @@ npm run bench -- --sizes=1280x720,1920x1080
 npm run bench -- --json=run.json --md=run.md --shots=shots/
 ```
 
+## Checking for a slowdown
+
+Frame times depend on the machine, so there is no fixed limit in the self-test. Take a baseline
+before a change and check against it afterwards, on the same idle machine:
+
+```bash
+npm run bench -- --reference --json=before.json
+npm run bench -- --reference --check=before.json
+```
+
+`--reference` is a fixed short list of scenes (about a minute). `--check` measures a scene that looks
+slower once more, then exits with code 2 when a scene is still more than 15% slower
+(`--tolerance=<percent>`), and with code 1 when the two runs cannot be compared, for example because
+the GPU or the display differs. Vsync is on, so the check notices a scene that no longer keeps up
+with the refresh rate, not one that only lost headroom. `--uncapped` runs are refused: their
+figures move with anything else that uses the GPU, and the same code was reported as slower.
+
 ## What it measures
 
 - **The real rendering path.** The script opens the application's own visualizer page

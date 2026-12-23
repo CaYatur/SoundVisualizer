@@ -171,4 +171,37 @@ function markdown(report) {
   return lines.join('\n');
 }
 
-module.exports = { NO_CONTENT, frameStats, scenarios, demoFrame, mergePatch, table, markdown };
+/* GERİLEME DENETİMİ (#469). Sabit bir eşik donanımdan donanıma değişir; onun yerine aynı
+   makinede alınmış ölçüm (`--json`) temel alınır. `--reference`: her türden birkaç sahnelik
+   sabit liste, bir dakikada biter. */
+const REFERENCE = ['visualizer:bars', 'visualizer:terrain', 'visualizer:particles', 'visualizer:milkdrop', 'background:gradient', 'background:wavefield', 'postfx:bloom', 'postfx:glitch'];
+
+// Ölçümler karşılaştırılabilir mi; değilse nedeni
+function comparable(base, now) {
+  if (!base || !base.machine || !Array.isArray(base.resolutions)) return 'the baseline is not a bench --json file';
+  for (const k of ['cpu', 'gpu', 'display']) if (base.machine[k] !== now.machine[k]) return 'different ' + k + ': ' + base.machine[k] + ' / ' + now.machine[k];
+  /* Kilitsiz sayılar GPU'yu kullanan her şeyle oynar ve kuyruktaki iş sonraki sahneye yazılır:
+     aynı kod iki koşuda yavaşlamış göründü. */
+  if (base.uncapped || base.uncappedFailed || now.uncapped || now.uncappedFailed) return 'uncapped figures vary too much between runs';
+  return '';
+}
+/* Yavaşlayan sahneler: fps yüzde `tol`dan çok düşmüş ve p95 de uzamış. Yalnız iki ölçümde de
+   bulunan boyut ve sahneler; `common` 0 ise denetim yapılmamış demektir. */
+function regressions(base, now, tol) {
+  const lim = 1 - (Number.isFinite(tol) ? tol : 15) / 100;
+  const slower = [];
+  let common = 0;
+  for (const r of now.resolutions) {
+    const b = base.resolutions.find((x) => x.name === r.name && x.canvas === r.canvas);
+    if (!b) continue;
+    for (const s of r.results) {
+      const o = b.results.find((x) => x.group === s.group && x.id === s.id);
+      if (!o || !(o.stats.fps > 0)) continue;
+      common++;
+      if (s.stats.fps < o.stats.fps * lim && s.stats.p95 > o.stats.p95) slower.push({ size: r.name, key: s.group + ':' + s.id, was: o.stats, now: s.stats });
+    }
+  }
+  return { common, slower };
+}
+
+module.exports = { REFERENCE, comparable, regressions, NO_CONTENT, frameStats, scenarios, demoFrame, mergePatch, table, markdown };
