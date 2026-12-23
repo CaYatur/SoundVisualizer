@@ -99,7 +99,7 @@
     let summary = null; // bağlıyken bilgisayarın özeti (state.get)
     let summaryFor = '';
     let redraw = null;
-    return {
+    const self = {
       size: 'full',
       title: 'PC\'ye Bağlan',
       onLeave() {
@@ -110,7 +110,9 @@
       render(body, ctx) {
         wire();
         if (!redraw) {
-          redraw = () => { if (body.isConnected || ctx.top) ctx.refresh(); };
+          /* QR ve kod görünümü bağlantı durumunu göstermez; her keşif ve durum olayında
+             yeniden çizmek kamerayı baştan başlatıyor, yazarken klavyeyi kapatıyordu. */
+          redraw = () => { if (view === 'list') S.softRefresh(self); };
           watchers.add(redraw);
           if (A().link) A().link.discover(true).catch(() => {});
         }
@@ -155,7 +157,10 @@
         ]));
 
         const savedIds = new Set(saved.map((p) => p.id));
-        const savedNames = new Set(saved.map((p) => String(p.name || '').toLocaleLowerCase('tr')));
+        /* Aynı adlı ama başka kimlikli bilgisayar: kayıtlısı bağlıyken gizlenir (liste iki kez
+           göstermesin), bağlı değilken gösterilir. PC'nin kimliği yenilendiyse ya da ağda aynı
+           adlı ikinci bilgisayar varsa eskiden hiç görünmüyor, yeniden eşleşilemiyordu. */
+        const savedNames = new Set(saved.filter((p) => st.state === 'connected' && st.pc && st.pc.id === p.id).map((p) => String(p.name || '').toLocaleLowerCase('tr')));
         const found = (st.discovered || []).filter((d) => d && !savedIds.has(d.id) && !savedNames.has(String(d.name || '').toLocaleLowerCase('tr')));
         body.appendChild(h('div', { class: 'section-label', text: 'Ağda bulunanlar' }));
         if (found.length) {
@@ -172,6 +177,7 @@
         }
       },
     };
+    return self;
 
     function statusCard(body, ctx) {
       const s = st.state;

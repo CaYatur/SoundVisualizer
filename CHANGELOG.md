@@ -75,6 +75,23 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - The Clip Deck draws while the timeline is in use (#1366), and the active scene stays marked correctly
   after a delete (#1365).
 
+### Phone app and PC link (Android)
+
+- **The phone's own performance settings stay on the phone.** With the PC as the target, the frame
+  limit and keep-awake switch in the phone's Settings changed the computer instead.
+- **Menus follow the computer.** PC Settings and the Audio page now show changes made on the computer,
+  and a refresh waits while you type or hold a control, so the code field keeps the keyboard, the QR
+  camera does not restart and export choices are not reset. The camera closes when you change tabs.
+- **Videos, pictures and logos from the phone's library work on the PC.** They are sent to the
+  computer's library first, once. Before, the new layer stayed empty. Sending a file that the computer
+  already has no longer fails.
+- **A changed access level reaches a connected phone at once.** Before, the phone kept the old
+  level until it reconnected: PC Settings did not say that full access is needed, and taps were refused.
+- The Preview and Program labels on the Live page are readable in the light themes.
+- **Undo takes back a slider drag** made for the computer in one step.
+- PC audio played on the phone starts at full level instead of silent, and PC videos are included in a
+  video exported on the phone.
+
 ### Windows start
 
 - **The app starts where Windows blocked it** (#1335). On some computers the install folder did not let

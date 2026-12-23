@@ -82,6 +82,18 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             "linkUpload" -> {
                 val kind = args.optString("kind")
                 if (kind !in setOf("video", "logo", "lyrics", "milk", "audio")) { reply.fail("bad-kind"); return }
+                // Telefonun kitaplığından: { lib: media | logos | images, id }
+                val lib = args.optString("lib")
+                if (lib.isNotEmpty()) {
+                    if ((kind == "video") != (lib == "media") || kind !in setOf("video", "logo") || lib !in setOf("media", "logos", "images")) { reply.fail("bad-kind"); return }
+                    val f = com.cayadev.visualizer.store.LibraryRestore.fileOf(app.filesDir, lib, args.optString("id"))
+                    if (f == null) { reply.fail("no-file"); return }
+                    // Bilgisayar türü uzantıdan da okur: ad uzantısız kaydedilmiş olabilir
+                    val ext = "." + f.extension
+                    val nm = args.optString("name").ifBlank { f.name }.take(110)
+                    reply.ok(JSONObject().put("key", com.cayadev.visualizer.link.LinkUpload.start(f, kind, if (nm.endsWith(ext, true)) nm else nm + ext)))
+                    return
+                }
                 val uri = try { android.net.Uri.parse(args.optString("uri")) } catch (e: Exception) { null }
                 if (uri == null || uri.scheme != "content") { reply.fail("bad-uri"); return }
                 val use = if (args.optString("use") == "timeline") "timeline" else ""

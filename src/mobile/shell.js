@@ -94,8 +94,9 @@
       if (localStorage.getItem(KEY)) return;
       localStorage.setItem(KEY, '1');
     } catch (e) { return; }
-    const c = cfg();
-    if (c && c.power && !c.power.fpsCap) A().config.patch({ power: Object.assign({}, c.power, { fpsCap: 30 }) });
+    // Telefonun kendi ayarı: hedef PC iken cfg() PC'nin ayarıdır, sınır oraya yazılmamalı
+    const c = A().config.local();
+    if (c && c.power && !c.power.fpsCap) A().config.patchLocal({ power: Object.assign({}, c.power, { fpsCap: 30 }) });
   }
   function migrateTheme() {
     const KEY = 'sv-theme-default-v2';
@@ -134,13 +135,48 @@
     depth: () => stack.length,
     get top() { return stack[stack.length - 1] || null; },
   };
+  /* DIŞARIDAN GELEN YENİLEME (PC'deki değişiklik, bağlantı durumu, ses kaynağı): sayfa baştan
+     çizilir. Parmak bir denetimin üstündeyken ya da bir metin alanı yazılırken çizilirse
+     kaydırıcı elden kaçar, klavye kapanır; bu yüzden bırakılınca çizilir. Sayfanın kendi
+     düğmeleri ctx.refresh ile hemen çizer. */
+  let held = false;
+  let softPage = null;
+  function typing() {
+    const el = document.activeElement;
+    if (!el || !refs.sheet || !refs.sheet.contains(el)) return false;
+    return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(range|checkbox|radio|button)$/.test(el.type || 'text'));
+  }
+  function softRefresh(page) {
+    const top = ctx.top;
+    if (!top || (page && page !== top && page !== top.src)) return;
+    if (held || typing()) { softPage = top; return; }
+    softPage = null;
+    showPage();
+  }
+  function flushSoft() {
+    if (!softPage || held || typing()) return;
+    const p = softPage;
+    softPage = null;
+    if (p === ctx.top) showPage();
+  }
+  function watchHolds() {
+    document.addEventListener('pointerdown', (e) => { if (refs.sheet && refs.sheet.contains(e.target)) held = true; }, true);
+    // Düğmenin kendi tıklaması önce işlensin
+    const up = () => { if (!held) return; held = false; setTimeout(flushSoft, 0); };
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    window.addEventListener('blur', up);
+    document.addEventListener('focusout', () => setTimeout(flushSoft, 0), true);
+  }
+  // onConfig bu görünümü alır: refresh yukarıdaki kurala uyar, geri kalanı ctx ile aynı
+  const softCtx = Object.create(ctx, { refresh: { value: () => softRefresh() } });
   // Sayfa kapanırken kendi işini bırakır (ör. okunmuş yedeğin geçici dosyaları)
   function leave(page) { if (page && page.onLeave) { try { page.onLeave(); } catch (e) { console.error('[shell]', e); } } }
   function pageOf(id) {
     const tab = TABS.find((t) => t.id === id);
     const r = renderers[id];
     if (typeof r === 'function') return { title: tab.label, render: r };
-    if (r && typeof r === 'object') return Object.assign({ title: tab.label }, r);
+    if (r && typeof r === 'object') return Object.assign({ title: tab.label, src: r }, r);
     return { title: tab.label, render: (body) => body.appendChild(h('div', { class: 'hint', text: 'Bu bölüm henüz hazır değil.' })) };
   }
   function openTab(id) {
@@ -169,6 +205,8 @@
       body,
       foot,
     ]);
+    // Açık sayfalar kapanır: kamera, dinleme ve zamanlayıcılar sekme değişince de bırakılsın
+    stack.splice(0).reverse().forEach(leave);
     if (refs.sheet) refs.sheet.remove();
     refs.sheet = sheet;
     refs.sheetParts = { backBtn, lead, title, sub, actions, body, foot };
@@ -911,6 +949,7 @@
     if (!S || document.getElementById('sv-shell')) return;
     document.head.appendChild(h('link', { rel: 'stylesheet', href: '../mobile/shell.css' }));
     build();
+    watchHolds();
     updateVisibility();
     applyTheme();
     if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
@@ -955,7 +994,7 @@
     const changed = () => {
       applyTheme(); renderScenes(); refreshChrome();
       const top = ctx.top;
-      if (top && top.onConfig) top.onConfig(ctx);
+      if (top && top.onConfig) top.onConfig(softCtx);
     };
     window.api.onConfig(changed);
     window.api.onConfigPatch(changed);
@@ -985,6 +1024,13 @@
     tab(id, page) { renderers[id] = page; if (state.tab === id && refs.sheet) openTab(id); },
     open: (id) => openTab(id),
     close: closeSheet,
+    /** Dışarıdan gelen değişiklik için yenileme: dokunma ya da yazma sürerken bekler. page
+        verilirse yalnız o sayfa üstteyken. */
+    softRefresh,
+    /** Üstteki sayfa bu mu */
+    isTop: (page) => !!refs.sheet && !!ctx.top && (ctx.top === page || ctx.top.src === page),
+    /** PC'nin hata kodunun cümlesi (yoksa boş) */
+    pcErrText: (code) => PC_ERR[code] || '',
     back,
     state: () => Object.assign({}, state, { sheet: !!refs.sheet, depth: stack.length }),
     /** Ortak yardımcılar: sekme dosyaları aynı DOM ve simge yolunu kullansın. */

@@ -524,9 +524,13 @@
               }, () => {});
               return;
             }
-            const made = LF.makeMedia('logo', {}, def);
-            made.settings.logo = Object.assign({}, made.settings.logo, { src: null, libraryId: it.id });
-            place(made);
+            const libFor = window.SVShellLayers && window.SVShellLayers.libForPc;
+            Promise.resolve(it.fromPc || !libFor ? it.id : libFor('logo', { lib: 'logos', id: it.id, name: it.name || '' })).then((id) => {
+              if (!id) return;
+              const made = LF.makeMedia('logo', {}, def);
+              made.settings.logo = Object.assign({}, made.settings.logo, { src: null, libraryId: id });
+              place(made);
+            });
           },
         }, [ph, h('div', { class: 'cap' }, [h('span', { text: it.name || '', 'data-user-text': '' })])]);
         if (!it.fromPc) bindHold(logoMain, () => beginPick('logos', it.id, ctx));
@@ -548,10 +552,19 @@
             if (heldClick()) return;
             if (pickSet) { togglePick('images', it.id, ctx); return; }
             if (!LF) return;
-            const made = LF.makeMedia('logo', { dataUrl: url, name: it.name || '' }, window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {});
-            made.name = it.name || made.name;
-            noteAdded('images', it.id);
-            addLayer(made, ctx);
+            const def = window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {};
+            const add = (made) => { made.name = it.name || made.name; noteAdded('images', it.id); addLayer(made, ctx); };
+            // Telefonun adresi PC'de açılmaz: resim PC'nin logo kitaplığına gider
+            if (A().target && A().target.get && A().target.get().target === 'pc' && window.SVShellLayers && window.SVShellLayers.libForPc) {
+              window.SVShellLayers.libForPc('logo', { lib: 'images', id: it.id, name: it.name || '' }).then((id) => {
+                if (!id) return;
+                const made = LF.makeMedia('logo', {}, def);
+                made.settings.logo = Object.assign({}, made.settings.logo, { src: null, libraryId: id, kind: /\.gif$/i.test(it.file || '') ? 'gif' : 'image' });
+                add(made);
+              });
+              return;
+            }
+            add(LF.makeMedia('logo', { dataUrl: url, name: it.name || '' }, def));
           },
         }, [h('img', { src: url, alt: '', decoding: 'async', style: 'object-fit:contain;background:var(--card3)' }), h('div', { class: 'cap' }, [h('span', { text: it.name || '', 'data-user-text': '' })])]);
         bindHold(imageMain, () => beginPick('images', it.id, ctx));
@@ -575,9 +588,13 @@
             if (!LF) return;
             const url = 'https://appassets.androidplatform.net/files/lib-media/' + encodeURIComponent(it.file || '');
             const made = LF.makeMedia('video', { url, name: it.name || it.file || '' }, window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {});
-            made.settings.media.libraryId = it.id || '';
-            noteAdded('media', it.id);
-            addLayer(made, ctx);
+            const libFor = window.SVShellLayers && window.SVShellLayers.libForPc;
+            Promise.resolve(libFor ? libFor('video', { lib: 'media', id: it.id, name: it.name || it.file || '', url }) : it.id).then((id) => {
+              if (id === null) return;
+              made.settings.media.libraryId = id || '';
+              noteAdded('media', it.id);
+              addLayer(made, ctx);
+            });
           },
         }, [icon('video'), h('div', { class: 'row-text' }, [h('div', { class: 'row-title small', text: it.name || it.file || '', 'data-user-text': '' })]), icon('plus')]);
         bindHold(videoMain, () => beginPick('media', it.id, ctx));

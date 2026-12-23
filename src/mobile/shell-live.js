@@ -184,7 +184,8 @@
       /* Dolgu çubuğun başladığı uçtan akar: solda bekliyorsa soldan, sağda bekliyorsa sağdan. */
       bar.classList.toggle('from-right', origin === 1);
       fill.style.width = fp + '%';
-      grip.style.left = gp + '%';
+      // Tutamak (28 px) çubuğun içinde kalır; uçta ekranın kenarına taşıyordu
+      grip.style.left = 'calc(' + gp + '% + ' + Math.round((4 - 36 * shown) * 10) / 10 + 'px)';
       pct.textContent = mix > 0.005 ? Math.round(mix * 100) + '%' : '';
       bar.setAttribute('aria-valuenow', String(Math.round(fp)));
       if (mixView) mixView.p = mix;
@@ -548,8 +549,10 @@
       box.appendChild(h('button', { class: 'iconbtn plain', 'aria-label': 'Gösteri kilidi', title: 'Gösteri kilidi', onclick: lockShow }, [icon('lock')]));
     },
     render(body, ctx) { wire(); render(body, ctx); },
-    // Ayar değişti (sahne adı, deste, makro): sürükleme yokken yeniden çizilir
-    onConfig(ctx) { if (!drags.size) ctx.refresh(); },
+    /* Ayar değişti (sahne adı, deste, makro): kabuk, parmak kalkınca yeniden çizer. Basılı
+       efektin düğmesi çizimle değişirse efekt düşerdi; sürükleme sırasında gelen değişiklik
+       de artık kaybolmuyor. */
+    onConfig(ctx) { ctx.refresh(); },
     onLeave() { releaseAll(); },
   };
   S.tab('live', page);

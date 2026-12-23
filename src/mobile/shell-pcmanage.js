@@ -22,6 +22,7 @@
   const ask = (op, args) => A().pc.request(op, args);
   const cfg = () => A().config.get() || {};
 
+  const MIXED = '__mixed'; // PC'de birden çok kaynak ya da uygulama sesi seçili
   const KINDS = [['video', 'Video'], ['logo', 'Logo'], ['lyrics', 'Söz'], ['milk', 'MilkDrop preseti']];
   const uploads = new Map(); // anahtar → son ilerleme
   const downloads = new Map(); // PC'den inen videolar: anahtar → son ilerleme
@@ -36,7 +37,10 @@
   let page = null;
 
   function mb(n) { return (Math.round((Number(n) || 0) / 1048576 * 10) / 10).toLocaleString(window.SVI18n && window.SVI18n.locale === 'en' ? 'en' : 'tr') + ' MB'; }
-  function refresh() { const top = S.state().sheet ? page : null; if (top && page.ctx) page.ctx.refresh(); }
+  // Arka plandan gelen yenileme: yalnız bu sayfa üstteyken, dokunma sürerken bekler
+  function refresh() { S.softRefresh(page); }
+  // Seçimler sayfa yenilenince (gönderim ilerlemesi, PC'deki değişiklik) başa dönmesin
+  const exportPick = { format: 'mp4-h264', resolution: '1080p', fps: '60' };
 
   function wire() {
     if (wired) return;
@@ -46,7 +50,7 @@
       uploads.set(u.key, u);
       if (u.state === 'done' && u.kind === 'audio' && u.result && u.result.id && !u.result.url) song = { id: u.result.id, name: u.name };
       if (u.state === 'done' && u.kind !== 'audio') S.toast(tr('PC\'ye gönderildi') + ': ' + u.name);
-      if (u.state === 'error') S.toast(tr('Gönderilemedi') + ': ' + u.name + ' (' + u.error + ')');
+      if (u.state === 'error') S.toast(tr('Gönderilemedi') + ': ' + u.name + ' (' + (S.pcErrText(u.error) ? tr(S.pcErrText(u.error)) : u.error) + ')');
       refresh();
     });
     A().pc.onExport((p) => { exportP = p; refresh(); });
@@ -134,14 +138,14 @@
     // yalnız bir kimlik yollamak diğer ekranları kapatıyordu ve seçim PC'de eski kalıyordu.
     body.appendChild(h('div', { class: 'section-label', text: 'Çıkışlar' }));
     if (!outputTimer) outputTimer = setInterval(() => {
-      if (Date.now() < outputHold || S.state().sheet !== page) return;
+      if (Date.now() < outputHold || !S.isTop(page) || document.visibilityState === 'hidden') return;
       ask('output.list').then((r) => {
         if (!r || !r.ok || !r.result || Date.now() < outputHold) return;
         const sig = JSON.stringify([r.result.open, r.result.selected, r.result.floating]);
         if (sig === outputSig) return;
         outputSig = sig;
         outputs = r.result;
-        if (page.ctx) page.ctx.refresh();
+        refresh();
       });
     }, 1500);
     if (!outputs) ask('output.list').then((r) => { outputs = r && r.ok ? r.result : { displays: [], open: [], floating: false, selected: [] }; ctx.refresh(); });
@@ -175,14 +179,21 @@
 
     // ---- Ses girişi
     body.appendChild(h('div', { class: 'section-label', text: 'PC\'nin ses girişi' }));
-    if (!devices) ask('audio.sources').then((r) => { devices = r && r.ok ? r.result : { devices: [], sources: [] }; ctx.refresh(); });
+    if (!devices) ask('audio.sources').then((r) => { devices = r && r.ok ? r.result : { devices: [], sources: [] }; refresh(); });
     else {
-      const cur = (devices.sources && devices.sources[0]) || 'default';
+      // Seçim PC'nin ayarından okunur: PC'de değişince burada da değişir
+      const list = c.audio && Array.isArray(c.audio.sources) && c.audio.sources.length ? c.audio.sources : ['default'];
+      const mixed = list.length > 1 || typeof list[0] !== 'string';
+      const cur = mixed ? MIXED : list[0];
       const opts = [['default', tr('Sistem sesi (varsayılan)')]].concat(devices.devices.filter((d) => d.name && d.name !== 'default').map((d) => [d.name, d.name]));
+      /* PC'de birden çok kaynak ya da tek uygulama seçiliyse öyle söylenir: eskiden "varsayılan"
+         görünüyor, dokununca o seçim siliniyordu. */
+      if (mixed) opts.unshift([MIXED, tr('PC\'de ayarlanmış kaynaklar')]);
+      else if (!opts.some(([v]) => v === cur)) opts.push([cur, cur]);
       body.appendChild(U.card([
         U.select({
-          label: 'Aygıt', value: typeof cur === 'string' ? cur : 'default', options: opts,
-          onChange: (v) => { const a = Object.assign({}, c.audio || {}, { sources: [v] }); A().config.patch({ audio: a }); devices.sources = [v]; },
+          label: 'Aygıt', value: cur, options: opts,
+          onChange: (v) => { if (v !== MIXED) A().config.set(Object.assign({}, cfg(), { audio: Object.assign({}, cfg().audio || {}, { sources: [v] }) })); },
         }),
         h('div', { class: 'hint', text: st.audioSend ? 'Şu an PC\'nin girişi bu telefon (Ses → PC\'ye gönder).' : 'Telefonun sesini PC\'ye vermek için Ses → PC\'ye gönder.' }),
       ]));
@@ -195,18 +206,17 @@
       h('button', { class: 'btn', onclick: () => ask('record.start').then((r) => S.toast(r && r.ok ? 'PC\'de kayıt başladı.' : 'Kayıt başlamadı.')) }, [icon('record'), h('span', { text: 'Kaydı Başlat' })]),
       h('button', { class: 'btn', onclick: () => ask('record.stop').then((r) => S.toast(r && r.ok ? 'PC\'de kayıt durdu.' : 'Kayıt durmadı.')) }, [icon('stop'), h('span', { text: 'Kaydı Durdur' })]),
     ]));
-    const fmt = { v: 'mp4-h264' }; const res = { v: '1080p' }; const fps = { v: '60' };
     const running = exportP && exportP.phase && exportP.phase !== 'done' && exportP.phase !== 'error' && exportP.phase !== 'cancelled';
     const pct = exportP && exportP.total ? Math.round(((exportP.done || 0) / exportP.total) * 100) : 0;
     body.appendChild(U.card([
-      h('div', { class: 'ctl-row' }, [h('div', { class: 'ctl-label', text: 'Şarkı' }), h('span', { class: 'grow-text', text: song ? song.name : tr('Seçilmedi') }),
+      h('div', { class: 'ctl-row' }, [h('div', { class: 'row-text' }, [h('div', { class: 'row-title small', text: 'Şarkı' }), h('div', { class: 'row-sub', 'data-user-text': song ? '' : null, text: song ? song.name : 'Seçilmedi' })]),
         h('button', { class: 'btn', onclick: () => send('audio') }, [icon('upload'), h('span', { text: 'Telefondan Gönder' })])]),
-      U.select({ label: 'Biçim', value: fmt.v, options: [['mp4-h264', 'MP4 (H.264)'], ['mp4-hevc', 'MP4 (HEVC)'], ['webm-vp9', 'WebM (VP9)'], ['mov-prores', 'MOV (ProRes)']], onChange: (v) => { fmt.v = v; } }),
-      U.select({ label: 'Çözünürlük', value: res.v, options: [['720p', '720p'], ['1080p', '1080p'], ['1440p', '1440p'], ['2160p', '4K'], ['1080x1920', '1080×1920'], ['1080x1080', '1080×1080']], onChange: (v) => { res.v = v; } }),
-      U.select({ label: 'Kare hızı', value: fps.v, options: [['30', '30'], ['50', '50'], ['60', '60']], onChange: (v) => { fps.v = v; } }),
+      U.select({ label: 'Biçim', value: exportPick.format, options: [['mp4-h264', 'MP4 (H.264)'], ['mp4-hevc', 'MP4 (HEVC)'], ['webm-vp9', 'WebM (VP9)'], ['mov-prores', 'MOV (ProRes)']], onChange: (v) => { exportPick.format = v; } }),
+      U.select({ label: 'Çözünürlük', value: exportPick.resolution, options: [['720p', '720p'], ['1080p', '1080p'], ['1440p', '1440p'], ['2160p', '4K'], ['1080x1920', '1080×1920'], ['1080x1080', '1080×1080']], onChange: (v) => { exportPick.resolution = v; } }),
+      U.select({ label: 'Kare hızı', value: exportPick.fps, options: [['30', '30'], ['50', '50'], ['60', '60']], onChange: (v) => { exportPick.fps = v; } }),
       running ? h('div', { class: 'export-bar' }, [h('i', { style: 'width:' + pct + '%' })]) : null,
       h('div', { class: 'btn-row' }, [
-        h('button', { class: 'btn primary', disabled: !song || running, onclick: () => ask('export.start', { audio: song.id, format: fmt.v, resolution: res.v, fps: Number(fps.v) }).then((r) => S.toast(r && r.ok ? tr('PC\'de dışa aktarma başladı') + ': ' + r.result.file : tr('Başlamadı') + (r && r.detail ? ': ' + r.detail : ''))) }, [icon('export'), h('span', { text: 'PC\'de Dışa Aktar' })]),
+        h('button', { class: 'btn primary', disabled: !song || running, onclick: () => ask('export.start', { audio: song.id, format: exportPick.format, resolution: exportPick.resolution, fps: Number(exportPick.fps) }).then((r) => S.toast(r && r.ok ? tr('PC\'de dışa aktarma başladı') + ': ' + r.result.file : tr('Başlamadı') + (r && r.detail ? ': ' + r.detail : ''))) }, [icon('export'), h('span', { text: 'PC\'de Dışa Aktar' })]),
         running ? h('button', { class: 'btn', onclick: () => ask('export.cancel') }, [icon('x'), h('span', { text: 'İptal' })]) : null,
       ]),
       h('div', { class: 'hint', text: 'Video bilgisayarın Videolar/SoundVisualizer klasörüne yazılır.' }),
@@ -266,6 +276,8 @@
     title: 'PC Ayarları',
     subtitle: () => (A() && A().target ? A().target.get().name || '' : ''),
     render,
+    // PC'de değişen ışık, güç, ses girişi ve sahneler açık sayfaya gelir
+    onConfig(ctx) { ctx.refresh(); },
     onLeave() { clearInterval(outputTimer); outputTimer = 0; outputs = null; devices = null; outputSig = ''; },
   };
   window.SVShellPcManage = { page: () => { clearInterval(outputTimer); outputTimer = 0; outputs = null; devices = null; outputSig = ''; return page; } };

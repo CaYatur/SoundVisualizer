@@ -2661,6 +2661,8 @@
     'Gerçek görüntü': 'Real image',
     'Ek ekran olarak kullan': 'Use as an extra display',
     'PC\'ye gönder': 'Send to PC',
+    'PC\'de ayarlanmış kaynaklar': 'Sources set on the PC',
+    'Bu ayarlar telefonundur. Bilgisayarınkiler: üstteki hedef düğmesi → PC Ayarları.': 'These settings belong to the phone. For the computer\'s own, tap the target button at the top → PC Settings.',
     'Aşağıda seçili kaynağın sesi, çalan parça ve kapağı {pc} için ses girişi.': 'The audio of the source chosen below, the track and its cover are the audio input of {pc}.',
     'PC bağlanınca gönderilecek.': 'It will be sent once the PC is connected.',
     'Açınca seçili kaynağın sesi ve çalan parça PC\'nin ses girişi olur; PC\'nin görüntüsü, ışığı ve temposu bu sese tepki verir. Uygulama arka plandayken de sürer.': 'When on, the audio of the chosen source and the track become the PC\'s audio input; the PC\'s visuals, lighting and tempo react to it. It keeps going while the app is in the background.',

@@ -152,7 +152,11 @@
       if (v.indexOf('lib:') === 0) {
         const file = v.slice(4);
         const it = libs.find((x) => (x.file || '') === file) || {};
-        return { ref: 'https://appassets.androidplatform.net/files/lib-media/' + encodeURIComponent(file), name: it.name || file, target: firstTarget(core, 'video'), libraryId: it.id || '' };
+        const ref = 'https://appassets.androidplatform.net/files/lib-media/' + encodeURIComponent(file);
+        const L = window.SVShellLayers;
+        const id = L && L.libForPc && it.id ? await L.libForPc('video', { lib: 'media', id: it.id, name: it.name || file, url: ref }) : it.id;
+        if (id === null) return null;
+        return { ref, name: it.name || file, target: firstTarget(core, 'video'), libraryId: id || '' };
       }
       let f = null;
       try { f = await A().media.pick('video'); } catch (e) { return null; }

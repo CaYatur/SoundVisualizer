@@ -6302,6 +6302,8 @@ function linkManageOps() {
           if (r && r.ok && r.preset) broadcastPresetDelta([r.preset], []);
         }
         cleanup();
+        // Aynı dosya kitaplıkta zaten varsa hata değil: var olan öğenin kimliği döner
+        if (r && r.error === 'DUPLICATE' && r.item) r = { ok: true, item: r.item, duplicate: true };
         if (!r || r.ok === false) throw Object.assign(new Error('import-failed'), { code: 'import-failed', detail: String((r && r.error) || '').slice(0, 64) });
         const item = r.item || r.preset || r.entry || null;
         if (item && item.id) out.id = item.id;

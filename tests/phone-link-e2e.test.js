@@ -165,7 +165,10 @@ test('Uçtan uca: kodla eşleş, onayla, şifreli istek, izin, yeniden bağlan; 
     for (let i = 0; i < 40 && !audio.length; i++) await new Promise((r) => setTimeout(r, 25));
     assert.deepStrictEqual(audio, [{ n: pcm.length, kind: 1, device: paired.device, level: 'full' }]);
     // Düzey düşürülünce düzenleme reddedilir
+    assert.strictEqual(svc.setLevel(paired.device, 'yok'), false);
     assert.strictEqual(svc.setLevel(paired.device, 'view'), true);
+    // Bağlı telefon yeni düzeyi yeniden bağlanmadan öğrenir (menüleri ona göre çizer)
+    assert.deepStrictEqual(JSON.parse(open((await ws.next()).bin).toString()), { ev: 'level', level: 'view' });
     ws.sendBin(seal(pcm));
     await new Promise((r) => setTimeout(r, 150));
     assert.strictEqual(audio.length, 1, 'izle düzeyinde ses alınmaz');

@@ -294,7 +294,11 @@ async function exportCmd() {
   const out = { template: tpl, size: width + 'x' + height, fps, seconds, sent: st.sent, acked: st.acked, error: st.error, result: st.result };
   if (st.result) {
     const local = path.join(os.tmpdir(), 'sv-probe-export.mp4');
-    D.adb(['pull', st.result.path, local]);
+    // Biten video galeriye taşınır (ExportFlow, Movies/SoundVisualizer); uygulamanın klasöründe kalmaz
+    try { D.adb(['pull', st.result.path, local]); } catch (e) {
+      const last = String(D.adb(['shell', 'ls -t /sdcard/Movies/SoundVisualizer/probe-export*.mp4'])).split('\n')[0].trim();
+      D.adb(['pull', last, local]);
+    }
     const FF = require(path.join(__dirname, '..', '..', 'node_modules', 'ffmpeg-static'));
     let info = '';
     try { execFileSync(FF, ['-hide_banner', '-i', local], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { info = String(e.stderr || ''); }
@@ -384,7 +388,7 @@ async function profileCmd() {
   const ready = async (page) => { for (let i = 0; i < 50 && !(await page.evaluate('!!(window.__svHost && window.__svHost.state.hello)')); i++) await D.sleep(200); };
   D.adb(['shell', 'pm', 'clear', D.PKG]);
   const pid = await D.launch();
-  let page = await D.connect(pid);
+  let page = await D.connect(pid, undefined, { keepOnboarding: true }); // karşılama kaydı da ilk yazımdır
   const marker = 'p' + Date.now();
   try {
     await ready(page);
@@ -496,15 +500,19 @@ async function lifecycleCmd() {
     }
     // Pil: şarj kablosu çıkarılmış gibi
     try {
+      // Emülatör şarjda görünmeyebilir: önce takılı say
+      D.adb(['shell', 'dumpsys', 'battery', 'set', 'ac', '1']);
+      await D.sleep(1500);
       out.power0 = await page.evaluate('window.api.getPowerSource()');
       D.adb(['shell', 'dumpsys', 'battery', 'unplug']);
       await D.sleep(1500);
       out.power1 = await page.evaluate('window.api.getPowerSource()');
+      D.adb(['shell', 'dumpsys', 'battery', 'set', 'ac', '1']);
+      await D.sleep(1500);
+      out.power2 = await page.evaluate('window.api.getPowerSource()');
     } finally {
       D.adb(['shell', 'dumpsys', 'battery', 'reset']);
     }
-    await D.sleep(1500);
-    out.power2 = await page.evaluate('window.api.getPowerSource()');
     out.budget = await page.evaluate('window.SVAndroid.gl()');
     out.logs = page.logs.filter((l) => /exception|error/i.test(l)).slice(0, 5);
   } finally { page.close(); }
@@ -997,7 +1005,7 @@ async function layersCmd() {
     // MilkDrop iki kez: ikincisi kendi presetini alır (masaüstündeki gibi)
     for (let k = 0; k < 2; k++) {
       await ev('window.SVShell.back(); 1');
-      await D.sleep(400);
+      await D.sleep(900); // yeni sayfa kısa süre dokunuş almaz (guardTaps)
       await tap('#sv-shell .sheet-actions .btn');
       await tap('#sv-shell .pills .pill:nth-child(4)');
       await tap('#sv-shell .sheet-foot .btn');
@@ -1152,7 +1160,7 @@ async function pagesCmd() {
     out.display = { open: await ev("(document.querySelector('#sv-shell .sheet h2') || {}).textContent || ''"), check: await ev(check) };
     shot('5-display');
     await tapSel('#sv-shell .seg button:nth-child(3)', 400);
-    await tapSel('#sv-shell .card.big.primary', 2000);
+    await tapSel('#sv-shell .card.big:nth-child(3)', 2500);
     const fs0 = await ev('window.SVAndroid.floating.state()');
     out.display.floating = { showing: fs0.showing, width: fs0.bounds && fs0.bounds[2] };
     // Ekranı açık tut yüzen pencerede de (pencere bayrağı; kök görünümünkü pencereye geçmiyordu)
@@ -1250,8 +1258,7 @@ async function pickInDocumentsUi(name) {
      adb push sv-test-clip.mp4 /sdcard/Download/   (640x360, 4 sn)
      adb push sv-test-star.png /sdcard/Download/   (512x512, saydam)
    Katman Ekle → Medya → Video / Görsel Nesneler / Logo; belge seçicide dosyaya dokunulur.
-   Video kopyalanmadan /content/ yolundan akmalı ve motorun video öğesi yüklenmeli; görsel
-   dataURL olarak ayara girmeli (en çok 1024 px). */
+   Video ve görsel telefonun kitaplığına kopyalanır (lib-media, lib-images) ve oradan çizilir. */
 async function mediaCmd() {
   const out = {};
   const pid = await D.launch();
@@ -1263,9 +1270,12 @@ async function mediaCmd() {
     await D.sleep(700);
     await ev("document.querySelector('#sv-shell .sheet-actions .btn').click(); 1");
     await D.sleep(700);
-    await ev("document.querySelectorAll('#sv-shell .pills .pill')[3].click(); 1");
+    await ev("[...document.querySelectorAll('#sv-shell .pills .pill')].find((b) => b.textContent.trim() === window.SVI18n.t('Medya')).click(); 1");
     await D.sleep(400);
     await ev(`document.querySelectorAll('#sv-shell .grid2 .tile')[${n}].click(); document.querySelector('#sv-shell .sheet-foot .btn').click(); 1`);
+    // Önce telefonun kitaplığı açılır; dosya "Telefondan aktar"dan gelir
+    await D.sleep(1500);
+    await ev("[...document.querySelectorAll('#sv-shell .sheet button')].find((b) => b.textContent.trim() === window.SVI18n.t('Telefondan aktar')).click(); 1");
   };
   try {
     for (let i = 0; i < 50 && !(await ev('!!(window.SVShell && window.SVShell.state().ready)')); i++) await D.sleep(200);
@@ -1298,7 +1308,7 @@ async function mediaCmd() {
     await D.sleep(2500);
     out.logo = await last();
     out.listThumbs = await (async () => { await ev("window.SVShell.close(); window.SVShell.open('layers'); 1"); await D.sleep(700);
-      return ev("Array.from(document.querySelectorAll('#sv-shell .layer-list img')).map((i) => i.src.slice(0, 22))"); })();
+      return ev("Array.from(document.querySelectorAll('#sv-shell .layer-list img')).map((i) => i.src.slice(0, 80))"); })();
     if (arg('shots')) fs.writeFileSync(require('node:path').join(arg('shots'), 'media-list.png'), D.screencap());
     out.logs = page.logs.filter((l) => /exception|error/i.test(l)).slice(0, 5);
   } finally {
@@ -1307,11 +1317,11 @@ async function mediaCmd() {
   }
   console.log(JSON.stringify(out, null, 1));
   const vf = out.videoFetch || {};
-  const ok = out.videoPicked && out.video.kind === 'media' && out.video.s.indexOf('/content/') >= 0 && vf.status === 200 && vf.type === 'video/mp4' && vf.bytes === 404641
+  const ok = out.videoPicked && out.video.kind === 'media' && out.video.s.indexOf('/files/lib-media/') >= 0 && vf.status === 200 && vf.type === 'video/mp4' && vf.bytes === 404641
     && (vf.denied === 'blocked' || vf.denied >= 400)
-    && out.imagePicked && out.image.kind === 'sprites' && out.image.s.indexOf('data:image/png;base64') >= 0
-    && out.logoPicked && out.logo.kind === 'logo' && out.logo.s.indexOf('data:image/png;base64') >= 0
-    && out.listThumbs.filter((s) => s.indexOf('data:image/png') === 0).length === 2;
+    && out.imagePicked && out.image.kind === 'sprites' && out.image.s.indexOf('/files/lib-images/') >= 0
+    && out.logoPicked && out.logo.kind === 'logo' && out.logo.s.indexOf('/files/lib-images/') >= 0
+    && out.listThumbs.filter((s) => s.indexOf('data:image/') === 0 || s.indexOf('/files/lib-images/') >= 0).length >= 2;
   if (!ok) process.exitCode = 1;
 }
 
@@ -1648,7 +1658,7 @@ async function nowPlayingCmd() {
     await D.sleep(1200);
     out.askCard = await ev("!!Array.from(document.querySelectorAll('#sv-shell .np-card .btn')).find((b) => /Erişim ver|Grant access/.test(b.textContent))");
   } finally { page.close(); }
-  D.adb(['shell', 'cmd', 'notification', 'allow_listener', comp]);
+  await D.allowListener();
   pid = await D.launch();
   page = await D.connect(pid);
   try {

@@ -40,11 +40,11 @@ const rel = (tag, o) => Object.assign({
 }, o || {});
 const FEED_91 = JSON.stringify([
   rel('v9.9.9'),
-  rel('android-v9.2.0', { draft: true }),
-  rel('android-v9.1.0', { body: '## Yenilikler\n\n- **PC bağlantısı** QR ile\n- Güncelleme uyarısı', assets: [{ name: 'SoundVisualizer-android-9.1.0.apk', size: 19237558 }] }),
-  rel('android-v1.0.0'),
+  rel('v9.2.0', { draft: true }),
+  rel('v9.1.0', { body: '## Yenilikler\n\n- **PC bağlantısı** QR ile\n- Güncelleme uyarısı', assets: [{ name: 'SoundVisualizer-android-9.1.0.apk', size: 19237558 }] }),
+  rel('v1.0.0'),
 ]);
-const FEED_92 = JSON.stringify([rel('android-v9.2.0', { body: 'Düzeltmeler' }), rel('android-v9.1.0')]);
+const FEED_92 = JSON.stringify([rel('v9.2.0', { body: 'Düzeltmeler', assets: [{ name: 'SoundVisualizer-android-9.2.0.apk', size: 19237558 }] }), rel('v9.1.0')]);
 const FEED_DESKTOP = JSON.stringify([rel('v4.0.0'), rel('v3.1.7')]);
 
 (async () => {
@@ -80,9 +80,9 @@ const FEED_DESKTOP = JSON.stringify([rel('v4.0.0'), rel('v3.1.7')]);
   for (let i = 0; i < 40 && (await st()).status !== 'available'; i++) await sleep(250);
   await sleep(400);
   s = await st();
-  check('yeni sürüm: en yüksek android-v (taslak ve masaüstü sayılmadı)', s.status === 'available' && s.latest === '9.1.0' && s.skipped === false, s);
+  check('yeni sürüm: APK bulunan en yüksek sürüm (taslak ve APK bulunmayan sayılmadı)', s.status === 'available' && s.latest === '9.1.0' && s.skipped === false, s);
   check('sürüm notu düz metin', s.notes === 'Yenilikler\n\n• PC bağlantısı QR ile\n• Güncelleme uyarısı', s.notes);
-  check('sürüm sayfası adresi github.com', s.url === 'https://github.com/CaYatur/SoundVisualizer/releases/tag/android-v9.1.0', s.url);
+  check('sürüm sayfası adresi github.com', s.url === 'https://github.com/CaYatur/SoundVisualizer/releases/tag/v9.1.0', s.url);
   check('Ayarlar düğmesinde nokta', await dot());
   const toast1 = await toastText();
   check('bir kez bildirim (sürümle)', toast1.indexOf('9.1.0') >= 0, toast1);
@@ -168,7 +168,7 @@ const FEED_DESKTOP = JSON.stringify([rel('v4.0.0'), rel('v3.1.7')]);
   await sleep(2500);
   const top = D.adb(['shell', 'dumpsys', 'activity', 'activities']).toString();
   const resumed = ((/(?:topResumedActivity|mResumedActivity)[=:][^\n]*?(\S+\/\S+)/.exec(top) || [])[1] || '').replace(/\}$/, '');
-  check('sürüm sayfası tarayıcıda (ya da tarayıcı yoksa anlaşılır hata)', (o && o.url === 'https://github.com/CaYatur/SoundVisualizer/releases/tag/android-v9.1.0' && !!resumed && resumed.indexOf(D.PKG + '/') < 0) || (o && o.error === 'no-browser'), { o, resumed });
+  check('sürüm sayfası tarayıcıda (ya da tarayıcı yoksa anlaşılır hata)', (o && o.url === 'https://github.com/CaYatur/SoundVisualizer/releases/tag/v9.1.0' && !!resumed && resumed.indexOf(D.PKG + '/') < 0) || (o && o.error === 'no-browser'), { o, resumed });
   shot('3-browser');
 
   // ---- İngilizce arayüz

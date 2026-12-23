@@ -107,6 +107,7 @@ test('PC olayı: sürüm sırası, atlama baştan çekme, sürüklenen anahtar k
 /* ---- Sunucuyla: sahte uygulama ve sahte PC ---- */
 function host(pcState) {
   const asks = [];
+  const uploads = [];
   const timers = [];
   const native = {
     postMessage(m) {
@@ -116,9 +117,11 @@ function host(pcState) {
       if (msg.op === 'storeRead') v = { 'settings.json': JSON.stringify(phone()), 'scenes.json': null, 'library.json': null };
       else if (msg.op === 'storeWrite') v = { written: 1 };
       else if (msg.op === 'linkStatus') v = { state: 'connected', pc: { id: 'p1', name: 'Stüdyo-PC' }, level: 'full', saved: [] };
+      else if (msg.op === 'linkUpload') { uploads.push(msg.a); v = { key: 'up' + uploads.length }; }
       else if (msg.op === 'linkRequest') {
         asks.push([msg.a.op, msg.a.args]);
         if (msg.a.op === 'config.get') v = { ok: true, result: { rev: pcState.rev, config: pcState.cfg } };
+        else if (msg.a.op === 'library.list') v = { ok: true, result: { items: (pcState.lib || {})[msg.a.args.kind] || [] } };
         else if (msg.a.op === 'state.get') v = { ok: true, result: { standby: false } };
         else if (msg.a.op === 'live.get') v = { ok: true, result: { show: { active: 'a' }, meter: { level: 0.5 } } };
         else v = { ok: true, result: {} };
@@ -141,7 +144,7 @@ function host(pcState) {
   vm.runInContext(read('src/mobile/android-host.js'), ctx, { filename: 'android-host.js' });
   const evt = (name, v) => native.onmessage({ data: JSON.stringify({ t: 'evt', ev: name, v }) });
   const tick = () => new Promise((r) => setImmediate(r));
-  return { window, asks, evt, tick, runTimers: () => { const t = timers.splice(0); t.forEach((f) => f()); }, store };
+  return { window, asks, uploads, evt, tick, runTimers: () => { const t = timers.splice(0); t.forEach((f) => f()); }, store };
 }
 
 test('sunucu: PC hedefine geçiş aynayı yükler, yazım PC\'ye gider, telefonun ayarı değişmez, kopunca döner', async () => {
@@ -253,4 +256,66 @@ test('sunucu: kumanda düzeyinde ya da PC ayar biçimi yeniyken yazım gitmez, s
   await h.tick(); await h.tick();
   assert.deepStrictEqual(h.asks, [['config.patch', { patch: { master: 1 }, final: true }]], 'ters yama');
   assert.strictEqual(A.config.get().master, 1);
+});
+
+test('sunucu: kaydırıcı sürüklemesi tek geri alma adımıdır, geri al sürükleme öncesine döner', async () => {
+  const h = host({ cfg: pcCfg(), rev: 1 });
+  const A = h.window.SVAndroid;
+  await h.window.api.requestConfig();
+  A.target.get();
+  await h.tick(); await h.tick();
+  await A.target.set('pc');
+  for (const v of [0.8, 0.6, 0.4]) A.config.patch({ master: v });
+  assert.strictEqual(A.target.get().undo, 0, 'sürerken adım eklenmez');
+  h.runTimers();
+  await h.tick(); await h.tick();
+  assert.strictEqual(A.target.get().undo, 1);
+  // Yarım kalan sürüklemenin ardından kesin yazım: iki ayrı adım, sırayla geri döner
+  A.config.patch({ master: 0.3 });
+  A.config.set(Object.assign({}, A.config.get(), { master: 0.2 }));
+  assert.strictEqual(A.target.get().undo, 3);
+  const seen = [];
+  while (A.pc.undo()) seen.push(A.config.get().master);
+  assert.deepStrictEqual(seen, [0.3, 0.4, 1]);
+});
+
+test('sunucu: PC sesinin düzeyi kayıt yokken %100; PC\'de değişen ses girişi ayarı telefona bildirilir', async () => {
+  const h = host({ cfg: pcCfg(), rev: 1 });
+  await h.window.api.requestConfig();
+  assert.strictEqual(h.window.SVAndroid.target.get().pcGain, 1, 'Number(null) 0 sayılmamalı');
+  const src = read('src/mobile/android-host.js');
+  const body = src.slice(src.indexOf('function followPcAudioIn('), src.indexOf('function followPcAudioIn(') + 600);
+  assert.match(body, /!== before\) emitTarget\(\)/);
+});
+
+test('menüler: telefonun performansı PC\'ye yazılmaz; dışarıdan gelen yenileme dokunma sırasında bekler', () => {
+  const set = read('src/mobile/shell-settings.js');
+  assert.match(set, /config\.patchLocal\(\{ power:/);
+  assert.doesNotMatch(set, /config\.patch\(\{ power:/);
+  assert.match(read('src/mobile/shell.js'), /if \(top && top\.onConfig\) top\.onConfig\(softCtx\)/);
+  assert.match(read('src/mobile/shell.js'), /stack\.splice\(0\)\.reverse\(\)\.forEach\(leave\)/, 'sekme değişince açık sayfa kapanır (kamera)');
+  const pm = read('src/mobile/shell-pcmanage.js');
+  assert.match(pm, /!S\.isTop\(page\)/);
+  assert.doesNotMatch(pm, /S\.state\(\)\.sheet/);
+  assert.match(pm, /onConfig\(ctx\) \{ ctx\.refresh\(\); \}/);
+  assert.match(read('src/mobile/shell-pclink.js'), /if \(view === 'list'\) S\.softRefresh\(self\)/);
+});
+
+test('sunucu: telefonun kitaplığındaki dosya PC\'ye bir kez gider; PC\'de olan gönderilmez', async () => {
+  const lib = { video: [{ id: 'vid_ortak' }], logo: [] };
+  const h = host({ cfg: pcCfg(), rev: 1, lib });
+  await h.window.api.requestConfig();
+  const pc = h.window.SVAndroid.pc;
+  assert.strictEqual(await pc.sendLibrary('video', { lib: 'media', id: 'vid_ortak', name: 'a.mp4', url: 'u' }), 'vid_ortak');
+  assert.strictEqual(h.uploads.length, 0, 'PC\'de zaten var');
+  const wait = pc.sendLibrary('logo', { lib: 'images', id: 'img_1', name: 'Resim' });
+  for (let i = 0; i < 6; i++) await h.tick();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.uploads)), [{ lib: 'images', id: 'img_1', name: 'Resim', kind: 'logo' }]);
+  h.evt('linkUpload', { key: 'up1', state: 'done', result: { id: 'lg_9' } });
+  assert.strictEqual(await wait, 'lg_9', 'katman PC\'deki kimlikle yazılır');
+  lib.logo.push({ id: 'lg_9' });
+  assert.strictEqual(await pc.sendLibrary('logo', { lib: 'images', id: 'img_1', name: 'Resim' }), 'lg_9');
+  assert.strictEqual(h.uploads.length, 1, 'ikinci kez gönderilmez');
+  // Seçiciler bu yolu kullanır
+  for (const f of ['shell-library.js', 'shell-timeline-forms.js', 'shell-layers.js']) assert.match(read('src/mobile/' + f), /libFor(Pc)?\('video', \{ lib: 'media'/);
 });
