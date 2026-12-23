@@ -1555,7 +1555,9 @@ sürümle geliyor.
 - **Çıktı → Sanal Kamera** kartından açın; çözünürlüğü (yatay, 4:3 ya da dikey) ve kare hızını
   seçin. Yalnız sizin Windows hesabınıza kaydedilir, bu yüzden yönetici izni gerekmez; kapatınca
   kamera listesinden çıkar.
-- O sırada açık olan bir uygulama kamerayı listelemek için yeniden başlatılmak isteyebilir.
+- O sırada açık olan bir uygulama kamerayı listelemek için yeniden başlatılmak isteyebilir. Discord,
+  penceresi kapanınca çalışmaya devam eder: saatin yanındaki simgeden çıkın.
+- Windows Ayarları'ndaki Kameralar sayfası bu türden kameraları listelemez; bu beklenen bir durum.
 - Kamerayı kullanan uygulama yokken gizli penceresi saniyede 2 kareye iner.
 - Uygulamayı kamera açıkken kapatırsanız kamera sade bir bekleme görüntüsü gösterir; uygulama
   yeniden açılınca görüntü geri gelir.

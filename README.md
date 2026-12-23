@@ -1547,7 +1547,9 @@ the next release.
 - Turn it on in **Output → Virtual Camera** and choose the resolution (landscape, 4:3 or portrait)
   and frame rate. It is registered for your Windows account only, so no administrator permission is
   needed, and it leaves the camera list when you turn it off.
-- An app that was already open may need a restart before it lists the camera.
+- An app that was already open may need a restart before it lists the camera. Discord keeps running
+  when its window is closed: quit it from the icon next to the clock.
+- The Cameras page of Windows Settings does not list this type of camera; that is expected.
 - While no app is using the camera, its hidden window drops to 2 frames a second.
 - If you close the app while it is on, the camera shows a plain placeholder and the picture returns
   when the app is open again.
