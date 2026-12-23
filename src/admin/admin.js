@@ -744,6 +744,8 @@
     groupScenes: () => window.SVSceneGroupBar.scenes(),
     refreshSceneViews: () => { render(); renderScenes(); },
     pushSceneList: () => pushSceneList(),
+    sortableList: (h, a, s, f) => sortableList(h, a, s, f),
+    dragHandle: (title) => dragHandle(title),
     confirm: (m, o) => svConfirm(m, o),
     _sendStats: () => Object.assign({}, sendStats),
     // Önizleme kipinde Canlı sayfası Program'ın sahnesini görür

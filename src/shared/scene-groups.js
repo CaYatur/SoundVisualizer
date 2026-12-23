@@ -77,6 +77,17 @@
     mine.forEach((s) => { s.group = to; });
     return to;
   }
+  /* Grupların sırası. İlk grup değişebilir: grubu yazılı olmayan sahneler önce bugünkü gruplarına
+     bağlanır, adı harften gelen grubun adı da yazılır; yoksa sıra değişince ikisi de kayardı. */
+  function order(cfg, ids, nameOf) {
+    const gs = list(cfg);
+    const next = arr(ids).map((id) => gs.find((g) => g.id === id)).filter(Boolean);
+    if (next.length !== gs.length || new Set(next).size !== gs.length || next.every((g, i) => g === gs[i])) return false;
+    for (const s of arr(cfg.scenes)) if (s) s.group = groupOf(cfg, s, gs);
+    for (const g of gs) if (!g.name && nameOf) g.name = cleanName(nameOf(g.id));
+    cfg.sceneGroups = next;
+    return true;
+  }
   /** Sahneleri gruba taşır; dönen: yeri değişen sahne sayısı. */
   function assign(cfg, ids, id) {
     const gs = list(cfg);
@@ -101,7 +112,7 @@
     return true;
   }
 
-  const api = { FIRST, NAME_MAX, cleanName, list, groupOf, valid, scenesOf, letter, add, rename, heir, remove, assign, reorder };
+  const api = { FIRST, NAME_MAX, cleanName, list, groupOf, valid, scenesOf, letter, add, rename, heir, remove, order, assign, reorder };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVSceneGroups = api;
 })();

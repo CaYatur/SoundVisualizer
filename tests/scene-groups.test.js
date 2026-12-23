@@ -53,6 +53,17 @@ test('B grubunda sıralamak A grubunun yerlerine dokunmaz', () => {
   assert.strictEqual(ids(cfg.scenes), 'adcbe');
 });
 
+test('grupların sırası değişince sahneler ve harften gelen ad yerinde kalır', () => {
+  const cfg = sample();
+  cfg.sceneGroups[0].name = '';
+  assert.ok(G.order(cfg, ['y', 'x'], () => 'Grup A'));
+  assert.deepStrictEqual(cfg.sceneGroups.map((g) => g.name), ['Etkinlik 2', 'Grup A']);
+  assert.strictEqual(ids(G.scenesOf(cfg, 'x')), 'ace');
+  assert.strictEqual(ids(G.scenesOf(cfg, 'y')), 'bd');
+  assert.strictEqual(G.order(cfg, ['y'], null), false);
+  assert.strictEqual(G.order(cfg, ['y', 'x'], null), false);
+});
+
 test('grup silinince sahneleri komşuya geçer; son grup silinemez', () => {
   let cfg = sample();
   assert.strictEqual(G.remove(cfg, 'x'), 'y');

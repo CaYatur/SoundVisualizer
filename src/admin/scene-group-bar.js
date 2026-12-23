@@ -15,8 +15,6 @@
   const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
   const KEY = 'sv-scene-group';
   let sel = null;
-  /* Ad düzenleme sayfa yeniden kurulsa da sürer (Canlı sayfası her sahne geçişinde kuruluyor). */
-  let edit = null;
   let menu = null;
 
   const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
@@ -44,7 +42,6 @@
 
   // ---- işler ----
   function create() {
-    closeMenu();
     const cfg = P().cfg();
     const gs = G().list(cfg);
     // Boş harf: "Grup B" silindiyse yeniden kullanılabilir, ama iki grup aynı adı taşımaz
@@ -54,20 +51,8 @@
     const id = 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
     G().add(cfg, id, tr('Grup') + ' ' + G().letter(i));
     P().pushSceneList();
-    edit = { id, value: nameById(id), focus: true };
     select(id);
-  }
-  function startRename(id) {
-    closeMenu();
-    edit = { id, value: nameById(id), focus: true };
-    refresh();
-  }
-  function endRename(save) {
-    const e = edit;
-    if (!e) return;
-    edit = null;
-    if (save && G().cleanName(e.value) !== nameById(e.id) && G().rename(P().cfg(), e.id, e.value)) P().pushSceneList();
-    refresh();
+    if (menu) menu.paint(id); // adı hemen yazılsın
   }
   async function askRemove(id) {
     closeMenu();
@@ -111,8 +96,10 @@
     document.removeEventListener('pointerdown', menu.away, true);
     document.removeEventListener('keydown', menu.key, true);
     window.removeEventListener('blur', closeMenu);
-    menu.box.remove();
+    const m = menu;
     menu = null;
+    m.box.remove();
+    if (m.endEdit) m.endEdit(); // yazılan ad kaybolmasın
   }
   function moveMenu(anchor, sceneId) {
     const cfg = P().cfg();
@@ -120,80 +107,114 @@
     if (!sc) return;
     const from = G().groupOf(cfg, sc);
     const items = G().list(cfg).map((g, i) => [g.id, nameOf(g, i)]).filter(([id]) => id !== from);
-    openMenu(anchor, sceneId, tr('Gruba taşı'), items, '', (id) => moveScenes([sceneId], id));
+    openMenu(anchor, sceneId, tr('Gruba taşı'), (box) => {
+      box.replaceChildren(P().el('div', { class: 'sv-gmenu-h', text: tr('Gruba taşı') }),
+        ...items.map(([id, nm]) => P().el('button', { type: 'button', role: 'menuitem', 'data-no-i18n': '', text: nm, onclick: () => { closeMenu(); moveScenes([sceneId], id); } })));
+    });
   }
-  // Grupların tek menüsü: geçiş ve düzenleme
+  /* Grupların tek menüsü: ada tıklayınca geçilir; her satırda sıralama tutamağı (sürükle ya da
+     ok tuşları), yerinde ad değiştirme ve silme. Menü düzenlerken açık kalır. */
   function groupMenu(anchor) {
-    const cur = current();
-    const gs = G().list(P().cfg());
-    const many = gs.length > 1;
-    openMenu(anchor, 'groups', tr('Sahne grupları'), gs.map((g, i) => [g.id, nameOf(g, i)]), cur, select, [
-      ['plus', 'Yeni sahne grubu', create],
-      ['pencil', 'Grubu yeniden adlandır', () => startRename(cur)],
-      many ? ['swap', 'Başka gruptan sahne taşı', () => addScenes(cur)] : null,
-      many ? ['trash', 'Grubu sil (sahneleri silinmez)', () => askRemove(cur)] : null,
-    ].filter(Boolean));
+    const el = P().el;
+    const small = (icon, label, fn) => el('button', { class: 'icon-btn small', type: 'button', icon, title: tr(label), 'aria-label': tr(label), onclick: fn });
+    openMenu(anchor, 'groups', tr('Sahne grupları'), (box, repaint, editing) => {
+      const cfg = P().cfg();
+      const cur = current();
+      const gs = G().list(cfg);
+      const many = gs.length > 1;
+      const order = gs.slice();
+      const rows = el('div', { class: 'sv-grows' }, gs.map((g, i) => {
+        const nm = nameOf(g, i);
+        return el('div', { class: 'sv-grow-row' + (g.id === cur ? ' on' : ''), 'data-group': g.id }, [
+          many ? P().dragHandle(tr('Grubu taşı')) : null,
+          editing === g.id ? nameInput(g.id, nm, repaint)
+            : el('button', { class: 'sv-gpick', type: 'button', role: 'menuitem', 'data-no-i18n': '', text: nm, onclick: () => { closeMenu(); select(g.id); } }),
+          small('pencil', 'Grubu yeniden adlandır', () => repaint(g.id)),
+          many ? small('trash', 'Grubu sil (sahneleri silinmez)', () => askRemove(g.id)) : null,
+        ].filter(Boolean));
+      }));
+      P().sortableList(rows, () => order, '.sv-grow-row', () => {
+        if (G().order(P().cfg(), order.map((g) => g.id), nameById)) { P().pushSceneList(); refresh(); }
+        repaint();
+      });
+      const act = (icon, label, fn) => el('button', { type: 'button', role: 'menuitem', icon, text: tr(label), onclick: fn });
+      box.replaceChildren(...[
+        el('div', { class: 'sv-gmenu-h', text: tr('Sahne grupları') }), rows, el('div', { class: 'sv-gmenu-sep' }),
+        act('plus', 'Yeni sahne grubu', create),
+        many ? act('swap', 'Başka gruptan sahne taşı', () => addScenes(cur)) : null,
+      ].filter(Boolean));
+    }, true);
   }
-  function openMenu(anchor, key0, title, items, on, pick, acts) {
-    const open = menu && menu.id === key0;
+  function nameInput(id, name, repaint) {
+    const inp = P().el('input', { class: 'sv-gname', type: 'text', maxlength: String(G().NAME_MAX), 'aria-label': tr('Grup adı'), 'data-no-i18n': '' });
+    inp.value = name;
+    let done = false;
+    const end = (save) => {
+      if (done) return;
+      done = true;
+      if (save && G().cleanName(inp.value) !== name && G().rename(P().cfg(), id, inp.value)) { P().pushSceneList(); refresh(); }
+      if (menu) repaint();
+    };
+    if (menu) menu.endEdit = () => end(true);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); end(true); }
+    });
+    // Menüdeki başka düğmeye basıldıysa önce o tıklama işlensin
+    inp.addEventListener('blur', () => setTimeout(() => end(true), 180));
+    inp.svCancel = () => end(false);
+    setTimeout(() => { if (inp.isConnected) { inp.focus(); inp.select(); } }, 0);
+    return inp;
+  }
+  function openMenu(anchor, id, title, fill, left) {
+    const open = menu && menu.id === id;
     closeMenu();
     if (open) return;
-    const box = P().el('div', { class: 'sv-gmenu', role: 'menu', 'aria-label': title }, [
-      P().el('div', { class: 'sv-gmenu-h', text: title }),
-    ].concat(items.map(([id, nm]) => P().el('button', { class: id === on ? 'on' : '', type: 'button', role: 'menuitem', 'data-no-i18n': '', text: nm, onclick: () => { closeMenu(); pick(id); } })),
-    // Grubun işleri: her satır simgesiyle
-    (acts || []).length ? P().el('div', { class: 'sv-gmenu-sep' }) : [],
-    (acts || []).map(([icon, label, fn]) => P().el('button', { type: 'button', role: 'menuitem', icon, text: tr(label), onclick: () => { closeMenu(); fn(); } }))));
+    const box = P().el('div', { class: 'sv-gmenu', role: 'menu', 'aria-label': title });
+    const at = anchor.getBoundingClientRect();
     document.body.appendChild(box);
-    const r = anchor.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    box.style.left = Math.max(8, Math.min(window.innerWidth - b.width - 8, acts ? r.left : r.right - b.width)) + 'px';
-    box.style.top = (r.bottom + 6 + b.height > window.innerHeight - 8 ? Math.max(8, r.top - 6 - b.height) : r.bottom + 6) + 'px';
-    const away = (e) => { if (!box.contains(e.target) && !anchor.contains(e.target)) closeMenu(); };
+    const paint = (editing) => {
+      if (!menu || menu.box !== box) return;
+      fill(box, paint, editing);
+      const b = box.getBoundingClientRect();
+      box.style.left = Math.max(8, Math.min(window.innerWidth - b.width - 8, left ? at.left : at.right - b.width)) + 'px';
+      box.style.top = (at.bottom + 6 + b.height > window.innerHeight - 8 ? Math.max(8, at.top - 6 - b.height) : at.bottom + 6) + 'px';
+      if (editing) return;
+      const first = box.querySelector('.on .sv-gpick') || box.querySelector('button');
+      if (first && !box.contains(document.activeElement)) first.focus();
+    };
+    // Sayfa yeniden kurulunca düğme de yenilenir: aynı düğmeye basmak menüyü kapatır (openMenu)
+    const away = (e) => { if (!box.contains(e.target) && !anchor.contains(e.target) && !(left && e.target.closest && e.target.closest('.sv-gdrop'))) closeMenu(); };
     const key = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); if (anchor.isConnected) anchor.focus(); return; }
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      const list = [...box.querySelectorAll('button')];
-      const at = list.indexOf(document.activeElement);
+      const t = e.target;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (t && t.svCancel) t.svCancel(); else { closeMenu(); if (anchor.isConnected) anchor.focus(); }
+        return;
+      }
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !t || !t.closest || t.tagName === 'INPUT') return;
+      if (t.closest('.drag-handle')) return; // tutamakta ok tuşu sırayı değiştirir
+      const list = [...box.querySelectorAll('.sv-gpick, [role=menuitem]')];
+      const n = list.indexOf(document.activeElement);
       e.preventDefault();
       e.stopPropagation();
-      list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus();
+      list[(n + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus();
     };
-    menu = { box, away, key, id: key0 };
+    menu = { box, away, key, id, paint, endEdit: null };
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('keydown', key, true);
     window.addEventListener('blur', closeMenu);
-    const first = box.querySelector('button.on') || box.querySelector('button');
-    if (first) first.focus();
+    paint();
   }
 
   // ---- çubuk ----
-  function nameInput() {
-    const st = edit;
-    const inp = P().el('input', { class: 'sv-gname', type: 'text', maxlength: String(G().NAME_MAX), 'aria-label': tr('Grup adı'), 'data-no-i18n': '' });
-    inp.value = st.value;
-    const fit = () => { inp.style.width = Math.max(8, Math.min(26, inp.value.length + 2)) + 'ch'; };
-    fit();
-    inp.addEventListener('input', () => { st.value = inp.value; fit(); });
-    inp.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') { e.preventDefault(); endRename(true); } else if (e.key === 'Escape') { e.preventDefault(); endRename(false); }
-    });
-    // Sayfa yeniden kurulunca kutu da yenilenir: o blur düzenlemeyi bitirmesin
-    inp.addEventListener('blur', () => { setTimeout(() => { if (edit === st && inp.isConnected && document.activeElement !== inp) endRename(true); }, 0); });
-    const all = st.focus;
-    st.focus = false;
-    setTimeout(() => { if (edit !== st || !inp.isConnected) return; inp.focus(); if (all) inp.select(); }, 0);
-    return inp;
-  }
   /* Tek küçük düğme: seçili grubun adı. Bütün gruplar ve işleri menüsünde; çok grup da olsa dar
-     başlıkta taşmaz. Ad yazılırken yerini ad kutusu alır. */
+     başlıkta taşmaz. */
   function bar() {
     const el = P().el;
     const cfg = P().cfg();
     const gs = G().list(cfg);
     const cur = current();
-    if (edit && edit.id === cur) return el('div', { class: 'sv-gbar' }, [nameInput()]);
     const liveSc = P().scenes().find((s) => s && s.id === P().activeSceneId());
     const live = !!liveSc && G().groupOf(cfg, liveSc, gs) === cur;
     const at = gs.findIndex((g) => g.id === cur);
@@ -207,7 +228,7 @@
   // Yerinde duran çubuk (raf): yalnız bir şey değiştiyse yeniden kurulur
   function sig() {
     const live = P().scenes().find((s) => s && s.id === P().activeSceneId());
-    return JSON.stringify([G().list(P().cfg()), current(), live ? G().groupOf(P().cfg(), live) : '', edit && edit.id, tr('Grup')]);
+    return JSON.stringify([G().list(P().cfg()), current(), live ? G().groupOf(P().cfg(), live) : '', tr('Grup')]);
   }
   function mount(host) {
     const s = sig();

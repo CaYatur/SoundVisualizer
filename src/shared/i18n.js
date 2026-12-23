@@ -5691,6 +5691,7 @@
     'Sahne grupları': 'Scene groups',
     'Yeni sahne grubu': 'New scene group',
     'Grup adı': 'Group name',
+    'Grubu taşı': 'Move group',
     'Grubu yeniden adlandır': 'Rename group',
     'Başka gruptan sahne taşı': 'Move scenes here from another group',
     'Bu gruba sahne taşı': 'Move scenes to this group',
