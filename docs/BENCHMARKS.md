@@ -30,8 +30,8 @@ npm run bench -- --reference --check=before.json
 slower once more, then exits with code 2 when a scene is still more than 15% slower
 (`--tolerance=<percent>`), and with code 1 when the two runs cannot be compared, for example because
 the GPU or the display differs. Vsync is on, so the check notices a scene that no longer keeps up
-with the refresh rate, not one that only lost headroom. `--uncapped` runs are refused: the same code
-read up to 40% differently in two of them.
+with the refresh rate, not one that only lost headroom. `--uncapped` runs are refused: their
+figures move with anything else that uses the GPU, and the same code was reported as slower.
 
 ## What it measures
 
