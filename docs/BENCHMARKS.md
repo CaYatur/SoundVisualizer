@@ -22,15 +22,16 @@ Frame times depend on the machine, so there is no fixed limit in the self-test. 
 before a change and check against it afterwards, on the same idle machine:
 
 ```bash
-npm run bench -- --reference --uncapped --json=before.json
-npm run bench -- --reference --uncapped --check=before.json
+npm run bench -- --reference --json=before.json
+npm run bench -- --reference --check=before.json
 ```
 
 `--reference` is a fixed short list of scenes (about a minute). `--check` measures a scene that looks
 slower once more, then exits with code 2 when a scene is still more than 15% slower
 (`--tolerance=<percent>`), and with code 1 when the two runs cannot be compared, for example because
-the GPU or the display differs. Without `--uncapped` only a scene that no longer keeps up with the
-refresh rate is noticed.
+the GPU or the display differs. Vsync is on, so the check notices a scene that no longer keeps up
+with the refresh rate, not one that only lost headroom. `--uncapped` runs are refused: the same code
+read up to 40% differently in two of them.
 
 ## What it measures
 

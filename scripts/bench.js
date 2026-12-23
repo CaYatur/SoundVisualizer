@@ -43,7 +43,7 @@
      npm run bench -- --uncapped               (kilitsiz: pay ölçümü, bkz. yukarı)
      npm run bench -- --reference --json=once.json    (sabit kısa liste)
      npm run bench -- --reference --check=once.json   (aynı makinede yavaşlayan sahne varsa çıkış 2;
-                                                pay için ikisine de --uncapped; --tolerance=15)
+                                                --tolerance=15; --uncapped ile olmaz)
      npm run bench -- --shots=<klasör>         (her sahnenin son karesi, doğrulama için)
 
    Sayılar YALNIZ ölçülen makineye aittir; makineler arası kıyas için

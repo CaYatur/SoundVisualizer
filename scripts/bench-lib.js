@@ -180,7 +180,8 @@ const REFERENCE = ['visualizer:bars', 'visualizer:terrain', 'visualizer:particle
 function comparable(base, now) {
   if (!base || !base.machine || !Array.isArray(base.resolutions)) return 'the baseline is not a bench --json file';
   for (const k of ['cpu', 'gpu', 'display']) if (base.machine[k] !== now.machine[k]) return 'different ' + k + ': ' + base.machine[k] + ' / ' + now.machine[k];
-  if (!!base.uncapped !== !!now.uncapped) return 'one run is uncapped and the other is not';
+  // Kilitsiz kipte aynı kod iki koşuda %40 farklı okundu (kuyruktaki iş sonraki sahneye yazılıyor)
+  if (base.uncapped || base.uncappedFailed || now.uncapped || now.uncappedFailed) return 'uncapped figures vary too much between runs';
   return '';
 }
 /* Yavaşlayan sahneler: fps yüzde `tol`dan çok düşmüş ve p95 de uzamış. Yalnız iki ölçümde de

@@ -83,7 +83,7 @@ test('rapor makineyi, kilit durumunu ve tuval notunu yazıyor; en pahalı satır
 
 test('gerileme denetimi (#469): aynı makinede yavaşlayan sahne bulunur', () => {
   const run = (fps, over) => Object.assign({
-    uncapped: true, machine: { cpu: 'c', gpu: 'g', display: 'd' },
+    uncapped: false, machine: { cpu: 'c', gpu: 'g', display: 'd' },
     resolutions: [{ name: '1920×1080', canvas: '1920×1080', results: Object.keys(fps).map((k) => ({ group: k.split(':')[0], id: k.split(':')[1], stats: { fps: fps[k], p95: 1500 / fps[k] } })) }],
   }, over);
   const base = run({ 'visualizer:bars': 400, 'postfx:bloom': 200 });
@@ -93,7 +93,7 @@ test('gerileme denetimi (#469): aynı makinede yavaşlayan sahne bulunur', () =>
   assert.deepStrictEqual([r.common, r.slower.map((x) => x.key)], [2, ['visualizer:bars']]);
   // Karşılaştırılamayan ölçüm geçti sayılmaz
   assert.match(B.comparable(base, run({}, { machine: { cpu: 'c', gpu: 'başka', display: 'd' } })), /different gpu/);
-  assert.ok(B.comparable(base, run({}, { uncapped: false })));
+  assert.ok(B.comparable(base, run({}, { uncapped: true })));
   assert.ok(B.comparable({}, base));
   assert.strictEqual(B.regressions(base, run({ 'visualizer:yeni': 5 }), 15).common, 0);
   // Sabit listedeki sahneler gerçekten var
