@@ -29,7 +29,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const NAME = 'CaYaDev SoundVisualizer';
-const DEFAULTS = Object.freeze({ width: 1280, height: 720, fps: 30 });
+const DEFAULTS = Object.freeze({ width: 1280, height: 720, fps: 30, flipX: false, flipY: false });
 const SIZES = Object.freeze([[1280, 720], [1920, 1080], [640, 360], [640, 480], [720, 1280], [1080, 1920]]);
 const BEAT_MS = 500;
 const DLLS = ['svcam64.dll', 'svcam32.dll'];
@@ -57,6 +57,8 @@ function normalize(c) {
     width: ok ? w : DEFAULTS.width,
     height: ok ? h : DEFAULTS.height,
     fps: Number.isFinite(fps) && fps > 0 ? Math.max(10, Math.min(60, fps)) : DEFAULTS.fps,
+    flipX: v.flipX === true,
+    flipY: v.flipY === true,
   };
 }
 
@@ -142,7 +144,7 @@ async function start(cfg, opts) {
       if (err) { set({ supported: true, error: err }); return status(); }
     } catch (e) { set({ supported: true, error: 'INSTALL:' + (e.code || e.message) }); return status(); }
   }
-  const err = addon.open(c.width, c.height, c.fps);
+  const err = addon.open(c.width, c.height, c.fps, c.flipX, c.flipY);
   if (err) { set({ supported: true, running: false, error: err }); return status(); }
   set(Object.assign({ running: true, supported: true, reason: null, error: null, frames: state.running ? state.frames : 0, dropped: 0 }, c));
   if (!timer) { timer = setInterval(beat, BEAT_MS); if (timer.unref) timer.unref(); }

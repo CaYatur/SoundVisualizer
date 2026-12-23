@@ -31,7 +31,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 ### Output
 
 - **Virtual camera on Windows** (#1359). The picture appears as a camera named "CaYaDev
-  SoundVisualizer" for video call and streaming programs. It needs no administrator rights.
+  SoundVisualizer" for video call and streaming programs. It needs no administrator rights. The picture can
+  be mirrored horizontally and vertically, and the camera shows the app's logo while the app is closed.
 - **Send the visualizer's audio to a virtual audio cable on Windows** (#1384). Discord, OBS or audio software can
   listen to it like a microphone. The app does not install a cable; it lists the ones on the computer and
   points to a maker's page if there is none.

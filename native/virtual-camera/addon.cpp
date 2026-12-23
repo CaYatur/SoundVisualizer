@@ -32,6 +32,7 @@ static std::string hrText(const char* what, HRESULT hr) {
 static HANDLE g_map = nullptr;
 static uint8_t* g_base = nullptr;
 static uint32_t g_w = 0, g_h = 0;
+static bool g_flipX = false, g_flipY = false; // aynalama; yalnız iş yokken (Open) değişir
 
 /* Erişim: yalnız bu kullanıcı ve sistem. Uygulama yönetici olarak açılsa da
    normal yetkideki alıcı okuyabilsin diye açıkça yazılıyor; bütünlük etiketi
@@ -104,6 +105,32 @@ static void commitSlot(LONG64 n) {
   InterlockedExchange64(&h->writerTick, (LONG64)GetTickCount64());
 }
 
+/* Bir satırı ters çevirir: Y'de 1, UV'de 2 baytlık (U,V çifti bozulmadan) birimler. */
+static void mirrorRow(uint8_t* d, const uint8_t* s, uint32_t w, bool pairs) {
+  uint32_t x = 0;
+  for (; x + 8 <= w; x += 8) {
+    uint64_t v;
+    memcpy(&v, s + x, 8);
+    v = _byteswap_uint64(v);
+    if (pairs) v = ((v & 0x00FF00FF00FF00FFull) << 8) | ((v >> 8) & 0x00FF00FF00FF00FFull);
+    memcpy(d + w - x - 8, &v, 8);
+  }
+  if (pairs) for (; x < w; x += 2) { d[w - x - 2] = s[x]; d[w - x - 1] = s[x + 1]; }
+  else for (; x < w; x++) d[w - x - 1] = s[x];
+}
+/* Kamera boyutundaki NV12 kareyi yuvaya yazar; aynalama burada, böylece GPU ve
+   işlemci yolu aynı sonucu verir, sürücünün aynalama desteği gerekmez. */
+static void writeFrame(uint8_t* d, const uint8_t* s, uint32_t pitch) {
+  for (int part = 0; part < 2; part++) {
+    const uint32_t rows = part ? g_h / 2 : g_h, first = part ? g_h : 0;
+    for (uint32_t y = 0; y < rows; y++) {
+      const uint8_t* from = s + (size_t)(first + y) * pitch;
+      uint8_t* to = d + (size_t)(first + (g_flipY ? rows - 1 - y : y)) * g_w;
+      if (g_flipX) mirrorRow(to, from, g_w, part == 1); else memcpy(to, from, g_w);
+    }
+  }
+}
+
 // ------------------------------------------------------------ işlemci yolu
 /* Tam aralık BGRA/RGBA → sınırlı aralık BT.709 NV12 (kaynak boyutunda). */
 static void toNv12(const uint8_t* s, uint32_t w, uint32_t h, uint32_t pitch, bool rgba, uint8_t* d) {
@@ -124,14 +151,21 @@ static void toNv12(const uint8_t* s, uint32_t w, uint32_t h, uint32_t pitch, boo
   }
 }
 static void publishCpu(const uint8_t* s, uint32_t w, uint32_t h, uint32_t pitch, bool rgba) {
-  static std::vector<uint8_t> tmp;
+  static std::vector<uint8_t> tmp, scaled;
+  const bool flip = g_flipX || g_flipY;
   w &= ~1u; h &= ~1u;
   LONG64 n;
-  if (w == g_w && h == g_h) { uint8_t* d = beginSlot(n); toNv12(s, w, h, pitch, rgba, d); commitSlot(n); return; }
+  if (!flip && w == g_w && h == g_h) { uint8_t* d = beginSlot(n); toNv12(s, w, h, pitch, rgba, d); commitSlot(n); return; }
   tmp.resize((size_t)w * h * 3 / 2);
   toNv12(s, w, h, pitch, rgba, tmp.data());
+  const uint8_t* full = tmp.data();
+  if (flip && (w != g_w || h != g_h)) {
+    scaled.resize((size_t)g_w * g_h * 3 / 2);
+    svcam::scaleNv12(tmp.data(), w, h, scaled.data(), g_w, g_h);
+    full = scaled.data();
+  }
   uint8_t* d = beginSlot(n);
-  svcam::scaleNv12(tmp.data(), w, h, d, g_w, g_h);
+  if (flip) writeFrame(d, full, g_w); else svcam::scaleNv12(tmp.data(), w, h, d, g_w, g_h);
   commitSlot(n);
 }
 
@@ -240,8 +274,7 @@ static HRESULT viaVideo(ID3D11Texture2D* tex, uint32_t sw, uint32_t sh) {
   if (FAILED(hr)) return hr;
   LONG64 n;
   uint8_t* o = beginSlot(n);
-  const uint8_t* s = (const uint8_t*)m.pData;
-  for (uint32_t y = 0; y < g_h * 3 / 2; y++) memcpy(o + (size_t)y * g_w, s + (size_t)y * m.RowPitch, g_w);
+  writeFrame(o, (const uint8_t*)m.pData, m.RowPitch);
   commitSlot(n);
   g.ctx->Unmap(g.read.Get(), 0);
   g_path = "gpu";
@@ -371,10 +404,14 @@ static napi_value regResult(napi_env e, LSTATUS s) { return str(e, s ? hrText("R
 struct Job { napi_async_work work; napi_deferred done; HANDLE h; std::string error; };
 static bool g_busy = false;
 
-// open(genişlik, yükseklik, kare hızı) → hata metni ('' = tamam)
+// open(genişlik, yükseklik, kare hızı, yatay aynala, dikey aynala) → hata metni ('' = tamam)
 static napi_value Open(napi_env e, napi_callback_info i) {
-  napi_value a[3]; args(e, i, a, 3);
+  napi_value a[5]; args(e, i, a, 5);
   if (g_busy) return str(e, "IN_FLIGHT");
+  bool fx = false, fy = false;
+  if (a[3]) napi_get_value_bool(e, a[3], &fx);
+  if (a[4]) napi_get_value_bool(e, a[4], &fy);
+  g_flipX = fx; g_flipY = fy;
   return str(e, openShare((uint32_t)num(e, a[0]), (uint32_t)num(e, a[1]), (uint32_t)num(e, a[2])));
 }
 static napi_value Close(napi_env e, napi_callback_info) {
