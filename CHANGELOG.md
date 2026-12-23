@@ -85,8 +85,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Videos, pictures and logos from the phone's library work on the PC.** They are sent to the
   computer's library first, once. Before, the new layer stayed empty. Sending a file that the computer
   already has no longer fails.
-- **A changed access level reaches a connected phone at once.** Before, its menus looked fully
-  allowed until it reconnected, and taps were refused.
+- **A changed access level reaches a connected phone at once.** Before, the phone kept the old
+  level until it reconnected: PC Settings did not say that full access is needed, and taps were refused.
 - The Preview and Program labels on the Live page are readable in the light themes.
 - **Undo takes back a slider drag** made for the computer in one step.
 - PC audio played on the phone starts at full level instead of silent, and PC videos are included in a
