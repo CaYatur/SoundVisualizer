@@ -4234,7 +4234,8 @@ change with its pull request; this section keeps what was measured and what is s
   - It is registered in the user's own registry hive, so it needs no administrator permission and
     also works from the portable build. Turning it off or uninstalling removes the registration.
   - Checked with a Chromium receiver and an FFmpeg receiver: every offered landscape and portrait
-    size, 30 and 60 fps, and closing and reopening the app while a receiver stayed connected.
+    size, 30 and 60 fps, and closing and reopening the app while a receiver stayed connected. Also
+    works in Discord, which has to be restarted once if it was open before the camera was turned on.
   - macOS, Linux and the web version do not show it. Apps that list only the newer Windows camera
     type are not expected to see it; that would need the Windows 11 virtual camera API.
 - **Send to an audio cable (Windows).** The visualizer's audio is played into an installed virtual audio
@@ -4245,7 +4246,7 @@ change with its pull request; this section keeps what was measured and what is s
     from the driver name shared by its two ends.
   - Checked with live system audio on a normal output at zero volume, and through a real virtual device:
     a 1 kHz tone sent to Voicemod's output arrived at its microphone end (−150 dB before, −32 dB while
-    sending). Other brands of cable are not tested yet.
+    sending), and it was then confirmed in everyday use. Other brands of cable are not tested yet.
 - **Scene export and import.** Choose which scenes to export, in one file or one file each; import
   several files at once and pick from what they hold.
 - **3D geometry: models, materials, copies.** OBJ import stored in the scene (#333); matte, metal, glass,

@@ -106,7 +106,7 @@
 
     nodes.push(el('div', {
       class: 'settings-io-note',
-      text: 'Alıcı uygulamada kamera olarak "CaYaDev SoundVisualizer" seçin; listede yoksa o uygulamayı yeniden başlatın. Kamera yalnız görüntü taşır, ses gitmez.',
+      text: 'Alıcı uygulamada kamera olarak "CaYaDev SoundVisualizer" seçin; listede yoksa o uygulamadan tamamen çıkıp yeniden açın (Discord gibi pencere kapanınca arka planda kalanlarda saatin yanındaki simgeden çıkın). Kamera yalnız görüntü taşır, ses gitmez.',
     }));
     nodes.push(el('div', {
       class: 'studio-note dim-hint',
