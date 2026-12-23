@@ -1649,6 +1649,10 @@ input.tl-tab-rename {
 .cd-cell.filled.noref { border-style: dashed; background: var(--card); color: var(--muted); }
 
 
+/* Ekrana sabitlenen sahne */
+.disp-scenes { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 4px; padding: 14px; border-radius: 10px; background: rgb(var(--fg-rgb) / .03); }
+.disp-scenes-title { font-weight: 600; }
+
 /* Spout/Syphon: canlı sayılar, gecikme ölçümü ve ekran başına kaynaklar */
 .tex-live { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin: 8px 0; border-radius: 10px; background: rgb(var(--fg-rgb) / .04); }
 .tex-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; }

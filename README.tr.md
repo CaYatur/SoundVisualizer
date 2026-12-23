@@ -1513,6 +1513,11 @@ sunar.
   saydamlığı, uygulama sürümünü ve son hatayı görmek için adrese `?debug=1` ekleyin.
 - Erişim jetonlarla korunuyor; katmanın ve telefon kumandasının ayrı jetonları var.
 
+**Ekran başına ayrı sahne.** **Çıktı → Ekran** kartında herhangi bir ekrana kayıtlı bir sahne
+sabitleyin; ötekiler canlı sahneyi izler. Sabitlenen ekranı zaman çizelgesi, Otomatik VJ ve geçiş kolu
+değiştirmez; kendi Spout / Syphon kaynağı da aynı sahneyi gösterir. Karartma ve dondurma bütün
+ekranlarda geçerlidir. Sonraki sürümle geliyor, v4.0.1'de yok.
+
 **GPU çıkışı — Spout ve Syphon.** Görüntü aynı makinedeki başka bir uygulamaya GPU üzerinden
 verilebiliyor: pencere yakalama yok, CPU kopyası yok.
 

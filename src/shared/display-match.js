@@ -95,7 +95,7 @@
     return out;
   }
 
-  const api = { resolve, prints, printOf };
+  const api = { resolve, prints, printOf, matchPrint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVDisplayMatch = api;
 })();

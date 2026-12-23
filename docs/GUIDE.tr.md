@@ -209,6 +209,9 @@ Bunların hepsi siz açana kadar kapalıdır.
 
 - **Yayın Çıkışı (OBS / Web)** görselleri bir web sayfası olarak sunar. Adresini OBS'ye **Tarayıcı
   Kaynağı** olarak ekleyin; **Şeffaf Arkaplan** açıkken yayınınızın üstüne yalnız görseller biner.
+- **Ekran → Ekrana Sahne Sabitle** (v4.0.1'den sonraki sürümde, iki ya da daha çok ekranla) bir ekranı
+  kayıtlı bir sahnede tutar, ötekiler canlı sahneyi izler. Karartma ve dondurma yine bütün
+  ekranlarda geçerlidir.
 - **Spout / Syphon Çıkışı** görüntüyü aynı bilgisayardaki başka bir programa GPU üzerinden verir.
   v4.0.1'den sonraki sürümde **Ekran Başına Kaynak** bir ekranı kendi adıyla ayrıca yayınlar,
   **Gecikmeyi Ölç** karelerin gerçekten ulaşıp ulaşmadığını gösterir.

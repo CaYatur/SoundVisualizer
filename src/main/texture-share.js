@@ -476,6 +476,13 @@ function windows() {
   return out.filter(Boolean);
 }
 
+/* [ekran kimliği, pencere]: ek kaynak kendi ekranının sahnesini gösterir (#1179). */
+function screens() {
+  const out = [];
+  for (const [id, x] of extras) if (x.share.window()) out.push([Number(id), x.share.window()]);
+  return out;
+}
+
 function status() {
   const outputs = [];
   for (const [id, x] of extras) outputs.push(Object.assign({ id }, x.share.status()));
@@ -501,6 +508,6 @@ function listSenders() {
 module.exports = {
   start: (cfg, hooks) => main.start(cfg, hooks).then(() => status()),
   setCamera: main.setCamera, applyRate: main.applyRate, window: main.window,
-  stop, syncOutputs, windows, status, testDelivery,
+  stop, syncOutputs, windows, screens, status, testDelivery,
   available, listSenders, DEFAULTS, bridge: loadBridge, _fitSize: fitSize,
 };

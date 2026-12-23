@@ -1503,6 +1503,11 @@ application serves an overlay page.
   configuration, audio frame rate, canvas size, transparency, app version and last error.
 - Access is protected by tokens; the overlay and the phone remote have separate ones.
 
+**A different scene per display.** In **Output → Display**, pin a saved scene to any display; the
+others follow the live scene. The pinned display ignores the timeline, Auto VJ and the T-bar, and its
+own Spout / Syphon source shows the same scene. Blackout and freeze apply to every display. It comes
+with the next release; v4.0.1 does not have it.
+
 **GPU output — Spout and Syphon.** The picture can be handed to another application on the same
 machine over the GPU: no window capture, no CPU copy.
 

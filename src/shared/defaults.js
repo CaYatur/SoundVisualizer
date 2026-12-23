@@ -15,7 +15,7 @@
     master: 1,
     // Görselleştirmenin açılacağı ekranlar. Birden fazla seçilirse her birinde
     // ayrı bir tam ekran pencere açılır. `id` eski sürümlerle uyum için kalır.
-    display: { id: null, ids: [] },
+    display: { id: null, ids: [], scenes: {} }, // scenes: ekrana sabitlenen kayıtlı sahne (display-scenes.js)
 
     audio: {
       /* Aygıt adları makineye özeldir; varsayılan her zaman sistem çıkışıdır.

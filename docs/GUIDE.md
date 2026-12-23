@@ -216,6 +216,9 @@ On the **Output** page:
 - **Streaming Output (OBS / Web)** serves the visuals as a web page. Add its address to OBS as a
   **Browser Source**; with **Transparent Background** on, only the visuals are laid over your
   stream.
+- **Display → Pin a Scene to a Display** (from the next release after v4.0.1, with two or more
+  displays) keeps one display on a saved scene while the others follow the live scene. Blackout and
+  freeze still apply to every display.
 - **Spout / Syphon Output** hands the picture to another program on the same computer through the
   GPU. From the next release after v4.0.1, **Source per Display** also publishes a display under its
   own name, and **Measure Latency** shows whether frames really arrive.

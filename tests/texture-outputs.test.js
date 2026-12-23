@@ -179,7 +179,7 @@ test('ana süreç: yapılandırma, ses ve MilkDrop iletileri bütün kaynaklara;
   const M = read('src/main/main.js');
   const body = (n) => new RegExp('function ' + n + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\}').exec(M)[0];
   for (const fn of ['sendToVisualizers', 'relayMdFollow', 'sendSpriteCommand']) assert.match(body(fn), /for \(const ts of textureShare\.windows\(\)\)|for \(const ts of shares\)/, fn);
-  assert.match(body('meterWindow'), /return openWindows\(\)\[0\] \|\| textureShare\.window\(\);/);
+  assert.match(body('meterWindow'), /return wins\.find\(followsProgram\) \|\| textureShare\.window\(\) \|\| wins\[0\] \|\| null;/);
   assert.match(M, /return textureOutputs\.list\(t\)\.map\(\(x\) => x\.name\)/, 'kendi kaynakları giriş katmanında dış kaynak sayılmaz');
   assert.match(body('syncTextureShare'), /st\.running && textureShareKey === key \? textureShare\.syncOutputs\(wanted\.slice\(1\), hooks\) : null/);
 });
