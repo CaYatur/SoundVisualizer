@@ -526,6 +526,8 @@
   window.SVRecordPanel = {
     panel: panel, start: start, stop: stop, snap: snap, isRecording: () => pumpRaf !== 0,
     finish: finish, hasUnsaved: () => !!unsaved,
+    // Sayfa yeniden yüklenmeden önce: kayıt yoksa ya da kullanıcı silmeyi seçtiyse true
+    mayReload: () => (toldHeld ? P().confirm('Kaydedilmemiş bir kayıt var. Dil değişince silinir.', { danger: true, okText: 'Kaydı Sil' }) : Promise.resolve(true)),
     followDecision: followDecision, ensureFollow: ensureFollow,
   };
 })();

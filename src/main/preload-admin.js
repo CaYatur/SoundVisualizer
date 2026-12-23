@@ -95,9 +95,6 @@ contextBridge.exposeInMainWorld('api', {
   floatingIsOpen: () => ipcRenderer.invoke('floating:is-open'),
   floatingSnap: (where) => ipcRenderer.invoke('floating:snap', where),
   floatingSize: (kind) => ipcRenderer.invoke('floating:size', kind),
-  // Canlı kayıt ve anlık görüntü
-  saveRecording: (data, opts) => ipcRenderer.invoke('record:save', { data, opts }),
-  saveSnapshot: (dataUrl) => ipcRenderer.invoke('record:snapshot', { dataUrl }),
   getOutputDevices: () => ipcRenderer.invoke('get-output-devices'),
   diagnoseAudio: () => ipcRenderer.invoke('diagnose-audio'),
   // Rehberli ses onarımı (#1285)

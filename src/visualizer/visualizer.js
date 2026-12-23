@@ -1016,28 +1016,33 @@
       applyScene();
     });
 
-    const saved = await window.api.requestConfig();
-    if (saved) cfg = window.SV.deepMerge(window.SV.defaultConfig(), saved);
-    /* Ana süreçten gelen son ham yapılandırma. Panel kaydırıcı sürüklerken
-       yalnız değişen üst düzey anahtarları yolluyor (config-patch); yama bu
-       kopyanın üstüne konur. Tam yapılandırma gelmeden yama uygulanmaz. */
-    let rawCfg = saved || null;
+    let rawCfg = null;
     /* Bu ekrana sabitlenen kayıtlı sahne (#1179). Canlı ayar aynen gelir ve saklanır; sahne
        alanları burada değişir. Karartma ve sahneye ait olmayan her ayar canlıdan. */
-    let viewScene = window.api.requestViewScene ? await Promise.resolve(window.api.requestViewScene()).catch(() => null) : null;
+    let viewScene = null;
     const viewed = (raw) => {
       const V = window.SVStreamView;
       if (!viewScene || !V || !raw) return raw;
       return V.apply(raw, { scene: '', layers: [] }, viewScene, { keys: window.SVSchema.SCENE_KEYS, defaults: window.SV.defaultConfig(), merge: window.SV.deepMerge, clone: window.SV.clone });
     };
-
-    applyConfig(viewed(cfg));
     if (window.api.onViewScene) {
       window.api.onViewScene((s) => {
         viewScene = s && s.data ? s : null;
         if (rawCfg) applyConfig(viewed(rawCfg));
       });
     }
+    /* Yapılandırmadan ÖNCE sorulur: requestConfig ile onConfig arasında başka bekleme olmamalı,
+       arada gönderilen ayar kaybolurdu. */
+    if (window.api.requestViewScene) viewScene = await Promise.resolve(window.api.requestViewScene()).catch(() => null);
+
+    const saved = await window.api.requestConfig();
+    if (saved) cfg = window.SV.deepMerge(window.SV.defaultConfig(), saved);
+    /* Ana süreçten gelen son ham yapılandırma. Panel kaydırıcı sürüklerken
+       yalnız değişen üst düzey anahtarları yolluyor (config-patch); yama bu
+       kopyanın üstüne konur. Tam yapılandırma gelmeden yama uygulanmaz. */
+    rawCfg = saved || null;
+
+    applyConfig(viewed(cfg));
 
     // Ana süreçten gelen ses karelerini al
     window.api.onNativeAudio((frame) => audio.ingestFrame(frame));

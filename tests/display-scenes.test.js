@@ -94,3 +94,29 @@ test('sabit sahne: karartma canlıdan gelir, zaman çizelgesi ekranı sürmez', 
   const black = Object.assign({}, raw, { isBlackout: true });
   assert.strictEqual(V.apply(black, none, scene('s1'), env), black);
 });
+
+test('çalan parça okuması ve web/Spout kaynakları sabitlenen sahne için de açık', () => {
+  const M = read('src/main/main.js');
+  const body = (n) => new RegExp('function ' + n + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\}').exec(M)[0];
+  const run = (display) => {
+    const media = { on: null, start() { this.on = true; }, stop() { this.on = false; } };
+    const cfg = { display, scenes: [{ id: 's1', data: { visualizer: { type: 'nowplaying' }, layers: [], nowplaying: { source: 'system' } } }], visualizer: { type: 'bars' } };
+    new Function('currentConfig', 'displayScenes', 'getDisplayList', 'mediaSession', 'let adminWantsNowPlaying = false; const BRIDGE_ONLY = false, bridge = {}, streamServer = {};'
+      + /const pinnedSceneData = [^\n]*/.exec(M)[0] + body('wantsNowPlaying') + body('syncNowPlaying') + ';syncNowPlaying();')(cfg, D, () => [A, B], media);
+    return media.on;
+  };
+  const display = {};
+  assert.strictEqual(run(display), false);
+  D.setPin(display, B, 's1', [A, B]);
+  assert.strictEqual(run(display), true);
+  assert.match(M, /const pinned = pinnedSceneData\(\);/);
+});
+
+test('sayfa açılışı: yapılandırma ile dinleyicisi arasında başka bekleme yok', () => {
+  const V = read('src/visualizer/visualizer.js');
+  const a = V.indexOf('await window.api.requestConfig()') + 5;
+  const b = V.indexOf('window.api.onConfig((c)');
+  assert.ok(a > 5 && b > a);
+  assert.ok(!/\bawait\b/.test(V.slice(a, b)), 'arada gelen ayar kaybolurdu');
+  assert.ok(V.indexOf('window.api.requestViewScene())') < a, 'sahne önce');
+});

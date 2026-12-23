@@ -183,3 +183,17 @@ test('ana süreç: yapılandırma, ses ve MilkDrop iletileri bütün kaynaklara;
   assert.match(M, /return textureOutputs\.list\(t\)\.map\(\(x\) => x\.name\)/, 'kendi kaynakları giriş katmanında dış kaynak sayılmaz');
   assert.match(body('syncTextureShare'), /st\.running && textureShareKey === key \? textureShare\.syncOutputs\(wanted\.slice\(1\), hooks\) : null/);
 });
+
+test('yayın sürerken değişen ad hemen yeni göndericiyle yayınlanır, eskisi kalkar', async () => {
+  const x = load();
+  try {
+    await x.TS.start({ name: 'Ana', width: 64, height: 64, fps: 60 });
+    x.wins[0].paint();
+    await x.TS.start({ name: 'Yeni', width: 64, height: 64, fps: 60 });
+    x.wins[0].paint();
+    x.wins[0].paint();
+    assert.deepStrictEqual(x.TS.listSenders().map((s) => s.name), ['Yeni']);
+    assert.strictEqual(x.TS.status().published, 'Yeni');
+    assert.strictEqual(x.senders.length, 2, 'aynı adla yeniden kurulmaz');
+  } finally { x.restore(); }
+});

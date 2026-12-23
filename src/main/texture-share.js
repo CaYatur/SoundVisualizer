@@ -103,6 +103,9 @@ function createShare(displayId) {
   let win = null;
   let sender = null;
   let senderSize = { width: 0, height: 0 };
+  /* Kurulu göndericinin adı. `state.name` start() içinde hemen yeni ada geçiyor: onunla
+     karşılaştırınca yayın sürerken değişen ad yeniden başlatana kadar eskisi kalıyordu. */
+  let senderName = '';
   let wanted = false;
   /* { width, height, fps, wants(), push(ntHandle) → Promise, inUse() } ya da null */
   let camera = null;
@@ -131,7 +134,7 @@ function createShare(displayId) {
   }
 
   function ensureSender(width, height, name) {
-    if (sender && senderSize.width === width && senderSize.height === height && state.name === name) {
+    if (sender && senderSize.width === width && senderSize.height === height && senderName === name) {
       return sender;
     }
     /* Gönderici adı ve boyutu kuruluşta sabitleniyor; değişince yenisi
@@ -145,6 +148,7 @@ function createShare(displayId) {
     namesBefore = listSenders().map((x) => x.name);
     sender = new b.TextureSender(name, width, height);
     senderSize = { width, height };
+    senderName = name;
     state = Object.assign({}, state, { name, width, height });
     return sender;
   }

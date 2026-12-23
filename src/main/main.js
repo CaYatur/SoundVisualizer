@@ -1214,6 +1214,8 @@ function screenWindows() {
   for (const [id, win] of visualizerWins) if (win && !win.isDestroyed()) out.push([id, win]);
   return out.concat(textureShare.screens());
 }
+// Sabitlenen sahnelerin ayarları: canlı sahnede olmayan bir kaynağı onlar kullanıyor olabilir
+const pinnedSceneData = () => Array.from(displayScenes.resolve(currentConfig, getDisplayList()).values()).map((s) => s.data);
 function followsProgram(win) {
   return !viewSceneSent.has(win.webContents.id);
 }
@@ -5482,10 +5484,12 @@ async function saveRecording(buffer, opts) {
     proc.on('close', (code) => resolve(code === 0 ? '' : (log.split('\n').slice(-4).join(' ') || ('ffmpeg ' + code))));
   });
 
+  // Yan dosyaya çevrilir: dönüştürme yarıda kalırsa seçilen adın eski içeriği bozulmaz
+  const out = exportFormats.partialPath(r.filePath);
   let err = '';
   if (fmt === 'mp4') {
     err = await run(['-y', '-i', tmp, '-c:v', 'libx264', '-preset', 'medium', '-crf', '17',
-      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', r.filePath]);
+      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
   } else {
     const pal = path.join(app.getPath('temp'), base + '-pal.png');
     const fps = Math.max(5, Math.min(30, o.gifFps || 15));
@@ -5494,12 +5498,13 @@ async function saveRecording(buffer, opts) {
     err = await run(['-y', '-i', tmp, '-vf', vf + ',palettegen=stats_mode=diff', pal]);
     if (!err) {
       err = await run(['-y', '-i', tmp, '-i', pal, '-lavfi',
-        vf + ' [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=3', r.filePath]);
+        vf + ' [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=3', out]);
     }
     try { fs.unlinkSync(pal); } catch { /* yoksay */ }
   }
   try { fs.unlinkSync(tmp); } catch { /* yoksay */ }
-  if (err) return { ok: false, error: err };
+  if (!err) { try { fs.renameSync(out, r.filePath); } catch (e) { err = e.message; } }
+  if (err) { try { fs.unlinkSync(out); } catch { /* hiç oluşmadı */ } return { ok: false, error: err }; }
   return { ok: true, path: r.filePath };
 }
 
@@ -5535,10 +5540,6 @@ async function handleSnapshotSave(dataUrl) {
     return { ok: false, error: String(err.message) };
   }
 }
-
-ipcMain.handle('record:snapshot', async (e, payload) => {
-  return await handleSnapshotSave((payload && payload.dataUrl) ? payload.dataUrl : payload);
-});
 
 ipcMain.handle('snapshot:save', async (e, payload) => {
   return await handleSnapshotSave((payload && payload.dataUrl) ? payload.dataUrl : payload);
@@ -9207,7 +9208,7 @@ function syncLayerSources() {
   /* Dışa aktarılan kuyruk işi başka bir sahne olabilir (#539): o işin web
      ve Spout/Syphon katmanları da iş bitene dek açık kalır. */
   // Ekrana sabitlenen sahnenin web ve Spout/Syphon katmanları da açık kalır (#1179)
-  const pinned = Array.from(displayScenes.resolve(currentConfig, getDisplayList()).values()).map((s) => s.data);
+  const pinned = pinnedSceneData();
   const more = pinned.concat(exportSourceCfg || []);
   hub.sync(BRIDGE_ONLY ? null : (more.length ? [currentConfig].concat(more) : currentConfig));
 }
@@ -9543,7 +9544,8 @@ function syncNowPlaying() {
   const streamWants = streamServer.status && streamServer.status().running && typeof streamServer.clientCount === 'function' && streamServer.clientCount() > 0;
   // Köprü çalan parçayı alıcılara da veriyor (#813)
   const bridgeWants = !!(bridge.sender && (bridge.sender.peerCount() > 0 || (BRIDGE_ONLY && bridgeWinVisible())));
-  const want = adminWantsNowPlaying || wantsNowPlaying(currentConfig) || streamWants || bridgeWants;
+  const want = adminWantsNowPlaying || wantsNowPlaying(currentConfig) || streamWants || bridgeWants
+    || pinnedSceneData().some((d) => wantsNowPlaying(Object.assign({}, currentConfig, d)));
   if (want) mediaSession.start();
   else mediaSession.stop();
 }
@@ -12699,8 +12701,10 @@ app.whenReady().then(async () => {
   }
 
   // Ekran değişikliklerini admin'e bildir
-  screen.on('display-added', () => syncScreenScenes());
-  screen.on('display-removed', () => syncScreenScenes());
+  // Sabitli ekran takılıp çıkınca sahnesi ve onun kaynakları (web, Spout, çalan parça) da izler (#1179)
+  const followDisplays = () => { syncScreenScenes(); syncLayerSources(); syncNowPlaying(); };
+  screen.on('display-added', followDisplays);
+  screen.on('display-removed', followDisplays);
   screen.on('display-added', () => notifyAdmin('displays-changed', getDisplayList()));
   screen.on('display-removed', () => notifyAdmin('displays-changed', getDisplayList()));
   screen.on('display-metrics-changed', () => notifyAdmin('displays-changed', getDisplayList()));
