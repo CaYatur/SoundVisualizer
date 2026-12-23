@@ -13,14 +13,14 @@
 (function () {
   const P = () => window.SVPanel;
   const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
-  const PER_BANK = 24;
-  const BANKS = ['A', 'B', 'C', 'D'];
   let cue = '';
   /* Kullanıcı sırayı elle boşalttıysa (sıradaki hücreye yeniden tıklama, telefondan boş sıra)
      otomatik sıra o canlı sahne değişene dek yeniden dolmaz. Değer: boşaltıldığı andaki canlı
      sahnenin kimliği. Eskiden paint() boşaltılan sırayı hemen yeniden dolduruyordu. */
   let cueHold = null;
-  let bank = 0;
+  // Kendiliğinden dolan sıra: grup değişince yeni gruptan yeniden dolar; elle seçilen kalır
+  let autoCue = '';
+  let shownGroup = '';
   let lower = 'scenes';
   /* Rail / alt gövde kaydırması: Otomatik VJ veya sahne değişiminde paint
      tüm #svLive'ı yeniden kuruyor; kullanıcı aşağıdaysa başa fırlatılmasın. */
@@ -28,6 +28,8 @@
   let lowerScroll = 0;
 
   const scenes = () => P().scenes();
+  // Izgara, F tuşları ve kendiliğinden dolan sıra seçili sahne grubundan
+  const shown = () => P().groupScenes();
   const sceneById = (id) => scenes().find((s) => s && s.id === id) || null;
 
   function takeCue() {
@@ -67,7 +69,7 @@
   }
   // Sıra boşsa bir sonraki sahne sırada: AL ve çubuk her zaman bir yere gidiyor
   function ensureCue() {
-    const all = scenes();
+    const all = shown();
     if (sceneById(cue) || !all.length) return;
     if (cueHold !== null) {
       if (cueHold === P().activeSceneId()) return;
@@ -77,6 +79,7 @@
     const at = live ? all.indexOf(live) : -1;
     cue = all[(at + 1) % all.length].id;
     if (cue === P().activeSceneId()) cue = '';
+    autoCue = cue;
   }
   // Çubuk konumu (0 alt, 1 üst) → karışım
   function tbarSet(v, opts) {
@@ -314,6 +317,19 @@
     return false;
   }
 
+  /* Sahnenin resmi (Canlı ızgarası ve Sahne rafı): kendi görüntüsü, yoksa MilkDrop presetinin
+     resmi, o da yoksa zemin + görsel mod resimleri; altta hep renk özeti. */
+  function sceneArt(th, sc) {
+    const el = P().el;
+    th.style.background = P().sceneGradient(sc);
+    const own = P().sceneThumbShot ? P().sceneThumbShot(sc.id) : '';
+    const shot = !own && window.SVSceneShell && window.SVSceneShell.sceneThumb ? window.SVSceneShell.sceneThumb(sc) : null;
+    if (shot && shot.id) th.setAttribute('data-thumb-for', shot.id);
+    const url = own || (shot && shot.url);
+    if (url) th.appendChild(el('img', { src: url, alt: '', onerror: (e) => { e.target.remove(); } }));
+    else if (!(shot && shot.id)) fillModes(th, sc, 'sv-mode-img');
+  }
+
   function cell(sc, i) {
     const el = P().el;
     /* T-bar karışımı tutulurken panel gelen sahneyi zaten uygulamış oluyor (activeSceneId), ama
@@ -335,37 +351,23 @@
       },
     });
     const th = el('span', { class: 'sv-th' });
-    th.style.background = P().sceneGradient(sc);
-    const own = P().sceneThumbShot ? P().sceneThumbShot(sc.id) : '';
-    const shot = !own && window.SVSceneShell && window.SVSceneShell.sceneThumb ? window.SVSceneShell.sceneThumb(sc) : null;
-    if (shot && shot.id) th.setAttribute('data-thumb-for', shot.id);
-    const url = own || (shot && shot.url);
-    if (url) th.appendChild(el('img', { src: url, alt: '', onerror: (e) => { e.target.remove(); } }));
-    // MilkDrop'suz ve hiç canlıya çıkmamış sahne: zemin + görsel mod resimleri
-    else if (!(shot && shot.id)) fillModes(th, sc, 'sv-mode-img');
+    sceneArt(th, sc);
     box.appendChild(th);
     /* Karartma açıkken seyirci siyah görüyor: canlı sahne rozeti bunu söylesin */
     if (live) box.appendChild(el('span', { class: 'sv-st', text: P().isBlackedOut() ? tr('Canlı (karartıldı)') : tr('Canlı') }));
     else if (armed) box.appendChild(el('span', { class: 'sv-st', text: tr('Sırada') }));
-    // F1–F12 görünen bankanın ilk 12 hücresi (bkz. sayfa tuşları)
-    const inBank = i - bank * PER_BANK;
-    if (inBank >= 0 && inBank < 12) box.appendChild(el('em', { text: 'F' + (inBank + 1) }));
+    // F1–F12 seçili grubun ilk 12 sahnesi (bkz. sayfa tuşları)
+    if (i < 12) box.appendChild(el('em', { text: 'F' + (i + 1) }));
     box.appendChild(el('span', { class: 'sv-sname', text: tr(sc.name || 'Sahne') }));
     return box;
   }
 
   function scenesBody() {
     const el = P().el;
-    const all = scenes();
-    const from = bank * PER_BANK;
-    const grid = el('div', { class: 'sv-scenes' }, all.slice(from, from + PER_BANK).map((s, i) => cell(s, from + i)));
-    if (!all.length) {
-      // İlk açılış: ızgara, AL, T-bar ve Otomatik VJ sahnesiz çalışmıyor; tek tıkla örnek sahneler
-      grid.appendChild(el('div', { class: 'scene-empty' }, [
-        el('div', { text: tr('Kayıtlı sahne yok. “Kaydet” ile mevcut görünümü saklayın.') }),
-        P().starterButton ? P().starterButton() : null,
-      ].filter(Boolean)));
-    }
+    const all = shown();
+    const grid = el('div', { class: 'sv-scenes' }, all.map((s, i) => cell(s, i)));
+    // İlk açılış: ızgara, AL, T-bar ve Otomatik VJ sahnesiz çalışmıyor; tek tıkla örnek sahneler
+    if (!all.length) grid.appendChild(window.SVSceneGroupBar.empty('Kayıtlı sahne yok. “Kaydet” ile mevcut görünümü saklayın.'));
     return grid;
   }
 
@@ -582,8 +584,12 @@
     if (prevRail) railScroll = prevRail.scrollTop;
     if (prevLower) lowerScroll = prevLower.scrollTop;
     const el = P().el;
-    const all = scenes();
-    if (bank * PER_BANK >= Math.max(all.length, 1)) bank = 0;
+    const group = P().sceneGroup();
+    if (group !== shownGroup) {
+      if (shownGroup && cue && cue === autoCue) cue = '';
+      if (shownGroup && lower === 'scenes') lowerScroll = 0;
+      shownGroup = group;
+    }
     const live = sceneById(P().activeSceneId());
     ensureCue();
     const cued = sceneById(cue);
@@ -632,12 +638,7 @@
     ]);
     const headKids = [tabs, el('span', { class: 'sv-grow' })];
     if (lower === 'scenes') {
-      const pages = Math.ceil(all.length / PER_BANK);
-      if (pages > 1) {
-        headKids.push(el('div', { class: 'sv-pills' }, BANKS.slice(0, Math.min(BANKS.length, pages)).map((b, i) => el('button', {
-          class: i === bank ? 'on' : '', type: 'button', text: tr('Banka') + ' ' + b, onclick: () => { bank = i; paint(); },
-        }))));
-      }
+      headKids.push(window.SVSceneGroupBar.bar());
       /* Ne kaydedildiği yazılı: önizleme kipinde Program değil, taslak yeni sahne olur. */
       const saveTip = P().draftOn && P().draftOn()
         ? tr('Önizleme taslağını yeni sahne olarak kaydet (yayındaki görünüm değil)')
@@ -678,22 +679,24 @@
     const a = HK.match(e, P().cfg().hotkeys, 'live');
     const m = /^liveCue(\d+)$/.exec(a || '');
     if (m) {
-      // Görünen bankanın sahneleri: B bankasında F1 o bankanın ilk sahnesi
+      // Seçili grubun sahneleri: F1 o grubun ilk sahnesi
       const n = Number(m[1]);
-      const sc = n >= 1 && n <= 12 ? scenes()[bank * PER_BANK + n - 1] : null;
-      if (sc) { e.preventDefault(); cue = sc.id; cueHold = null; paint(); }
+      const sc = n >= 1 && n <= 12 ? shown()[n - 1] : null;
+      if (sc) { e.preventDefault(); cue = sc.id; cueHold = null; autoCue = ''; paint(); }
       return;
     }
     if (a === 'liveTake' && cue) { e.preventDefault(); takeCue(); }
   });
 
   window.SVLiveShell = {
+    sceneArt,
     fillModes, // klip destesinin yuva önizlemesi (#370)
     paint, tbarTo, setLower: (v) => { lower = v === 'deck' || v === 'setlist' ? v : 'scenes'; paint(); },
     // Telefon bağlantısı (src/admin/link-live.js): sıra, AL, T-bar durumu, telefonun anlık efektleri
     cue: () => (sceneById(cue) ? cue : ''),
     setCue: (id) => {
       cue = id && sceneById(id) ? id : '';
+      autoCue = '';
       cueHold = cue ? null : P().activeSceneId();
       paint();
     },

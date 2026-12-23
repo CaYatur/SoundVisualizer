@@ -144,7 +144,7 @@
       case 'sceneCreate': {
         const list = P().scenes();
         if (a.data) {
-          list.push({ id: a.id, name: a.name, createdAt: Date.now(), data: a.data });
+          list.push({ id: a.id, name: a.name, createdAt: Date.now(), group: P().sceneGroup(), data: a.data });
           P().push(true);
           P().renderScenes();
           return { ok: true, id: a.id };

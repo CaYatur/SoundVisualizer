@@ -467,6 +467,11 @@ body[data-page='time'] #dockScenes .dock-head { height: 46px; padding: 0 10px 0 
 body[data-page='time'] #dockScenes .dock-head h3 { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 body[data-page='time'] #dockScenes #sceneSaveBtn { flex: none; }
 body[data-page='time'] #dockScenes .scene-view { display: none; }
+body[data-page='time'] #dockScenes .scene-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Dar sütun: gruplar arası geçiş ve ekleme kalır, düzenleme Sahne rafında */
+body[data-page='time'] #dockScenes .dock-head { height: auto; flex-wrap: wrap; padding: 9px 10px 8px 14px; }
+body[data-page='time'] #dockScenes .sv-gbar-host { order: 9; flex: 1 0 100%; margin-left: -6px; }
+body[data-page='time'] #dockScenes .sv-gacts .icon-btn:not(.sv-gadd) { display: none; }
 body[data-page='time'] #dockScenes .scene-toolbar { display: none; }
 body[data-page='time'] #dockScenes .scene-list { padding: 0 6px; display: block; }
 body[data-page='time'] #dockScenes .scene-item { margin: 0 0 1px; padding: 4px 8px; min-height: 38px; border: 0; border-radius: 8px; background: none; box-shadow: none; }

@@ -1373,7 +1373,7 @@ function configForTextureShare(cfg) {
    şablonları yalnız panelin ve telefonun işi; gerçek bir ayarda sahneler
    yapılandırmanın yarısı (~330 KB) ve her gönderimde her pencereye
    kopyalanıyordu (#695). */
-const RENDERER_OMIT = ['scenes', 'userPresets'];
+const RENDERER_OMIT = ['scenes', 'sceneGroups', 'userPresets'];
 /* Etiket tablosu gerçek ayarda 291 KB; çizici onu yalnız otomatik geçiş havuzu bir etikete bağlıyken
    okuyor (milkdrop-library.js pool). Her tam gönderimde her pencereye kopyalanıyordu. */
 function tagPoolInUse(cfg) {

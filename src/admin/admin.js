@@ -739,6 +739,12 @@
     sceneThumbShot: (id) => sceneThumbShot(id),
     sectionsOf: (cat) => sectionSchema().filter((x) => x.category === cat && (!x.show || x.show())).map((x) => x.id),
     renderScenes: (o) => renderScenes(o),
+    // Sahne grupları (scene-group-bar.js): tek seçim, bütün sahne listeleri
+    sceneGroup: () => window.SVSceneGroupBar.current(),
+    groupScenes: () => window.SVSceneGroupBar.scenes(),
+    refreshSceneViews: () => { render(); renderScenes(); },
+    pushSceneList: () => pushSceneList(),
+    confirm: (m, o) => svConfirm(m, o),
     _sendStats: () => Object.assign({}, sendStats),
     // Önizleme kipinde Canlı sayfası Program'ın sahnesini görür
     activeSceneId: () => (draftOn() && activeCategory === 'live' ? programSceneId : activeSceneId),
@@ -1766,16 +1772,12 @@
 
   function scenesCtrl() {
     ensureScenes();
+    const GB = window.SVSceneGroupBar;
+    const group = GB.current();
+    const shown = GB.scenes();
     const list = el('div', { class: 'user-presets' });
-    if (!cfg.scenes.length) {
-      list.appendChild(
-        el('div', {
-          class: 'up-empty',
-          text: 'Henüz sahne yok. Beğendiğiniz görünümü ayarlayıp “Mevcut Görünümü Kaydet”e basın; daha sonra tek tıkla geri dönersiniz.',
-        })
-      );
-    }
-    cfg.scenes.forEach((sc) => {
+    if (!shown.length) list.appendChild(GB.empty('Henüz sahne yok. Beğendiğiniz görünümü ayarlayıp “Mevcut Görünümü Kaydet”e basın; daha sonra tek tıkla geri dönersiniz.'));
+    shown.forEach((sc) => {
       const swatch = el('div', {
         class: 'up-swatch',
         title: 'Bu sahneyi uygula',
@@ -1789,6 +1791,7 @@
       const applyBtn = el('button', { class: 'btn small', text: 'Uygula', onclick: () => actions.applyScene(sc.id) });
       const updBtn = el('button', { class: 'btn ghost small', icon: 'refresh', text: 'Güncelle', title: 'Mevcut görünümle güncelle', onclick: () => confirmUpdateScene(sc.id) });
       const expBtn = el('button', { class: 'btn ghost small', icon: 'export', title: 'Bu sahneyi dışa aktar', 'aria-label': 'Bu sahneyi dışa aktar', onclick: () => actions.exportScenes([sc.id]) });
+      const moveBtn = GB.many() ? el('button', { class: 'btn ghost small', icon: 'folder', title: 'Gruba taşı', 'aria-label': 'Gruba taşı', onclick: (e) => GB.moveMenu(e.currentTarget, sc.id) }) : null;
       const delBtn = el('button', { class: 'btn ghost small danger', icon: 'trash', title: 'Sil', onclick: () => actions.deleteScene(sc.id) });
       list.appendChild(
         el('div', { class: 'up-item' + (sc.id === activeSceneId ? ' active' : '') }, [
@@ -1797,23 +1800,21 @@
           el('div', { class: 'up-main' }, [
             name,
             el('div', { class: 'scene-meta', text: sceneSummary(sc) }),
-            el('div', { class: 'up-actions' }, [applyBtn, updBtn, expBtn, delBtn]),
+            el('div', { class: 'up-actions' }, [applyBtn, updBtn, expBtn, moveBtn, delBtn].filter(Boolean)),
           ]),
         ])
       );
     });
     // Kitaplıktaki sahne listesi de dock'taki gibi sıralanabilir
-    sortableList(list, ensureScenes, '.up-item', () => { push(true); render(); renderScenes(); });
+    sortableList(list, () => shown, '.up-item', () => { window.SVSceneGroups.reorder(cfg, group, shown); pushSceneList(); render(); renderScenes(); });
 
     const toolbar = el('div', { class: 'up-toolbar' }, [
-      // Kitaplık da boşken örnek sahneleri önersin (Canlı ızgarası ve Zaman listesiyle aynı düğme)
-      cfg.scenes.length ? null : starterButton(),
       el('button', { class: 'btn small', icon: 'save', text: 'Mevcut Görünümü Kaydet', onclick: () => actions.saveScene() }),
       el('button', { class: 'btn ghost small', icon: 'export', text: 'Dışa Aktar', onclick: () => actions.exportScenes() }),
       el('button', { class: 'btn ghost small', icon: 'import', text: 'İçe Aktar', onclick: () => actions.importScenes() }),
     ]);
 
-    return el('div', { class: 'ctrl' }, [list, toolbar]);
+    return el('div', { class: 'ctrl' }, [GB.bar(), list, toolbar]);
   }
 
   /* Ekrana sabitlenen sahne (#1179): seçilen ekran kayıtlı bir sahneyi gösterir, ötekiler
@@ -7430,7 +7431,7 @@
     let no = arr.length + 1;
     while (names.has(tr('Sahne ') + no)) no++;
     const name = tr('Sahne ') + no;
-    const scene = { id: uid('sc_'), name, createdAt: Date.now(), data: snapshotScene() };
+    const scene = { id: uid('sc_'), name, createdAt: Date.now(), group: window.SVSceneGroupBar.current(), data: snapshotScene() };
     arr.push(scene);
     sceneActionInFlight = true;
     activeSceneId = scene.id;
@@ -7477,7 +7478,7 @@
       const data = {};
       SCENE_KEYS.forEach((k) => { if (next[k] !== undefined) data[k] = window.SV.clone(next[k]); });
       if (Array.isArray(data.layers)) data.layers = data.layers.filter((l) => !(l && l.tlUnder));
-      arr.push({ id: uid('sc_'), name: tpl.name, createdAt: now + n, starter: id, data });
+      arr.push({ id: uid('sc_'), name: tpl.name, createdAt: now + n, starter: id, group: window.SVSceneGroupBar.current(), data });
       n++;
     }
     if (!n) return 0;
@@ -7797,7 +7798,10 @@
   const sceneIoHost = () => ({
     el, scenes: ensureScenes, toast: svToast, uid: () => uid('sc_'), summary: sceneSummary, swatch: sceneGradient,
     migrate: (data) => window.SVMigrateV4.migrateScene(data),
+    // Dışa aktarmada seçili grup işaretli gelir; içe aktarma yalnız o grubun aynı adlısını değiştirir
+    preselect: inShownGroup, inScope: inShownGroup,
   });
+  const inShownGroup = (s) => window.SVSceneGroups.groupOf(cfg, s) === window.SVSceneGroupBar.current();
   actions.exportScenes = async (ids) => {
     const arr = ensureScenes().filter((s) => !Array.isArray(ids) || ids.includes(s.id));
     if (!arr.length) { svToast('Dışa aktarılacak sahne yok.', 'warn'); return; }
@@ -7807,6 +7811,9 @@
   actions.importScenes = async () => {
     const list = await window.SVSceneIO.runImport(sceneIoHost());
     if (!list) return;
+    // Yeni gelenler seçili gruba (merge sahneyi alanlarıyla yeniden kuruyor)
+    const old = new Set(ensureScenes().map((s) => s && s.id));
+    list.forEach((s) => { if (s && !old.has(s.id)) s.group = window.SVSceneGroupBar.current(); });
     const now = (a) => { const s = a.find((x) => x.id === activeSceneId); return s ? s.data : null; };
     const same = now(ensureScenes()) === now(list);
     cfg.scenes = list;
@@ -7822,6 +7829,8 @@
      (paintShelf) listeyi söküp setTimeout(renderScenes) ile tam kuruyordu.
      Modül düzeyinde son konum + rAF ile geri yazılır. */
   let sceneListScroll = 0;
+  let sceneListGroup = '';
+  let sceneListShown = []; // listede görünen (seçili gruptaki) sahneler; sıralama bunun üstünde
   function bindSceneListScroll(host) {
     if (!host || host.dataset.svSceneScrollBound) return;
     host.dataset.svSceneScrollBound = '1';
@@ -7842,7 +7851,13 @@
     if (!host) return;
     bindSceneListScroll(host);
     const o = opts || {};
-    const arr = ensureScenes();
+    const GB = window.SVSceneGroupBar;
+    const group = GB.current();
+    const arr = GB.scenes();
+    const gbHost = $('sceneGroupBar');
+    if (gbHost) GB.mount(gbHost);
+    // Başka grup başka liste: kaydırma baştan
+    if (group !== sceneListGroup) { sceneListGroup = group; sceneListScroll = 0; host.scrollTop = 0; }
     /* Seçim göstergesi: kimlik listesi aynıysa yalnız .active güncelle —
        kaydırma sıfırlanmasın (MilkDrop preset ızgarasıyla aynı yaklaşım). */
     if (o.selectionOnly) {
@@ -7865,7 +7880,8 @@
     const keepScroll = Math.max(host.scrollTop || 0, sceneListScroll || 0);
     host.innerHTML = '';
     // Sıralama sürükle-bırak ya da ok tuşlarıyla; sıra kullanıcının
-    sortableList(host, ensureScenes, '.scene-item', () => { push(true); renderScenes(); });
+    sceneListShown = arr;
+    sortableList(host, () => sceneListShown, '.scene-item', () => { window.SVSceneGroups.reorder(cfg, sceneListGroup, sceneListShown); pushSceneList(); renderScenes(); });
     // Düzen kullanıcının seçimi (ayarda); varsayılan tek sütun liste: canlı gösteride sıra belirsiz olmasın
     cfg.ui = cfg.ui || {};
     const view = cfg.ui.sceneView === 'grid' ? 'grid' : 'list';
@@ -7881,25 +7897,20 @@
       }
       tg.replaceChildren(...[['list', 'list', 'Liste'], ['grid', 'grid', 'Izgara']].map(([v, ic, lb]) => el('button', {
         class: 'icon-btn small' + (view === v ? ' on' : ''), type: 'button', icon: ic, title: tr(lb), 'aria-label': tr(lb), 'aria-pressed': String(view === v),
-        onclick: () => { if (cfg.ui.sceneView === v) return; cfg.ui.sceneView = v; push(true); renderScenes(); },
+        onclick: () => { if (cfg.ui.sceneView === v) return; cfg.ui.sceneView = v; pushSceneList(); renderScenes(); },
       })));
     }
     if (!arr.length) {
-      host.appendChild(
-        el('div', { class: 'scene-empty' }, [
-          el('div', { text: tr('Kayıtlı sahne yok. “Kaydet” ile mevcut görünümü saklayın.') }),
-          starterButton(),
-        ])
-      );
+      host.appendChild(GB.empty('Kayıtlı sahne yok. “Kaydet” ile mevcut görünümü saklayın.'));
       return;
     }
     arr.forEach((sc, i) => {
       const thumb = el('div', {
         class: 'scene-thumb',
         title: tr('Bu sahneyi uygula'),
-        style: 'background:' + sceneGradient(sc),
         onclick: () => actions.applyScene(sc.id),
       });
+      window.SVLiveShell.sceneArt(thumb, sc);
       const name = el('input', { class: 'scene-name', type: 'text', value: tr(sc.name || 'Sahne'), title: tr('Sahne adı') });
       name.addEventListener('change', () => actions.renameScene(sc.id, name.value));
       host.appendChild(
@@ -7912,10 +7923,11 @@
           el('div', { class: 'scene-acts' }, [
             el('button', { class: 'icon-btn small', type: 'button', icon: 'refresh', title: tr('Mevcut görünümle güncelle'), onclick: () => confirmUpdateScene(sc.id) }),
             el('button', { class: 'icon-btn small', type: 'button', icon: 'export', title: tr('Bu sahneyi dışa aktar'), 'aria-label': tr('Bu sahneyi dışa aktar'), onclick: () => actions.exportScenes([sc.id]) }),
+            GB.many() ? el('button', { class: 'icon-btn small', type: 'button', icon: 'folder', title: tr('Gruba taşı'), 'aria-label': tr('Gruba taşı'), onclick: (e) => GB.moveMenu(e.currentTarget, sc.id) }) : null,
             el('button', { class: 'icon-btn small', type: 'button', icon: 'trash', title: tr('Sil'), onclick: () => actions.deleteScene(sc.id) }),
             el('button', { class: 'icon-btn small sv-tl-add', type: 'button', icon: 'plus', title: tr('Oynatma kafasına ekle'), 'aria-label': tr('Oynatma kafasına ekle'),
               onclick: (e) => { e.stopPropagation(); if (window.SVTimelinePanel) window.SVTimelinePanel.addSceneAtHead(sc.id); } }),
-          ]),
+          ].filter(Boolean)),
         ])
       );
     });
@@ -7927,7 +7939,7 @@
   // Kullanıcının kendi içeriği (renk şablonları ve sahneler) yedeğe DAHİL EDİLMEZ
   // ve içe aktarma sırasında korunur; ikisinin de kendi dışa aktarımı var.
   // --------------------------------------------------------------------------
-  const USER_CONTENT_KEYS = ['userPresets', 'scenes'];
+  const USER_CONTENT_KEYS = ['userPresets', 'scenes', 'sceneGroups'];
 
   function cloneWithoutUserContent(value) {
     const cloned = JSON.parse(JSON.stringify(value || {}));
@@ -7969,6 +7981,7 @@
     adoptImportedSettings(cloneWithoutUserContent(incoming), {
       userPresets: Array.isArray(cfg.userPresets) ? cfg.userPresets : [],
       scenes: Array.isArray(cfg.scenes) ? cfg.scenes : [],
+      sceneGroups: Array.isArray(cfg.sceneGroups) ? cfg.sceneGroups : [],
     });
     svToast('Ayarlar başarıyla içe aktarıldı. Renk şablonlarınız ve sahneleriniz değiştirilmedi.', 'ok');
   };
@@ -7994,6 +8007,7 @@
     if (keep) {
       cfg.userPresets = keep.userPresets;
       cfg.scenes = keep.scenes;
+      cfg.sceneGroups = keep.sceneGroups || [];
     }
     if (cfg.images && Array.isArray(cfg.images.items)) {
       cfg.images.items = cfg.images.items.map((item) => window.SV.normalizeImageItem(item));
@@ -8599,6 +8613,7 @@
       // Kullanıcı içeriği (renk şablonları ve sahneler) sıfırlamada korunur
       const presets = Array.isArray(cfg.userPresets) ? cfg.userPresets.slice() : [];
       const scenes = Array.isArray(cfg.scenes) ? cfg.scenes.slice() : [];
+      const sceneGroups = Array.isArray(cfg.sceneGroups) ? cfg.sceneGroups.slice() : [];
       // Okunabilirlik için seçilmiş tema, boyut ve hareket ayarı sıfırlamada kalır (#770)
       const uiPrefs = cfg.ui && typeof cfg.ui === 'object' ? Object.assign({}, cfg.ui) : null;
       cfg = window.SV.defaultConfig();
@@ -8607,6 +8622,7 @@
       cfg.audio.sources = sources;
       cfg.userPresets = presets;
       cfg.scenes = scenes;
+      cfg.sceneGroups = sceneGroups;
       if (uiPrefs) cfg.ui = Object.assign({}, cfg.ui, uiPrefs);
       activeSceneId = null;
       push(true);

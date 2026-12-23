@@ -650,6 +650,32 @@ body.sv-simple-on .sv-tgl.solo, body.sv-simple-on .sv-tgl.mute { display: none; 
 
 /* Sahne listesi düzeni (#957): varsayılan tek sütun, sıra yukarıdan aşağı. Izgara isteğe bağlı,
    satır satır; numara rozeti sırayı her iki düzende de açık gösterir. */
+/* Sahnenin gerçek resmi varken renk özetinin çizgileri görünmez */
+.scene-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.scene-thumb:has(img)::after { display: none; }
+.scene-thumb:has(img) { background-clip: padding-box !important; border-color: rgb(var(--fg-rgb) / .12); }
+/* SAHNE GRUPLARI: raf, Canlı ve Kitaplık aynı çubuk (scene-group-bar.js) */
+.sv-gbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sv-gpills { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sv-gpills::-webkit-scrollbar { display: none; }
+.sv-gpills button { flex: none; position: relative; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.sv-gpills button.has-live { padding-left: 23px; }
+.sv-gpills button.has-live::before { content: ''; position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--danger); }
+.sv-gpills .sv-gname { flex: none; height: 28px; min-height: 28px; box-sizing: border-box; padding: 0 9px; border: 0; border-radius: 8px; background: var(--card3); color: var(--text-strong); font: inherit; font-size: 12.5px; box-shadow: inset 0 0 0 2px var(--accent); outline: none; }
+.sv-gacts { flex: none; display: flex; align-items: center; gap: 2px; }
+.sv-gacts .icon-btn { width: 30px; height: 30px; padding: 0; }
+.sv-gbar-host { flex: 1 1 auto; min-width: 0; }
+/* Rafta sekme zaten "Sahne": başlık yerine gruplar, hepsi tek satırda */
+#svShelf #dockScenes .dock-head h3 { display: none; }
+#dockScenes .dock-head .scene-toolbar { flex: none; margin: 0; gap: 2px; }
+#dockScenes .dock-head .scene-toolbar .icon-btn { flex: none; width: 30px; height: 30px; padding: 0; }
+.sv-chead .sv-gbar { flex: 0 1 auto; }
+.sv-scenes-card .sv-chead .sv-tabs { flex: none; }
+.ctrl > .sv-gbar { margin-bottom: 12px; }
+.sv-gmenu { position: fixed; z-index: 400; min-width: 170px; max-width: 280px; max-height: 60vh; overflow-y: auto; padding: 6px; border-radius: 12px; background: var(--popover); box-shadow: 0 10px 30px rgb(var(--shadow-rgb) / .45), 0 0 0 1px rgb(var(--fg-rgb) / .1); }
+.sv-gmenu-h { padding: 6px 10px 5px; font-size: 11.5px; color: var(--muted); }
+.sv-gmenu button { display: block; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.sv-gmenu button:hover, .sv-gmenu button:focus-visible { background: rgb(var(--fg-rgb) / .08); outline: none; }
 #svShelf #dockScenes .scene-list.is-list { display: flex; flex-direction: column; gap: 6px; }
 #svShelf #dockScenes .scene-list.is-grid { display: grid; }
 .scene-num {
@@ -688,7 +714,26 @@ body.sv-simple-on .sv-tgl.solo, body.sv-simple-on .sv-tgl.mute { display: none; 
 .sv-card-size input[type='range'] { width: 84px; margin: 0; accent-color: var(--accent); }
 #svShelf .sv-gal { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--sv-card, 146px)), 1fr)); }
 #svShelf .md-library > .md-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--sv-card, 146px)), 1fr)); align-content: start; }
-#svShelf #dockScenes .scene-list.is-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--sv-card, 146px) * 1.9)), 1fr)); }
+#svShelf #dockScenes .scene-list.is-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(140px, var(--sv-card, 146px))), 1fr)); gap: 8px; align-content: start; overflow-x: hidden; }
+/* Izgara kartı yalnız resim: ad üstünde (Canlı ızgarası gibi), düğmeler üzerine gelince ya da
+   odakta. Liste satırı dar karta sıkışınca ad iki harfe iniyor, düğmeler özetin üstüne biniyordu. */
+#svShelf #dockScenes .is-grid .scene-item { position: relative; display: block; min-width: 0; padding: 0; background: none; overflow: hidden; }
+#svShelf #dockScenes .is-grid .scene-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
+#svShelf #dockScenes .is-grid .scene-item::after { content: ''; position: absolute; inset: 0; border-radius: 10px; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .12); }
+#svShelf #dockScenes .is-grid .scene-item:hover::after { box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .35); }
+#svShelf #dockScenes .is-grid .scene-item.active::after { box-shadow: inset 0 0 0 2px var(--accent); }
+#svShelf #dockScenes .is-grid .scene-num { position: absolute; z-index: 1; left: 7px; top: 7px; background: var(--media-scrim); color: rgb(var(--on-media-rgb)); }
+#svShelf #dockScenes .is-grid .scene-item.active .scene-num { background: var(--accent); color: var(--on-accent); }
+#svShelf #dockScenes .is-grid .scene-main { position: absolute; z-index: 1; left: 6px; right: 6px; bottom: 6px; width: auto; }
+#svShelf #dockScenes .is-grid .scene-name { width: auto; max-width: 100%; field-sizing: content; box-sizing: border-box; padding: 0 6px; border-radius: 6px; background: var(--media-scrim); color: rgb(var(--on-media-rgb)); text-overflow: ellipsis; }
+#svShelf #dockScenes .is-grid .scene-meta { display: none; }
+#svShelf #dockScenes .is-grid .scene-acts { position: absolute; z-index: 2; right: 7px; top: 7px; gap: 0; padding-right: 22px; border-radius: 7px; background: var(--media-scrim); }
+#svShelf #dockScenes .is-grid .scene-acts .icon-btn { width: 25px; height: 24px; padding: 0; color: rgb(var(--on-media-rgb)); }
+#svShelf #dockScenes .is-grid .drag-handle { position: absolute; z-index: 3; right: 7px; top: 7px; width: 22px; height: 24px; min-height: 0; color: rgb(var(--on-media-rgb)); background: none; }
+#svShelf #dockScenes .is-grid .scene-acts, #svShelf #dockScenes .is-grid .drag-handle { opacity: 0; }
+#svShelf #dockScenes .is-grid .scene-item:is(:hover, :focus-within) :is(.scene-acts, .drag-handle) { opacity: 1; }
+#svShelf #dockScenes .is-grid .scene-item:is(:hover, :focus-within) .scene-num { opacity: 0; }
+@media (hover: none) { #svShelf #dockScenes .is-grid :is(.scene-acts, .drag-handle) { opacity: 1; } #svShelf #dockScenes .is-grid .scene-num { opacity: 0; } }
 #svShelf .md-grid .md-thumb-box, #svShelf .sv-gi .sv-th { aspect-ratio: 16 / 9; }
 #svShelf .tpl-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--sv-card, 146px)), 1fr)); }
 

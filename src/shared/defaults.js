@@ -592,6 +592,8 @@
     // adlandırılmış anlık görüntüsü. Tek tıkla geri yüklenir; içe/dışa aktarılabilir.
     // { id, name, createdAt, data: { background, visualizer, logo, images } }
     scenes: [],
+    // Sahne grupları { id, name } (scene-groups.js); sahnenin grubu kendi `group` alanında
+    sceneGroups: [],
 
     // ------------------------------------------------------------------
     // Yayın çıkışı (OBS / tarayıcı kaynağı + mobil uzaktan kumanda)

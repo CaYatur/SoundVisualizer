@@ -55,7 +55,7 @@
   }
 
   /* Listeye ekler. mode: 'keep' aynı adlıyı numaralayıp ekler; 'replace' aynı
-     adlı ilk sahnenin görünümünü değiştirir (kimliği ve yeri kalır: çizelge ve
+     adlı ilk sahnenin (inScope verilirse yalnız o gruptakilerin) görünümünü değiştirir (kimliği ve yeri kalır: çizelge ve
      klip destesi bağlantıları bozulmaz). Yeni sahne kendi kimliğini korur; o
      kimlik doluysa yenisini alır. Girdi listesi değişmez. */
   function merge(existing, picked, o) {
@@ -67,7 +67,7 @@
     let replaced = 0;
     for (const s of picked || []) {
       const name = String(s.name || '').trim() || o.fallbackName;
-      const at = o.mode === 'replace' && !done.has(nameKey(name)) ? list.findIndex((x) => x && nameKey(x.name) === nameKey(name)) : -1;
+      const at = o.mode === 'replace' && !done.has(nameKey(name)) ? list.findIndex((x) => x && nameKey(x.name) === nameKey(name) && (!o.inScope || o.inScope(x))) : -1;
       if (at >= 0) {
         list[at] = Object.assign({}, list[at], { data: s.data });
         done.add(nameKey(name));
@@ -159,7 +159,7 @@
     if (scenes.length > 1 || canPack) {
       const r = await pick(host.el, {
         title: tr('Sahneleri Dışa Aktar'),
-        items: scenes.map((s) => ({ label: tr(s.name || 'Sahne'), meta: host.summary(s), swatch: host.swatch(s) })),
+        items: scenes.map((s) => ({ label: tr(s.name || 'Sahne'), meta: host.summary(s), swatch: host.swatch(s), on: !host.preselect || host.preselect(s) })),
         okText: (n) => fill('Dışa Aktar ({n})', { n }),
         choiceTitle: tr('Dosyalar'),
         choices: [
@@ -200,7 +200,7 @@
     if (!found.length) { host.toast(badText || tr('Dosyada sahne bulunamadı.'), 'warn'); return null; }
     // Eski sürümden gelen sahne de katman listesi olsun (#905); özet de bundan sonra doğru
     found.forEach((x) => host.migrate(x.scene.data));
-    const have = new Set(host.scenes().map((s) => nameKey(s && s.name)));
+    const have = new Set(host.scenes().filter((s) => s && (!host.inScope || host.inScope(s))).map((s) => nameKey(s.name)));
     const clash = found.map((x) => have.has(nameKey(x.scene.name)));
     let picked = found.map((x) => x.scene);
     let mode = 'keep';
@@ -235,7 +235,7 @@
       local.forEach((x, i) => { const s = p.scenes[i]; if (s && s.data) { host.migrate(s.data); x.scene.data = s.data; } });
       if (p.counts && p.counts.skipped) host.toast(fill('{n} öğe okunamadı ve atlandı.', { n: p.counts.skipped }), 'warn');
     }
-    const m = merge(host.scenes(), picked, { mode, uid: host.uid, now: Date.now(), fallbackName: tr('İçe Aktarılan') });
+    const m = merge(host.scenes(), picked, { mode, inScope: host.inScope, uid: host.uid, now: Date.now(), fallbackName: tr('İçe Aktarılan') });
     const parts = [];
     if (m.added) parts.push(fill('{n} sahne eklendi.', { n: m.added }));
     if (m.replaced) parts.push(fill('{n} sahne değiştirildi.', { n: m.replaced }));
@@ -244,7 +244,7 @@
     return m.list;
   }
 
-  const api = { pack, fileName, collect, merge, runExport, runImport };
+  const api = { pack, fileName, collect, merge, pick, runExport, runImport };
   if (typeof window !== 'undefined') window.SVSceneIO = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

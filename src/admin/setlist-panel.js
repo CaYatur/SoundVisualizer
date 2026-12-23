@@ -145,7 +145,7 @@
       const room = MAX - list.length;
       kids.push(el('div', { class: 'sl-add' }, [
         el('button', { class: 'btn small', type: 'button', icon: 'plus', text: 'Adım Ekle', disabled: room <= 0, onclick: () => { edit = true; const s = P().activeSceneId && P().activeSceneId(); change((a) => a.push({ id: uid(), name: '', note: '', action: s ? 'scene:' + s : '' })); } }),
-        el('button', { class: 'btn ghost small', type: 'button', icon: 'layers', text: 'Kayıtlı Sahneleri Ekle', disabled: room <= 0 || !P().scenes().length, onclick: () => { edit = true; change((a) => { for (const s of P().scenes().slice(0, room)) a.push({ id: uid(), name: T(s.name || 'Sahne'), note: '', action: 'scene:' + s.id }); }); } }),
+        el('button', { class: 'btn ghost small', type: 'button', icon: 'layers', text: 'Kayıtlı Sahneleri Ekle', disabled: room <= 0 || !P().groupScenes().length, onclick: () => { edit = true; change((a) => { for (const s of P().groupScenes().slice(0, room)) a.push({ id: uid(), name: T(s.name || 'Sahne'), note: '', action: 'scene:' + s.id }); }); } }),
       ]));
     }
     host = el('div', { class: 'sl-body' }, kids);

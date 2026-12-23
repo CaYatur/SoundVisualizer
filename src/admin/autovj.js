@@ -91,10 +91,13 @@
   }
 
   /* Kural modülünün dış dünyaya bakan bağlamı: sahneler ve paletler. */
-  function ctxOf(cfg) {
+  /* Elle sahne seçilmediyse çalışırken yalnız seçili sahne grubu dolaşılır (`all`: seçim listesi
+     bütün sahneleri gösterir). */
+  function ctxOf(cfg, all) {
     const a = R().normalize(cfg.autovj);
+    const grouped = !all && !a.picks.scenes.length && P().groupScenes;
     return {
-      scenes: cfg.scenes || [],
+      scenes: (grouped ? P().groupScenes() : cfg.scenes) || [],
       builtinPalettes: window.SV.GRADIENT_PRESETS || [],
       userPalettes: cfg.userPresets || [],
       paletteSource: a.paletteSource,
@@ -584,7 +587,7 @@
     if (!cfg.autovj) cfg.autovj = window.SV.defaultConfig().autovj;
     const raw = cfg.autovj;
     const a = R().normalize(raw);
-    const ctx = ctxOf(cfg);
+    const ctx = ctxOf(cfg, true);
     const rerender = () => P().apply();
     const nodes = [];
 
@@ -625,7 +628,7 @@
     // --- otomatik VJ ---
     /* Durum satırı — kapalıyken de duruyor ki kullanıcı nereye bakacağını
        bilsin. Döngü bunu yerinde günceller. */
-    const stText = statusText(a, ctx);
+    const stText = statusText(a, ctxOf(cfg));
     nodes.push(P().moduleHead({
       id: 'autovj', title: 'Otomatik VJ', on: !!a.enabled,
       status: el('div', {

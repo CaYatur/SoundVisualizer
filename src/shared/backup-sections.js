@@ -18,7 +18,7 @@
   const CONFIG_SECTIONS = ['settings', 'scenes', 'colors', 'timeline'];
 
   const schema = () => (typeof window !== 'undefined' && window.SVSchema) || require('./schema.js');
-  const SCENE_EXTRA = ['scenes', '_activeSceneId', 'nowplaying', 'dynamicTheme'];
+  const SCENE_EXTRA = ['scenes', 'sceneGroups', '_activeSceneId', 'nowplaying', 'dynamicTheme'];
   // Biçim anahtarları her parçayla gider: göç bunlara bakıyor
   const FORMAT_KEYS = ['docVersion', 'version', 'configVersion'];
 

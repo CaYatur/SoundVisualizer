@@ -265,13 +265,14 @@
         <section id="dockScenes" class="dock-block dock-grow">
           <div class="dock-head">
             <h3>Sahneler</h3>
+            <div id="sceneGroupBar" class="sv-gbar-host"></div>
+            <div class="scene-toolbar">
+              <button id="sceneExportBtn" class="icon-btn small" type="button" data-icon="export" title="Dışa Aktar" aria-label="Dışa Aktar"></button>
+              <button id="sceneImportBtn" class="icon-btn small" type="button" data-icon="import" title="İçe Aktar" aria-label="İçe Aktar"></button>
+            </div>
             <button id="sceneSaveBtn" class="btn small" type="button" title="Mevcut görünümü yeni sahne olarak kaydet" data-icon="plus">Kaydet</button>
           </div>
           <div id="sceneList" class="scene-list"></div>
-          <div class="scene-toolbar">
-            <button id="sceneExportBtn" class="btn ghost small" type="button" data-icon="export">Dışa Aktar</button>
-            <button id="sceneImportBtn" class="btn ghost small" type="button" data-icon="import">İçe Aktar</button>
-          </div>
         </section>
       </aside>
     </div>
@@ -475,6 +476,8 @@
     <script src="../shared/cable-audio.js"></script>
     <script src="cable-panel.js"></script>
     <script src="scene-io.js"></script>
+    <script src="../shared/scene-groups.js"></script>
+    <script src="scene-group-bar.js"></script>
     <script src="perform-view.js"></script>
     <script src="analysis-panel.js"></script>
     <script src="transition-preview.js"></script>

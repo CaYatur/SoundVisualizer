@@ -232,9 +232,17 @@
       if (stack) window.SVLayers.adoptBackground(cfg, { type: next });
       else cfg.background.type = next;
     } else if (action === 'nextScene') {
-      const list = cfg.scenes || [];
+      /* Seçili sahne grubunun içinde döner: bir etkinlikte öbür etkinliğin sahnesi açılmaz.
+         Etkin sahne gruptaysa onun ardından, değilse (grup yeni seçildi) grubun başından. */
+      const panel = P();
+      const list = panel && panel.groupScenes ? panel.groupScenes() : cfg.scenes || [];
       if (!list.length) return false;
-      const idx = (runAction._scene = ((runAction._scene || 0) + 1) % list.length);
+      const grp = panel && panel.sceneGroup ? panel.sceneGroup() : '';
+      const act = panel && panel.activeSceneId ? list.findIndex((s) => s && s.id === panel.activeSceneId()) : -1;
+      const fresh = runAction._group !== undefined && runAction._group !== grp;
+      const idx = ((act >= 0 ? act : fresh ? -1 : runAction._scene || 0) + 1) % list.length;
+      runAction._scene = idx;
+      runAction._group = grp;
       /* Panelin sahne düğmesiyle AYNI uygulama: Şeffaf Arkaplan ve
          karartma korunur. Eskiden alanlar burada ayrıca kopyalanıyordu ve
          sahne şeffaflık kapalıyken kaydedildiyse yayındaki şeffaf pencere
