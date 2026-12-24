@@ -216,7 +216,7 @@ npm test
 npm start -- --smoke
 ```
 
-- **5655 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
+- **5668 unit tests, all passing** on `main`. 703 of those shipped in v3.1.0;
   105 came with v3.1.1; 163 came with v3.1.2; 157 came with v3.1.3 — 1128 at
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
@@ -4418,9 +4418,9 @@ the entire Shadertoy and ISF ecosystem is GLSL. Compatibility was chosen
 deliberately.
 
 ### Ableton Link
-Sharing tempo over a network needs a separate protocol stack and a discovery
-service. **What exists instead:** own BPM estimation (tested), tap tempo and a
-BPM lock.
+Done after v4.0.1, as an independent implementation: listen to a session or join it, with the place in
+the bar (`docs/link-protocol-notes.md`). **Still not built:** start/stop sync, because its message could
+not be observed.
 
 ### A central preset store
 Deliberate: the application contacts no server, asks for no account and sends

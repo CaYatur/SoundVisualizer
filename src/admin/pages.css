@@ -1218,6 +1218,9 @@ body[data-page='live'] #svStageTools { display: none; }
 .bc-dots i.on { background: var(--accent2); }
 .bc-bpm { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-strong); }
 .bc-state { color: var(--muted); font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+.link-state { color: var(--muted); font-variant-numeric: tabular-nums; }
+.link-tempo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.link-tempo > .btn { flex: 1 1 auto; margin: 0; min-height: 34px; justify-content: center; }
 .bc-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .bc-row.bc-wide { display: flex; flex-wrap: wrap; }
 .bc-row.bc-wide > .btn { flex: 1 1 auto; }

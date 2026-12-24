@@ -31,6 +31,10 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Live beat controls**: tap (the first tap is the start of the bar), shift by 10 ms, ×2, ÷2, "1" and
   Lock, from the panel, keyboard, MIDI, OSC, the phone app and the web remote. They only change the
   clock of this app.
+- **Ableton Link gives the beat and the bar, not only the BPM.** *Listen only* is the default and stays
+  invisible to the others. *Join the session* shows the app as a peer; a button sets the session's tempo,
+  and nothing else changes it. The panel shows the peers, the clock error, a port in use and what to
+  check when no peer appears. No start/stop sync yet.
 - **New options, all off or neutral by default**: delay compensation, BPM range, visuals driven by the
   detected beat, and a clip deck that follows this clock.
 - **Fixes**: the MIDI clock phase was one pulse early, and MIDI clock output now sends the tempo that is

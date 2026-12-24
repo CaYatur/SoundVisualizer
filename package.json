@@ -211,6 +211,7 @@
       "hardenedRuntime": false,
       "identity": null,
       "extendInfo": {
+        "NSLocalNetworkUsageDescription": "CaYaDev SoundVisualizer uses the local network for Ableton Link, lights, your phone and other devices you connect.",
         "NSMicrophoneUsageDescription": "CaYaDev SoundVisualizer listens to the audio you choose so the visuals can react to it.",
         "NSAudioCaptureUsageDescription": "CaYaDev SoundVisualizer captures the sound your Mac is playing, without this app's own output, so the visuals can react to it.",
         "CFBundleDisplayName": "CaYaDev SoundVisualizer"
