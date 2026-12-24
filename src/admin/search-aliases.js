@@ -62,6 +62,7 @@
     artnetIn: ['dmx girişi', 'dmx in', 'ışık masası', 'lighting desk'],
     mtc: ['timecode', 'zaman kodu', 'smpte', 'daw'],
     remotePeers: ['çoklu bilgisayar', 'multi pc', 'birden çok kopya', 'several copies'],
+    outputLayout: ['döndür', 'rotate', 'dikey', 'portrait', 'video duvarı', 'video wall', 'çerçeve', 'bezel', 'panel', 'led'],
     clubMode: ['sessizlik', 'silence', 'karartma', 'blackout', 'drop', 'breakdown', 'build', 'bölüm', 'section', 'kulüp', 'club', 'dj', 'strobe'],
     screensaver: ['ekran koruyucu', 'screensaver', 'boşta', 'idle'],
     recovery: ['çökme', 'crash', 'kurtarma', 'recover', 'geri yükle', 'restore session'],

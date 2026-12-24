@@ -1035,6 +1035,8 @@
         return window.SVOutputLimits ? window.SVOutputLimits.panel() : null;
       case 'perfpanel':
         return window.SVPerfPanel ? window.SVPerfPanel.panel() : null;
+      case 'outputlayoutpanel':
+        return window.SVOutputLayoutPanel ? window.SVOutputLayoutPanel.panel() : null;
       case 'aspectpanel':
         return window.SVAspectPanel ? window.SVAspectPanel.panel() : null;
       case 'mappingpanel':
@@ -3297,6 +3299,16 @@
         controls: [{ type: 'aspectpanel' }],
       },
       {
+        id: 'outputLayout',
+        roots: ['outputLayout'],
+        category: 'output',
+        icon: 'grid',
+        wide: true,
+        title: 'Döndürme ve Video Duvarı',
+        desc: 'Dik asılan ekranı döndürün; yan yana panellerde çerçevenin örttüğü kısmı hesaba katıp görüntüyü duvar boyunca kırılmadan yayın.',
+        controls: [{ type: 'outputlayoutpanel' }],
+      },
+      {
         id: 'mapping',
         roots: ['mapping'],
         category: 'output',
@@ -5104,7 +5116,7 @@
      çiziliyor: uzun kaydırma kalkıyor, gizli kartların zamanlayıcıları da çalışmıyor. Öz test
      bütün kartları tek sayfada tarıyor (`allSections`). */
   const SECTION_PAGES = {
-    output: ['display', 'stream', 'textureShare', 'virtualCamera', 'record', 'export', 'flashGuard', 'mapping', 'aspect', 'power'],
+    output: ['display', 'stream', 'textureShare', 'virtualCamera', 'record', 'export', 'flashGuard', 'outputLayout', 'mapping', 'aspect', 'power'],
     studio: ['studio', 'mdedit', 'scenegen', 'mdgen'],
     // Kurulum: bölümler ağaçta, şema sırasıyla
     audio: [], lighting: [], show: [], control: [], library: [], settings: [],
@@ -5161,7 +5173,7 @@
      seçmek ayarları dolduruyor, bir alan elle değişince liste "Özel"i gösteriyor. */
   const OUTPUT_GROUPS = [
     ['Canlı', ['display', 'stream', 'textureShare', 'virtualCamera', 'record']],
-    ['Uyarlama', ['flashGuard', 'mapping', 'aspect', 'power']],
+    ['Uyarlama', ['flashGuard', 'outputLayout', 'mapping', 'aspect', 'power']],
   ];
   function outputRunning(id) {
     if (id === 'stream') return !!(cfg.stream && cfg.stream.enabled);
@@ -5169,6 +5181,7 @@
     if (id === 'virtualCamera') return !!(cfg.virtualCamera && cfg.virtualCamera.enabled);
     if (id === 'flashGuard') return !!(window.SVFlashGuardPanel && window.SVFlashGuardPanel.isOn());
     if (id === 'mapping') return !!(cfg.mapping && cfg.mapping.enabled);
+    if (id === 'outputLayout') return !!(cfg.outputLayout && ((cfg.outputLayout.wall && cfg.outputLayout.wall.enabled) || Object.values(cfg.outputLayout.rotate || {}).some((v) => Number(v))));
     return false;
   }
   function destRow(text, sub, ico, on, onclick, attrs, running) {

@@ -171,6 +171,8 @@
   let mapper = new window.SVMapper.Mapper();
   let mapRevivedAt = 0;
   const displayId = window.SV_DISPLAY_ID;
+  // Giden görüntü: OBS sayfası (http) ve Spout/Syphon yakalama penceresi
+  const outgoingPage = location.protocol !== 'file:' || /(?:\?|&)svCapture=1(?:&|$)/.test(location.search);
   let mapCanvas = null;
 
   function outputDef(c) {
@@ -293,18 +295,105 @@
   // --------------------------------------------------------------------------
   // Boyutlandırma
   // --------------------------------------------------------------------------
+  /* DÖNDÜRME VE VİDEO DUVARI (shared/output-layout.js): yalnız fiziksel ekran çıkışı. Döndürme
+     bütün sayfaya uygulanır, üstteki örtü ve yazılar da döner. */
+  const OL = window.SVOutputLayout;
+  const physical = !!OL && !outgoingPage && !window.SV_FLOATING;
+  let wallCanvas = null;
+  let wallFrame = { w: 2, h: 2 };
+  let wallPattern = null;
+  let wallPatternKey = '';
+  function wallOn() { return physical ? OL.wallOf(cfg && cfg.outputLayout, displayId) : null; }
+
+  function turnPage(deg) {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const turned = deg === 90 || deg === 270;
+    const st = document.body.style;
+    st.position = deg ? 'absolute' : '';
+    st.width = deg ? (turned ? H : W) + 'px' : '';
+    st.height = deg ? (turned ? W : H) + 'px' : '';
+    st.transformOrigin = deg ? '0 0' : '';
+    st.transform = deg === 90 ? `translate(${W}px, 0) rotate(90deg)` : deg === 270 ? `translate(0, ${H}px) rotate(270deg)`
+      : deg === 180 ? `translate(${W}px, ${H}px) rotate(180deg)` : '';
+    return turned ? { w: H, h: W } : { w: W, h: H };
+  }
+
+  // Hizalama deseni bütün duvar düzlemine çizilir, sahneyle aynı yoldan panellere bölünür
+  function patternFor(wall, w, h) {
+    const key = JSON.stringify([wall, w, h]);
+    if (key === wallPatternKey) return wallPattern;
+    wallPatternKey = key;
+    wallPattern = wallPattern || document.createElement('canvas');
+    wallPattern.width = w;
+    wallPattern.height = h;
+    const x = wallPattern.getContext('2d');
+    const unit = Math.min(w, h);
+    x.fillStyle = '#101318';
+    x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#00ff66';
+    x.lineWidth = Math.max(2, unit * 0.004);
+    x.beginPath();
+    x.moveTo(0, 0); x.lineTo(w, h); x.moveTo(w, 0); x.lineTo(0, h);
+    x.moveTo(w / 2 + unit * 0.42, h / 2);
+    x.arc(w / 2, h / 2, unit * 0.42, 0, Math.PI * 2);
+    x.stroke();
+    x.strokeStyle = x.fillStyle = '#ffffff';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    for (const p of OL.parts({ wall, cell: 'all' })) {
+      const cw = p.sw * w;
+      const ch = p.sh * h;
+      x.strokeRect(p.sx * w + x.lineWidth, p.sy * h + x.lineWidth, cw - x.lineWidth * 2, ch - x.lineWidth * 2);
+      x.font = '600 ' + Math.round(Math.min(cw, ch) * 0.12) + 'px system-ui, sans-serif';
+      x.fillText((Math.round(p.dx * wall.cols) + 1) + ' · ' + (Math.round(p.dy * wall.rows) + 1), (p.sx + p.sw / 2) * w, (p.sy + p.sh * 0.2) * h);
+    }
+    return wallPattern;
+  }
+
+  function applyWall() {
+    const on = wallOn();
+    if (!on) {
+      if (wallCanvas) { wallCanvas.remove(); wallCanvas = null; stage.classList.remove('sv-walled'); }
+      return;
+    }
+    const src = mapCanvas || stack.surface();
+    if (!src || !src.width || !src.height) return;
+    if (!wallCanvas) {
+      wallCanvas = document.createElement('canvas');
+      wallCanvas.className = 'sv-wall';
+      stage.appendChild(wallCanvas);
+      stage.classList.add('sv-walled');
+    }
+    const W = wallFrame.w;
+    const H = wallFrame.h;
+    if (wallCanvas.width !== W) wallCanvas.width = W;
+    if (wallCanvas.height !== H) wallCanvas.height = H;
+    const x = wallCanvas.getContext('2d');
+    const from = on.wall.pattern ? patternFor(on.wall, src.width, src.height) : src;
+    x.clearRect(0, 0, W, H);
+    for (const p of OL.parts(on)) {
+      const x0 = Math.round(p.dx * W);
+      const y0 = Math.round(p.dy * H);
+      x.drawImage(from, p.sx * from.width, p.sy * from.height, p.sw * from.width, p.sh * from.height,
+        x0, y0, Math.round((p.dx + p.dw) * W) - x0, Math.round((p.dy + p.dh) * H) - y0);
+    }
+  }
+
   /* Bu ekranın basıklık düzeltmesi. Haritalamayla aynı örüntü: ekran
      kimliğine özel tanım varsa o, yoksa 'default' (hepsi için). */
   function aspectDef(c) {
+    if (wallOn()) return window.SVAspect.defaultOutput(); // duvar milimetreyle ölçülü: oran zaten doğru
     return window.SVAspect.resolve(c && c.aspect, displayId);
   }
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const box = turnPage(physical ? OL.rotationOf(cfg.outputLayout, displayId) : 0);
+    const w = box.w;
+    const h = box.h;
     // Arkaplan çözünürlük ölçeği katman yığınının tamamına uygulanır
-    const rs = clamp(clamp(cfg.power.renderScale, 0.4, 1) * autoScale, 0.4, 1) * window.SVLowPower.outputScale(cfg, displayId, h * dpr);
+    const rs = clamp(clamp(cfg.power.renderScale, 0.4, 1) * autoScale, 0.4, 1) * window.SVLowPower.outputScale(cfg, displayId, window.innerHeight * dpr);
     const fw = Math.round(w * dpr * rs);
     const fh = Math.round(h * dpr * rs);
 
@@ -318,7 +407,9 @@
        uzayda çizildiği için tek ayarla hepsi birden düzelir. Görselleri tek
        tek önceden germek gereken durum tam olarak budur ve böylece ortadan
        kalkar. */
-    const r = window.SVAspect.renderSize(fw, fh, aspectDef(cfg));
+    const wall = wallOn();
+    wallFrame = { w: Math.max(2, fw), h: Math.max(2, fh) };
+    const r = wall ? OL.renderSize(fw, fh, wall) : window.SVAspect.renderSize(fw, fh, aspectDef(cfg));
     stack.resize(r.w, r.h);
     layoutCalib(r);
     layoutLogo();
@@ -438,7 +529,7 @@
     if (!out) {
       if (mapCanvas && mapCanvas.parentNode) mapCanvas.parentNode.removeChild(mapCanvas);
       mapCanvas = null;
-      stack.setMapping(false);
+      stack.setMapping(!!wallOn());
       return;
     }
     stack.setMapping(true);
@@ -500,7 +591,6 @@
   /* Boşta ekran koruyucu: uzun sessizlikte karartma katmanı ve gezinen
      saat. DOM katmanı tuvalin üstünde; yalnızca ekran penceresi kararır.
      Giden görüntüye binmez: OBS sayfası (http) ve Spout/Syphon yakalama penceresi. */
-  const outgoingPage = location.protocol !== 'file:' || /(?:\?|&)svCapture=1(?:&|$)/.test(location.search);
   let saver = null;
   let saverEl = null;
   let saverTextAt = 0;
@@ -718,11 +808,12 @@
       drawCount++;
       const mapTm = timing ? perf.begin('mapping', '', '') : null;
       applyMapping(mcfg);
+      applyWall();
       if (mapTm) perf.end(mapTm);
     }
     if (flashVeil && (flashOn || flashState !== 'off')) {
       const m = cfg && Number.isFinite(Number(cfg.master)) ? Math.max(0, Math.min(1, Number(cfg.master))) : 1;
-      const st = flashVeil.tick(stack, { on: flashOn, drawn, master: clubDark ? 0 : m, mapped: !!mapCanvas, page: window.SVLayers.pageBackground(cfg) }, now);
+      const st = flashVeil.tick(stack, { on: flashOn, drawn, master: clubDark ? 0 : m, mapped: !!mapCanvas || !!wallCanvas, page: window.SVLayers.pageBackground(cfg) }, now);
       if (st !== flashState) {
         flashState = st;
         window.api.sendMessage({ type: 'flash-guard', state: st, disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID) });

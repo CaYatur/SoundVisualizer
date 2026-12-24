@@ -42,6 +42,10 @@ html, body {
   display: block;
 }
 
+/* Video duvarı: panellere bölünmüş görüntü en üstte; altındaki tuvaller yalnız kaynak */
+#stage canvas.sv-wall { z-index: 1002; }
+#stage.sv-walled canvas:not(.sv-wall) { visibility: hidden; }
+
 /* Ana opaklık. 0 iken görünmez; kısılınca sahneyi siyaha yaklaştırır. */
 /* Flaş sınırlayıcısının örtüsü: 16x9 tuval, tarayıcı yumuşatarak gerer (flash-veil.js) */
 #flashVeil {
