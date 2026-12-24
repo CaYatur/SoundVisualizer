@@ -52,7 +52,7 @@ announce themselves, and announcing would mean sending. In *Automatic* the app t
 1. A player counts as stopped when about 2.5 beats pass without a packet.
 2. If a mixer is heard, players with its tempo and its beat are preferred.
 3. If several remain, the current one is kept, otherwise the one that has played longest. The panel then says that
-   the choice is not certain.
+   the choice is not certain, and goes on saying so until it has been clear for 5 seconds.
 4. If only the mixer is left, its tempo is used. Its bar count is not trusted; the count continues from the last player,
    and the "1" button corrects it.
 

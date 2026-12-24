@@ -19,7 +19,7 @@ function createListener(onState, opts) {
   const makeSocket = o.createSocket || dgram.createSocket;
   const now = o.now || (() => performance.now() / 1000);
   const wall = o.wall || (() => Date.now());
-  const port = o.port || D.PORT;
+  const port = o.port == null ? D.PORT : o.port;
   let sock = null;
   let timer = null;
   let gate = 'off'; // 'off' | 'opening' | 'open' | 'busy'

@@ -97,6 +97,22 @@ test('Otomatik: mikser yoksa seçim kesin sayılmaz, elle seçim uyulur', () => 
   assert.strictEqual(t.state(10, 2).device, 0, 'seçilen oynatıcı çalmıyor');
 });
 
+test('Otomatik: uyum sınırında salınan ikinci oynatıcı durumu titretmez', () => {
+  const t = new D.Tracker();
+  const b = deck(2, 120, 0.04, 20).map(([at, p], i) => [at + (i % 2 ? 0.04 : 0), p]);
+  const all = deck(1, 120, 0, 30).concat(deck(D.MIXER, 120, 0, 30), b).sort((x, y) => x[0] - y[0]);
+  let flips = 0;
+  let last = null;
+  for (const [at, p] of all) {
+    t.hear(p, at, 'auto');
+    if (at < 2) continue;
+    if (last !== null && t.sure !== last) flips++;
+    last = t.sure;
+    assert.strictEqual(t.current, 1);
+  }
+  assert.deepStrictEqual([flips, last], [1, true], 'yalnız ikincisi durduktan sonra kesinleşir');
+});
+
 test('yalnız mikser: tempo gelir, ölçü oynatıcının bıraktığı yerden sürer', () => {
   const t = new D.Tracker();
   play(t, 'auto', deck(1, 120, 0, 4.1, { first: 3 }), deck(D.MIXER, 120, 4.5, 20, { first: 1 }));
@@ -131,6 +147,7 @@ test('kayıt oynatma: gerçek UDP soketinden geçer, dinleyici hiçbir şey yoll
   try {
     await new Promise((r) => (function wait() { if (node.state().port === 'open') r(); else setTimeout(wait, 5); })());
     const port = sock.address().port;
+    assert.notStrictEqual(port, D.PORT, 'test asıl kapıyı kullanmasın');
     const t0 = Date.now();
     for (const f of frames) {
       const d = f.ms - (Date.now() - t0);
@@ -148,6 +165,26 @@ test('kayıt oynatma: gerçek UDP soketinden geçer, dinleyici hiçbir şey yoll
     assert.strictEqual(sent.length, 0);
   } finally { tx.close(); node.stop(); }
   assert.strictEqual(node.state().port, 'off');
+});
+
+test('panel: seçilen oynatıcı durunca saat hemen bırakılır, not değişince kart yeniden kurulmaz', () => {
+  const calls = [];
+  const els = { tempoSyncState: {}, djHint: {} };
+  const window = {
+    SVBeatPanel: { external: (s, g) => calls.push(['ext', s, g.bar]), lost: (s) => calls.push(['lost', s]) },
+    SVPanel: { cfg: () => ({ tempoSync: { source: 'dj', djPlayer: '1' } }), rerender: () => calls.push(['rerender']) },
+  };
+  const src = fs.readFileSync(path.join(__dirname, '../src/admin/dj-panel.js'), 'utf8');
+  new Function('window', 'document', 'setInterval', src)(window, { getElementById: (id) => els[id] || null, activeElement: null }, () => 0);
+  const devices = [{ device: 1, name: 'A' }, { device: 33, name: 'M', mixer: true }];
+  const on = { port: 'open', bpm: 120, peers: 2, device: 1, sure: true, devices, anchor: { bpm: 120, beatAt: Date.now(), bar: 2, beatsPerBar: 4, barKnown: true } };
+  window.SVDjPanel.update(on);
+  window.SVDjPanel.update(Object.assign({}, on, { sure: false }));
+  // Mikser yayına devam ediyor, seçilen oynatıcı durdu
+  window.SVDjPanel.update({ port: 'open', bpm: 0, peers: 1, device: 0, sure: true, devices, anchor: null });
+  window.SVDjPanel.update({ port: 'open', bpm: 0, peers: 1, device: 0, sure: true, devices, anchor: null });
+  assert.deepStrictEqual(calls, [['ext', 'dj', 2], ['ext', 'dj', 2], ['lost', 'dj']]);
+  assert.strictEqual(els.tempoSyncState.textContent, 'Çalan oynatıcı yok');
 });
 
 test('kapı doluysa durum söyler; kaynakta gönderme çağrısı yok', () => {

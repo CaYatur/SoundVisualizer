@@ -46,7 +46,7 @@
   }
 
   class Tracker {
-    constructor() { this.devices = new Map(); this.current = 0; this.grid = null; this.sure = false; }
+    constructor() { this.devices = new Map(); this.current = 0; this.grid = null; this.sure = false; this.doubt = -Infinity; }
 
     /* Döner: seçili aygıtın vuruşuysa true (ızgara yenilendi) */
     hear(p, now, want) {
@@ -93,7 +93,9 @@
           else decks = [];
           if (match.length) this.missed = 0;
         } else this.missed = 0;
-        this.sure = decks.length === 1;
+        // Uyum sınırında gidip gelen oynatıcı durumu titretmesin: kuşku en az beş saniye sürer
+        if (decks.length > 1) this.doubt = now;
+        this.sure = decks.length === 1 && now - this.doubt >= 5;
         pick = decks.find((d) => d.device === this.current) || decks.sort((a, b) => a.since - b.since)[0] || mixer || null;
       }
       const id = pick ? pick.device : 0;

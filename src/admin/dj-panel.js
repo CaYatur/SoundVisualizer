@@ -19,7 +19,7 @@
   const playerOf = (ts) => { const n = Number(ts.djPlayer); return n >= 1 && n <= 255 ? n : 'auto'; };
 
   function update(next) {
-    const had = st.peers;
+    const had = !!st.anchor;
     st = Object.assign({}, st, next);
     if (st.peers) since = 0;
     else if (!since) since = Date.now();
@@ -31,7 +31,7 @@
           bpm: a.bpm, beatAt: performance.now() / 1000 - (Date.now() - a.beatAt) / 1000, bar: a.bar, beatsPerBar: a.beatsPerBar,
           peers: st.peers, confidence: st.sure ? 1 : 0.6,
         }, 2);
-      } else if (had && !st.peers) B.lost('dj');
+      } else if (had) B.lost('dj');
     }
     paint();
   }
@@ -46,7 +46,15 @@
   const waiting = () => !(st.devices || []).length && since > 0 && Date.now() - since > WAIT_HINT;
   const unsure = () => !!st.device && !st.sure && playerOf(settings()) === 'auto';
   const noBar = () => !!(st.anchor && !st.anchor.barKnown);
-  const shapeOf = () => JSON.stringify([st.port === 'busy', waiting(), unsure(), noBar(), (st.devices || []).map((d) => [d.device, d.name])]);
+  function hint() {
+    if (waiting()) return 'Vuruş gelmiyorsa: bilgisayar oynatıcılarla aynı ağda olmalı, güvenlik duvarı UDP 50001 kapısına izin vermeli ve parçanın vuruş ızgarası çıkarılmış olmalı.';
+    if (noBar()) return 'Tempo mikserden geliyor; mikser ölçünün başını bilmez. Gerekirse “1” düğmesiyle düzeltin.';
+    if (unsure()) return 'Birden çok oynatıcı çalıyor ve hangisinin ana olduğu kesin değil. Ölçü başı kayarsa oynatıcıyı elle seçin.';
+    return '';
+  }
+  /* Yalnız oynatıcı listesi ve kapı durumu kartı yeniden kurar. İpucu yerinde değişir:
+     iki oynatıcı vuruşta birleşip ayrılırken sürüklenen kaydırıcı elden kaçmasın. */
+  const shapeOf = () => JSON.stringify([st.port === 'busy', (st.devices || []).map((d) => [d.device, d.name])]);
   function paint() {
     const chip = document.getElementById('tempoSyncState');
     if (!chip || settings().source !== 'dj') return;
@@ -57,6 +65,8 @@
       return;
     }
     chip.textContent = text();
+    const h = document.getElementById('djHint');
+    if (h) { const t = hint(); h.textContent = t ? T(t) : ''; h.hidden = !t || st.port === 'busy'; }
   }
 
   function nodes(cfg) {
@@ -84,12 +94,11 @@
         el('label', { class: 'lbl', text: T('Durum') }), el('span', { id: 'tempoSyncState', class: 'link-state', text: text() }),
       ])]),
     ];
-    const note = (t) => out.push(el('div', { class: 'note', role: 'note', text: T(t) }));
     if (st.port === 'busy') out.push(el('div', { class: 'studio-status err', role: 'alert', text: T('UDP 50001 kapısını başka bir program tek başına kullanıyor. O program kapanınca kendiliğinden bağlanılır.') }));
-    else if (waiting()) note('Vuruş gelmiyorsa: bilgisayar oynatıcılarla aynı ağda olmalı, güvenlik duvarı UDP 50001 kapısına izin vermeli ve parçanın vuruş ızgarası çıkarılmış olmalı.');
-    else if (noBar()) note('Tempo mikserden geliyor; mikser ölçünün başını bilmez. Gerekirse “1” düğmesiyle düzeltin.');
-    else if (unsure()) note('Birden çok oynatıcı çalıyor ve hangisinin ana olduğu kesin değil. Ölçü başı kayarsa oynatıcıyı elle seçin.');
-    note('Deneysel: gerçek DJ aygıtıyla denenmedi. Uygulama yalnız dinler, ağa hiçbir şey göndermez ve aygıtlara görünmez.');
+    const h = el('div', { id: 'djHint', class: 'note', role: 'status', text: hint() ? T(hint()) : '' });
+    h.hidden = !hint() || st.port === 'busy';
+    out.push(h);
+    out.push(el('div', { class: 'note', role: 'note', text: T('Deneysel: gerçek DJ aygıtıyla denenmedi. Uygulama yalnız dinler, ağa hiçbir şey göndermez ve aygıtlara görünmez.') }));
     return out;
   }
 
