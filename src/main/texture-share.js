@@ -331,7 +331,7 @@ function createShare(displayId) {
       try { win.webContents.invalidate(); } catch {}
     });
 
-    const p = win.loadFile(path.join(__dirname, '..', 'visualizer', 'index.html'));
+    const p = win.loadFile(path.join(__dirname, '..', 'visualizer', 'index.html'), { query: { svCapture: '1' } });
     return p.catch((e) => {
       if (wanted) state = Object.assign({}, state, { error: e.message });
     });

@@ -388,7 +388,7 @@
       const cy = H / 2;
       const R = Math.min(W, H) * 0.48;
       const turns = 3.5;
-      const spin = t * (0.4 + audio.level * 0.8);
+      const spin = window.SVBgUtil.advance(this, t, 0.4 + audio.level * 0.8, 0.4);
       const lw = Math.max(1, v.lineWidth * (Math.min(W, H) / 900) * 2);
 
       ctx.save();
@@ -1018,7 +1018,7 @@
       const cy = H / 2;
       const R = Math.min(W, H) * 0.46;
       const inner = R * 0.1;
-      const spin = t * (0.5 + audio.bass * 1.4);
+      const spin = window.SVBgUtil.advance(this, t, 0.5 + audio.bass * 1.4, 0.5);
       const wedge = (Math.PI * 2) / count;
       const curve = 0.55 + audio.level * 0.9; // kanadın kıvrımı
 
