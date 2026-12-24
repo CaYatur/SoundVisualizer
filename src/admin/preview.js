@@ -357,8 +357,24 @@
     renderFrame(now, 0.016, now / 1000);
   }
 
+  /* Panel küçültülünce kareler saniyede bire iniyor (ölçüldü); zamanlayıcılar normal.
+     Otomatik VJ, tetikler ve OSC bu ses motorunu okuyor: kare gelmezse yalnız ses işlenir,
+     sahne çizilmez. */
+  const STALL_MS = 100;
+  let lastAudio = 0;
+  function keepAudio() {
+    const now = performance.now();
+    if (paused || document.hidden || now - lastFrameAt < STALL_MS) return;
+    const dt = Math.min(0.05, (now - (lastAudio || now)) / 1000);
+    lastAudio = now;
+    renderFrame(now, dt, now / 1000, true);
+    sceneSkipped = 0; // çizim dönünce birikmiş süre sıçratmasın
+  }
+  let lastFrameAt = 0;
+
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    lastFrameAt = lastAudio = performance.now();
     if (paused || document.hidden) return;
 
     // Görselleştiricideki ile aynı birikimli sınırlama: "şu kadar ms geçti mi"
@@ -436,6 +452,7 @@
 
     started = true;
     raf = requestAnimationFrame(frame);
+    setInterval(keepAudio, 1000 / PREVIEW_FPS);
     return true;
   }
 
