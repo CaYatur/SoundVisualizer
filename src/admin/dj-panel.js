@@ -98,7 +98,7 @@
     const h = el('div', { id: 'djHint', class: 'note', role: 'status', text: hint() ? T(hint()) : '' });
     h.hidden = !hint() || st.port === 'busy';
     out.push(h);
-    out.push(el('div', { class: 'note', role: 'note', text: T('Deneysel: gerçek DJ aygıtıyla denenmedi. Uygulama yalnız dinler, ağa hiçbir şey göndermez ve aygıtlara görünmez.') }));
+    out.push(el('div', { class: 'note', role: 'note', text: T('Deneysel: gerçek DJ aygıtıyla denenmedi. Kablolu ağ kullanın: Wi-Fi vuruş paketlerini geciktirir. Uygulama yalnız dinler, ağa hiçbir şey göndermez ve aygıtlara görünmez.') }));
     return out;
   }
 

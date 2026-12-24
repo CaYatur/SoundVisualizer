@@ -8,9 +8,11 @@ Code: `src/shared/dj-network.js` (packet and player choice), `src/main/dj-tempo.
 Types", "Mixer and CDJ Startup" and "BPM, Beats, and Position", read in December 2026). The source code of
 that project, and of any other program or library for this protocol, was not opened in this work.
 
-**Not tried with real equipment.** We have no player or mixer and no capture of our own. The tests replay
-packets that we built from the table below, so they show that the code follows this description, not that
-the description fits every device.
+**One real recording, no real equipment.** We have no player or mixer. The code was checked against the public
+capture that the document's authors link to (`powerup.pcapng`, read in December 2026; not in this repository).
+It holds one mixer and no player: 102 beat packets at 120 BPM in 58 seconds, and all 102 are read correctly.
+Player packets, tempo changes and the choice between players are only tested with packets that we built from
+the table below.
 
 ## What the app does
 
@@ -60,8 +62,17 @@ Picking a player by hand switches this off. These rules are our own and were not
 
 ## Timing
 
-A beat is dated by the arrival of its packet. Up to 12% of a beat of variation is smoothed; a larger jump is
-followed at once. The delay between the player, the network and the loudspeakers is unknown; *Delay Compensation*
+In that recording the packets do not arrive every 500 ms but in steps of about 307 ms, and some are missing. That fits a
+wireless network that collects broadcasts before sending them. A packet can be late but never early, so:
+
+- a packet that comes earlier than expected moves the grid at once;
+- a late one alone does not. The grid moves later only when three beats in a row are late by the same amount, or
+  when all of the last 24 are late;
+- more than 0.35 seconds late (or half a beat, if that is longer) counts as a jump in the track.
+
+After the first 8 packets of the recording no step of the grid is larger than 30 ms and the bar count stays right. On a
+wireless network the grid can still sit late by the shortest delay, and a jump is followed more slowly. A cable is better.
+ The delay between the player, the network and the loudspeakers is unknown; *Delay Compensation*
 corrects it by hand.
 
 ## Unknown

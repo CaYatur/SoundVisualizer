@@ -4,7 +4,7 @@
  * https://github.com/CaYatur/SoundVisualizer
  * SPDX-License-Identifier: MIT
  */
-/* DJ ağı. Paketler docs/dj-network-notes.md'deki tabloya göre kuruldu; gerçek aygıt kaydı yok. */
+/* DJ ağı. Paketler docs/dj-network-notes.md'deki tabloya göre kuruldu; WIFI zamanlaması gerçek kayıttan. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -67,6 +67,44 @@ test('tek oynatıcı: vuruş ve ölçü yeri izlenir, ağ oynaması yumuşar, du
   const end = t.state(33, 'auto');
   assert.deepStrictEqual([end.device, end.bpm, end.grid], [0, 0, null]);
   assert.strictEqual(end.devices[0].playing, false);
+});
+
+/* Gerçek bir mikserin 120 BPM'lik paketleri, kablosuz ağda kaydedilmiş: bir öncekinden bu yana
+   geçen ms ve ölçüdeki vuruş. Halka açık bir kayıttan yalnız bu sayılar alındı (docs/dj-network-notes.md). */
+const WIFI = `0:2 614:3 322:4 599:1 614:2 307:3 615:4 308:1 613:2 615:3 326:4 598:1 614:2 308:3 611:4 308:1 614:2 615:3
+  922:1 616:2 306:3 615:4 309:1 614:2 613:3 306:4 615:1 616:2 304:3 617:4 305:1 619:2 609:3 308:4 616:1 613:2 307:3
+  613:4 308:1 617:2 611:3 311:4 614:1 613:2 309:3 614:4 305:1 615:2 612:3 308:4 617:1 612:2 228:3 694:4 617:1 305:2
+  617:3 919:1 614:2 309:3 615:4 612:1 308:2 617:3 306:4 615:1 615:2 308:3 611:4 614:1 312:2 616:3 303:4 613:1 615:2
+  314:3 607:4 324:1 1213:3 921:1 924:3 613:4 613:1 308:2 616:3 305:4 617:1 611:2 308:3 614:4 614:1 311:2 614:3 920:1
+  613:2 307:3 614:4 614:1 307:2 617:3 612:4 307:1`.split(/\s+/).map((x) => x.split(':').map(Number));
+
+test('gerçek zamanlama: geciken ve kaybolan paketlerde ızgara sıçramaz', () => {
+  const t = new D.Tracker();
+  let at = 100;
+  let ref = null;
+  let worst = 0;
+  WIFI.forEach(([gap, beat], i) => {
+    at += gap / 1000;
+    t.hear(D.parseBeat(packet({ device: D.MIXER, bpm: 120, beat })), at, 'auto');
+    const g = t.state(at, 'auto').grid;
+    assert.ok(g && g.beatAt <= at + 1e-9, 'vuruş paketten sonra olamaz');
+    if (i >= 8) {
+      const beats = (g.beatAt - ref.beatAt) / 0.5;
+      worst = Math.max(worst, Math.abs(beats - Math.round(beats)) * 500);
+      assert.strictEqual(g.bar, (ref.bar + Math.round(beats)) % 4, 'ölçü sayımı, paket ' + i);
+    }
+    ref = g;
+  });
+  assert.ok(worst < 30, 'bir vuruşta en çok ' + worst.toFixed(1) + ' ms oynadı');
+});
+
+test('gerçekten geriye alınan parça birkaç vuruşta izlenir, ileri atlayan hemen', () => {
+  const t = new D.Tracker();
+  play(t, 'auto', deck(1, 120, 0, 10), deck(1, 120, 10.2, 14));
+  const back = t.state(14, 'auto').grid.beatAt;
+  assert.ok(Math.abs((((back - 10.2) * 2) % 1 + 1.5) % 1 - 0.5) < 0.01, 'geç ' + back);
+  play(t, 'auto', [deck(1, 120, 14.05, 14.1, { first: 1 })[0]]);
+  assert.ok(Math.abs(t.state(14.06, 'auto').grid.beatAt - 14.05) < 0.001);
 });
 
 test('Otomatik: mikserle aynı vuran oynatıcı seçilir, geçişte öbürüne geçer', () => {

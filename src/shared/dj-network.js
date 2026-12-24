@@ -7,7 +7,8 @@
 'use strict';
 /* DJ AĞI: oynatıcı ve mikserlerin yayınladığı vuruş paketleri. Yalnız dinlenir.
 
-   Bağımsız uygulama; herkese açık topluluk belgesinden yazıldı, gerçek aygıtla denenmedi.
+   Bağımsız uygulama; herkese açık topluluk belgesinden yazıldı. Yalnız halka açık bir mikser
+   kaydıyla sınandı, gerçek aygıtla denenmedi.
    Alanlar ve bilinmeyenler docs/dj-network-notes.md'de.
 
    Paket her vuruşta gelir: aygıt numarası, parçanın temposu, hız ayarı ve ölçüdeki
@@ -25,6 +26,7 @@
   const PITCH_ONE = 0x100000;
   const BEATS = 4;
   const MAX_DEVICES = 16;
+  const LATE = 0.35; // sn; bundan geç gelen paket gecikme değil, atlama sayılır
 
   const mod = (a, n) => ((a % n) + n) % n;
   const u16 = (b, o) => (b[o] << 8) | b[o + 1];
@@ -46,7 +48,7 @@
   }
 
   class Tracker {
-    constructor() { this.devices = new Map(); this.current = 0; this.grid = null; this.sure = false; this.doubt = -Infinity; }
+    constructor() { this.devices = new Map(); this.current = 0; this.grid = null; this.sure = false; this.doubt = -Infinity; this.shift = 0; }
 
     /* Döner: seçili aygıtın vuruşuysa true (ızgara yenilendi) */
     hear(p, now, want) {
@@ -59,21 +61,21 @@
         this.devices.set(p.device, d);
       }
       if (fresh) d.since = now;
+      if (fresh) d.grid = null;
       Object.assign(d, { name: p.name, bpm: p.bpm, beat: p.beat, at: now });
-      this.choose(now, want);
-      if (this.current !== p.device) return false;
       this._lock(d, now);
-      return true;
+      this.choose(now, want);
+      return this.current === p.device;
     }
-    // Vuruş paketi yalnız çalarken gelir: iki vuruş atlanınca durmuş sayılır
-    _playing(d, now) { return now - d.at < Math.max(1.2, (2.5 * 60) / d.bpm); }
+    // Vuruş paketi yalnız çalarken gelir. Wi-Fi'de iki paket üst üste kaybolabiliyor
+    _playing(d, now) { return now - d.at < Math.max(1.4, (3.7 * 60) / d.bpm); }
     _forget(now) { for (const [k, d] of this.devices) if (now - d.at > 10) this.devices.delete(k); }
 
     // Aynı tempoda ve aynı anda mı vuruyorlar
     _together(a, b) {
       if (Math.abs(a.bpm - b.bpm) > 0.06) return false;
       const beat = 60 / b.bpm;
-      const off = mod(a.at - b.at + beat / 2, beat) - beat / 2;
+      const off = mod(a.grid.beatAt - b.grid.beatAt + beat / 2, beat) - beat / 2;
       return Math.abs(off) < Math.min(0.06, beat * 0.15);
     }
 
@@ -100,28 +102,46 @@
       }
       const id = pick ? pick.device : 0;
       if (id !== this.current) {
+        // Mikser ölçüyü bilmiyor: sayım bırakılan oynatıcınınkinden sürer
+        if (pick && pick.device === MIXER) {
+          const g = this.grid;
+          const was = g ? g.bar + Math.round(((pick.grid.beatAt - g.beatAt) * g.bpm) / 60) : 0;
+          this.shift = was - pick.grid.bar;
+        }
         this.current = id;
-        if (!pick) this.grid = null;
-        else if (pick.at !== now) this._lock(pick, pick.at);
       }
+      this.grid = pick ? Object.assign({ device: id, beatsPerBar: BEATS, barKnown: id !== MIXER }, pick.grid) : null;
+      if (pick && id === MIXER) this.grid.bar = mod(this.grid.bar + this.shift, BEATS);
       return pick;
     }
 
-    /* Ağdaki gecikme oynaması ızgarayı titretmesin: küçük sapma yumuşatılır, büyüğü
-       (atlama, oynatıcı değişimi) hemen alınır. */
+    /* Aygıtın ızgarası. Paket vuruştan önce gelemez ama gecikebilir: kablosuz ağ yayın
+       paketlerini biriktirip 0,3 saniyelik adımlarla veriyor (gerçek bir kayıtta ölçüldü).
+       Bu yüzden erken gelen paket ızgarayı hemen çeker, geç gelen tek başına oynatmaz. */
     _lock(d, now) {
-      const g = this.grid;
+      const bar = d.beat - 1;
+      const g = d.grid;
       const beat = 60 / d.bpm;
-      let at = now;
-      let bar = d.beat - 1;
       if (g) {
-        const k = Math.round((now - g.beatAt) / beat);
-        const err = now - (g.beatAt + k * beat);
-        if (g.device === d.device && Math.abs(err) < beat * 0.12) at = now - err * 0.75;
-        // Mikser ölçüyü bilmiyor: sayım eldekinden sürer
-        if (d.device === MIXER) bar = mod(g.bar + k, BEATS);
-      } else if (d.device === MIXER) bar = 0;
-      this.grid = { device: d.device, bpm: d.bpm, beatAt: at, bar, beatsPerBar: BEATS, barKnown: d.device !== MIXER };
+        // Aradaki vuruş sayısı paketin kendi sayacından; dörtten uzun ara için en yakın tur
+        const step = (beat + 60 / g.bpm) / 2;
+        const passed = (now - g.beatAt) / step;
+        const k = bar - g.bar + BEATS * Math.round((passed - (bar - g.bar)) / BEATS);
+        const due = g.beatAt + k * step;
+        const late = now - due;
+        if (late > -beat / 2 && late < Math.max(beat / 2, LATE)) {
+          g.late.push(late);
+          if (g.late.length > 24) g.late.shift();
+          const least = Math.min(...g.late);
+          const near = g.late.slice(-3);
+          // Hep geç: ya son 24 vuruşun en erkeni kadar ya da üç vuruş aynı kadar kaymış
+          const moved = near.length === 3 && Math.max(...near) - Math.min(...near) < 0.02 ? Math.min(...near) : 0;
+          const by = late < 0 ? late : g.late.length === 24 && least > 0 ? least : moved > beat * 0.12 ? moved : 0;
+          d.grid = { bpm: d.bpm, beatAt: due + by, bar, late: g.late.map((x) => x - by) };
+          return;
+        }
+      }
+      d.grid = { bpm: d.bpm, beatAt: now, bar, late: [0] };
     }
 
     state(now, want) {

@@ -2589,7 +2589,7 @@
     'Vuruş gelmiyorsa: bilgisayar oynatıcılarla aynı ağda olmalı, güvenlik duvarı UDP 50001 kapısına izin vermeli ve parçanın vuruş ızgarası çıkarılmış olmalı.': 'If no beat arrives: the computer must be on the same network as the players, the firewall must allow UDP port 50001, and the track must have a beat grid.',
     'Tempo mikserden geliyor; mikser ölçünün başını bilmez. Gerekirse “1” düğmesiyle düzeltin.': 'The tempo comes from the mixer, which does not know where the bar starts. Correct it with the “1” button if needed.',
     'Birden çok oynatıcı çalıyor ve hangisinin ana olduğu kesin değil. Ölçü başı kayarsa oynatıcıyı elle seçin.': 'More than one player is running and it is not certain which one leads. If the start of the bar is off, pick the player yourself.',
-    'Deneysel: gerçek DJ aygıtıyla denenmedi. Uygulama yalnız dinler, ağa hiçbir şey göndermez ve aygıtlara görünmez.': 'Experimental: not tried with real DJ equipment. The app only listens, sends nothing to the network and stays invisible to the devices.',
+    'Deneysel: gerçek DJ aygıtıyla denenmedi. Kablolu ağ kullanın: Wi-Fi vuruş paketlerini geciktirir. Uygulama yalnız dinler, ağa hiçbir şey göndermez ve aygıtlara görünmez.': 'Experimental: not tried with real DJ equipment. Use a wired network: Wi-Fi delays the beat packets. The app only listens, sends nothing to the network and stays invisible to the devices.',
     'Kaynak bekleniyor…': 'Waiting for the source…',
     'Vuruş bekleniyor…': 'Waiting for a beat…',
     'kaynak kesildi, sürüyor': 'source lost, still running',
