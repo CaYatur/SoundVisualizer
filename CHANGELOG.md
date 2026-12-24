@@ -16,6 +16,12 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Text along curves** and **numbered PNG or JPEG sequences** as a video layer (#1371).
 - **Fixes**: the Sand background draws sand (#1361), Snow no longer disappears at high depth (#1363),
   and Mirror keeps the middle bar when the bar count is odd (#1364).
+- **No more jumping after a long run**: Liquid Metal, Spiral, Underwater, Vortex and Pinwheel moved further
+  with every change in the sound the longer the app had been open. City no longer changes all its
+  buildings when one of them grows.
+- **The screensaver no longer dims Spout and Syphon output.**
+- **The panel no longer freezes after a reload behind another window**, for example after changing the
+  language or recovering from a crash while a full-screen output covers it.
 
 ### Tempo
 

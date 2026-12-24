@@ -17,7 +17,7 @@
    yumuşak tepki verirler ve öndeki katmanın okunmasını engellemezler. */
 (function () {
   const U = window.SVBgUtil;
-  const { colorsOf, rgba, lerpColor, gset, mset, rng, vignette, basePalette } = U;
+  const { advance, colorsOf, rgba, lerpColor, gset, mset, rng, vignette, basePalette } = U;
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // Merkeze uzaklık ve açı yalnız boyuta bağlı: her karede piksel başına yeniden hesaplanmasın
@@ -54,6 +54,7 @@
       const T = t * g.speed * 0.6;
       const lvl = audio.level * g.react;
       const warp = m.warp * (1 + lvl * 0.9);
+      const P = advance(this, t, g.speed * 0.6 * warp, g.speed * 0.6 * m.warp);
 
       const cols = [];
       for (let i = 0; i < 16; i++) cols.push(lerpColor(cfg, i / 15));
@@ -61,15 +62,15 @@
       // Yalnız sütuna ya da satıra bağlı terimler kare başına bir kez hesaplanır
       const sx = this.sx;
       const dist = this.dist;
-      for (let x = 0; x < w; x++) sx[x] = Math.sin(((x / w) * 6.1 + T) * warp);
+      for (let x = 0; x < w; x++) sx[x] = Math.sin((x / w) * 6.1 * warp + P);
       for (let y = 0; y < h; y++) {
         const fy = y / h;
-        const sy = Math.sin((fy * 5.3 - T * 0.8) * warp);
+        const sy = Math.sin(fy * 5.3 * warp - P * 0.8);
         for (let x = 0; x < w; x++) {
           const fx = x / w;
           // Üç sinüs katmanının toplamı: ucuz ama akışkan görünen alan
           let v = sx[x] + sy +
-            Math.sin(((fx + fy) * 4.2 + T * 1.3) * warp) +
+            Math.sin((fx + fy) * 4.2 * warp + P * 1.3) +
             Math.sin(dist[y * w + x] * 14 - T * 2) * (0.6 + lvl);
           v = v / 4 * 0.5 + 0.5;
           // Eşyükselti bantları: metalik parlama hissi buradan geliyor
