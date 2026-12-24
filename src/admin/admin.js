@@ -3647,7 +3647,7 @@
         icon: 'timeline',
         wide: true,
         title: 'Vuruş Saati ve Tempo Eşleme',
-        desc: 'Tempoyu ve vuruşun yerini müzikten, MIDI saatinden ya da Ableton Link ağından alın; canlıda elle düzeltin.',
+        desc: 'Tempoyu ve vuruşun yerini müzikten, MIDI saatinden, Ableton Link ya da DJ oynatıcı ağından alın; canlıda elle düzeltin.',
         roots: ['tempoSync'],
         controls: [{ type: 'controlpanel', surface: 'tempo' }],
       },

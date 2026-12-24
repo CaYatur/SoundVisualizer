@@ -40,7 +40,7 @@
     const o = ts && typeof ts === 'object' ? ts : {};
     const ms = (v) => Math.max(-500, Math.min(500, Number(v) || 0));
     return {
-      source: o.source === 'link' || o.source === 'midi' ? o.source : 'off',
+      source: ['link', 'midi', 'dj'].indexOf(o.source) >= 0 ? o.source : 'off',
       range: Object.prototype.hasOwnProperty.call(RANGES, o.range) ? o.range : DEFAULT_RANGE,
       offsetMs: ms(o.offsetMs),
       linkOffsetMs: ms(o.linkOffsetMs),
@@ -360,7 +360,7 @@
     const count = Number(w.count);
     if (!okBpm(bpm) || !Number.isFinite(beatAt) || !Number.isSafeInteger(count)) return null;
     return {
-      bpm, beatAt, count, beatsPerBar: bars(w.beatsPerBar), source: ['link', 'midi', 'manual', 'audio'].indexOf(w.source) >= 0 ? w.source : 'manual',
+      bpm, beatAt, count, beatsPerBar: bars(w.beatsPerBar), source: ['link', 'midi', 'dj', 'manual', 'audio'].indexOf(w.source) >= 0 ? w.source : 'manual',
       confidence: Math.max(0, Math.min(1, Number(w.confidence) || 0)), peers: Math.max(0, Math.min(999, w.peers | 0)),
       offsetMs: Math.max(-1000, Math.min(1000, Number(w.offsetMs) || 0)),
     };

@@ -35,6 +35,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   invisible to the others. *Join the session* shows the app as a peer; a button sets the session's tempo,
   and nothing else changes it. The panel shows the peers, the clock error, a port in use and what to
   check when no peer appears. No start/stop sync yet.
+- **DJ network (experimental, off by default)**: takes the tempo and the bar from the beat messages of networked
+  DJ players and mixers. It only listens. Not tried with real equipment.
 - **New options, all off or neutral by default**: delay compensation, BPM range, visuals driven by the
   detected beat, and a clip deck that follows this clock.
 - **Fixes**: the MIDI clock phase was one pulse early, and MIDI clock output now sends the tempo that is
