@@ -55,9 +55,9 @@ function createService(deps) {
     let identity = null;
     let broken = false;
     if (saved.identity && saved.identity.priv && saved.identity.pub) {
-      const priv = unseal(saved.identity.priv);
+      const priv = Link.fullPrivateKey(unseal(saved.identity.priv)); // eski kayıt kısa olabilir
       const pub = Buffer.from(String(saved.identity.pub), 'base64');
-      if (priv && priv.length === 32 && Link.validPublicKey(pub)) identity = { priv, pub };
+      if (priv && Link.ownsKey(priv, pub)) identity = { priv, pub };
       else broken = true;
     }
     const raw = Array.isArray(saved.devices) ? saved.devices : [];
