@@ -14750,6 +14750,25 @@ async function runSmoke() {
       return 1;
     })()`);
     await wait(400);
+
+    // Döndürme ve video duvarı: ayar çıkışın tuvaline ulaşıyor, kapanınca iz bırakmıyor
+    const layoutShot = async (layout) => {
+      await awc6.executeJavaScript('window.SVPanel.cfg().outputLayout = ' + JSON.stringify(layout) + '; window.SVPanel.apply(); 1');
+      await wait(900);
+      return JSON.parse(await vwc6.executeJavaScript(`(function(){
+        var cv = document.querySelector('#stage canvas');
+        var w = document.querySelector('#stage canvas.sv-wall');
+        return JSON.stringify({ win: innerWidth / innerHeight, canvas: cv ? cv.width / cv.height : 0, wall: w ? w.width / w.height : 0, turned: document.body.style.transform });
+      })()`));
+    };
+    const off = { rotate: { default: 0 }, wall: { enabled: false }, cells: { default: 'all' } };
+    const turned = await layoutShot(Object.assign({}, off, { rotate: { default: 90 } }));
+    const walled = await layoutShot(Object.assign({}, off, { wall: { enabled: true, cols: 2, rows: 1, w: 1000, h: 500, gapX: 100, gapY: 0 } }));
+    const plain = await layoutShot(off);
+    console.log('[SMOKE] döndürme ve duvar: ' + JSON.stringify({ turned, walled, plain }));
+    if (Math.abs(turned.canvas * turned.win - 1) > 0.02 || !turned.turned) errors.push('output layout: rotation did not reach the output ' + JSON.stringify(turned));
+    if (Math.abs(walled.canvas - 4.2) > 0.05 || Math.abs(walled.wall - walled.win) > 0.02) errors.push('output layout: the video wall is not drawn ' + JSON.stringify(walled));
+    if (Math.abs(plain.canvas - plain.win) > 0.02 || plain.wall || plain.turned) errors.push('output layout: traces left after switching off ' + JSON.stringify(plain));
   }
   }
 

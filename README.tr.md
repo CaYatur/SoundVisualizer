@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5676%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5681%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -386,6 +386,10 @@ uygulama yeni sürüm çıkınca haber verir.
   **tam yedek** (`.svbackup`), bir gösterinin kullanabileceği her videoyu ve MilkDrop dokusunu alan bir
   yedek makine, çökmeden sonra bozuk ayar dosyasını onaran dönen anlık kopyalar, dönebileceğiniz son
   12 oturumun kapanış hâli, ve boşta ekran koruyucu.
+- **Ekran döndürme ve video duvarı** (siz açana kadar kapalı) — dik asılan ekran için çıkışı 90, 180
+  ya da 270 derece döndürün; video duvarının çerçeve boşluğunu milimetre olarak girin, çizgiler
+  panelden panele kırılmadan geçsin. Bütün duvarı tek sinyal besleyebilir ya da her ekran bir paneli
+  alabilir; yerinde ayar için hizalama deseni var. Gerçek bir duvarda henüz denenmedi.
 - **Kulüp kipi** (siz açana kadar kapalı) — müzik durduktan 0,5-30 saniye sonra bütün çıkışları
   siyaha keser, ilk sesle geri açar; Ableton Link ya da MIDI saati saymayı sürdürse de. İsterseniz
   şarkının sakin bölümünü, yükselişini ve drop'unu da izler: sakin bölümde sert efektler susar,
@@ -2763,7 +2767,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5676 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5681 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 

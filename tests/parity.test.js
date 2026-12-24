@@ -41,6 +41,7 @@ const LIVE_ONLY = {
   'src/shared/flash-guard.js': 'canlı çıkış güvenliği; dosyaya dışa aktarım kapsam dışı, kartta yazılı',
   'src/visualizer/flash-veil.js': 'canlı çıkış güvenliği; dosyaya dışa aktarım kapsam dışı, kartta yazılı',
   'src/shared/renderer-errors.js': 'sayfa hatasını ana sürecin kaydına yollar (#1290); çizime girmez',
+  'src/shared/output-layout.js': 'ekran döndürme ve video duvarı: yalnız fiziksel çıkış',
   'src/shared/aspect.js': 'pencerenin en-boy oranı; dışa aktarımda çözünürlük seçiliyor',
   'src/shared/showclock.js': 'gösteri saati duvar saatine dayanır; dışa aktarım kare saatini kullanır',
   'src/shared/lyrics-clock.js': 'canlı söz akışının çapası; dışa aktarımda söz kare saatinden',

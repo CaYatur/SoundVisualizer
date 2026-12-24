@@ -183,6 +183,7 @@
     recovery: 'never',
     screensaver: 'output',
     clubMode: 'output',
+    outputLayout: 'output',
     bridge: 'never', // ses köprüsü (#813): kurulum ve parola
     audioCable: 'never', // bilgisayarın sesini başka programlara açar: yalnız kullanıcı
     updates: 'updates',

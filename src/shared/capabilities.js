@@ -56,6 +56,7 @@
     redundancy: ['network'],
     screensaver: ['desktopApp'],
     clubMode: ['desktopApp'],
+    outputLayout: ['desktopApp'],
     recovery: ['desktopApp'],
     lyricsLookup: ['lyricsLookup'],
     // Zaman çizelgesi (ses dosyası çözümlemesi ana süreçte)

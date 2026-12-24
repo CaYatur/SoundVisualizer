@@ -1049,6 +1049,13 @@
       outputs: {},
     },
 
+    // Ekran döndürme ve video duvarı (shared/output-layout.js); ekran kimliği başına, 'default' hepsi için
+    outputLayout: {
+      rotate: { default: 0 },
+      wall: { enabled: false, cols: 2, rows: 2, w: 1210, h: 680, gapX: 0, gapY: 0, quality: 'balanced', pattern: false },
+      cells: { default: 'all' },
+    },
+
     // ------------------------------------------------------------------
     // Sahne geçişleri.
     //
