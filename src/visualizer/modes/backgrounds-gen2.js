@@ -768,7 +768,7 @@
       ctx.globalCompositeOperation = 'source-over';
       // Kabarcıklar: yükselip sallanır; bas yükselişi hızlandırır. Tek yol.
       const nb = clamp(Math.round(m.bubbles), 0, BUB_MAX);
-      const rise = T * (0.06 + bass * 0.02 * m.bassPush);
+      const rise = U.advance(this, t, g.speed * (0.06 + bass * 0.02 * m.bassPush), g.speed * 0.06);
       const base = Math.min(W, H) * 0.006;
       ctx.strokeStyle = 'rgba(220,240,255,' + (0.45 * g.bright).toFixed(3) + ')';
       ctx.fillStyle = 'rgba(220,240,255,' + (0.08 * g.bright).toFixed(3) + ')';

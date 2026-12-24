@@ -252,6 +252,7 @@ const childLaunchGuard = childLaunchGuardLib.createChildLaunchGuard({
     else app.exit(1);
   },
 });
+require('./reload-frames').attach(app); // yeniden yüklenen örtülü pencere donmasın
 app.on('child-process-gone', (_e, details) => childLaunchGuard.noteChild(details));
 app.on('render-process-gone', (_e, _wc, details) => childLaunchGuard.noteRenderer(details));
 if (SUPERVISED_STATUS) {

@@ -220,6 +220,13 @@
   }
 
   // ============================== ŞEHİR ================================
+  /* Her binanın boyu ve pencereleri kendi numarasından: tek bir rastgele dizi
+     kullanılsaydı, sesle bir binaya eklenen pencere sonraki bütün binaları değiştirirdi. */
+  function cityHash(a, b, c) {
+    let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1103515245);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
   class City {
     draw(ctx, audio, cfg, t, W, H) {
       const g = gset(cfg);
@@ -240,30 +247,33 @@
 
       // iki katman: arkadaki daha koyu ve yavaş kayar (parallax)
       for (let layer = 1; layer >= 0; layer--) {
-        const r = rng(layer ? 0x1177 : 0x4488);
-        const off = (t * g.speed * (layer ? 6 : 14) * m.parallax) % (W / n);
+        const seed = layer ? 0x1177 : 0x4488;
         const bw = W / (n - (layer ? 4 : 0));
+        const scroll = (t * g.speed * (layer ? 6 : 14) * m.parallax) / bw;
+        const first = Math.floor(scroll); // soldan çıkan binalar kadar numara ilerler
+        const off = (scroll - first) * bw;
         const scale = layer ? 0.66 : 1;
         for (let i = -1; i <= n; i++) {
-          const hRand = 0.2 + r() * 0.55;
-          const bi = Math.abs(i) % 48;
+          const id = i + first;
+          const hRand = 0.2 + cityHash(id, 0, seed) * 0.55;
+          const bi = Math.abs(id) % 48;
           const react = bars[bi] * g.react * 0.28;
           const bh = H * (hRand + react) * m.height * scale;
           const x = i * bw - off;
-          const col = lerpColor(cfg, (i / n + layer * 0.3) % 1);
+          const col = lerpColor(cfg, (Math.max(0, x / W) + layer * 0.3) % 1);
           ctx.fillStyle = layer ? 'rgba(6,8,18,0.92)' : 'rgba(3,4,10,0.97)';
           ctx.fillRect(x, H - bh, bw * 0.9, bh);
 
           if (!layer && m.windows > 0.01) {
             const wc = Math.max(1, Math.floor(bw / Math.max(7, W / 240)));
-            const wr = Math.max(1, Math.floor(bh / Math.max(9, H / 80)));
+            const sy = Math.max(9, H / 80); // kat yüksekliği sabit: bina uzayınca kat eklenir
+            const wr = Math.max(1, Math.floor(bh / sy));
             const sx = (bw * 0.9) / wc;
-            const sy = bh / wr;
             ctx.fillStyle = rgba(col, 0.5 + react * 1.6);
             for (let a = 0; a < wc; a++) {
               for (let b = 0; b < wr; b++) {
-                if (r() > 0.3 * m.windows + react) continue;
-                ctx.fillRect(x + a * sx + sx * 0.26, H - bh + b * sy + sy * 0.24, sx * 0.46, sy * 0.46);
+                if (cityHash(id, a + 1 + b * 64, seed) > 0.3 * m.windows + react) continue;
+                ctx.fillRect(x + a * sx + sx * 0.26, H - (b + 1) * sy + sy * 0.24, sx * 0.46, sy * 0.46);
               }
             }
           }
@@ -337,7 +347,8 @@
       const R = Math.hypot(W, H) * 0.55;
       const arms = Math.max(1, Math.min(12, m.arms | 0));
       const turns = Math.max(0.5, m.turns);
-      const spin = t * (0.2 + g.speed * 0.5) * m.speed * (1 + audio.bass * m.bassPush * g.react * 0.2);
+      const rate = (0.2 + g.speed * 0.5) * m.speed;
+      const spin = U.advance(this, t, rate * (1 + audio.bass * m.bassPush * g.react * 0.2), rate);
       const steps = 260;
       const baseW = (Math.min(W, H) / 26) * m.thickness;
 
