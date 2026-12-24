@@ -386,8 +386,16 @@
   // --------------------------------------------------------------------------
   // Döngü
   // --------------------------------------------------------------------------
+  /* Panel küçültülünce kareler saniyede bire iniyor: 100 ms kare gelmezse adımı
+     zamanlayıcı atar, geçişler ve vuruş çıkışı sürer. */
+  let lastStep = 0;
   function loop() {
     raf = requestAnimationFrame(loop);
+    step();
+  }
+  function step() {
+    const stepMs = lastStep ? performance.now() - lastStep : 16.7;
+    lastStep = performance.now();
     const audio = window.SVPreview && window.SVPreview.audioEngine ? window.SVPreview.audioEngine() : null;
     if (!audio || !tempo) return;
     /* Yedek makine birincili izlerken Otomatik VJ karar vermez (#540):
@@ -399,7 +407,7 @@
     const cfg = P().cfg();
     const a = R().normalize(cfg.autovj);
     const now = performance.now() / 1000;
-    const dt = 1 / 60;
+    const dt = Math.min(0.1, stepMs / 1000);
 
     tempo.beatsPerBar = a.beatsPerBar;
     if (a.bpmLock > 0) tempo.setLock(a.bpmLock);
@@ -742,6 +750,12 @@
     tempo = new window.SVTempo.Tempo();
     restartTiming();
     raf = requestAnimationFrame(loop);
+    let frames = 0;
+    let seen = raf;
+    setInterval(() => {
+      if (raf !== seen) { seen = raf; frames = performance.now(); }
+      else if (performance.now() - frames >= 100) step();
+    }, 25);
   }
 
   window.SVAutoVJ = {

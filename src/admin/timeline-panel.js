@@ -352,8 +352,10 @@
      Deste açıkken taşıma KENDİLİĞİNDEN çalışır: VJ için vuruş ızgarası her
      zaman akıyor olmalı, klip ateşlemek için önce Oynat’a basmak gerekmez.
      Zaman çizelgesi ise açıkça oynatılır. */
+  let frameAt = 0; // son gerçek kare; küçültülmüş panelde saniyede bir geliyor
   function loop() {
     raf = requestAnimationFrame(loop);
+    frameAt = performance.now();
     loopBody();
   }
 
@@ -434,13 +436,14 @@
     if (raf && !stale) return;
     if (raf) cancelAnimationFrame(raf);
     lastFrame = 0;
+    frameAt = performance.now();
     raf = requestAnimationFrame(loop);
     /* rAF hiç ateşlenmezse (pencere tamamen gizli) yedek olarak bir
        zamanlayıcı: ateşleme gecikse de durmaz. */
     if (!fallbackTimer) {
       fallbackTimer = setInterval(() => {
-        if (!lastFrame || performance.now() - lastFrame > 500) loopBody();
-      }, 250);
+        if (!lastFrame || performance.now() - frameAt > 100) loopBody();
+      }, 33);
     }
   }
   let fallbackTimer = 0;

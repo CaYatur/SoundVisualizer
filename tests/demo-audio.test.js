@@ -132,6 +132,7 @@ function runPanel(seconds) {
   win.document = { getElementById: (id) => nodes[id] || null, hidden: false };
   let onFrame = null;
   win.requestAnimationFrame = (fn) => { onFrame = fn; return 1; };
+  win.setInterval = () => 1;
   win.SV = { defaultConfig: () => ({ audio: {} }), deepMerge: (a, b) => Object.assign({}, a, b) };
   win.SVModulation = {
     Modulator: class { update() {} apply(c) { return c; } touches() { return false; } },

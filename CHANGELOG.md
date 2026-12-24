@@ -22,8 +22,11 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **The screensaver no longer dims Spout and Syphon output.**
 - **The panel no longer freezes after a reload behind another window**, for example after changing the
   language or recovering from a crash while a full-screen output covers it.
+- **Auto VJ, triggers, the clip deck and the timeline keep running while the panel is minimised.** They used to
+  drop to about one step per second.
 - **A paired phone stays paired after a restart on every computer.** On about one in 256 computers the app could
-  not read its own link key again, and the phone could not reconnect. Pairings lost this way come back.
+  not read its own link key again, and the phone could not reconnect. Pairings that v4.0.1
+  could not read come back.
 
 ### Tempo
 

@@ -14,7 +14,9 @@ const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf-8');
 
 function panel(power) {
-  const win = { performance: { now: () => 0 }, devicePixelRatio: 1, addEventListener() {} };
+  let now = 700;
+  let onTimer = null;
+  const win = { performance: { now: () => now }, devicePixelRatio: 1, addEventListener() {} };
   win.window = win;
   const node = () => ({
     style: {}, classList: { toggle() {} },
@@ -24,6 +26,7 @@ function panel(power) {
   win.document = { getElementById: (id) => nodes[id] || null, hidden: false };
   let onFrame = null;
   win.requestAnimationFrame = (fn) => { onFrame = fn; return 1; };
+  win.setInterval = (fn) => { onTimer = fn; return 1; };
   win.SV = { defaultConfig: () => ({ audio: {}, power: power || {} }), deepMerge: (a, b) => Object.assign({}, a, b) };
   const seen = { scene: 0, audio: 0, sceneDt: 0, modDt: 0 };
   win.SVModulation = {
@@ -54,13 +57,18 @@ function panel(power) {
   vm.runInContext(read('src/shared/frame-strain.js'), ctx, { filename: 'frame-strain.js' });
   vm.runInContext(read('src/admin/preview.js'), ctx, { filename: 'preview.js' });
   assert.strictEqual(win.SVPreview.init(), true);
-  let now = 700;
   const run = (seconds, hz) => {
     seen.scene = 0; seen.audio = 0; seen.sceneDt = 0; seen.modDt = 0;
     for (let i = 0; i < seconds * hz; i++) { onFrame(now); now += 1000 / hz; }
     return Object.assign({}, seen);
   };
-  return { win, run };
+  // Küçültülmüş pencere: kare saniyede bir, zamanlayıcı normal
+  const minimised = (seconds) => {
+    Object.assign(seen, { scene: 0, audio: 0, sceneDt: 0, modDt: 0 });
+    for (let i = 1; i <= seconds * 40; i++) { now += 25; onTimer(); if (i % 40 === 0) onFrame(now); }
+    return Object.assign({}, seen);
+  };
+  return { win, run, minimised };
 }
 
 test('çıkış kapalıyken önizleme 45 kare, ses de 45', () => {
@@ -82,6 +90,22 @@ test('çıkış açılınca yalnız çizim seyrekleşiyor, ses 45 Hz\'de kalıyo
   run(1, 75);
   const back = run(4, 75);
   assert.ok(Math.abs(back.scene / 4 - 45) < 1, 'kapanınca dönmedi: ' + back.scene / 4);
+});
+
+test('küçültülmüş panel: ses zamanlayıcıyla sürer, sahne çizilmez, dönüşte sıçrama yok', () => {
+  const { win, run, minimised } = panel();
+  assert.ok(Math.abs(run(2, 75).scene - 90) < 2);
+  const r = minimised(4);
+  assert.ok(r.audio / 4 > 30, 'ses ' + r.audio / 4);
+  assert.ok(r.scene / 4 <= 1, 'çizim ' + r.scene / 4);
+  assert.ok(r.sceneDt < 0.5, 'birikmiş süre ' + r.sceneDt);
+  win.SVPreview.setPaused(true);
+  assert.strictEqual(minimised(1).audio, 0, 'duraklatılan önizleme durur');
+});
+
+test('küçültülmüş panel: Otomatik VJ ve çizelge de kareye bağlı kalmaz', () => {
+  assert.match(read('src/admin/autovj.js'), /setInterval\(\(\) => \{[\s\S]{0,160}>= 100\) step\(\);\s*\}, 25\);/);
+  assert.match(read('src/admin/timeline-panel.js'), /performance\.now\(\) - frameAt > 100\) loopBody\(\);\s*\}, 33\);/);
 });
 
 test('çizilmeyen karelerin süresi kaybolmuyor: zarflar yavaşlamıyor', () => {
