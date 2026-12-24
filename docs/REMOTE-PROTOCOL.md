@@ -128,7 +128,12 @@ that does not exist is dropped. Values are clamped to the same ranges as the pan
 | `layer/<n>/opacity` | `[0–1]` | Layer *n* (1 = bottom) opacity |
 | `layer/<n>/enabled` | `[0 \| 1]` | Layer *n* on / off |
 | `macro/<n>` | `[0–1]` | Modulation macro *n* (1–8) |
-| `tempo/tap` | `[1]` | One tap of the tempo; a few taps set and lock the BPM |
+| `tempo/tap` | `[1]` | One tap of the tempo; a few taps set the BPM, and the first tap becomes the start of the bar |
+| `tempo/one` | `[1]` | Now is the first beat of the bar |
+| `tempo/nudge` | `[-250–250]` | Shifts the beat, in milliseconds; positive is earlier |
+| `tempo/double`, `tempo/half` | `[1]` | Doubles / halves the tempo |
+| `tempo/lock` | `[0 \| 1]` | Freezes the tempo and the beat position |
+| `tempo/release` | `[1]` | Drops the manual tempo and returns to the selected source or the music |
 | `deck/launch` | `[row, col]` | Clip deck cell |
 | `deck/stop` | `[1]` | Stops the clip deck |
 | `timeline/playing` | `[0 \| 1]` | Pauses / plays the timeline |
@@ -149,6 +154,8 @@ ones used here. Mode and transition ids come from `src/shared/mode-catalog.js` a
 | `tlPlay`, `tlPause`, `tlStop` | Timeline transport |
 | `tlNextMarker`, `tlPrevMarker` | Jump between timeline markers |
 | `deckStopAll` | Stops every clip deck cell |
+| `beatTap`, `beatOne`, `beatLock`, `beatRelease` | Beat clock: tap, bar start, lock (toggle), release |
+| `beatBack`, `beatForward`, `beatDouble`, `beatHalf` | Beat clock: 10 ms later / earlier, tempo ×2 / ÷2 |
 | `setlistNext`, `setlistPrev` | Step through the setlist on the Live page |
 | `mdNext`, `mdPrev`, `mdRandom` | MilkDrop preset navigation |
 | `previewTake` | Preview mode: send the staged draft to the outputs (the panel's transition and beat settings apply; nothing happens while preview mode is off) |

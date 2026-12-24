@@ -63,6 +63,8 @@ contextBridge.exposeInMainWorld('api', {
   /* Gösteri saati çıpası. Yalnızca DURUM DEĞİŞTİĞİNDE gelir; zaman her
      karede yeniden yollanmaz, pencere çıpadan kapalı formülle hesaplar. */
   onShowClock: (cb) => ipcRenderer.on('show-clock', (e, anchor) => cb(anchor)),
+  // Ortak vuruş saati (shared/beat-clock.js): çıpa ya da null; pencere fazı kendisi hesaplar
+  onBeatClock: (cb) => ipcRenderer.on('beat-clock', (e, w) => cb(w)),
   onPerfWatch: (cb) => ipcRenderer.on('perf-watch', () => cb()),
   onMomentaryFx: (cb) => ipcRenderer.on('momentary-fx', (e, list) => cb(list)),
   onMediaScrub: (cb) => ipcRenderer.on('media-scrub', (e, m) => cb(m)),

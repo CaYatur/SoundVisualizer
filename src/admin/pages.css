@@ -1209,3 +1209,18 @@ body[data-page='live'] #svStageTools { display: none; }
 .sl-ta { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; }
 .sl-tools { display: flex; flex: none; gap: 4px; }
 .sl-add { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Vuruş saati şeridi (beat-panel.js): ışıklar, durum ve canlı düğmeler */
+.bc-strip { display: grid; gap: 8px; padding: 4px var(--sv-inset) 10px; min-width: 0; }
+.bc-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.bc-dots { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.bc-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--off); }
+.bc-dots i.one { border-radius: 3px; }
+.bc-dots i.on { background: var(--accent2); }
+.bc-bpm { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-strong); }
+.bc-state { color: var(--muted); font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+.bc-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.bc-row.bc-wide { display: flex; flex-wrap: wrap; }
+.bc-row.bc-wide > .btn { flex: 1 1 auto; }
+.bc-strip.full .bc-wide > .btn { flex-basis: 0; }
+.bc-row > .btn { margin: 0; min-width: 0; min-height: 34px; padding-inline: 8px; justify-content: center; white-space: nowrap; }
+.bc-lock.act { background: rgb(var(--fg-rgb) / .18); box-shadow: inset 0 0 0 1px var(--accent2); color: var(--text-strong); }

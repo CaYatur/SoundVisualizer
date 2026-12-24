@@ -405,7 +405,11 @@
     if (a.bpmLock > 0) tempo.setLock(a.bpmLock);
     else if (tempo.locked) tempo.setLock(0);
 
+    // Ortak vuruş saati: dış kaynak ya da elle tutulan ızgara motoru sürer (yedek izlerken birincilinki)
+    const watching = !!(window.SVRedundancyPanel && window.SVRedundancyPanel.following());
+    if (window.SVBeatPanel) window.SVBeatPanel.frame(tempo, now, cfg, watching);
     const fired = tempo.update(audio, now, dt);
+    if (window.SVBeatPanel) window.SVBeatPanel.heard(tempo, now);
     if (fired && tempo.barPosition === 0) barsSince++;
     reportGrid(tempo, now);
     /* OSC çıkışı (#437): tempo motorunun vuruşu, ölçüdeki yeri 1..N. Yalnız
@@ -488,7 +492,7 @@
     const sorted = errs.slice().sort((x, y) => x - y);
     window.api.reportRedTempo({
       bpm: t.bpm || 0, beatAt: t.lastBeat > 0 ? wallOf(t.lastBeat) : 0, bar: t.barPosition, beatsPerBar: t.beatsPerBar,
-      confidence: t.confidence || 0, following: t.following(now),
+      confidence: t.confidence || 0, clock: window.SVBeatPanel ? window.SVBeatPanel.wire() : null, following: t.following(now),
       phaseErrP95: sorted.length >= 10 ? Math.round(sorted[Math.floor(sorted.length * 0.95)] * 10) / 10 : null,
     });
   }
@@ -497,6 +501,7 @@
      kendi akısının son vuruşu ile ızgaranın en yakın vuruşu arası (ms). */
   function followGrid(g) {
     if (!tempo || !g || !(g.bpm > 0)) return;
+    if (window.SVBeatPanel) window.SVBeatPanel.follow(g.clock);
     const rc = (P().cfg() || {}).redundancy || {};
     const lock = rc.phaseLock !== false;
     const nowPerf = performance.now() / 1000;
@@ -597,25 +602,23 @@
       el('div', { class: 'bpm-hero' }, [
         el('span', { id: 'bpmValue', class: 'bpm-value', text: tempo && tempo.bpm ? Math.round(tempo.bpm) + ' BPM' : '— BPM' }),
         el('span', { id: 'beatDot', class: 'beat-dot' }),
-        el('button', { class: 'sv-info', type: 'button', icon: 'info', 'aria-label': T('Tempo, spektral akıdan bulunan vuruşların aralık histogramıyla kestirilir ve 60–180 BPM aralığına katlanır; böylece aynı parça bazen 75 bazen 150 görünmez. Dış bir tempo kaynağına bağlanılmaz — elle vurarak sabitleyebilirsiniz.') }),
+        el('button', { class: 'sv-info', type: 'button', icon: 'info', 'aria-label': T('Tempo, spektral akıdan bulunan vuruşların aralık histogramıyla kestirilir ve 60–180 BPM aralığına katlanır; böylece aynı parça bazen 75 bazen 150 görünmez. Elle vurarak sabitleyebilir ya da Vuruş Saati kartından Ableton Link veya MIDI saatine bağlayabilirsiniz.') }),
       ]),
       el('div', { class: 'bpm-conf', title: 'Tempo güveni' }, [el('i', { id: 'bpmConf' })]),
       el('button', {
         class: 'btn small', type: 'button', icon: 'hand', text: 'Tempoya Vur',
         title: 'Ritimle birkaç kez basın; tempo elle sabitlenir',
         onclick: () => {
-          if (!tempo) return;
-          raw.bpmLock = Math.round(tempo.tap());
-          P().push(true);
-          P().rerender();
+          if (window.SVBeatPanel) window.SVBeatPanel.act('beatTap');
         },
       }),
       el('button', {
         class: 'btn small', type: 'button', icon: 'reset', text: 'Sıfırla',
         title: 'Elle verilen tempoyu bırak, müzikten bulsun',
-        onclick: () => { raw.bpmLock = 0; P().push(true); P().rerender(); },
+        onclick: () => { if (window.SVBeatPanel) window.SVBeatPanel.act('beatRelease'); },
       }),
     ]));
+    if (window.SVBeatPanel) nodes.push(window.SVBeatPanel.strip());
 
     nodes.push(P().slider('BPM Kilidi', 'autovj.bpmLock', {
       min: 0, max: 200, step: 1,
@@ -743,8 +746,6 @@
 
   window.SVAutoVJ = {
     panel, init, tempoOf: () => tempo, followGrid, applySwitch, applyBackground,
-    // "Tempoya Vur" düğmesiyle aynı ölçüm (telefon bağlantısı)
-    tap: () => (tempo ? tempo.tap() : 0),
     statusOf: () => ({ lastResult, lastFailure }),
     counters: () => ({ panelRenders, switchCount }),
   };

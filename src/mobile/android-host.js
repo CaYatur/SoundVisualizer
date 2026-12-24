@@ -2043,6 +2043,7 @@
     onMomentaryFx: (cb) => ev.momentaryFx.add(cb),
     onMediaScrub: (cb) => ev.mediaScrub.add(cb),
     onTbar: (cb) => ev.tbar.add(cb),
+    onBeatClock: noop, // ortak vuruş saati masaüstü panelinden gelir
     onSharedClock: noop, // yedeklilik oturum saati yalnız masaüstünde
     onViewScene: noop, // ekrana sabitlenen sahne (#1179) masaüstünün çok ekranlı çıkışında
     requestViewScene: () => Promise.resolve(null),

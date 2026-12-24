@@ -271,6 +271,19 @@ function match(parts, args, cfg, opt) {
   if (key === 'tempo/tap') {
     return asBool(args[0]) ? { kind: 'op', op: 'tap' } : null;
   }
+  /* Ortak vuruş saati (beat-clock.js): "1", kilit, ×2, ÷2, kaydırma (ms, artı öne) */
+  if (key === 'tempo/one' || key === 'tempo/double' || key === 'tempo/half' || key === 'tempo/release') {
+    const action = { one: 'beatOne', double: 'beatDouble', half: 'beatHalf', release: 'beatRelease' }[key.slice(6)];
+    return asBool(args[0]) ? { kind: 'op', op: 'beat', action } : null;
+  }
+  if (key === 'tempo/lock') {
+    const on = asBool(args[0]);
+    return on == null ? null : { kind: 'op', op: 'beat', action: 'beatLock', value: on };
+  }
+  if (key === 'tempo/nudge') {
+    const ms = finite(args[0]);
+    return ms == null || !ms ? null : { kind: 'op', op: 'beat', action: 'beatNudge', value: clamp(ms, -250, 250) };
+  }
   if (key === 'deck/launch') {
     const row = asInt(args[0]);
     const col = asInt(args[1]);
@@ -394,6 +407,12 @@ function leaves(cfg, opt) {
     add('macro/' + (i + 1), leaf(pre + '/macro/' + (i + 1), 'f', 3, Number.isFinite(v) ? clamp(v, 0, 1) : 0, [{ MIN: 0, MAX: 1 }], 'Modulation macro'));
   }
   add('tempo/tap', leaf(pre + '/tempo/tap', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Tap the tempo'));
+  add('tempo/one', leaf(pre + '/tempo/one', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Set the bar start to now'));
+  add('tempo/nudge', leaf(pre + '/tempo/nudge', 'f', 2, undefined, [{ MIN: -250, MAX: 250 }], 'Shift the beat in ms, positive is earlier'));
+  add('tempo/double', leaf(pre + '/tempo/double', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Double the tempo'));
+  add('tempo/half', leaf(pre + '/tempo/half', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Halve the tempo'));
+  add('tempo/lock', leaf(pre + '/tempo/lock', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Lock tempo and phase'));
+  add('tempo/release', leaf(pre + '/tempo/release', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Return to the clock source or the music'));
   add('deck/launch', leaf(pre + '/deck/launch', 'ii', 2, undefined, [{ MIN: 0, MAX: 64 }, { MIN: 0, MAX: 64 }], 'Launch clip row and column'));
   add('deck/active', leaf(pre + '/deck/active', 's', 3, live.deck || '', null, 'Playing cells, row:col'));
   add('deck/stop', leaf(pre + '/deck/stop', 'i', 2, undefined, [{ MIN: 0, MAX: 1 }], 'Stop the deck'));

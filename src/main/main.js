@@ -2043,7 +2043,7 @@ function startVisualizerCapture() {
         if (peers > 0) bridge.sender.frame(frame);
         /* Köprünün çözümlemesi de (bantlar, vuruş, BPM, başlangıç); iki
            karede bir ya da vuruş anında, köprünün saatiyle damgalı. */
-        if (!bridge.analyser) bridge.analyser = bridgeAnalysis.createAnalyser();
+        if (!bridge.analyser) bridge.analyser = bridgeAnalysis.createAnalyser(() => (currentConfig && currentConfig.tempoSync && currentConfig.tempoSync.range) || '');
         const a = bridge.analyser.push(frame, Date.now());
         if (peers > 0 && a && (a.beat || (++bridge.analysisN & 1) === 0)) bridge.sender.analysis(a);
         if (a) { bridge.lastAnalysis = a; pushBridgeLevel(a); }
@@ -4363,6 +4363,16 @@ ipcMain.on('show-clock', (e, anchor) => {
   broadcastShowClock();
   // Yedeklilik (#544): birincilin taşıması yedeğe de gider
   if (red.role === 'primary' && streamServer.peerCount()) streamServer.sendPeers({ type: 'show-clock', anchor: showClockAnchor });
+});
+
+/* ORTAK VURUŞ SAATİ (shared/beat-clock.js). Panel çıpayı değişince ve saniyede bir
+   yollar; burada denetlenip her çıkışa dağıtılır. null: pencereler eski davranışta. */
+const beatClock = require('../shared/beat-clock');
+ipcMain.on('beat-clock', (e, w) => {
+  if (!adminWin || adminWin.isDestroyed() || e.sender !== adminWin.webContents) return;
+  const clean = beatClock.cleanWire(w);
+  sendToVisualizers('beat-clock', clean);
+  if (streamServer.overlayCount() > 0) streamServer.broadcast({ type: 'beat-clock', clock: clean }, 'overlay');
 });
 
 ipcMain.handle('visualizer-open-displays', () => Array.from(visualizerWins.keys()));
@@ -7968,8 +7978,12 @@ function onPrimaryBeatAuth(msg) {
   if (msg.tempo && typeof msg.tempo === 'object' && red.follower) {
     const t = msg.tempo;
     const bpm = Number(t.bpm);
+    // Birincilin ortak vuruş saati (varsa): yedeğin görselleri de aynı vuruşta
+    const clock = beatClock.cleanWire(t.clock);
+    if (clock) clock.beatAt = red.follower.toLocal(clock.beatAt);
     if (bpm > 0 && bpm < 400 && Number.isFinite(t.beatAt)) {
       redAuth.tempoRemote = {
+        clock,
         bpm, beatAt: red.follower.toLocal(t.beatAt), bar: (t.bar | 0) % 16, beatsPerBar: Math.max(1, Math.min(16, t.beatsPerBar | 0 || 4)),
         confidence: Math.max(0, Math.min(1, Number(t.confidence) || 0)), at: now,
       };
@@ -9073,7 +9087,7 @@ ipcMain.on('redundancy:tempo', (e, t) => {
   const bpm = Number(t.bpm);
   redAuth.tempoLocal = {
     bpm: Number.isFinite(bpm) ? Math.round(bpm * 100) / 100 : 0, beatAt: Number(t.beatAt) || 0, bar: t.bar | 0, beatsPerBar: t.beatsPerBar | 0 || 4,
-    confidence: Number(t.confidence) || 0, following: !!t.following, phaseErrP95: Number.isFinite(t.phaseErrP95) ? t.phaseErrP95 : null, at: Date.now(),
+    confidence: Number(t.confidence) || 0, clock: beatClock.cleanWire(t.clock), following: !!t.following, phaseErrP95: Number.isFinite(t.phaseErrP95) ? t.phaseErrP95 : null, at: Date.now(),
   };
 });
 /* Kopyalanmış videoları kaldır (#815; operatör onayladı). Yalnız paket

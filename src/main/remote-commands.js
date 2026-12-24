@@ -25,6 +25,8 @@ const ACTIONS = Object.freeze([
   'nextScene', 'nextPalette', 'nextVisualizer', 'prevVisualizer', 'nextBackground',
   'tlPlay', 'tlPause', 'tlStop', 'tlNextMarker', 'tlPrevMarker', 'deckStopAll', 'setlistNext', 'setlistPrev',
   'mdNext', 'mdPrev', 'mdRandom',
+  // Ortak vuruş saati (shared/beat-clock.js)
+  'beatTap', 'beatOne', 'beatBack', 'beatForward', 'beatDouble', 'beatHalf', 'beatLock', 'beatRelease',
   // Önizleme kipi (#1168): taslağı sahneye gönder, çıkışı dondur/çöz
   'previewTake', 'outputFreeze',
 ]);

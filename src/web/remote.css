@@ -91,6 +91,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .ib.on { background: rgb(var(--accent-rgb) / .2); color: var(--accent-text); }
 .row { display: flex; align-items: center; gap: 8px; }
 .row > .btn { flex: 1 1 0; min-width: 0; }
+.btn.tap + .row, .beat-row + .row { margin-top: 8px; }
+.beat-row > .btn { padding-inline: 0; }
 .grow { flex: 1 1 0; min-width: 0; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
 

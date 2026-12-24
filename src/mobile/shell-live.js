@@ -307,6 +307,13 @@
     refs.blk = blk;
     refs.tapLabel = tapLabel;
     body.appendChild(h('div', { class: 'lv-row' }, [blk, tapBtn, autoBpm]));
+    // Vuruş saati: PC'nin kendi saatini kaydırır (masaüstünde beat-panel.js)
+    const beat = (id, text, title) => h('button', { class: 'btn', 'aria-label': title, title, text, onclick: () => ask('run', { id }) });
+    body.appendChild(h('div', { class: 'lv-row lv-beat' }, [
+      beat('beatBack', '−', 'Vuruşu 10 ms geri kaydır'), beat('beatForward', '+', 'Vuruşu 10 ms öne kaydır'),
+      beat('beatHalf', '÷2', 'Tempoyu yarıya indir'), beat('beatDouble', '×2', 'Tempoyu ikiye katla'),
+      beat('beatOne', '1', 'Şu an ölçünün ilk vuruşu'), beat('beatLock', 'Kilit', 'Vuruş · Kilit (aç/kapa)'),
+    ]));
 
     // Sahneler
     const mode = tapMode();

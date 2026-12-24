@@ -15,9 +15,7 @@
      bpm = 60e6 / microsPerBeat
 
    Uygulama Link oturumuna KATILMAZ ve tempo yayınlamaz: yalnızca dinler,
-   ağdaki Ableton/Traktor/Rekordbox'un temposunu modülasyon saatine verir.
-   Tam katılım (evre eşleme, tempo önerme) resmi C++ kitaplığını ister;
-   yerel eklenti eklememek için kapsam dışı. */
+   ağdaki oturumun temposunu vuruş saatine verir (vuruşun yeri okunmaz). */
 const dgram = require('dgram');
 
 const GROUP = '224.76.78.75';

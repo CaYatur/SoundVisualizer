@@ -76,6 +76,15 @@
   function nextGridTime(tempoMap, now, mode) {
     const tl = TL();
     if (!tl || !mode || mode === 'off' || mode === 'frame') return now;
+    /* Ortak vuruş saati izleniyorsa (tempoMap.live) çizgi, çizelgenin değil o
+       saatin ölçüsünden bulunur. beats: `at` anındaki kesintisiz vuruş yeri. */
+    const live = tempoMap && tempoMap.live;
+    if (live) {
+      const d = quantizeBeats(mode, live.beatsPerBar);
+      if (!d) return now;
+      const pos = live.beats + ((now - live.at) * live.bpm) / 60;
+      return now + (((Math.floor(pos / d + CD_EPS) + 1) * d - pos) * 60) / live.bpm;
+    }
     const beat = tl.secondsToBeats(tempoMap, now);
     const seg = tempoMap[0] || { beatsPerBar: 4 };
     let bpb = seg.beatsPerBar;

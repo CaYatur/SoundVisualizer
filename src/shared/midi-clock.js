@@ -14,6 +14,13 @@
    oynar; kayan pencere (en çok 48 darbe = iki vuruş) bunu yumuşatır.
    Darbe 500 ms gelmezse saat durmuş sayılır.
 
+   VURUŞ YERİ. Başlat (0xFA) iletisinden SONRAKİ ilk darbe birinci vuruşun
+   kendisidir. Sürdür (0xFB) durulan yerden, varsa şarkı konumundan (0xF2,
+   onaltılık cinsinden) devam eder. Başlat görülmeden akışın ortasında
+   bağlanılmışsa hangi darbenin vuruş olduğu bilinemez: yalnız BPM verilir,
+   yer iddia edilmez. Durdurulmuş saat darbe yollamayı sürdürebilir; o
+   darbeler yeri ilerletmez.
+
    Saf mantık: zaman damgası dışarıdan verilir, testler gerçek aygıt
    olmadan koşar. */
 (function () {
@@ -25,21 +32,28 @@
     let ticks = [];
     let running = false;
     let lastAt = 0;
-    let beatTicks = 0;
+    let pos = -1; // son darbenin yeri (0 = ilk vuruş); -1 = ilk darbe bekleniyor
+    let anchored = false; // yer biliniyor mu
     return {
-      // Ham MIDI baytı (durum). Dönüş: değişti mi
-      message(status, at) {
+      // Ham MIDI baytı (durum); 0xF2 için iki veri baytı. Dönüş: değişti mi
+      message(status, at, d1, d2) {
         if (status === 0xf8) {
           if (lastAt && at - lastAt > STALE_MS) ticks = [];
           ticks.push(at);
           if (ticks.length > WINDOW + 1) ticks.shift();
           lastAt = at;
-          beatTicks = (beatTicks + 1) % PPQN;
+          if (running && anchored) pos++;
           return true;
         }
-        if (status === 0xfa) { running = true; ticks = []; beatTicks = 0; return true; }
+        if (status === 0xfa) { running = true; anchored = true; ticks = []; pos = -1; return true; }
         if (status === 0xfb) { running = true; return true; }
         if (status === 0xfc) { running = false; return true; }
+        // Şarkı konumu yalnız dururken anlamlı: sıradaki darbe o yerdedir
+        if (status === 0xf2 && !running && d1 != null && d2 != null) {
+          pos = ((d1 & 0x7f) | ((d2 & 0x7f) << 7)) * 6 - 1;
+          anchored = true;
+          return true;
+        }
         return false;
       },
       bpm(now) {
@@ -52,9 +66,28 @@
         return bpm >= 20 && bpm <= 999 ? Math.round(bpm * 10) / 10 : 0;
       },
       // 0..1 vuruş evresi (saat başlatıldıysa anlamlı)
-      phase() { return beatTicks / PPQN; },
+      phase() { return anchored && pos >= 0 ? (pos % PPQN) / PPQN : 0; },
       running() { return running; },
-      reset() { ticks = []; running = false; lastAt = 0; beatTicks = 0; },
+      /* Vuruş çıpası: { bpm (yuvarlanmamış), beatAt (ms), bar } ya da null.
+         Tek darbenin gecikmesi yeri oynatmasın diye penceredeki bütün
+         darbelere bir doğru oturtulur; yer o doğrudan okunur. */
+      grid(now, beatsPerBar) {
+        const n = ticks.length;
+        if (!running || !anchored || pos < 0 || n < PPQN / 2 + 1 || now - lastAt > STALE_MS) return null;
+        const mx = (n - 1) / 2;
+        let my = 0;
+        for (let i = 0; i < n; i++) my += ticks[i];
+        my /= n;
+        let a = 0;
+        let b = 0;
+        for (let i = 0; i < n; i++) { a += (i - mx) * (ticks[i] - my); b += (i - mx) * (i - mx); }
+        const iv = a / b;
+        const bpm = 60000 / (iv * PPQN);
+        if (!(bpm >= 20 && bpm <= 999)) return null;
+        const beat = Math.floor(pos / PPQN);
+        return { bpm, beatAt: my + mx * iv - (pos - beat * PPQN) * iv, bar: beat % Math.max(1, beatsPerBar || 4) };
+      },
+      reset() { ticks = []; running = false; lastAt = 0; pos = -1; anchored = false; },
     };
   }
 

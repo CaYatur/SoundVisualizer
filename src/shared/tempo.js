@@ -19,9 +19,12 @@
    bulunan değer bu aralığa iki katlanarak/yarılanarak çekilir (aksi halde
    aynı parça bazen 75 bazen 150 BPM görünür).
 
-   Tamamen çevrimdışıdır ve dış bir tempo kaynağına (Ableton Link gibi)
-   bağlanmaz — o protokol ayrı bir ağ yığını ister. Elle "tap tempo" ve
-   BPM kilidi bu boşluğu kapatır. */
+   Aralık `fold` ile daraltılabilir (beat-clock.js foldTo): arama hep 60–180'de
+   yapılır, sonuç seçilen aralığa katlanır.
+
+   Motor yalnız sesi dinler. Dış saat (MIDI, Ableton Link) ve elle tutulan
+   vuruş `follow()` ile ızgara olarak gelir (beat-clock.js); bu sırada kendi
+   ölçümü `ownBpm` ve `heard` üzerinden sürer, kaynak kesilince soğuk başlamaz. */
 (function () {
   const HISTORY = 8; // saniye — aralık histogramının penceresi
   const MIN_BPM = 60;
@@ -49,6 +52,10 @@
       this.lastFlux = -999; // akıdan bulunan son vuruş (ızgara izlenirken de)
       this.ext = null; // dış ızgara (#815): { bpm, beatAt (s, bu saat), bar, beatsPerBar, confidence, until }
       this._extK = null;
+      this.fold = null; // seçilen BPM aralığına katlama; yoksa 60–180
+      this.heard = false; // bu karede akıdan vuruş duyuldu (dış ızgara izlenirken de)
+      this.ownBpm = 0; // sesten bulunan tempo
+      this.ownConfidence = 0;
     }
 
     /* DIŞ IZGARAYI İZLE (#815). Yedek birincili izlerken birincilin vuruş
@@ -59,10 +66,15 @@
       if (!g || !(g.bpm > 0) || !Number.isFinite(g.beatAt)) { this.ext = null; return; }
       const t = now == null ? performance.now() / 1000 : now;
       const was = this.ext;
-      this.ext = { bpm: g.bpm, beatAt: g.beatAt, bar: g.bar | 0, beatsPerBar: g.beatsPerBar | 0 || this.beatsPerBar, confidence: g.confidence || 0, until: t + (ttl || 2) };
-      if (!was) this._extK = null;
+      this.ext = { bpm: g.bpm, beatAt: g.beatAt, bar: g.bar | 0, beatsPerBar: g.beatsPerBar | 0 || this.beatsPerBar, confidence: g.confidence || 0, until: t + (ttl || 2), count: Number.isFinite(g.count) ? g.count : null };
+      if (!was || (was.count == null) !== (this.ext.count == null)) this._extK = null;
     }
-    unfollow() { this.ext = null; this._extK = null; }
+    unfollow() {
+      // Ortak saatin sayacı sürsün: ölçüdeki yer ızgara bırakılınca sıçramasın
+      if (this.ext && this.ext.count != null && this._extK != null) this.beatCount = this._extK;
+      this.ext = null;
+      this._extK = null;
+    }
     following(now) { return !!(this.ext && (now == null ? performance.now() / 1000 : now) < this.ext.until); }
 
     setLock(bpm) {
@@ -82,7 +94,7 @@
         for (let i = 1; i < this.taps.length; i++) sum += this.taps[i] - this.taps[i - 1];
         const avg = sum / (this.taps.length - 1);
         if (avg > 0.2 && avg < 2) {
-          this.setLock(octaveFold(60 / avg));
+          this.setLock((this.fold || octaveFold)(60 / avg));
           this.confidence = 1;
         }
       }
@@ -93,6 +105,7 @@
        Dönüş: bu karede vuruş olduysa true. */
     update(audio, t, dt) {
       this._justFired = false;
+      this.heard = false;
       if (!audio || !audio.ready) return false;
 
       // --- spektral akı: yalnızca ARTAN kovalar sayılır (onset göstergesi) ---
@@ -124,11 +137,12 @@
       let fired = false;
       // Dış ızgara (#815): vuruş ızgaranın kenarında, akıdan değil
       // Kendi algısının vuruşu: ızgara izlenirken de kaydedilir (faz farkı ölçüsü)
-      if (flux > threshold && t - this.lastFlux > MIN_GAP) this.lastFlux = t;
+      if (flux > threshold && t - this.lastFlux > MIN_GAP) { this.lastFlux = t; this.heard = true; }
       if (this.ext && t < this.ext.until) {
         const e = this.ext;
         const period = 60 / e.bpm;
         const k = Math.floor((t - e.beatAt) / period);
+        if (e.count != null) return this._followCount(e, e.count + k, (t - e.beatAt) / period - k, t);
         this.bpm = e.bpm;
         this.confidence = e.confidence;
         this.beatsPerBar = e.beatsPerBar;
@@ -156,12 +170,45 @@
         while (this.beats.length && t - this.beats[0] > HISTORY) this.beats.shift();
         if (!this.locked) this._estimate();
       }
+      this.ownBpm = this.bpm;
+      this.ownConfidence = this.confidence;
 
       // --- faz: son vuruştan bu yana beklenen vuruş süresinin oranı ---
       if (this.bpm > 0) {
         const period = 60 / this.bpm;
         this.phase = Math.min(1, (t - this.lastBeat) / period);
       }
+      return fired;
+    }
+
+    /* Ortak vuruş saati (beat-clock.js): sayaç mutlak. Aynı vuruş iki kez
+       ateşlenmez; ızgara biraz geri kayarsa (kaydırma, ince düzeltme) beklenir,
+       belirgin geri giderse yeni yerden sayılır. */
+    _followCount(e, abs, phase, t) {
+      if (this.heard && !this.locked) {
+        this.beats.push(t);
+        while (this.beats.length && t - this.beats[0] > HISTORY) this.beats.shift();
+        this.bpm = this.ownBpm;
+        this.confidence = this.ownConfidence;
+        this._estimate();
+        this.ownBpm = this.bpm;
+        this.ownConfidence = this.confidence;
+      }
+      const last = this._extK;
+      this.bpm = e.bpm;
+      this.confidence = e.confidence;
+      this.beatsPerBar = e.beatsPerBar;
+      this.phase = phase;
+      let fired = false;
+      if (last != null && abs > last) {
+        this.lastBeat = t - (phase * 60) / e.bpm;
+        this.beatCount++;
+        this.energy = Math.max(this.energy, 0.7);
+        fired = true;
+        this._justFired = true;
+      }
+      if (last == null || abs > last || abs < last - 1) this._extK = abs;
+      this.barPosition = ((abs % e.beatsPerBar) + e.beatsPerBar) % e.beatsPerBar;
       return fired;
     }
 
@@ -226,7 +273,7 @@
         psum += buckets[q] * (minP + q * BUCKET);
       }
       const period = wsum > 0 ? psum / wsum : minP + best * BUCKET;
-      const found = 60 / period;
+      const found = this.fold ? this.fold(60 / period) : 60 / period;
 
       // Yeni kestirimi yumuşat: tempo aniden zıplamasın
       this.bpm = this.bpm ? this.bpm * 0.7 + found * 0.3 : found;

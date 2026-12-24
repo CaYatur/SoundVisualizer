@@ -33,7 +33,7 @@
      tamamıyla (kumanda sayfası listeyi kendisi tutmuyor). */
   const handlers = {
     config: [], audio: [], presets: [], presetsDelta: [], presetsList: [], status: [], nowPlaying: [],
-    showClock: [], mdFollow: [], mdSprite: [], lyricsLib: [], lyricsClock: [], momentaryFx: [], tbar: [], outputSafety: [], live: [],
+    showClock: [], beatClock: [], mdFollow: [], mdSprite: [], lyricsLib: [], lyricsClock: [], momentaryFx: [], tbar: [], outputSafety: [], live: [],
   };
   let lyricsLibItems = [];
   let lyricsLibSeen = false;
@@ -310,6 +310,12 @@
         showClockAnchor = anchor;
         showClockSeen = true;
         handlers.showClock.forEach((h) => h(anchor));
+      } else if (msg.type === 'beat-clock') {
+        // Ortak vuruş saati: damga uygulamanın saatinde, show-clock gibi bu sayfanınkine çevrilir
+        const box = window.SVServerNow;
+        const w = msg.clock && typeof msg.clock === 'object' ? Object.assign({}, msg.clock) : null;
+        if (w && box && isFinite(box.offset)) w.beatAt -= box.offset;
+        handlers.beatClock.forEach((h) => h(w));
       } else if (msg.type === 'md-follow') {
         // Liderin MilkDrop seçimi (#585): web çıkışı hep izleyici
         handlers.mdFollow.forEach((h) => h(msg.follow || null));
@@ -406,6 +412,7 @@
     onMomentaryFx: (cb) => handlers.momentaryFx.push(cb),
     onTbar: (cb) => handlers.tbar.push(cb),
     onOutputSafety: (cb) => handlers.outputSafety.push(cb),
+    onBeatClock: (cb) => handlers.beatClock.push(cb),
     // Zaman çizelgesi çıpası da dinleyiciden önce gelebilir: son örnek yeniden verilir
     onShowClock: (cb) => {
       handlers.showClock.push(cb);

@@ -717,7 +717,11 @@
        { name, url: 'https://example.com/api/get?artist={artist}&title={title}',
          format: 'lrc' | 'json', path: 'syncedLyrics', enabled } */
     // Dış tempo: 'off' | 'link' (Ableton Link, yalnız dinleme) | 'midi' (MIDI saati)
-    tempoSync: { source: 'off', midiDevice: 'all' },
+    /* Ortak vuruş saati (shared/beat-clock.js). range: sesten bulunan temponun aralığı.
+       offsetMs / linkOffsetMs: görseli öne alan gecikme telafisi. audioVisuals: sesten
+       bulunan vuruş da görselleri sürsün. deckFollow: klip destesi çizelge yerine bu saatte.
+       Elle düzeltmeler (vur, kaydır, kilit) ayara yazılmaz. */
+    tempoSync: { source: 'off', midiDevice: 'all', range: '60-180', offsetMs: 0, linkOffsetMs: 0, audioVisuals: false, deckFollow: false },
     // Oturum kurtarma: userData/recovery altında dönen anlık kopyalar
     recovery: { enabled: true, intervalSec: 120 },
     // Boşta ekran koruyucu: sessizlikte karart, gezinen saat göster

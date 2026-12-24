@@ -57,7 +57,7 @@
     oscOut: ['osc', 'osc gönder', 'osc send'],
     mqtt: ['home assistant', 'akıllı ev', 'smart home', 'ev otomasyonu', 'home automation'],
     gamepad: ['joystick', 'gamepad', 'xbox', 'playstation', 'oyun kolu', 'controller'],
-    tempoSync: ['link', 'ableton link', 'midi saati', 'midi clock', 'saat', 'clock', 'tempo senkronu', 'tempo sync', 'bpm'],
+    tempoSync: ['vuruş saati', 'beat clock', 'nudge', 'tap', 'downbeat', 'gecikme', 'link', 'ableton link', 'midi saati', 'midi clock', 'saat', 'clock', 'tempo senkronu', 'tempo sync', 'bpm'],
     artnetIn: ['dmx girişi', 'dmx in', 'ışık masası', 'lighting desk'],
     mtc: ['timecode', 'zaman kodu', 'smpte', 'daw'],
     remotePeers: ['çoklu bilgisayar', 'multi pc', 'birden çok kopya', 'several copies'],
