@@ -644,6 +644,7 @@ html.sv-export-page #comp { left: 50% !important; top: 42% !important; width: au
 #sv-shell .blk { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 56px; border-radius: 14px; font-size: 15px; font-weight: 700; color: var(--text); background: var(--card2); }
 #sv-shell .blk[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 #sv-shell .lv-auto { flex: none; height: 56px; }
+#sv-shell .lv-beat > .btn { flex: 1 1 0; min-width: 0; min-height: 48px; padding-inline: 4px; justify-content: center; }
 #sv-shell .lv-scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: none; }
 #sv-shell .lv-scene { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px; min-height: 48px; border-radius: 12px; background: var(--card2); text-align: left; color: var(--text); }
 #sv-shell .lv-scene .art { height: 52px; border-radius: 9px; overflow: hidden; background: linear-gradient(135deg, rgb(var(--accent-rgb) / .45), var(--card3)); }

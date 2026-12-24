@@ -327,7 +327,10 @@
       }
     }
 
-    modulator.update(base, audio, t, sceneDt);
+    // Ortak vuruş saati: önizleme de çıkışlarla aynı vuruşta
+    const beatNow = window.SVBeatPanel ? window.SVBeatPanel.sample() : null;
+    if (beatNow) modulator.update(base, audio, t, sceneDt, beatNow);
+    else modulator.update(base, audio, t, sceneDt);
     const mcfg = modulator.apply(base, sceneDt);
     if (modulator.touches('postfx')) stack.setPostFX(mcfg.postfx);
     stack.perf = perf;

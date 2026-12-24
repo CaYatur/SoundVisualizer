@@ -45,6 +45,15 @@
     { action: 'tlNextMarker', label: 'Çizelge · Sonraki İşaret' },
     { action: 'tlPrevMarker', label: 'Çizelge · Önceki İşaret' },
     { action: 'deckStopAll', label: 'Deste · Hepsini Durdur' },
+    // Ortak vuruş saati (beat-panel.js): yalnız uygulamanın kendi saati, dış kaynağa yazılmaz
+    { action: 'beatTap', label: 'Vuruş · Tempoya Vur' },
+    { action: 'beatOne', label: 'Vuruş · Ölçü Başı (1)' },
+    { action: 'beatBack', label: 'Vuruş · Geri Kaydır' },
+    { action: 'beatForward', label: 'Vuruş · İleri Kaydır' },
+    { action: 'beatDouble', label: 'Vuruş · Tempo ×2' },
+    { action: 'beatHalf', label: 'Vuruş · Tempo ÷2' },
+    { action: 'beatLock', label: 'Vuruş · Kilit (aç/kapa)' },
+    { action: 'beatRelease', label: 'Vuruş · Müziğe Bırak' },
     /* Yedeklilik (#546): yetkiyi ağ ayarına dokunmadan al/bırak. Yalnız
        yedek makinede bir şey yapar. */
     { action: 'redTakeover', label: 'Yedeklilik · Yetkiyi Al' },
@@ -193,6 +202,11 @@
   function runAction(action, cfg, quiet) {
     /* Önizleme modu (#1167): kısayol, MIDI, uzak eylem ve klip destesi Program'ı sürer. */
     const panel = P();
+    // Vuruş saati yapılandırmada değil, Program'a sarılmaz
+    if (/^beat[A-Z]/.test(action)) {
+      if (window.SVBeatPanel) window.SVBeatPanel.act(action);
+      return true;
+    }
     /* Önizleme gönderimi ve çıkış dondurma (#1168): telefon, MCP, kısayol ve MIDI aynı yoldan.
        Program'a sarılmaz: gönderim taslağı okur, dondurma yapılandırmaya yazılmaz. */
     if (action === 'previewTake' || action === 'outputFreeze') {
@@ -429,13 +443,22 @@
   let tempoApplyAt = 0;
   function onMidiClock(ev) {
     const d = ev.data;
-    if (!d || !d.length || d[0] < 0xf8) return;
+    if (!d || !d.length || (d[0] < 0xf8 && d[0] !== 0xf2)) return;
     if (!midiClock) midiClock = MCK().create();
     const now = ev.timeStamp || performance.now();
-    if (!midiClock.message(d[0], now) || d[0] !== 0xf8) return;
+    if (!midiClock.message(d[0], now, d[1], d[2])) return;
+    if (d[0] === 0xfc && window.SVBeatPanel) window.SVBeatPanel.lost('midi');
+    if (d[0] !== 0xf8) return;
     // Darbe başına değil, en çok 4 kez/sn uygula
     if (now - tempoApplyAt < 250) return;
     tempoApplyAt = now;
+    /* Vuruş yeri ortak saate: yalnız saatin başlatıldığı görülmüşse (midi-clock.js).
+       Yoksa eskisi gibi yalnız BPM gider. */
+    if (window.SVBeatPanel) {
+      const n = window.SVBeatPanel.beatsPerBar();
+      const g = midiClock.grid(now, n);
+      if (g) window.SVBeatPanel.external('midi', { bpm: g.bpm, beatAt: g.beatAt / 1000, bar: g.bar, beatsPerBar: n }, 0.75);
+    }
     applyExternalTempo(midiClock.bpm(now), 'midi');
   }
   function applyExternalTempo(bpm, source) {
@@ -460,6 +483,7 @@
     const el = P().el;
     const ts = cfg.tempoSync || (cfg.tempoSync = { source: 'off', midiDevice: 'all' });
     const nodes = [];
+    if (window.SVBeatPanel) nodes.push(window.SVBeatPanel.strip(true));
     const sel = el('select', {
       onchange: async (e) => {
         MCK().switchSource(ts, cfg.modulation, e.target.value);
@@ -497,8 +521,9 @@
       ])]));
     }
     nodes.push(el('div', { class: 'note', text: T(ts.source === 'link'
-      ? 'Link oturumu yalnızca dinlenir: ağdaki Ableton Live, Traktor ya da Rekordbox temposu modülasyon saatine yazılır; uygulama tempo yayınlamaz. Tüm sistemlerde çalışır; güvenlik duvarı UDP 20808 çok noktaya yayını engellememeli.'
-      : 'Dış kaynak seçilince modülasyon saatinin BPM değeri ondan gelir. MIDI saati Web MIDI ile okunur (Windows, macOS ve Linux).') }));
+      ? 'Link oturumu yalnızca dinlenir: ağdaki oturumun temposu modülasyon saatine yazılır; uygulama tempo yayınlamaz. Tüm sistemlerde çalışır; güvenlik duvarı UDP 20808 çok noktaya yayını engellememeli.'
+      : 'Dış kaynak seçilince modülasyon saatinin BPM değeri ondan gelir. MIDI saatinde vuruşun yeri de izlenir; bunun için saat uygulama dinlerken başlatılmalı. MIDI saati Web MIDI ile okunur (Windows, macOS ve Linux).') }));
+    if (window.SVBeatPanel) window.SVBeatPanel.settings(cfg).forEach((n) => nodes.push(n));
     const clockBox = el('input', {
       type: 'checkbox',
       onchange: async (e) => {
@@ -525,7 +550,7 @@
         dev.appendChild(opt);
       });
       nodes.push(P().row(T('Saat Çıkışı'), dev));
-      nodes.push(el('div', { class: 'note', text: T('Modülasyon temposunu MIDI saati olarak yollar: çeyrek nota başına 24 darbe, başlat ve durdur. BPM 0 ise iç saat 120 kabul edilir. Varsayılan kapalıdır. Dinlenen aygıt otomatik çıkışta dışarıda bırakılır.') }));
+      nodes.push(el('div', { class: 'note', text: T('Modülasyon temposunu MIDI saati olarak yollar: çeyrek nota başına 24 darbe, başlat ve durdur. Dış kaynak ya da elle tutulan tempo etkinse o gider. BPM 0 ise iç saat 120 kabul edilir. Varsayılan kapalıdır. Dinlenen aygıt otomatik çıkışta dışarıda bırakılır.') }));
     }
     return nodes;
   }
@@ -534,6 +559,9 @@
   let clockOutGen = null;
   let clockTimer = null;
   function clockBpm(cfg) {
+    // Dış saat ya da elle tutulan tempo etkinse o; yoksa eskisi gibi modülasyonun BPM'i
+    const live = window.SVBeatPanel ? window.SVBeatPanel.sample() : null;
+    if (live) return live.bpm;
     const set = cfg && cfg.modulation && Number(cfg.modulation.bpm);
     return set > 0 ? set : 120;
   }
@@ -1078,9 +1106,11 @@
       return;
     }
     if (step.op === 'tap') {
-      const A = window.SVAutoVJ;
-      const bpm = A && A.tap ? Math.round(A.tap()) : 0;
-      if (bpm > 0) P().set('autovj.bpmLock', bpm);
+      if (window.SVBeatPanel) window.SVBeatPanel.act('beatTap');
+      return;
+    }
+    if (step.op === 'beat') {
+      if (window.SVBeatPanel) window.SVBeatPanel.act(step.action, step.value);
       return;
     }
     if (step.op === 'deck-stop') {

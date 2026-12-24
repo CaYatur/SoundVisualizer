@@ -152,6 +152,8 @@
   let showAnchor = window.SVShowClock ? window.SVShowClock.idle() : null;
   // Ortak oturum saati (#544): yedeklilik açıkken modülasyon evresi buradan; yoksa null
   let sharedEpoch = typeof window.SV_SHARED_EPOCH === 'number' && Number.isFinite(window.SV_SHARED_EPOCH) ? window.SV_SHARED_EPOCH : null;
+  /* Ortak vuruş saati (shared/beat-clock.js): panelin çıpası; yoksa null ve tempo eski yoldan */
+  let beatWire = null;
   /* Karşılığı olmayan otomasyon hedefleri bir kez bildirilir. Her karede
      yazmak konsolu boğardı; hiç yazmamak da "otomasyon çalışmıyor" diye
      bildirilen ama sebebi görünmeyen bir hataya dönüşürdü. */
@@ -655,7 +657,11 @@
       /* Yedeklilik (#544): ortak oturum saati varsa modülasyon evresi ondan
          — iki makinede (ve aynı makinenin pencerelerinde) aynı LFO, rastgele
          ve vuruş evresi. Yoksa eski davranış: pencerenin kendi saati. */
-      if (sharedEpoch != null) {
+      // Duvar saati karenin damgasından: aynı karede bütün pencereler aynı vuruş yerinde
+      const live = beatWire && window.SVBeatClock ? window.SVBeatClock.sampleWire(beatWire, Date.now() - (performance.now() - now)) : null;
+      if (live) {
+        modulator.update(base, audio, t, dt, live);
+      } else if (sharedEpoch != null) {
         // `t` zaten ortak saatte (yukarıda); vuruş evresi de ondan
         const md = base.modulation || {};
         const bpm = md.bpm > 0 ? md.bpm : 120;
@@ -1111,6 +1117,12 @@
       n._t1 = setTimeout(() => n.classList.add('out'), Math.max(1000, Number(m.ms) || 3500));
       n._t2 = setTimeout(() => { if (n.parentNode) n.parentNode.removeChild(n); }, Math.max(1000, Number(m.ms) || 3500) + 700);
     });
+    if (window.api.onBeatClock) {
+      window.api.onBeatClock((w) => {
+        beatWire = window.SVBeatClock ? window.SVBeatClock.cleanWire(w) : null;
+        if (beatWire) beatWire.seenAt = Date.now();
+      });
+    }
     if (window.api.onSharedClock) window.api.onSharedClock((c) => { sharedEpoch = c && Number.isFinite(c.epoch) ? c.epoch : null; });
     /* Açılışta gelen ileti dinleyiciden önce düşebiliyor (ölçüldü: iki
        pencerenin `t`si kendi açılışları kadar, 53 ms ayrıktı): istenir. */

@@ -75,21 +75,14 @@
         const c = cfg();
         c.autovj = c.autovj || {};
         c.autovj.bpmLock = a.bpm;
+        if (!a.bpm && window.SVBeatPanel) window.SVBeatPanel.act('beatRelease');
         P().push(true);
         P().rerender();
         return { ok: true, bpm: a.bpm };
       }
       case 'tap': {
-        const A = window.SVAutoVJ;
-        const bpm = A && A.tap ? Math.round(A.tap()) : 0;
-        if (bpm > 0) {
-          const c = cfg();
-          c.autovj = c.autovj || {};
-          c.autovj.bpmLock = bpm;
-          P().push(true);
-          P().rerender();
-        }
-        return { ok: true, bpm };
+        const bpm = window.SVBeatPanel ? window.SVBeatPanel.act('beatTap') : 0;
+        return { ok: true, bpm: Math.round(bpm) || 0 };
       }
       case 'milkdrop':
         return { ok: runNamed({ next: 'mdNext', prev: 'mdPrev', random: 'mdRandom' }[a.dir]) };

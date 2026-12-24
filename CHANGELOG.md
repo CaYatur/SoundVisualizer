@@ -17,6 +17,19 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Fixes**: the Sand background draws sand (#1361), Snow no longer disappears at high depth (#1363),
   and Mirror keeps the middle bar when the bar count is odd (#1364).
 
+### Tempo
+
+- **One beat clock for everything.** MIDI clock now gives the position of the beat and not only the BPM,
+  and it drives the modulation, tempo-synced LFOs and sequencers, Auto VJ, OSC output and the preview
+  together. For the position to be known, start the clock while the app is listening.
+- **Live beat controls**: tap (the first tap is the start of the bar), shift by 10 ms, ×2, ÷2, "1" and
+  Lock, from the panel, keyboard, MIDI, OSC, the phone app and the web remote. They only change the
+  clock of this app.
+- **New options, all off or neutral by default**: delay compensation, BPM range, visuals driven by the
+  detected beat, and a clip deck that follows this clock.
+- **Fixes**: the MIDI clock phase was one pulse early, and MIDI clock output now sends the tempo that is
+  really running.
+
 ### MilkDrop
 
 - **MilkDrop 3 presets draw much closer to MilkDrop 3** (#1342). `.milk2` double presets use its 30

@@ -432,6 +432,7 @@
   // --------------------------------------------------------------------------
   function tick(now, tempoMap) {
     const e = ensureEngine();
+    tempoMap = liveMap(now) || tempoMap;
     e.update(now, tempoMap);
     lastTick = now;
     paintLive(now, tempoMap);
@@ -655,7 +656,11 @@
 
   function paintBeat(now, tempoMap) {
     if (!headHost || !headHost.isConnected || !window.SVTimeline || !tempoMap) return;
-    const b = window.SVTimeline.secondsToBars(tempoMap, now);
+    const lv = tempoMap.live;
+    const pos = lv ? lv.beats + ((now - lv.at) * lv.bpm) / 60 : 0;
+    const b = lv
+      ? { bar: Math.floor(pos / lv.beatsPerBar) + 1, beat: Math.floor(((pos % lv.beatsPerBar) + lv.beatsPerBar) % lv.beatsPerBar) + 1, beatsPerBar: lv.beatsPerBar }
+      : window.SVTimeline.secondsToBars(tempoMap, now);
     const key = b.bar + ':' + b.beat + ':' + b.beatsPerBar;
     if (key === lastBeatKey) return;
     lastBeatKey = key;
@@ -680,7 +685,18 @@
     const tp = window.SVTimelinePanel;
     return tp && tp.transport ? tp.transport().time : lastTick;
   }
+  /* Ortak vuruş saati izleniyorsa (tempoSync.deckFollow, varsayılan kapalı) ölçü
+     çizgisi çizelgenin değil o saatin: haritaya `live` eklenir (clipdeck.js). */
+  function liveMap(now) {
+    const s = (P().cfg().tempoSync || {}).deckFollow && window.SVBeatPanel ? window.SVBeatPanel.sample(true) : null;
+    if (!s || !window.SVTimeline) return null;
+    const map = window.SVTimeline.makeTempoMap([{ t: 0, bpm: s.bpm, beatsPerBar: s.beatsPerBar }]);
+    map.live = { at: now, beats: s.beats, bpm: s.bpm, beatsPerBar: s.beatsPerBar };
+    return map;
+  }
   function tempoNow() {
+    const live = liveMap(clockNow());
+    if (live) return live;
     const tp = window.SVTimelinePanel;
     return tp && tp.transport ? tp.transport().tl.tempo : window.SVTimeline.makeTempoMap([{ t: 0, bpm: 120 }]);
   }

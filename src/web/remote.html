@@ -115,6 +115,17 @@
             <div class="card" data-card="tempo">
               <div class="card-h"><h2>Tempo</h2><span class="aux" id="tapBpm">—</span></div>
               <button class="btn wide tap" id="tapBtn">Vuruşa Dokun</button>
+              <div class="row beat-row">
+                <button class="btn" data-run="beatBack" aria-label="Vuruşu 10 ms geri kaydır" title="Vuruşu 10 ms geri kaydır">−</button>
+                <button class="btn" data-run="beatForward" aria-label="Vuruşu 10 ms öne kaydır" title="Vuruşu 10 ms öne kaydır">+</button>
+                <button class="btn" data-run="beatHalf" aria-label="Tempoyu yarıya indir" title="Tempoyu yarıya indir">÷2</button>
+                <button class="btn" data-run="beatDouble" aria-label="Tempoyu ikiye katla" title="Tempoyu ikiye katla">×2</button>
+                <button class="btn" data-run="beatOne" aria-label="Şu an ölçünün ilk vuruşu" title="Şu an ölçünün ilk vuruşu">1</button>
+              </div>
+              <div class="row">
+                <button class="btn" data-run="beatLock">Kilit</button>
+                <button class="btn" data-run="beatRelease">Serbest Bırak</button>
+              </div>
             </div>
 
             <div class="card" data-card="xfade">

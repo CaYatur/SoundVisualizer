@@ -380,7 +380,9 @@
     }
 
     /* Kare başına bir kez: tüm kaynakları hesapla.
-       clock: { bpm, beatPhase, barPhase } — verilmezse tempo serbest koşar. */
+       clock: { bpm, beatPhase, barPhase, beats } — verilmezse tempo serbest koşar.
+       `beats` (ortak vuruş saati) varsa tempoya bağlı LFO, sıralayıcı ve
+       rastgele kaynaklar da vuruşun yerinden sayar; yoksa eskisi gibi `t`den. */
     update(cfg, audio, t, dt, clock) {
       const m = (cfg && cfg.modulation) || {};
       // Yalnız etkin LUFS yönlendirmesi ölçümü ister; diğer analizler istemez.
@@ -453,6 +455,9 @@
         v.barPhase = (this._beatAcc / 4) - Math.floor(this._beatAcc / 4);
       }
 
+      // Tempoya bağlı kaynakların zamanı: ortak saatte vuruş sayısının saniye karşılığı
+      const ts = clock && Number.isFinite(clock.beats) ? (clock.beats * 60) / bpm : t;
+
       // --- LFO'lar ---
       const lfos = Array.isArray(m.lfos) ? m.lfos : [];
       for (let i = 0; i < 4; i++) {
@@ -462,7 +467,7 @@
         const hz = l.sync
           ? bpm / 60 / Math.max(1e-6, divisionBeats(l.division || '1/1'))
           : (l.rate == null ? 0.5 : l.rate);
-        const phase = t * hz + (l.phase || 0);
+        const phase = (l.sync ? ts : t) * hz + (l.phase || 0);
         const raw = SHAPES[shape](phase, l.width, (i + 1) * 7919);
         // Çift kutuplu istenmiyorsa 0..1'e taşı
         v['lfo' + (i + 1)] = l.bipolar ? raw : raw * 0.5 + 0.5;
@@ -470,7 +475,7 @@
 
       // --- adım sıralayıcılar ---
       for (let i = 0; i < SEQUENCERS; i++) {
-        v['seq' + (i + 1)] = sequencerValue(sequencer(m, i), t || 0, bpm);
+        v['seq' + (i + 1)] = sequencerValue(sequencer(m, i), ts || 0, bpm);
       }
 
       // --- kamera hareketi (#423): kaynak veren sayfa `motionSource` işlevini bağlar ---
@@ -507,7 +512,7 @@
       // --- rastgele ---
       const rnd = m.random || {};
       const rHz = rnd.sync ? bpm / 60 / Math.max(1e-6, divisionBeats(rnd.division || '1/1')) : (rnd.rate == null ? 1 : rnd.rate);
-      const rPhase = t * rHz;
+      const rPhase = (rnd.sync ? ts : t) * rHz;
       v.random = SHAPES.stepRandom(rPhase, 0, 4021) * 0.5 + 0.5;
       v.randomSmooth = SHAPES.smoothRandom(rPhase, 0, 9173) * 0.5 + 0.5;
 

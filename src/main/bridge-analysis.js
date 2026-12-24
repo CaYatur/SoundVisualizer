@@ -16,6 +16,7 @@
    Pencere, GPU ve DOM yok; köprü kipinde de çalışıyor. */
 
 const { Tempo } = require('../shared/tempo');
+const { foldTo } = require('../shared/beat-clock');
 
 const BANDS = Object.freeze({ bass: [20, 250], mid: [250, 4000], treble: [4000, 16000] });
 
@@ -69,8 +70,10 @@ function rms(time) {
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
-function createAnalyser() {
+// rangeOf: seçili BPM aralığı (panelle aynı katlama)
+function createAnalyser(rangeOf) {
   const tempo = new Tempo();
+  if (typeof rangeOf === 'function') tempo.fold = (b) => foldTo(b, rangeOf());
   let lastT = 0;
   let onsets = 0;
   return {
