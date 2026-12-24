@@ -150,7 +150,7 @@ function createNode(onState, opts) {
     }
   }
   function open() {
-    port = 'opening';
+    if (port !== 'busy') port = 'opening'; // yeniden denerken uyarı yanıp sönmesin
     const s = rx = makeSocket({ type: 'udp4', reuseAddr: true });
     s.on('error', () => { if (rx !== s) return; port = 'busy'; rx = null; quiet(s); report(true); });
     s.on('message', (buf, r) => onHello(buf, r ? { address: r.address, port: r.port, via: linkFor(r.address) } : null));

@@ -238,6 +238,36 @@ test('boş oturumu tut: müziği izler, gelen eş bizim ölçümüze oturur, son
   assert.strictEqual(Math.round(b.s.state().bpm), 128);
 });
 
+test('tutulan oturumda ses saati baştan başlarsa izleyen yine uyuyor', () => {
+  const net = lan(jitter);
+  const a = founder(net, 'A', 126, {});
+  a.s.setHold({ bpm: 126, beatAt: a.now(), beat: 900 });
+  const sv = net.add('SV', { mode: 'listen', skew: 4e8 });
+  fix(net);
+  net.run(4000);
+  a.s.setHold({ bpm: 98, beatAt: a.now(), beat: 1.5 }); // vuruş sayısı küçüldü
+  const t = net.now();
+  net.run(3000);
+  const want = 1.5 + ((net.now() - t) * 98) / 60e6;
+  assert.strictEqual(Math.round(sv.s.state().bpm), 98);
+  assert.ok(near(net.bar(a), want, 4, 0.05), net.bar(a) + ' / ' + want);
+  assert.ok(near(net.bar(sv), want, 4, 0.05), net.bar(sv) + ' / ' + want);
+});
+
+test('katılırken dinlemeye geçince ötekiler hemen görür, vuruş sürer', () => {
+  const net = lan(steady);
+  const a = founder(net, 'A', 120, { skew: 6e8 });
+  const sv = net.add('SV', { mode: 'join' });
+  fix(net);
+  net.run(3000);
+  assert.strictEqual(a.s.state().peers, 1);
+  sv.s.setMode('listen', sv.now());
+  net.run(100);
+  assert.strictEqual(a.s.state().peers, 0);
+  assert.ok(near(net.bar(a), net.bar(sv), 4, 0.004));
+  assert.strictEqual(sv.s.state().joined, false);
+});
+
 test('saat sorusu yanıtsız kalırsa tempo yine gelir, vuruş yeri uydurulmaz', () => {
   const s = S.create({ node: id('zzzzzzzz'), newId: () => '' });
   for (let t = 0; t < 6e6; t += 50e3) {

@@ -122,7 +122,7 @@
         onkeydown: (e) => { if (e.key === 'Enter') sendTempo(input); },
       });
       const go = el('button', { class: 'btn', type: 'button', text: T('Oturum Temposunu Ayarla'), onclick: () => sendTempo(input) });
-      go.disabled = !st.joined;
+      go.disabled = !st.joined || !st.peers; // yalnızken tempo müzikten gelir
       out.push(el('div', { class: 'link-tempo' }, [input, go]));
       out.push(p.toggle(T('Boş Oturumu Müziğin Temposunda Tut'), 'tempoSync.linkHold'));
     }

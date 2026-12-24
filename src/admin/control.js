@@ -1792,7 +1792,11 @@
     if (!cfg.control.gamepad) cfg.control.gamepad = { enabled: false, mappings: [] };
     syncGamepad();
     if (window.api.tempoSyncStatus) {
-      window.api.tempoSyncStatus().then((st) => { if (st) tempoState = Object.assign({}, tempoState, st); }).catch(() => {});
+      window.api.tempoSyncStatus().then((st) => { if (!st) return;
+        tempoState = Object.assign({}, tempoState, st);
+        // Panel sonradan açıldı: durum değişmedikçe yeni ileti gelmez
+        if (st.source === 'link' && window.SVLinkPanel) window.SVLinkPanel.update(st);
+      }).catch(() => {});
     }
     if (window.api.onTempoSync) {
       window.api.onTempoSync((st) => {
