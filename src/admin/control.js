@@ -464,7 +464,7 @@
   function applyExternalTempo(bpm, source) {
     tempoState = Object.assign({}, tempoState, { source, bpm });
     const chip = document.getElementById('tempoSyncState');
-    if (chip && source !== 'link') chip.textContent = tempoLabel();
+    if (chip && source === 'midi') chip.textContent = tempoLabel();
     const cfg = P().cfg();
     const ts = cfg.tempoSync || {};
     if (ts.source !== source || !(bpm > 0)) return;
@@ -489,13 +489,14 @@
         tempoState = { source: ts.source, bpm: 0, peers: 0 };
         if (midiClock) midiClock.reset();
         if (window.SVLinkPanel) window.SVLinkPanel.reset();
+        if (window.SVDjPanel) window.SVDjPanel.reset();
         P().push(true);
         if (ts.source === 'midi') { if (!midiAccess) await initMidi(); else bindMidiInputs(); }
         else bindMidiInputs();
         P().rerender();
       },
     });
-    [['off', 'Kapalı (ses analizi)'], ['link', 'Ableton Link'], ['midi', 'MIDI Saati']].forEach(([v, t]) => {
+    [['off', 'Kapalı (ses analizi)'], ['link', 'Ableton Link'], ['midi', 'MIDI Saati'], ['dj', 'DJ Ağı (deneysel)']].forEach(([v, t]) => {
       const o = el('option', { value: v, text: T(t) });
       if ((ts.source || 'off') === v) o.selected = true;
       sel.appendChild(o);
@@ -515,13 +516,14 @@
       if (midiError) nodes.push(el('div', { class: 'studio-status err', text: midiError }));
     }
     if (ts.source === 'link' && window.SVLinkPanel) window.SVLinkPanel.nodes(cfg).forEach((n) => nodes.push(n));
+    if (ts.source === 'dj' && window.SVDjPanel) window.SVDjPanel.nodes(cfg).forEach((n) => nodes.push(n));
     if (ts.source === 'midi') {
       nodes.push(el('div', { class: 'ctrl' }, [el('div', { class: 'row' }, [
         el('label', { class: 'lbl', text: T('Gelen Tempo') }),
         el('span', { id: 'tempoSyncState', class: 'map-signal', text: tempoLabel() }),
       ])]));
     }
-    if (ts.source !== 'link') nodes.push(el('div', { class: 'note', text: T('Dış kaynak seçilince modülasyon saatinin BPM değeri ondan gelir. MIDI saatinde vuruşun yeri de izlenir; bunun için saat uygulama dinlerken başlatılmalı. MIDI saati Web MIDI ile okunur (Windows, macOS ve Linux).') }));
+    if (ts.source !== 'link' && ts.source !== 'dj') nodes.push(el('div', { class: 'note', text: T('Dış kaynak seçilince modülasyon saatinin BPM değeri ondan gelir. MIDI saatinde vuruşun yeri de izlenir; bunun için saat uygulama dinlerken başlatılmalı. MIDI saati Web MIDI ile okunur (Windows, macOS ve Linux).') }));
     if (window.SVBeatPanel) window.SVBeatPanel.settings(cfg).forEach((n) => nodes.push(n));
     const clockBox = el('input', {
       type: 'checkbox',
@@ -1796,6 +1798,7 @@
         tempoState = Object.assign({}, tempoState, st);
         // Panel sonradan açıldı: durum değişmedikçe yeni ileti gelmez
         if (st.source === 'link' && window.SVLinkPanel) window.SVLinkPanel.update(st);
+        if (st.source === 'dj' && window.SVDjPanel) window.SVDjPanel.update(st);
       }).catch(() => {});
     }
     if (window.api.onTempoSync) {
@@ -1803,6 +1806,7 @@
         if (!st) return;
         tempoState = Object.assign({}, tempoState, st);
         if (window.SVLinkPanel) window.SVLinkPanel.update(st.source === 'link' ? st : { bpm: 0, peers: 0, anchor: null });
+        if (st.source === 'dj' && window.SVDjPanel) { window.SVDjPanel.update(st); if (st.device) applyExternalTempo(st.bpm, 'dj'); }
         // Yalnızken tutulan oturumun temposu bizim tempomuz: geri yazılmaz
         if (st.source === 'link' && st.peers) applyExternalTempo(st.bpm, 'link');
       });

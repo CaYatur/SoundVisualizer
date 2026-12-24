@@ -716,7 +716,7 @@
        eklenir (src/shared/lyrics-providers.js); varsayılana yazılmaz. Sağlayıcı:
        { name, url: 'https://example.com/api/get?artist={artist}&title={title}',
          format: 'lrc' | 'json', path: 'syncedLyrics', enabled } */
-    // Dış tempo: 'off' | 'link' (Ableton Link, yalnız dinleme) | 'midi' (MIDI saati)
+    // Dış tempo: 'off' | 'link' (Ableton Link, yalnız dinleme) | 'midi' (MIDI saati) | 'dj' (DJ ağı, yalnız dinleme)
     /* Ortak vuruş saati (shared/beat-clock.js). range: sesten bulunan temponun aralığı.
        offsetMs / linkOffsetMs: görseli öne alan gecikme telafisi. audioVisuals: sesten
        bulunan vuruş da görselleri sürsün. deckFollow: klip destesi çizelge yerine bu saatte.

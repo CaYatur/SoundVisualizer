@@ -17,7 +17,7 @@
   const T = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
   const NUDGE_MS = 10;
   const HEARTBEAT = 1; // s
-  const SOURCE_TEXT = { audio: 'Ses Analizi', link: 'Ableton Link', midi: 'MIDI Saati', manual: 'Elle' };
+  const SOURCE_TEXT = { audio: 'Ses Analizi', link: 'Ableton Link', midi: 'MIDI Saati', dj: 'DJ Ağı', manual: 'Elle' };
 
   let clock = null;
   let opt = null;

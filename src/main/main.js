@@ -7025,6 +7025,7 @@ function syncStreamServer() {
    --------------------------------------------------------------------------- */
 const redundancy = require('./redundancy');
 const linkTempo = require('./link-tempo');
+const djTempo = require('./dj-tempo');
 const remotePeers = require('./remote-peers');
 const sessionRecovery = require('./session-recovery');
 
@@ -7034,9 +7035,25 @@ const sessionRecovery = require('./session-recovery');
    basınca yazılır (link:set-tempo). */
 let linkNode = null;
 let linkState = { bpm: 0, peers: 0 };
+/* DJ ağı: tempoSync.source 'dj' iken UDP 50001 dinlenir; hiçbir şey yollanmaz (./dj-tempo.js). */
+let djListener = null;
+let djState = { bpm: 0, peers: 0, devices: [] };
+function syncDjTempo(ts) {
+  if (ts.source === 'dj' && !BRIDGE_ONLY) {
+    if (!djListener) djListener = djTempo.createListener((st) => { djState = st; notifyAdmin('tempo-sync', Object.assign({ source: 'dj' }, st)); });
+    djListener.setPlayer(ts.djPlayer);
+    djListener.start();
+  } else if (djListener) {
+    djListener.stop();
+    djListener = null;
+    djState = { bpm: 0, peers: 0, devices: [] };
+    notifyAdmin('tempo-sync', { source: 'off', bpm: 0, peers: 0 });
+  }
+}
 let linkHold = null; // yalnızken tutulacak tempo (panel yollar)
 function syncTempoSync() {
   const ts = (currentConfig && currentConfig.tempoSync) || {};
+  syncDjTempo(ts);
   const want = ts.source === 'link' && !BRIDGE_ONLY;
   if (!want || ts.linkMode !== 'join' || !ts.linkHold) linkHold = null;
   if (want) {
@@ -9744,7 +9761,7 @@ ipcMain.on('link:hold', (e, h) => {
   linkHold = ok ? { bpm: h.bpm, beat: h.beat, beatAt: linkNode.localTime(h.beatAt) } : null;
   linkNode.configure({ mode: 'join', hold: linkHold });
 });
-ipcMain.handle('tempo-sync:status', () => Object.assign({ source: (currentConfig && currentConfig.tempoSync && currentConfig.tempoSync.source) || 'off' }, linkState));
+ipcMain.handle('tempo-sync:status', () => Object.assign({ source: (currentConfig && currentConfig.tempoSync && currentConfig.tempoSync.source) || 'off' }, djListener ? djState : linkState));
 ipcMain.handle('recovery:status', () => {
   const n = recoveryNotice;
   recoveryNotice = n ? Object.assign({}, n, { shown: true }) : null;
@@ -15876,6 +15893,7 @@ function shutdownCleanup() {
     try { recovery.end(off ? null : currentConfig); } catch { /* */ }
   }
   if (linkNode) linkNode.stop();
+  if (djListener) djListener.stop();
   peerRelay.stop();
   streamServer.stop().catch(() => {});
   linkDisc.stop(); // ağdaki duyuru kapanışta da susmalı
