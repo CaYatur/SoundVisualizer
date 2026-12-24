@@ -238,9 +238,11 @@ test('Link temposu eş varken yineleniyor: sahne geri çağrılınca geri yazıl
   const on = {};
   const sock = { on: (k, f) => { on[k] = f; }, bind() {}, close() {}, addMembership() {} };
   const seen = [];
-  const l = LT.createListener((st) => seen.push(st.bpm), { createSocket: () => sock });
+  let clock = 0; // µs
+  const run = (ms) => { for (let i = 0; i < ms; i += 50) { clock += 50e3; t.mock.timers.tick(50); } };
+  const l = LT.createListener((st) => seen.push(st.bpm), { createSocket: () => sock, now: () => clock });
   l.start();
-  t.mock.timers.tick(2000);
+  run(2000);
   assert.strictEqual(seen.length, 0, 'eş yokken yinelenmez');
   const body = Buffer.alloc(8 + 8 + 24);
   body.write('tmln', 0, 'latin1');
@@ -248,8 +250,8 @@ test('Link temposu eş varken yineleniyor: sahne geri çağrılınca geri yazıl
   body.writeBigInt64BE(BigInt(Math.round(60e6 / 128)), 8);
   on.message(Buffer.concat([LT.MAGIC, Buffer.from([1, 5, 0, 0]), Buffer.alloc(8, 7), body]));
   assert.deepStrictEqual(seen, [128]);
-  t.mock.timers.tick(2000);
-  assert.deepStrictEqual(seen, [128, 128], 'değişmese de yinelendi');
+  run(2000);
+  assert.ok(seen.length > 2 && seen.every((b) => b === 128), 'değişmese de yinelendi');
   l.stop();
 });
 

@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5649%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5660%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -884,8 +884,8 @@ Any parameter of any effect can be driven by the modulation matrix.
   **counters** that step on every n-th hit, beat or bar · **camera motion**: how much moves in the
   camera, screen or video layer, where it moves, and nine zones. The picture is only compared with the
   previous frame in memory; nothing is stored or sent.
-- **An outside tempo** — the beat clock can follow an Ableton Link session (listen-only) or a MIDI
-  clock instead of the detected tempo.
+- **An outside tempo** — the beat clock can follow an Ableton Link session or a MIDI clock,
+  tempo and beat position included, instead of the detected tempo.
 - **Eight LFO shapes** — sine, triangle, saw up, saw down, square, pulse, random ramp and noise —
   with rate in Hz or in beat divisions (1/16 up to 8 bars) locked to the detected tempo, plus phase
   offset and pulse width.
@@ -1360,6 +1360,12 @@ next, previous, random, cut, lock and rating. The modulation clock can follow a 
 Ableton Link session, and **send its tempo as MIDI clock** (24 pulses per quarter note, start and
 stop) to one MIDI output or all of them; it is off by default, and the device being listened to is
 left out so a clock is not echoed back.
+
+**Ableton Link.** Follow the tempo and the place in the bar of a session on the local network. *Listen
+only* (default) stays invisible to the others; *Join the session* shows up as a peer and can set the
+session's tempo with a button. It works on Windows, macOS and Linux. There is no start/stop sync, and it
+was tested against one other program, not with hardware. See
+[docs/link-protocol-notes.md](docs/link-protocol-notes.md).
 
 **Controller maps with LED feedback.** Built-in maps for the Akai APC40 mkII, Novation Launchpad
 Mini MK3, X and Pro MK3, Korg nanoKONTROL2 and Ableton Push 2 add bindings without overwriting yours,
@@ -2154,8 +2160,10 @@ Protocol and security model: [docs/PHONE-LINK.md](docs/PHONE-LINK.md).
   - **sACN** sends to the universe's multicast address or the host you set. **WLED** sends to the
     host you set, **WLED Audio Sync** to `239.0.0.1:11988`, and the mDNS search for WLED runs only
     when you press its button.
-  - **Art-Net input** listens on `127.0.0.1` unless you choose another address. **Ableton Link** is
-    read from its multicast group and never steers the session.
+  - **Art-Net input** listens on `127.0.0.1` unless you choose another address. **Ableton Link**
+    sends nothing until you pick it. *Listen only* sends just clock questions to the peers it finds;
+    *Join the session* also announces the app on the local network, and changes the session's tempo
+    only when you press the button.
   - **Multi-Instance Remote** forwards commands only to the copies you list.
   - **Lyrics lookup** asks only the providers you add; the list starts empty.
 - **Converters and generators run offline** — Shadertoy and ISF import, the scene generator, the
@@ -2741,7 +2749,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5649 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5660 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

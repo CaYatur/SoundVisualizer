@@ -337,6 +337,8 @@ contextBridge.exposeInMainWorld('api', {
   oscStatus: () => ipcRenderer.invoke('osc:status'),
   oscSync: () => ipcRenderer.invoke('osc:sync'),
   sendBeatClock: (w) => ipcRenderer.send('beat-clock', w),
+  linkSetTempo: (bpm) => ipcRenderer.invoke('link:set-tempo', bpm),
+  linkHoldTempo: (h) => ipcRenderer.send('link:hold', h),
   tempoSyncStatus: () => ipcRenderer.invoke('tempo-sync:status'),
   onTempoSync: (cb) => ipcRenderer.on('tempo-sync', (e, d) => cb(d)),
   recoveryStatus: () => ipcRenderer.invoke('recovery:status'),

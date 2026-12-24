@@ -7019,19 +7019,29 @@ const linkTempo = require('./link-tempo');
 const remotePeers = require('./remote-peers');
 const sessionRecovery = require('./session-recovery');
 
-/* Ableton Link temposu (yalnız dinleme): tempoSync.source 'link' iken açık.
-   Tempo panele gider; panel modulation.bpm'e yazar (MIDI saatiyle aynı yol). */
-let linkListener = null;
+/* Ableton Link: tempoSync.source 'link' iken açık. Tempo ve vuruş çıpası panele gider;
+   panel ortak vuruş saatini ve modulation.bpm'i besler (MIDI saatiyle aynı yol).
+   linkMode 'join' değilse ağda görünmez. Oturumun temposuna yalnız kullanıcı düğmeye
+   basınca yazılır (link:set-tempo). */
+let linkNode = null;
 let linkState = { bpm: 0, peers: 0 };
+let linkHold = null; // yalnızken tutulacak tempo (panel yollar)
 function syncTempoSync() {
   const ts = (currentConfig && currentConfig.tempoSync) || {};
   const want = ts.source === 'link' && !BRIDGE_ONLY;
-  if (want && !linkListener) {
-    linkListener = linkTempo.createListener((st) => { linkState = st; notifyAdmin('tempo-sync', Object.assign({ source: 'link' }, st)); });
-    linkListener.start();
-  } else if (!want && linkListener) {
-    linkListener.stop();
-    linkListener = null;
+  if (!want || ts.linkMode !== 'join' || !ts.linkHold) linkHold = null;
+  if (want) {
+    const fresh = !linkNode;
+    if (fresh) {
+      linkNode = linkTempo.createNode((st) => { linkState = st; notifyAdmin('tempo-sync', Object.assign({ source: 'link' }, st)); }, {
+        quantum: () => (currentConfig && currentConfig.autovj && Number(currentConfig.autovj.beatsPerBar)) || 4,
+      });
+    }
+    linkNode.configure({ mode: ts.linkMode, hold: linkHold });
+    if (fresh) linkNode.start();
+  } else if (linkNode) {
+    linkNode.stop();
+    linkNode = null;
     linkState = { bpm: 0, peers: 0 };
     notifyAdmin('tempo-sync', { source: 'off', bpm: 0, peers: 0 });
   }
@@ -9713,6 +9723,18 @@ ipcMain.handle('stream:open', (e, which) => {
 });
 ipcMain.handle('osc:status', () => oscInStatus());
 ipcMain.handle('osc:sync', () => syncOscServer({ force: true }));
+ipcMain.handle('link:set-tempo', (e, bpm) => {
+  if (!linkNode || !adminWin || adminWin.isDestroyed() || e.sender !== adminWin.webContents) return false;
+  return linkNode.setTempo(bpm);
+});
+// Boş oturumu müziğin temposunda tut: { bpm, beatAt (duvar saati, ms), beat } ya da null
+ipcMain.on('link:hold', (e, h) => {
+  const ts = (currentConfig && currentConfig.tempoSync) || {};
+  if (!linkNode || ts.linkMode !== 'join' || !ts.linkHold) return;
+  const ok = h && [h.bpm, h.beatAt, h.beat].every(Number.isFinite) && Math.abs(Date.now() - h.beatAt) < 60000;
+  linkHold = ok ? { bpm: h.bpm, beat: h.beat, beatAt: linkNode.localTime(h.beatAt) } : null;
+  linkNode.configure({ mode: 'join', hold: linkHold });
+});
 ipcMain.handle('tempo-sync:status', () => Object.assign({ source: (currentConfig && currentConfig.tempoSync && currentConfig.tempoSync.source) || 'off' }, linkState));
 ipcMain.handle('recovery:status', () => {
   const n = recoveryNotice;
@@ -15825,7 +15847,7 @@ function shutdownCleanup() {
     const off = currentConfig && currentConfig.recovery && currentConfig.recovery.enabled === false;
     try { recovery.end(off ? null : currentConfig); } catch { /* */ }
   }
-  if (linkListener) linkListener.stop();
+  if (linkNode) linkNode.stop();
   peerRelay.stop();
   streamServer.stop().catch(() => {});
   linkDisc.stop(); // ağdaki duyuru kapanışta da susmalı
