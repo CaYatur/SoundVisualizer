@@ -20,6 +20,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   with every change in the sound the longer the app had been open. City no longer changes all its
   buildings when one of them grows.
 - **The screensaver no longer dims Spout and Syphon output.**
+- **The panel no longer freezes after a reload behind another window**, for example after changing the
+  language or recovering from a crash while a full-screen output covers it.
 
 ### MilkDrop
 
