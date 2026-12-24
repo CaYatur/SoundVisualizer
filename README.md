@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5668%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5676%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -387,6 +387,11 @@ WebView; the app tells you when a new version is out.
   they use, a backup machine that receives every video and MilkDrop texture a show can use, rotating
   settings snapshots that repair a damaged file after a crash, the closing state of your last 12
   sessions to return to, and an idle screensaver.
+- **Club mode** (off until you turn it on) — cuts every output to black 0.5 to 30 seconds after the
+  music stops and brings it back with the first sound, even while Ableton Link or a MIDI clock keeps
+  counting. It can also follow the breakdown, build-up and drop of the song: harsh effects go quiet
+  in the breakdown and the picture brightens on the beat after the drop. Sections are found from the
+  bass, so a track whose bass never stops has none.
   [→ Show safety](#show-safety-pre-show-check-redundancy-and-the-audio-bridge)
 - **Safer by default.** Another website cannot frame the remote page, the page cookie is HttpOnly,
   and the streaming server answers video ranges with the same rules as the app's own player.
@@ -2749,7 +2754,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5668 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5676 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

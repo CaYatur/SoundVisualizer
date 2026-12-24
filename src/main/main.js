@@ -4394,6 +4394,14 @@ ipcMain.on('beat-clock', (e, w) => {
   sendToVisualizers('beat-clock', clean);
   if (streamServer.overlayCount() > 0) streamServer.broadcast({ type: 'beat-clock', clock: clean }, 'overlay');
 });
+// Şarkının bölümü (shared/club-mode.js): aynı yol
+ipcMain.on('club-section', (e, m) => {
+  if (!adminWin || adminWin.isDestroyed() || e.sender !== adminWin.webContents) return;
+  const clean = require('../shared/club-mode').cleanMessage(m);
+  if (!clean) return;
+  sendToVisualizers('club-section', clean);
+  if (streamServer.overlayCount() > 0) streamServer.broadcast({ type: 'club-section', m: clean }, 'overlay');
+});
 
 ipcMain.handle('visualizer-open-displays', () => Array.from(visualizerWins.keys()));
 

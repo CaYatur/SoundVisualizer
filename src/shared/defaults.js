@@ -726,6 +726,8 @@
     recovery: { enabled: true, intervalSec: 120 },
     // Boşta ekran koruyucu: sessizlikte karart, gezinen saat göster
     screensaver: { enabled: false, idleSec: 300, dim: 0.85, showClock: true, text: '', fadeSec: 2 },
+    // Kulüp kipi (shared/club-mode.js): müzik durunca karartma ve şarkı bölümleri; ikisi de isteğe bağlı
+    clubMode: { silence: { enabled: false, sec: 1.5, db: -72 }, sections: { enabled: false, calm: true, accent: true, amount: 0.5 } },
     lyricsLookup: {
       enabled: false,
       sidecar: true,

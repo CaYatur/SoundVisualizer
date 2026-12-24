@@ -39,6 +39,9 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   detected beat, and a clip deck that follows this clock.
 - **Fixes**: the MIDI clock phase was one pulse early, and MIDI clock output now sends the tempo that is
   really running.
+- **Club mode** (off by default): every output goes black shortly after the music stops and returns with
+  the first sound. It can also follow breakdowns, build-ups and drops: harsh effects rest in the
+  breakdown, and the picture brightens on the beat after the drop.
 
 ### MilkDrop
 
