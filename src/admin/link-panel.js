@@ -55,7 +55,7 @@
     if (st.port === 'busy') return T('Bağlanamadı');
     const bpm = st.bpm ? st.bpm.toFixed(1) + ' BPM' : '';
     if (!st.peers) return st.alone ? T('Eş yok, oturum tutuluyor') + ' · ' + bpm : T('Link eşi bekleniyor…');
-    return [T(st.joined ? 'Oturumda' : 'Dinleniyor'), st.peers + ' ' + T('eş'), bpm].filter(Boolean).join(' · ');
+    return [T(st.joined ? 'Oturumda' : 'Dinleniyor'), T('Eş') + ': ' + st.peers, bpm].filter(Boolean).join(' · ');
   }
   function quality() {
     if (!st.peers) return '—';
@@ -107,7 +107,7 @@
       mode.appendChild(o);
     });
     const line = (label, id, value) => el('div', { class: 'ctrl' }, [el('div', { class: 'row' }, [
-      el('label', { class: 'lbl', text: T(label) }), el('span', { id, class: 'map-signal', text: value }),
+      el('label', { class: 'lbl', text: T(label) }), el('span', { id, class: 'link-state', text: value }),
     ])]);
     const out = [p.row(T('Katılım'), mode), line('Durum', 'tempoSyncState', text()), line('Saat Farkı', 'linkQuality', quality())];
     if (st.port === 'busy') out.push(el('div', { class: 'studio-status err', role: 'alert', text: T('UDP 20808 kapısını başka bir program tek başına kullanıyor. O program kapanınca kendiliğinden bağlanılır.') }));

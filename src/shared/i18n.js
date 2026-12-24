@@ -2568,7 +2568,7 @@
     'Modülasyon temposunu MIDI saati olarak yollar: çeyrek nota başına 24 darbe, başlat ve durdur. Dış kaynak ya da elle tutulan tempo etkinse o gider. BPM 0 ise iç saat 120 kabul edilir. Varsayılan kapalıdır. Dinlenen aygıt otomatik çıkışta dışarıda bırakılır.': 'Sends the modulation tempo as MIDI clock: 24 pulses per quarter note, plus start and stop. If an external source or a manual tempo is active, that one is sent. A BPM of 0 uses the internal clock of 120. Off by default. The device being listened to is left out of the automatic output.',
     'Link eşi bekleniyor…': 'Waiting for a Link peer…',
     'Saat bekleniyor…': 'Waiting for clock…',
-    'eş': 'peers',
+    'Eş': 'Peers',
     'Katılım': 'Participation',
     'Yalnız dinle': 'Listen only',
     'Oturuma katıl': 'Join the session',

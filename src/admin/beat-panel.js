@@ -129,7 +129,7 @@
     if (!s.bpm) return s.waiting ? T('Kaynak bekleniyor…') : T('Vuruş bekleniyor…');
     const parts = [T(s.locked ? 'Kilitli' : SOURCE_TEXT[s.source] || 'Elle')];
     if (s.coasting) parts.push(T('kaynak kesildi, sürüyor'));
-    if (s.source === 'link') parts.push(s.peers + ' ' + T('eş'));
+    if (s.source === 'link') parts.push(T('Eş') + ': ' + s.peers);
     return parts.join(' · ');
   }
   function paint(now) {
