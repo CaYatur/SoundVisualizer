@@ -618,7 +618,18 @@
 
   // Aynı sözleşmeyi kullanan ek arkaplan modları (backgrounds-extra.js) bu
   // yardımcıları paylaşır; renk/palet mantığı tek yerde kalsın diye dışa verilir.
-  window.SVBgUtil = { colorsOf, rgbOf, rgba, lerpColor, gset, mset, rng, vignette, basePalette };
+  /* Hızı sese bağlı bir hareketin yolu. `t * hız` yazılırsa hızdaki küçük bir değişim,
+     geçen sürenin tamamıyla çarpılır: uygulama açık kaldıkça resim daha çok sıçrar.
+     Burada her kare yalnız kendi süresi kadar ekler. Zaman geri sarar ya da atlarsa
+     sessizlikteki yerden (`rest`) başlanır; dışa aktarım hep aynı kareyi verir. */
+  function advance(o, t, rate, rest) {
+    const d = t - o._advT;
+    o._adv = d >= 0 && d < 0.5 ? o._adv + d * rate : t * rest;
+    o._advT = t;
+    return o._adv;
+  }
+
+  window.SVBgUtil = { advance, colorsOf, rgbOf, rgba, lerpColor, gset, mset, rng, vignette, basePalette };
 
   window.SVBackgrounds = {
     starfield: Starfield,
