@@ -43,6 +43,15 @@ html, body {
 }
 
 /* Ana opaklık. 0 iken görünmez; kısılınca sahneyi siyaha yaklaştırır. */
+/* Flaş sınırlayıcısının örtüsü: 16x9 tuval, tarayıcı yumuşatarak gerer (flash-veil.js) */
+#flashVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 #masterVeil {
   position: fixed;
   inset: 0;

@@ -51,6 +51,7 @@ Status: **Real** (implemented, phase in brackets) · **Local** (answered inside 
 | `onPerfWatch` | Empty | Performance measurement card (#454); desktop only. |
 | `onOutputSafety` | Empty | Output freeze/mute from the desktop preview mode (#1168); desktop only. |
 | `onBeatClock` | Empty | Shared beat clock anchor from the desktop panel; desktop only. |
+| `getOutputSafety` | `null` | Frozen / muted / flash guard state of the desktop outputs; desktop only. |
 | `onSharedClock` | Empty | Redundancy session clock, desktop only. |
 | `getSharedClock` | Empty | Resolves `null`. |
 | `onLyricsClock` | Local (4) | Clock of manually loaded lyrics. |

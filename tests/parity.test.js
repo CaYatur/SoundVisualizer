@@ -37,6 +37,8 @@ const LIVE_ONLY = {
   'src/visualizer/tbar-hold.js': 'canlı T-bar parmağı sahne ayarından önce gelebilir; dışa aktarımda parmak yok',
   'src/shared/adaptive-theme.js': 'arayüz teması; çizime girmez',
   'src/shared/icons.js': 'arayüz simgeleri',
+  'src/shared/flash-guard.js': 'canlı çıkış güvenliği; dosyaya dışa aktarım kapsam dışı, kartta yazılı',
+  'src/visualizer/flash-veil.js': 'canlı çıkış güvenliği; dosyaya dışa aktarım kapsam dışı, kartta yazılı',
   'src/shared/renderer-errors.js': 'sayfa hatasını ana sürecin kaydına yollar (#1290); çizime girmez',
   'src/shared/aspect.js': 'pencerenin en-boy oranı; dışa aktarımda çözünürlük seçiliyor',
   'src/shared/showclock.js': 'gösteri saati duvar saatine dayanır; dışa aktarım kare saatini kullanır',

@@ -143,6 +143,8 @@ pencereye geçirebilen küçük bir pencere; çalışırken görselleri masaüst
 - Monitörlerin arasındaki **T-bar** sıradaki sahneyi elle karıştırır. Yarıda bırakırsanız iki sahne
   karışık kalır; geri çekerseniz hiçbir şey değişmemiş olur.
 - **Anlık Efektler** (Flaş, Strobe, Bulanık, Kaleydoskop, Glitch, Negatif) yalnız basılıyken etki eder.
+- **Flaş Güvenliği** (Çıktı sayfası) bütün canlı çıkışlarda hızlı flaşı sınırlar. Kapalıyken Anlık
+  Efektler'in altında bir not bunu söyler.
 - **Tempoya Vur** algılama emin değilken tempoyu elle verir; BPM göstergesi uygulamanın izlediği
   tempoyu yazar.
 - **Otomatik VJ** sahneleri vuruşta sizin yerinize değiştirir. Başlatın, sahnelerinizi sırayla gezer.

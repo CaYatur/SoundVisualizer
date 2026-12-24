@@ -144,6 +144,9 @@ contextBridge.exposeInMainWorld('api', {
   sendTbar: (m) => ipcRenderer.send('tbar', m),
   // Önizleme modu (#1168): çıkışı dondur / sessize al ve Program monitörü görüntüsü
   sendOutputSafety: (m) => ipcRenderer.send('output-safety', m),
+  flashGuardGet: () => ipcRenderer.invoke('flash-guard:get'),
+  flashGuardSet: (on) => ipcRenderer.invoke('flash-guard:set', on),
+  flashGuardTold: () => ipcRenderer.send('flash-guard:told'),
   programSnapshot: () => ipcRenderer.invoke('program:snapshot'),
   // Canlıya yakın Program monitörü: abone olunca kareler itilir
   programMonitor: (on) => ipcRenderer.send('program:monitor', !!on),

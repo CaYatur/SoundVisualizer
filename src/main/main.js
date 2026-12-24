@@ -429,6 +429,10 @@ const ONBOARDING_EXISTING = (() => {
     scenesText,
   });
 })();
+// Flaş sınırlayıcısı: gösteri ayarından ayrı, yeni kurulumda açık (flash-setting.js)
+const flashSetting = require('./flash-setting').create({
+  file: path.join(app.getPath('userData'), 'output-safety.json'), existing: ONBOARDING_EXISTING, readOnly: process.argv.some((a) => a.startsWith('--smoke')),
+});
 const settingsStore = require('./settings-store').create(app.getPath('userData'));
 const audioBridge = require('./audio-bridge');
 const { createInputSwitch } = require('./bridge-input');
@@ -1580,7 +1584,7 @@ function createVisualizerWindow(display) {
        bir sonraki durum değişikliğine kadar oynatma kafasını 0 sanardı. */
     if (showClockAnchor) win.webContents.send('show-clock', showClockAnchor);
     // Önizleme modunda donmuş/sessiz çıkış (#1168): sonradan açılan ekran da aynı durumda
-    if (outputSafetyState.freeze || outputSafetyState.mute) win.webContents.send('output-safety', outputSafetyState);
+    win.webContents.send('output-safety', outputSafetyState);
     // Ortak oturum saati (#544): sonradan açılan ekran da aynı modülasyon evresinde
     if (red.sharedSent != null) win.webContents.send('shared-clock', { epoch: red.sharedSent });
     ensureLyricsClock();
@@ -4133,6 +4137,7 @@ function createFloatingWindow() {
     if (currentConfig) win.webContents.send('config', rendererConfig(currentConfig));
     if (showClockAnchor) win.webContents.send('show-clock', showClockAnchor);
     // Ortak oturum saati (#544): sonradan açılan ekran da aynı modülasyon evresinde
+    win.webContents.send('output-safety', outputSafetyState);
     if (red.sharedSent != null) win.webContents.send('shared-clock', { epoch: red.sharedSent });
     ensureLyricsClock();
     if (lyricsClockAnchor) win.webContents.send('lyrics-clock', lyricsClockAnchor);
@@ -4274,12 +4279,27 @@ ipcMain.on('perf-watch', () => sendToVisualizers('perf-watch'));
    korunuyor: kurulum, sahneden önce her pencereye ulaşıyor. */
 /* ÇIKIŞ GÜVENLİĞİ (#1168): dondur (son kareyi tut) ve sessiz. Ayara yazılmaz; yeni açılan
    pencere de aynı durumu alsın diye burada tutulur. */
-let outputSafetyState = { freeze: false, mute: false };
+let outputSafetyState = { freeze: false, mute: false, flash: flashSetting.get().on };
 ipcMain.on('output-safety', (e, m) => {
-  outputSafetyState = { freeze: !!(m && m.freeze), mute: !!(m && m.mute) };
+  outputSafetyState = { freeze: !!(m && m.freeze), mute: !!(m && m.mute), flash: flashSetting.get().on };
+  shareOutputSafety();
+});
+ipcMain.handle('output-safety:get', () => outputSafetyState);
+function shareOutputSafety() {
   sendToVisualizers('output-safety', outputSafetyState);
   if (streamServer.overlayCount() > 0) streamServer.broadcast({ type: 'output-safety', m: outputSafetyState }, 'overlay');
+}
+/* Flaş sınırlayıcısı (shared/flash-guard.js). Yalnız panel açıp kapatır; `told` eski profile
+   bir kez gösterilen bildirimi kapatır. */
+ipcMain.handle('flash-guard:get', () => flashSetting.get());
+ipcMain.handle('flash-guard:set', (e, on) => {
+  if (!adminWin || adminWin.isDestroyed() || e.sender !== adminWin.webContents) return flashSetting.get();
+  const saved = flashSetting.set(on === true);
+  outputSafetyState = Object.assign({}, outputSafetyState, { flash: flashSetting.get().on });
+  shareOutputSafety();
+  return Object.assign({ saved }, flashSetting.get());
 });
+ipcMain.on('flash-guard:told', () => flashSetting.markTold());
 /* Program monitörü (#1167): ilk çıkış penceresinin gösterdiği kare, küçük JPEG. */
 ipcMain.handle('program:snapshot', async () => {
   const win = openWindows().find(followsProgram);
@@ -9378,6 +9398,7 @@ function syncTextureShare() {
 // Gizli çıkış penceresi (Spout/Syphon ve sanal kamera) yüklenince ilk durumunu alır
 function feedHiddenOutput(w) {
   if (!w || w.isDestroyed()) return;
+  w.webContents.send('output-safety', outputSafetyState);
   if (currentConfig) w.webContents.send('config', configForTextureShare(rendererConfig(currentConfig)));
   if (showClockAnchor) w.webContents.send('show-clock', showClockAnchor);
   ensureLyricsClock();

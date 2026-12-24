@@ -526,6 +526,7 @@
         class: held.has(m[0]) ? 'act' : '', type: 'button', 'data-fx': m[0], text: tr(m[1]), title: tr('Basılı tutun'),
         onpointerdown: (e) => { e.preventDefault(); holdFx(m[0], e.currentTarget); },
       }))),
+      window.SVFlashGuardPanel ? window.SVFlashGuardPanel.liveNote() : null,
     ]);
   }
 

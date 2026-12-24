@@ -46,6 +46,7 @@
     textureShare: ['spout', 'syphon', 'doku paylaşımı', 'texture share', 'resolume', 'touchdesigner', 'vj yazılımı'],
     audioCable: ['sanal ses kablosu', 'virtual audio cable', 'virtual cable', 'vb-cable', 'vb cable', 'voicemeeter', 'sanal mikrofon', 'virtual microphone', 'mikrofon çıkışı', 'ses yönlendirme', 'audio routing', 'discord', 'loopback'],
     virtualCamera: ['webcam', 'web kamerası', 'sanal webcam', 'virtual webcam', 'virtual camera', 'kamera çıkışı', 'zoom', 'discord', 'teams', 'meet', 'skype', 'görüntülü görüşme', 'video call'],
+    flashGuard: ['epilepsi', 'epilepsy', 'strobe', 'flaş', 'flash', 'wcag', 'nöbet', 'seizure', 'photosensitive', 'yanıp sönme'],
     openrgb: ['rgb', 'led', 'anakart', 'motherboard', 'ram ışığı', 'fan'],
     artnet: ['dmx', 'art-net', 'artnet', 'ışık masası', 'lighting desk', 'led şerit', 'led strip', 'matris', 'matrix', 'piksel', 'pixel'],
     sacn: ['dmx', 'e1.31', 'sacn', 'matris', 'matrix'],

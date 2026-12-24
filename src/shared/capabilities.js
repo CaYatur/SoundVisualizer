@@ -47,6 +47,7 @@
     stream: ['localServer'],
     textureShare: ['textureShare'],
     virtualCamera: ['virtualCamera'],
+    flashGuard: ['desktopApp'],
     audioCable: ['audioCable'],
     export: ['videoExport'],
     record: ['recordSave'],

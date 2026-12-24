@@ -21,7 +21,7 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
-[![Test](https://img.shields.io/badge/test-5633%20geçiyor-2ea043.svg)](#testler)
+[![Test](https://img.shields.io/badge/test-5649%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
@@ -1982,6 +1982,9 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
   **Çıktı** ve **Stüdyo** bir seferde tek bölüm gösterir.
 - Canlı'da **anlık efektler**: düğmeyi basılı tuttuğunuz sürece flaş, strobe, bulanık, kaleydoskop,
   glitch ve negatif. Ayarlarınıza dokunmaz; flaş sınırlaması açıkken strobe saniyede üç flaşı geçmez.
+- **Flaş Güvenliği** (Çıktı sayfası) her canlı çıkışın son görüntüsünü ölçer; saniyede üçten fazla yanıp
+  sönen bölgeyi kısar, doygun kırmızıda sınır ikidir (WCAG 2.3.1). Yeni kurulumda açıktır; var olan
+  kurulumda siz açana dek kapalıdır. Riski azaltır, tıbbi güvence değildir.
 - Sahne değişikliklerinde **geri al ve yinele** (<kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd>).
 - **Her yerde canlı** — her değişiklik anında çıkış pencerelerine ulaşıyor ve kendini kaydediyor.
 - Her sayfanın yanında kendi demo sinyaliyle bir **canlı önizleme**, ses ölçerleri ve kayıtlı sahneler.
@@ -2749,7 +2752,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5633 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
+**5649 birim testi, hepsi geçiyor.** Satır çalıştırmak için değil, cevap denetlemek için yazıldılar:
 
 _Sayı koşunun toplamıdır (`# tests`). Birkaç test ortama bağlı (git çalışma kopyası, Node 22'nin yerleşik WebSocket'i, electron-builder şeması); bunlar eksikse geçti değil atlandı sayılır. Yani `geçen + atlanan` hep bu sayıya eşittir; atlanan sayısı bir makinede 0, başka birinde 1–4 olabilir._
 
