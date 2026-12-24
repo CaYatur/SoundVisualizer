@@ -65,6 +65,8 @@ contextBridge.exposeInMainWorld('api', {
   onShowClock: (cb) => ipcRenderer.on('show-clock', (e, anchor) => cb(anchor)),
   // Ortak vuruş saati (shared/beat-clock.js): çıpa ya da null; pencere fazı kendisi hesaplar
   onBeatClock: (cb) => ipcRenderer.on('beat-clock', (e, w) => cb(w)),
+  // Şarkının bölümü (shared/club-mode.js), panelden
+  onClubSection: (cb) => ipcRenderer.on('club-section', (e, m) => cb(m)),
   onPerfWatch: (cb) => ipcRenderer.on('perf-watch', () => cb()),
   onMomentaryFx: (cb) => ipcRenderer.on('momentary-fx', (e, list) => cb(list)),
   onMediaScrub: (cb) => ipcRenderer.on('media-scrub', (e, m) => cb(m)),

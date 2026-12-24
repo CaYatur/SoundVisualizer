@@ -527,6 +527,7 @@
         onpointerdown: (e) => { e.preventDefault(); holdFx(m[0], e.currentTarget); },
       }))),
       window.SVFlashGuardPanel ? window.SVFlashGuardPanel.liveNote() : null,
+      window.SVClubPanel ? window.SVClubPanel.liveNote() : null,
     ]);
   }
 

@@ -242,6 +242,7 @@
      Bağlantı (lastAnyFrame) Demo'dayken de izlenir: Canlı'ya dönülünce ses yoksa uyarılır. */
   let demoForced = false;
   let lastAnyFrame = 0;
+  let lastFrame = null;
   function audioHintText(live, now) {
     if (demoForced || live || now - lastRealFrame < 1500) return '';
     return sourcesOff()
@@ -477,6 +478,7 @@
   function ingest(f) {
     if (!audio || !f || !f.freq) return;
     lastAnyFrame = performance.now();
+    lastFrame = f;
     if (demoForced) return;
     lastRealFrame = lastAnyFrame;
     audio.ingestFrame(f);
@@ -570,6 +572,8 @@
     },
     isPaused: () => paused,
     isLive: () => liveSource,
+    // Çıkışların duyduğu ham tayf; ses gelmiyorsa null (önizleme o sırada demoya düşebilir)
+    outputFreq: () => (lastFrame && performance.now() - lastAnyFrame < REAL_FRAME_TIMEOUT ? lastFrame.freq : null),
     // Rozet: Demo seçiliyken gerçek kareler yok sayılır (çıkışlar etkilenmez)
     setDemo: (on) => { demoForced = !!on; if (demoForced) lastRealFrame = 0; },
     isDemo: () => demoForced,

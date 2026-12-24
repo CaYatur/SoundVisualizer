@@ -33,6 +33,7 @@ function scripts(page) {
 /* Canlı pencereye özgü, BİLEREK dışa aktarıcıda olmayanlar. Her birinin
    nedeni: dışa aktarım çevrimdışı ve kare saatiyle çiziyor. */
 const LIVE_ONLY = {
+  'src/shared/club-mode.js': 'kulüp kipi canlı gösteri içindir; dışa aktarılan video etkilenmez',
   'src/visualizer/visualizer.js': 'canlı pencerenin kendisi (dışa aktarıcının yerine exporter.js)',
   'src/visualizer/tbar-hold.js': 'canlı T-bar parmağı sahne ayarından önce gelebilir; dışa aktarımda parmak yok',
   'src/shared/adaptive-theme.js': 'arayüz teması; çizime girmez',

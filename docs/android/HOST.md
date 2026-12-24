@@ -50,6 +50,7 @@ Status: **Real** (implemented, phase in brackets) · **Local** (answered inside 
 | `requestViewScene` | Empty | The same, asked before the first frame; answers `null`. |
 | `onPerfWatch` | Empty | Performance measurement card (#454); desktop only. |
 | `onOutputSafety` | Empty | Output freeze/mute from the desktop preview mode (#1168); desktop only. |
+| `onClubSection` | Empty | Song section (breakdown, build-up, drop) from the desktop panel; desktop only. |
 | `onBeatClock` | Empty | Shared beat clock anchor from the desktop panel; desktop only. |
 | `getOutputSafety` | `null` | Frozen / muted / flash guard state of the desktop outputs; desktop only. |
 | `onSharedClock` | Empty | Redundancy session clock, desktop only. |

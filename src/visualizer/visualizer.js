@@ -538,6 +538,30 @@
     }
   }
 
+  /* KULÜP KİPİ (shared/club-mode.js). Karartma bu pencerenin kendi sesinden: her çıkışta, OBS
+     sayfasında ve paylaşılan dokuda da. Saydam çıkışta siyah kutu değil, boşluk. Ekran
+     koruyucunun saati üstte kalır. */
+  const CM = window.SVClubMode;
+  const clubSilence = CM ? new CM.Silence() : null;
+  let clubEl = null;
+  let clubDark = false;
+  let clubMsg = null;
+  let clubFx = false;
+  function clubTick(club, see) {
+    const on = clubSilence.update(CM.peakDb(audio.freqRaw), performance.now() / 1000, club.silence);
+    if (on && !clubEl) {
+      clubEl = document.createElement('div');
+      clubEl.setAttribute('aria-hidden', 'true');
+      clubEl.style.cssText = 'position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#000;display:none;';
+      document.body.appendChild(clubEl);
+    }
+    if (clubEl) clubEl.style.display = on && !see ? 'block' : 'none';
+    document.documentElement.style.opacity = on && see ? '0' : '';
+    if (on === clubDark) return;
+    clubDark = on;
+    needsPaint = true;
+  }
+
   let outputFrozen = false; // çıkış dondurma (#1168)
   // Çıkış düzeyinde flaş sınırlayıcısı (flash-veil.js); açık mı bilgisi ana süreçten, sahneden değil
   let flashOn = window.SV_FLASH_GUARD === true;
@@ -599,6 +623,8 @@
     const hits = audio.analysis && audio.analysis.hits;
     if (hits) oscHit(hits);
     screensaverTick(cfg, dt);
+    const club = CM ? CM.normalize(cfg.clubMode) : null;
+    if (club && (club.silence.enabled || clubDark)) clubTick(club, window.SVLayers.seeThrough(cfg));
 
     /* Sessizlikte duraklat (güç tasarrufu).
 
@@ -679,6 +705,11 @@
       // Efekt zinciri nesneleri setChain() ile yakalandığı için modüle edilmiş
       // parametrelerin ulaşması ancak zincir yeniden verilerek olur
       if (modulator.touches('postfx')) stack.setPostFX(mcfg.postfx);
+      if (club && (club.sections.enabled || clubFx)) {
+        const fx = CM.chain(mcfg.postfx, clubMsg, club, Date.now());
+        if (fx !== mcfg.postfx || clubFx) stack.setPostFX(fx);
+        clubFx = fx !== mcfg.postfx;
+      }
       if (showT >= 0 && stack.syncTimeline) stack.syncTimeline(cfg.timeline, showT);
       if (!outputFrozen) stack.draw(audio, mcfg, t, dt);
       needsPaint = false;
@@ -691,7 +722,7 @@
     }
     if (flashVeil && (flashOn || flashState !== 'off')) {
       const m = cfg && Number.isFinite(Number(cfg.master)) ? Math.max(0, Math.min(1, Number(cfg.master))) : 1;
-      const st = flashVeil.tick(stack, { on: flashOn, drawn, master: m, mapped: !!mapCanvas, page: window.SVLayers.pageBackground(cfg) }, now);
+      const st = flashVeil.tick(stack, { on: flashOn, drawn, master: clubDark ? 0 : m, mapped: !!mapCanvas, page: window.SVLayers.pageBackground(cfg) }, now);
       if (st !== flashState) {
         flashState = st;
         window.api.sendMessage({ type: 'flash-guard', state: st, disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID) });
@@ -1138,6 +1169,12 @@
       window.api.onBeatClock((w) => {
         beatWire = window.SVBeatClock ? window.SVBeatClock.cleanWire(w) : null;
         if (beatWire) beatWire.seenAt = Date.now();
+      });
+    }
+    if (window.api.onClubSection) {
+      window.api.onClubSection((m) => {
+        clubMsg = CM ? CM.cleanMessage(m) : null;
+        if (clubMsg) clubMsg.seenAt = Date.now();
       });
     }
     if (window.api.onSharedClock) window.api.onSharedClock((c) => { sharedEpoch = c && Number.isFinite(c.epoch) ? c.epoch : null; });

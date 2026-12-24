@@ -980,6 +980,8 @@
         return window.SVPreshowPanel ? window.SVPreshowPanel.panel() : null;
       case 'studiopanel':
         return window.SVStudio ? window.SVStudio.panel() : null;
+      case 'clubpanel':
+        return window.SVClubPanel ? window.SVClubPanel.panel() : null;
       case 'extraspanel':
         return window.SVExtrasPanel ? window.SVExtrasPanel.panel(def.kind) : null;
       case 'controlpanel':
@@ -3685,6 +3687,16 @@
         desc: 'Ses uzun süre kesilince çıkışı karartır ve gezinen bir saat gösterir.',
         roots: ['screensaver'],
         controls: [{ type: 'extraspanel', kind: 'screensaver' }],
+      },
+      {
+        id: 'clubMode',
+        category: 'show',
+        icon: 'moon',
+        wide: true,
+        title: 'Kulüp Kipi',
+        desc: 'Müzik durunca çıkışları keser; şarkının sakin bölümünü, yükselişini ve drop\'unu izler.',
+        roots: ['clubMode'],
+        controls: [{ type: 'clubpanel' }],
       },
       {
         id: 'recovery',
@@ -7330,7 +7342,9 @@
     }
     const paused = window.SVPreview.isPaused();
     const hasAnalysis = !!document.querySelector('.an-panel');
-    window.api.subscribePreview(!paused && (previewWantsLive || visOpen || hasAnalysis));
+    // Kulüp kipi önizleme duraklatılsa da çıkışların sesini dinler
+    const club = !!(window.SVClubPanel && window.SVClubPanel.wantsAudio());
+    window.api.subscribePreview(club || (!paused && (previewWantsLive || visOpen || hasAnalysis)));
   }
   window.SVAdmin = window.SVAdmin || {};
   window.SVAdmin.syncPreviewSubscription = syncPreviewSubscription;

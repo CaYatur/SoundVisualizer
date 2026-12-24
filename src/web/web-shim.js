@@ -33,7 +33,7 @@
      tamamıyla (kumanda sayfası listeyi kendisi tutmuyor). */
   const handlers = {
     config: [], audio: [], presets: [], presetsDelta: [], presetsList: [], status: [], nowPlaying: [],
-    showClock: [], beatClock: [], mdFollow: [], mdSprite: [], lyricsLib: [], lyricsClock: [], momentaryFx: [], tbar: [], outputSafety: [], live: [],
+    showClock: [], beatClock: [], clubSection: [], mdFollow: [], mdSprite: [], lyricsLib: [], lyricsClock: [], momentaryFx: [], tbar: [], outputSafety: [], live: [],
   };
   let lyricsLibItems = [];
   let lyricsLibSeen = false;
@@ -318,6 +318,10 @@
         const w = msg.clock && typeof msg.clock === 'object' ? Object.assign({}, msg.clock) : null;
         if (w && box && isFinite(box.offset)) w.beatAt -= box.offset;
         handlers.beatClock.forEach((h) => h(w));
+      } else if (msg.type === 'club-section') {
+        const off = window.SVServerNow && isFinite(window.SVServerNow.offset) ? window.SVServerNow.offset : 0;
+        const m = msg.m && typeof msg.m === 'object' ? Object.assign({}, msg.m, { at: msg.m.at - off, beatAt: msg.m.beatAt ? msg.m.beatAt - off : 0 }) : null;
+        handlers.clubSection.forEach((h) => h(m));
       } else if (msg.type === 'md-follow') {
         // Liderin MilkDrop seçimi (#585): web çıkışı hep izleyici
         handlers.mdFollow.forEach((h) => h(msg.follow || null));
@@ -416,6 +420,7 @@
     // Bağlanınca gelen durum dinleyiciden önce olabilir: son örnek yeniden verilir
     onOutputSafety: (cb) => { handlers.outputSafety.push(cb); if (safetySeen) cb(safetySeen); },
     onBeatClock: (cb) => handlers.beatClock.push(cb),
+    onClubSection: (cb) => handlers.clubSection.push(cb),
     // Zaman çizelgesi çıpası da dinleyiciden önce gelebilir: son örnek yeniden verilir
     onShowClock: (cb) => {
       handlers.showClock.push(cb);
