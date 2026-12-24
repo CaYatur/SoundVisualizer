@@ -185,7 +185,7 @@ test('Uçtan uca: kodla eşleş, onayla, şifreli istek, izin, yeniden bağlan; 
     await S.start({ enabled: true, port, phoneLink: true, listenHost: '127.0.0.1' }, svc2.hooks);
     svc2.setEnabled(true);
     const ws2 = await wsConnect(port, '/link');
-    await ws2.next();
+    assert.strictEqual(JSON.parse((await ws2.next()).text || '{}').t, 'hello', 'yeniden açılan hizmet telefonu karşılıyor');
     const np2 = crypto.randomBytes(16);
     ws2.sendText({ t: 'resume', v: 1, device: paired.device, np: Link.b64u(np2), proof: Link.b64u(Link.hmac(devKey, 'sv-link-resume|phone|', np2)) });
     const w = JSON.parse((await ws2.next()).text);
@@ -200,6 +200,32 @@ test('Uçtan uca: kodla eşleş, onayla, şifreli istek, izin, yeniden bağlan; 
     assert.ok((await ws2.next()).closed);
   } finally {
     await S.stop();
+  }
+});
+
+/* 256 anahtardan biri sıfır baytla başlıyor ve kısa kaydediliyordu: yeniden açılışta eşleşmeler
+   "okunamadı" sayılıyordu. Yukarıdaki sınama da bu yüzden ara sıra düşüyordu. */
+test('Sıfırla başlayan anahtar: yeniden açılışta eşleşme sürer, eski kısa kayıt da okunur', () => {
+  let id = null;
+  for (let i = 0; i < 20000 && !(id && id.priv[0] === 0); i++) { id = Link.newIdentity(); assert.strictEqual(id.priv.length, 32); }
+  assert.strictEqual(id.priv[0], 0);
+  const device = { id: 'd1', name: 'Telefon', level: 'full', pairedAt: 1, lastSeen: 1, key: crypto.randomBytes(32).toString('base64') };
+  const open = (priv) => {
+    const file = { v: 1, identity: { priv: priv.toString('base64'), pub: id.pub.toString('base64') }, devices: [device] };
+    let wrote = 0;
+    const svc = createService({ stream: { dropClient() {} }, store: { read: () => file, write: () => { wrote++; } } });
+    svc.setEnabled(true);
+    return { st: svc.status(), wrote };
+  };
+  for (const priv of [id.priv, id.priv.subarray(1)]) {
+    const r = open(priv);
+    assert.strictEqual(r.st.keysError, false);
+    assert.deepStrictEqual(r.st.devices.map((d) => d.id), ['d1']);
+  }
+  // Gerçekten bozuk kayıt yine reddedilir ve dosyaya dokunulmaz
+  for (const priv of [id.priv.subarray(2, 20), crypto.randomBytes(31), crypto.randomBytes(40)]) {
+    const r = open(priv);
+    assert.deepStrictEqual([r.st.keysError, r.wrote], [true, 0]);
   }
 });
 

@@ -59,11 +59,24 @@ function validPublicKey(buf) {
   try { crypto.ECDH.convertKey(buf, CURVE, undefined, undefined, 'uncompressed'); return true; } catch { return false; }
 }
 
+/* Node özel anahtarın başındaki sıfır baytları atıyor: 256 anahtardan biri 31 bayt çıkıyor.
+   Depodan okunurken "bozuk" sayılıp eşleşmeler yeniden açılışta kullanılamıyordu. */
+function fullPrivateKey(buf) {
+  if (!Buffer.isBuffer(buf) || !buf.length || buf.length > 32) return null;
+  return buf.length === 32 ? buf : Buffer.concat([Buffer.alloc(32 - buf.length), buf]);
+}
+
+// Özel anahtar bu açık anahtarın mı (kısaltılmış ya da karışmış kayıt kabul edilmesin)
+function ownsKey(priv, pub) {
+  if (!validPublicKey(pub)) return false;
+  try { const e = crypto.createECDH(CURVE); e.setPrivateKey(priv); return e.getPublicKey().equals(pub); } catch { return false; }
+}
+
 function newIdentity(randomBytes) {
   const ecdh = crypto.createECDH(CURVE);
   if (randomBytes) ecdh.setPrivateKey(scalar(randomBytes));
   else ecdh.generateKeys();
-  return { priv: ecdh.getPrivateKey(), pub: ecdh.getPublicKey() };
+  return { priv: fullPrivateKey(ecdh.getPrivateKey()), pub: ecdh.getPublicKey() };
 }
 // Sınamada belirlenimli anahtar: 32 bayt, eğri mertebesinden küçük olsun diye ilk bit sıfır
 function scalar(randomBytes) { const k = Buffer.from(randomBytes(32)); k[0] &= 0x7f; if (k.every((x) => x === 0)) k[31] = 1; return k; }
@@ -428,5 +441,5 @@ module.exports = {
   PROTOCOL, LEVELS, DEFAULT_LEVEL, CODE_TTL_MS, MAX_CODE_FAILS, MAX_TOTAL_FAILS, HANDSHAKE_MS, SAS_WAIT_MS, OPS, CONFIRM_OPS,
   createHost, allowed, needsConfirm: (op) => CONFIRM_OPS.has(op),
   // Telefon tarafının (ve sınamanın) kullandığı yapı taşları
-  newIdentity, sharedSecret, fingerprint, sasDigits, deviceKey, sessionKeys, sealer, opener, hmac, sha256, b64u, unb64u, validPublicKey,
+  newIdentity, fullPrivateKey, ownsKey, sharedSecret, fingerprint, sasDigits, deviceKey, sessionKeys, sealer, opener, hmac, sha256, b64u, unb64u, validPublicKey,
 };
