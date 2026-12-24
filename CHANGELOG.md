@@ -22,6 +22,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **The screensaver no longer dims Spout and Syphon output.**
 - **The panel no longer freezes after a reload behind another window**, for example after changing the
   language or recovering from a crash while a full-screen output covers it.
+- **A paired phone stays paired after a restart on every computer.** On about one in 256 computers the app could
+  not read its own link key again, and the phone could not reconnect. Pairings lost this way come back.
 
 ### Tempo
 
