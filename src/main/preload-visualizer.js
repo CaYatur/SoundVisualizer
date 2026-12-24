@@ -74,6 +74,8 @@ contextBridge.exposeInMainWorld('api', {
   requestViewScene: () => ipcRenderer.invoke('view-scene:get'),
   onViewScene: (cb) => ipcRenderer.on('view-scene', (e, s) => cb(s)),
   onOutputSafety: (cb) => ipcRenderer.on('output-safety', (e, m) => cb(m)),
+  // Açılış iletisi dinleyiciden önce gelebilir: durum ayrıca istenir
+  getOutputSafety: () => ipcRenderer.invoke('output-safety:get'),
   // Yedeklilik (#544): iki makinede ortak oturum saati (modülasyon evresi)
   onSharedClock: (cb) => ipcRenderer.on('shared-clock', (e, c) => cb(c)),
   // Dinleyici kurulmadan gelen ileti kaybolur: pencere açılışta ister (#543)

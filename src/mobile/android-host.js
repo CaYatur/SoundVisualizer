@@ -2050,6 +2050,7 @@
     onPerfWatch: noop, // performans ölçümü (#454) masaüstü panelinin kartı
     onOutputSafety: noop, // önizleme kipi çıkış dondur/sessiz (#1168) yalnız masaüstünde
     getSharedClock: () => resolved(null),
+    getOutputSafety: () => resolved(null),
     onLyricsClock: (cb) => ev.lyricsClock.add(cb),
     onNowPlaying: (cb) => ev.nowPlaying.add(cb),
     /* İlk olay sayfa dinlemeden gidebiliyor. Elde örnek yoksa uygulamanın

@@ -49,6 +49,12 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 
 ### Output
 
+- **Flash Safety** limits fast flashes on every live output: displays, the floating window, OBS, Spout /
+  Syphon and the virtual camera. It measures the final picture; when an area flashes more than three times
+  a second (two for saturated red) that area is dimmed. The measure is WCAG 2.3.1. It is on for new installs.
+  **An existing setup is not changed**: it stays off, the app says so once, and Output has the switch.
+  Scenes, backups and Reset to Defaults never change it. It lowers the risk and is not a medical guarantee.
+- **Fix**: an output opened while the picture was frozen or muted could miss that state.
 - **Virtual camera on Windows** (#1359). The picture appears as a camera named "CaYaDev
   SoundVisualizer" for video call and streaming programs. It needs no administrator rights. The picture can
   be mirrored horizontally and vertically, and the camera shows the app's logo while the app is closed.

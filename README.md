@@ -20,7 +20,7 @@ New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-androi
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e11d2a.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#download)
-[![Tests](https://img.shields.io/badge/tests-5639%20passing-2ea043.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5655%20passing-2ea043.svg)](#tests)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/Download-Windows-0a84ff?style=for-the-badge" alt="Download for Windows" /></a>
@@ -1971,6 +1971,9 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
 - **Momentary effects** on Live: flash, strobe, blur, kaleidoscope, glitch and negative while you hold
   the button. They never touch your settings, and strobe stays at three flashes a second while flash
   limiting is on.
+- **Flash Safety** (Output page) measures the final picture of every live output and dims any area that
+  flashes more than three times a second, two for saturated red (WCAG 2.3.1). On for new installs, off
+  until you turn it on in an existing setup. It lowers the risk; it is not a medical guarantee.
 - **Undo and redo** for scene changes (<kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd>).
 - **Live everywhere** — every change reaches the output windows immediately and saves itself.
 - **A live preview** with its own demo signal, audio meters and saved scenes beside every page.
@@ -2738,7 +2741,7 @@ npm test
 npm start -- --smoke
 ```
 
-**5639 unit tests, all passing.** They are written to check answers, not to exercise lines:
+**5655 unit tests, all passing.** They are written to check answers, not to exercise lines:
 
 _The count is the runner's total (`# tests`). A few tests depend on the environment (a git checkout, Node 22's built-in WebSocket, the electron-builder schema); where that is missing they are reported as skipped, not passed, so `pass + skipped` always equals this number and the skipped count may be 0 on one machine and 1–4 on another._
 

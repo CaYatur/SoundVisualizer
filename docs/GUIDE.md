@@ -151,6 +151,8 @@ The **Live** page is built for changing looks while the music plays.
 - The **T-bar** between the monitors mixes the cued scene in by hand. Stop halfway and both scenes
   stay blended; pull it back and nothing has changed.
 - **Momentary Effects** (Flash, Strobe, Blur, Kaleidoscope, Glitch, Negative) act only while held.
+- **Flash Safety** (Output page) limits fast flashes on every live output. While it is off, a note
+  under Momentary Effects says so.
 - **Tap Tempo** sets the tempo by hand when detection is unsure; the BPM display shows what the app
   is following.
 - **Auto VJ** changes scenes for you on the beat. Start it and it works through your scenes.

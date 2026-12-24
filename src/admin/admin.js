@@ -1013,6 +1013,8 @@
         return window.SVTexturePanel ? window.SVTexturePanel.panel() : null;
       case 'vcampanel':
         return window.SVVirtualCameraPanel ? window.SVVirtualCameraPanel.panel() : null;
+      case 'flashpanel':
+        return window.SVFlashGuardPanel ? window.SVFlashGuardPanel.panel() : null;
       case 'cablepanel':
         return window.SVCablePanel ? window.SVCablePanel.panel() : null;
       case 'autovjpanel':
@@ -3506,6 +3508,16 @@
         controls: [{ type: 'vcampanel' }],
       },
       {
+        // Ayarı cfg'de değil (src/main/flash-setting.js): sahne, yedek ve sıfırlama değiştiremez
+        id: 'flashGuard',
+        category: 'output',
+        icon: 'eye',
+        wide: true,
+        title: 'Flaş Güvenliği',
+        desc: 'Bütün canlı çıkışlarda hızlı flaş ve strobe\'u saniyede üçle sınırlar.',
+        controls: [{ type: 'flashpanel' }],
+      },
+      {
         /* Windows'ta Dynamic Lighting'in YERINE degil YANINA: LampArray
            yalniz Windows'un tanidigi aygitlari surer, OpenRGB cok daha
            fazlasini. macOS ve Linux'ta RGB'nin tek yolu budur. */
@@ -5080,7 +5092,7 @@
      çiziliyor: uzun kaydırma kalkıyor, gizli kartların zamanlayıcıları da çalışmıyor. Öz test
      bütün kartları tek sayfada tarıyor (`allSections`). */
   const SECTION_PAGES = {
-    output: ['display', 'stream', 'textureShare', 'virtualCamera', 'record', 'export', 'mapping', 'aspect', 'power'],
+    output: ['display', 'stream', 'textureShare', 'virtualCamera', 'record', 'export', 'flashGuard', 'mapping', 'aspect', 'power'],
     studio: ['studio', 'mdedit', 'scenegen', 'mdgen'],
     // Kurulum: bölümler ağaçta, şema sırasıyla
     audio: [], lighting: [], show: [], control: [], library: [], settings: [],
@@ -5137,12 +5149,13 @@
      seçmek ayarları dolduruyor, bir alan elle değişince liste "Özel"i gösteriyor. */
   const OUTPUT_GROUPS = [
     ['Canlı', ['display', 'stream', 'textureShare', 'virtualCamera', 'record']],
-    ['Uyarlama', ['mapping', 'aspect', 'power']],
+    ['Uyarlama', ['flashGuard', 'mapping', 'aspect', 'power']],
   ];
   function outputRunning(id) {
     if (id === 'stream') return !!(cfg.stream && cfg.stream.enabled);
     if (id === 'textureShare') return !!(cfg.textureShare && cfg.textureShare.enabled);
     if (id === 'virtualCamera') return !!(cfg.virtualCamera && cfg.virtualCamera.enabled);
+    if (id === 'flashGuard') return !!(window.SVFlashGuardPanel && window.SVFlashGuardPanel.isOn());
     if (id === 'mapping') return !!(cfg.mapping && cfg.mapping.enabled);
     return false;
   }

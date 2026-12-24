@@ -539,6 +539,10 @@
   }
 
   let outputFrozen = false; // çıkış dondurma (#1168)
+  // Çıkış düzeyinde flaş sınırlayıcısı (flash-veil.js); açık mı bilgisi ana süreçten, sahneden değil
+  let flashOn = window.SV_FLASH_GUARD === true;
+  const flashVeil = window.SVFlashVeil ? window.SVFlashVeil.create(document) : null;
+  let flashState = 'off';
   function frame(now) {
     raf = requestAnimationFrame(frame);
 
@@ -601,6 +605,7 @@
        Sahne geçişi sürerken duraklamak yok: geçiş ilerlemesini çizim
        karesi taşıyor. Karartma en çok müzik durduğunda kullanılıyor ve
        duraklama tam o anda panik düğmesini işlevsiz bırakıyordu. */
+    let drawn = false;
     const silent = cfg.power.pauseOnSilence && audio.level < 0.008 && audio.bass < 0.01 && !stack.trans && !needsPaint;
     if (!silent) {
       /* SIRA BİLİNÇLİ: önce zaman çizelgesi otomasyonu TABANI yazar,
@@ -677,11 +682,20 @@
       if (showT >= 0 && stack.syncTimeline) stack.syncTimeline(cfg.timeline, showT);
       if (!outputFrozen) stack.draw(audio, mcfg, t, dt);
       needsPaint = false;
+      drawn = !outputFrozen;
       reportMediaTimes(mcfg);
       drawCount++;
       const mapTm = timing ? perf.begin('mapping', '', '') : null;
       applyMapping(mcfg);
       if (mapTm) perf.end(mapTm);
+    }
+    if (flashVeil && (flashOn || flashState !== 'off')) {
+      const m = cfg && Number.isFinite(Number(cfg.master)) ? Math.max(0, Math.min(1, Number(cfg.master))) : 1;
+      const st = flashVeil.tick(stack, { on: flashOn, drawn, master: m, mapped: !!mapCanvas, page: window.SVLayers.pageBackground(cfg) }, now);
+      if (st !== flashState) {
+        flashState = st;
+        window.api.sendMessage({ type: 'flash-guard', state: st, disp: window.SV_DISPLAY_ID == null ? '' : String(window.SV_DISPLAY_ID) });
+      }
     }
     if (timing) {
       perf.endFrame();
@@ -1080,7 +1094,8 @@
     /* Donunca oynayan DOM videoları da durur (yoksa video katmanı kareyi ilerletirdi);
        çözülünce yalnız bizim durdurduklarımız sürer. Web çıkışı (OBS) aynı iletiyi alır. */
     const frozenMedia = new Set();
-    if (window.api.onOutputSafety) window.api.onOutputSafety((m) => {
+    const onSafety = (m) => {
+      flashOn = !!(m && m.flash);
       const freeze = !!(m && m.freeze);
       if (freeze && !outputFrozen) {
         document.querySelectorAll('video, audio').forEach((v) => { if (!v.paused) { frozenMedia.add(v); try { v.pause(); } catch (e) { /* çözülmemiş */ } } });
@@ -1090,7 +1105,9 @@
       }
       outputFrozen = freeze;
       if (m && m.mute) document.querySelectorAll('video, audio').forEach((v) => { v.muted = true; });
-    });
+    };
+    if (window.api.onOutputSafety) window.api.onOutputSafety(onSafety);
+    if (window.api.getOutputSafety) window.api.getOutputSafety().then((m) => { if (m) onSafety(m); }).catch(() => {});
     /* Panelle aynı ekranda açılan tam ekran paneli tamamen örtüyor; "ESC ile çıkış" notu da
        panelin altında kalıyordu. Ana süreç yalnız bu durumda (ve ESC kilitli değilken) kısa bir
        not yollar. Not sayfa katmanında: tuvale çizilmez, Spout'a, yayına ve dışa aktarıma girmez. */

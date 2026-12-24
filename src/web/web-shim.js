@@ -40,6 +40,7 @@
   let lyricsClockAnchor = null;
   let lyricsClockSeen = false;
   let showClockAnchor = null;
+  let safetySeen = null;
   let showClockSeen = false;
   let ws = null;
   let retry = 0;
@@ -300,6 +301,7 @@
         handlers.tbar.forEach((h) => h(msg.m));
       } else if (msg.type === 'output-safety') {
         // Çıkış dondurma (#1168): OBS kaplaması da son karede kalır
+        safetySeen = msg.m;
         handlers.outputSafety.forEach((h) => h(msg.m));
       } else if (msg.type === 'show-clock') {
         /* Çıpa uygulamanın Date.now'uyla damgalı; sayfa kendi saatiyle
@@ -411,7 +413,8 @@
     onNowPlaying: (cb) => handlers.nowPlaying.push(cb),
     onMomentaryFx: (cb) => handlers.momentaryFx.push(cb),
     onTbar: (cb) => handlers.tbar.push(cb),
-    onOutputSafety: (cb) => handlers.outputSafety.push(cb),
+    // Bağlanınca gelen durum dinleyiciden önce olabilir: son örnek yeniden verilir
+    onOutputSafety: (cb) => { handlers.outputSafety.push(cb); if (safetySeen) cb(safetySeen); },
     onBeatClock: (cb) => handlers.beatClock.push(cb),
     // Zaman çizelgesi çıpası da dinleyiciden önce gelebilir: son örnek yeniden verilir
     onShowClock: (cb) => {

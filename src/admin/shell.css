@@ -574,6 +574,8 @@ body[data-page='live'] .sv-live { display: grid; grid-template-columns: minmax(0
 .sv-moment button { border: 0; color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; touch-action: none; }
 .sv-moment button:hover { background: rgb(var(--fg-rgb) / .12); }
 .sv-moment button.act { background: var(--accent); color: var(--on-accent); }
+.flash-off { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px 10px; border: 0; border-radius: 10px; background: rgb(var(--fg-rgb) / .06); color: var(--text); font-size: 12.5px; text-align: left; cursor: pointer; }
+.flash-off:hover { background: rgb(var(--fg-rgb) / .12); }
 .sv-mfx .sv-mh { font-size: 11.5px; font-weight: 600; color: var(--muted2); padding: 2px 0 4px; }
 .sv-fxrow { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 12.5px; cursor: pointer; }
 .sv-master { margin-left: 8px; }
