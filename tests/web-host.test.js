@@ -576,3 +576,43 @@ test('sürümlü yayın: sunucu current işaretçisini izler, yeni sürüm yenid
     try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch (e) { if (e.code !== 'ENOTEMPTY' && e.code !== 'EBUSY' && e.code !== 'EPERM') throw e; }
   }
 });
+
+test('dizin: kök sayfa uygulamanın kendisi ve dizine açık, app/ altındaki sayfalar noindex', () => {
+  const os = require('node:os');
+  const B = require('../scripts/build-web.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svweb-index-'));
+  try {
+    const out = B.build(path.join(dir, 'web'));
+    const page = (p) => fs.readFileSync(path.join(out, p), 'utf8');
+    const robots = (html) => [...html.matchAll(/<meta name="robots" content="([^"]*)" \/>/g)].map((m) => m[1]);
+    // Kök: yönlendirme yok, panel göreli yollarını <base> ile bulur
+    const root = page('index.html');
+    assert.ok(!/http-equiv="refresh"/.test(root), 'kök başka adrese yönlenmemeli');
+    assert.match(root, /<base href="app\/admin\/" \/>/);
+    assert.deepStrictEqual(robots(root), ['index, follow']);
+    assert.match(root, /<link rel="canonical" href="https:\/\/app\.cayadev\.com\/soundvisualizer\/" \/>/);
+    assert.match(root, /<meta name="description" content="[^"]+" \/>/);
+    assert.match(root, /<title>CaYaDev SoundVisualizer<\/title>/);
+    assert.match(root, /property="og:url" content="https:\/\/app\.cayadev\.com\/soundvisualizer\/"/);
+    // Kök, panelin aynısı: yalnız base, başlık ve dizin etiketleri farklı
+    const admin = page('app/admin/index.html');
+    const strip = (html) => html
+      .replace(/[ \t]*<base href="app\/admin\/" \/>\r?\n/, '')
+      .replace(/<title>[^<]*<\/title>/, '')
+      .replace(/[ \t]*<meta name="robots" content="[^"]*" \/>\r?\n/, '')
+      .replace(/[ \t]*<meta name="description" content="[^"]*" \/>\r?\n/, '')
+      .replace(/[ \t]*<link rel="canonical" href="[^"]*" \/>\r?\n/, '');
+    assert.strictEqual(strip(root), strip(admin));
+    for (const p of ['app/admin/index.html', 'app/visualizer/index.html', 'app/thumbs/index.html', 'app/thumbs/store-preview.html']) {
+      assert.deepStrictEqual(robots(page(p)), ['noindex'], p);
+    }
+    assert.ok(!/X-Robots-Tag/i.test(page('_headers')), 'başlık dosyası dizini engellememeli');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dizin: kök sayfa panelin noindex satırı yoksa üretilmez', () => {
+  const B = require('../scripts/build-web.js');
+  assert.throws(() => B.rootPage('<html>\n  <head>\n    <title>x</title>\n  </head>\n</html>'), /noindex/);
+});
