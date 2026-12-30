@@ -66,6 +66,24 @@ test('basma gücü istenirse nota değeri; bilinmeyen aygıt ve hedef', () => {
   assert.strictEqual(r.v['visualizer.glow'], 1);
 });
 
+test('hedef değişince basılı efekt basıldığı yerde bırakılıyor', () => {
+  const vm = require('vm');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../src/mobile/shell-midi.js'), 'utf8');
+  let pc = false;
+  let change = null;
+  const log = [];
+  const cfg = { control: { midi: { enabled: true, mappings: [{ id: 'a', kind: 'note', cc: 1, target: 'fx:flash' }] } } };
+  const host = { config: { get: () => cfg, local: () => cfg }, target: { get: () => ({ target: pc ? 'pc' : 'phone' }), onChange: (f) => { change = f; } }, momentary: (l) => log.push('tel:' + l) };
+  const w = { SVMidiMap: M, SVShellUI: {}, SVShell: { h() {}, icon() {}, A: () => host }, SVShellLive: { hold: (id, on) => log.push('pc:' + id + (on ? '+' : '-')) } };
+  vm.runInNewContext(src, { window: w, document: { addEventListener() {} }, navigator: {}, setTimeout, Date });
+  const flip = () => { pc = !pc; change(); change(); };
+  w.SVShellMidi._feed([0x90, 1, 100]);
+  flip();
+  w.SVShellMidi._feed([0x90, 1, 100]);
+  flip();
+  assert.deepStrictEqual(log, ['tel:flash', 'tel:', 'pc:flash+', 'pc:flash-']);
+});
+
 test('MIDI bileşenleri zorunlu sayılmaz, tarama ve konum izni yok', () => {
   const x = require('fs').readFileSync(require('path').join(__dirname, '../app/src/main/AndroidManifest.xml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/BLUETOOTH_SCAN|ACCESS_(FINE|COARSE)_LOCATION/.test(x));

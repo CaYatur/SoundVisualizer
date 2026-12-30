@@ -2143,7 +2143,7 @@
       onItem: (cb) => ev.inbox.add(cb),
     }),
     /** Bu telefonun sahnesinde basılı anlık efektler (hedef PC iken Canlı sayfasının işi) */
-    momentary: (list) => { if (!pc.on) ev.momentaryFx.emit(Array.isArray(list) ? list.map(String) : []); },
+    momentary: (list) => { if (!pc.on || !list.length) ev.momentaryFx.emit(Array.isArray(list) ? list.map(String) : []); },
     /* Bluetooth MIDI (midi/BleMidi.kt): { supported, devices: [{ address, name, open }] }. Açılan
        aygıt navigator.requestMIDIAccess listesinde görünür. */
     midiBt: Object.freeze({

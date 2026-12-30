@@ -199,6 +199,17 @@
     if (document.visibilityState === 'hidden') { engine.release(own().mappings); return; }
     if (own().enabled) sync(); // uyuyan Bluetooth aygıtı geri gelmiş olabilir
   });
+  /* Tuş basılıyken hedef değişti: efekt, basıldığı yerde bırakılır; yoksa orada takılı kalırdı. */
+  let wasPc = onPc();
+  if (A() && A().target) A().target.onChange(() => {
+    if (onPc() === wasPc) return;
+    wasPc = !wasPc;
+    if (!fx.size) return;
+    if (wasPc) A().momentary([]);
+    else if (window.SVShellLive) fx.forEach((id) => window.SVShellLive.hold(id, false));
+    fx.clear();
+    engine.release([]);
+  });
   if (A() && A().midiBt) {
     A().midiBt.onChange((s) => { bt = s; if (watching) S.softRefresh(page); });
     A().config.ready().then(() => { if (own().enabled) sync(); });
