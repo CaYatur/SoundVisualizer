@@ -755,6 +755,11 @@
           if (Array.isArray(base.layers) && base.layers.some((l) => l && l.kind === 'media' && l.enabled !== false)) stack.syncMedia(base);
         }
         if (r.fx) stack.setPostFX(base.postfx);
+        if (stack.timelineRenderer) {
+          const next = tlDriving ? TC.ahead(cfg, showT, tlLive, base.timelineComposition ? base.timelineComposition.rate : 1) : null;
+          if (next) stack.timelineRenderer.warm(next);
+          stack.timelineRenderer.warmStep(performance.now());
+        }
         window.SVShowDebug.time = showT;
         window.SVShowDebug.composed = r.restore ? null : (tlLive.active || []).slice();
         window.SVShowDebug.black = !!tlLive.black;

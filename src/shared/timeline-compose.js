@@ -600,9 +600,30 @@
     st.on = true; st.sig = sig; st.fx = fx; st.active = r.active; st.black = r.black;
     return { cfg: r.cfg, rebuild, fx: fxCh, restore: false };
   }
+  /* YAKLAŞAN KLİPLER. Oynarken [lead] sn sonra başlamış olacak ve henüz etkin olmayan kliplerin
+     birimleri (motor efektlerini önden derletsin). Yeni klip görünmedikçe null: bileşim yalnız
+     o an, klip başına bir kez kurulur. */
+  const LEAD = 3;
+  function ahead(cfg, t, state, rate) {
+    const st = state || {};
+    if (!st.on || !st.tl || !(rate > 0)) return null;
+    const slot = Math.floor(t * 2) + '@' + rate;
+    if (st.aheadSlot === slot && st.aheadTl === st.tl) return null;
+    st.aheadSlot = slot;
+    if (st.aheadTl !== st.tl) { st.aheadTl = st.tl; st.aheadIds = new Set(); }
+    const at = t + LEAD * rate;
+    for (const id of st.active || []) st.aheadIds.delete(id);
+    const next = TL().activeClipsAt(st.tl, at).map((e) => e.clip).filter((c) => isVisual(c) && !(st.active || []).includes(c.id) && !st.aheadIds.has(c.id));
+    if (!next.length) return null;
+    const ids = new Set(next.map((c) => c.id));
+    for (const id of ids) st.aheadIds.add(id);
+    const units = composeAt(cfg, st.tl, at).cfg.timelineComposition.units;
+    // Kesişen klip: şimdiki motor o anda hâlâ kullanımda, yenisine ayrı motor gerek
+    return { units: units.filter((u) => ids.has(u.id)), overlap: units.some((u) => (st.active || []).includes(u.id)) };
+  }
   function resetLive(state) { if (state) { state.sig = null; state.fx = null; state.tl = null; state.tlSrc = null; } }
 
-  const api = { modeOn, transitionSettings, exportEnabled, exportConfig, exportJobConfig, live, resetLive, composeAt, ensureLocal, cloneLocalFor, dropStaleLocal, clipActiveAt, blackScene, instId, isVisual, videoLocalTime, videoRate, clipSpeedAt };
+  const api = { modeOn, transitionSettings, exportEnabled, exportConfig, exportJobConfig, live, ahead, resetLive, composeAt, ensureLocal, cloneLocalFor, dropStaleLocal, clipActiveAt, blackScene, instId, isVisual, videoLocalTime, videoRate, clipSpeedAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SVTimelineCompose = api;
 })();
