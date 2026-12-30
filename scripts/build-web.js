@@ -274,6 +274,36 @@ function precompress(dir) {
 
 const ICON_LINK = (up) => `<link rel="icon" href="${up}assets/icon.svg" type="image/svg+xml" />`;
 
+const PUBLIC_URL = 'https://app.cayadev.com/soundvisualizer/';
+
+/* KÖK SAYFA = UYGULAMA. Eskiden kök kısa bir karşılama sayfasıydı ve anında
+   app/admin/index.html adresine yönleniyordu (meta refresh 0). Arama motorları bu
+   yönlendirmeyi izleyip hedefi değerlendiriyor, hedefteki noindex de kökü dizinden
+   çıkarıyordu. Şimdi kök, panelin (app/admin/index.html) aynısını sunar:
+   - <base href="app/admin/"> göreli yolları panelin klasörüne bağlar; yollar göreli
+     olduğu için kök ya da alt yol fark etmez (adres / ile bitmeli, sunucu eksik /
+     için zaten / ile biten adrese yönlendiriyor).
+   - Sayfa dizine açık: noindex yok, canonical yayın adresi, açıklama ve paylaşım kartı.
+   - Başlık arama sonucu için: panelin "Yönetici Paneli" başlığı sitenin yönetim
+     girişi gibi okunur. Sözlükte olmadığı için dil değişince de aynı kalır.
+   app/admin/index.html yerinde kalır (eski bağlantılar, yer imleri) ve noindex taşır. */
+function rootPage(adminHtml) {
+  let out = adminHtml;
+  const head = /<head>\r?\n/;
+  if (!head.test(out)) throw new Error('kök: <head> bulunamadı');
+  out = out.replace(head, (m) => m + '    <base href="app/admin/" />\n');
+  const title = /<title>[^<]*<\/title>/;
+  if (!title.test(out)) throw new Error('kök: başlık bulunamadı');
+  out = out.replace(title, '<title>CaYaDev SoundVisualizer</title>');
+  const noindex = /[ \t]*<meta name="robots" content="noindex" \/>\r?\n/;
+  if (!noindex.test(out)) throw new Error('kök: panelin noindex satırı bulunamadı');
+  out = out.replace(noindex, '');
+  const desc = INDEX.match(/<meta name="description" content="[^"]*" \/>/)[0];
+  const seo = '  <meta name="robots" content="index, follow" />\n    ' + desc + '\n    <link rel="canonical" href="' + PUBLIC_URL + '" />\n  </head>';
+  if (!out.includes('</head>')) throw new Error('kök: </head> bulunamadı');
+  return out.replace('</head>', seo);
+}
+
 const INDEX = `<!DOCTYPE html>
 <html lang="tr">
   <head>
@@ -347,13 +377,14 @@ function build(outDir) {
     + JSON.stringify(thumbs.map((f) => f.replace(/\.jpg$/, ''))) + ';\n');
   fs.writeFileSync(path.join(app, 'web-app', 'web-mode-thumbs.js'), "'use strict';\n/* ÜRETİLDİ: scripts/build-web.js */\nwindow.SV_WEB_MODE_THUMBS = "
     + JSON.stringify(modeThumbMap()) + ';\n');
-  // Kök adres anında yönetici paneline yönlenir; yönlendirmeyi izleyen önizleme
-  // tarayıcıları da aynı paylaşım kartını görsün diye etiketler oraya da eklenir.
+  // Kök adres uygulamanın kendisini sunar (aşağıda rootPage); paylaşım kartı
+  // etiketleri app/admin/index.html adresine de eklenir.
   const ogStart = INDEX.indexOf('    <meta property="og:type"');
   const ogEnd = INDEX.indexOf('    <meta http-equiv="refresh"');
   const OG_TAGS = INDEX.slice(ogStart, ogEnd);
   const thumbsPage = path.join(app, 'thumbs', 'index.html');
-  fs.writeFileSync(thumbsPage, transformThumbsPage(fs.readFileSync(thumbsPage, 'utf8')).replace('</head>', '  ' + ICON_LINK('../../') + '\n  </head>'));
+  // Küçük resim çizicisi panelin gizli çerçevesi: arama sonucunda çıkmasın
+  fs.writeFileSync(thumbsPage, transformThumbsPage(fs.readFileSync(thumbsPage, 'utf8')).replace('</head>', '  <meta name="robots" content="noindex" />\n    ' + ICON_LINK('../../') + '\n  </head>'));
   // Preset mağazası ön izlemesi (cayadev.com çerçevesinde açılır): app/thumbs/store-preview.html
   const storePage = path.join(app, 'thumbs', 'store-preview.html');
   {
@@ -370,7 +401,8 @@ function build(outDir) {
     const file = path.join(app, page, 'index.html');
     let html = transformPage(fs.readFileSync(file, 'utf8'), page);
     if (page === 'admin') html = html.replace('\n  </head>', '\n' + OG_TAGS.trimEnd() + '\n  </head>');
-    // Uygulama sayfaları arama sonucunda çıkmasın: tanıtım ürün sayfasının işi
+    // app/ altındaki sayfalar arama sonucunda çıkmasın: panel kökte de sunuluyor
+    // (index.html, dizine açık), görselleştirici ise ayrı açılan çıkış penceresi
     html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n    ' + ICON_LINK('../../') + '\n  </head>');
     if (!args.includes('--no-bundle')) {
       const r = bundlePage(html, path.join(app, page));
@@ -390,7 +422,7 @@ function build(outDir) {
   for (const file of [path.join(app, 'thumbs', 'index.html'), storePage].concat(pages.map((p) => path.join(app, p, 'index.html')))) {
     fs.writeFileSync(file, versionAssets(fs.readFileSync(file, 'utf8'), report.version));
   }
-  fs.writeFileSync(path.join(OUT, 'index.html'), INDEX);
+  fs.writeFileSync(path.join(OUT, 'index.html'), rootPage(fs.readFileSync(path.join(app, 'admin', 'index.html'), 'utf8')));
   fs.writeFileSync(path.join(OUT, '_headers'), headersFile());
   if (!args.includes('--no-compress')) report.compressed = precompress(OUT);
   return OUT;
@@ -519,4 +551,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { releaseBuild, readCurrent, pruneReleases, transformPage, transformThumbsPage, storePreviewPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };
+module.exports = { rootPage, releaseBuild, readCurrent, pruneReleases, transformPage, transformThumbsPage, storePreviewPage, modeThumbMap, bundlePage, versionAssets, cacheControlFor, headersFile, precompress, CSP, CACHE, HEAD_SCRIPTS, build, serve };
