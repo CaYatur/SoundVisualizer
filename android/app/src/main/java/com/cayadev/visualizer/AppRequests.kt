@@ -33,15 +33,17 @@ import org.json.JSONObject
    onayı gereken işler o an ekrandaki Activity'ye (EngineHost.activity) gider,
    ekranda Activity yoksa reddedilir. */
 class AppRequests(private val app: Context) : Bridge.RequestHandler {
-    /* Xiaomi (MIUI, HyperOS) ekran koruyucunun penceresini "Arka planda açılır pencere göster" izni
-       olmadan sessizce engelliyor (ölçüldü, MIUI 14: "Permission Denied Activity … DreamActivity").
-       İznin durumu gizli bir işlem numarasında; okunamazsa "unknown". */
+    /* Xiaomi (MIUI, HyperOS) iki izin istiyor (ölçüldü, MIUI 14): "Arka planda açılır pencere göster"
+       (10021) kapalıyken ekran koruyucunun penceresi sessizce engelleniyor, "Kilit ekranında göster"
+       (10020) kapalıyken pencere açılıyor ama kilit ekranının arkasında kalıyor.
+       Durumları gizli işlem numaralarında; okunamazsa "unknown". */
     private fun dreamGate(): String {
         if (android.os.Build.MANUFACTURER.lowercase(java.util.Locale.ROOT) !in setOf("xiaomi", "redmi", "poco", "blackshark")) return "ok"
         return try {
             val ops = app.getSystemService(android.app.AppOpsManager::class.java)
             val m = android.app.AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
-            if (m.invoke(ops, 10021, app.applicationInfo.uid, app.packageName) == android.app.AppOpsManager.MODE_ALLOWED) "ok" else "blocked"
+            val on = { op: Int -> m.invoke(ops, op, app.applicationInfo.uid, app.packageName) == android.app.AppOpsManager.MODE_ALLOWED }
+            if (on(10020) && on(10021)) "ok" else "blocked"
         } catch (e: ReflectiveOperationException) { "unknown" }
     }
 

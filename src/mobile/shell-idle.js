@@ -57,8 +57,8 @@
       slot.replaceChildren();
       if (st === 'ok') return;
       slot.appendChild(U.card([
-        h('div', { class: 'row-title small', text: 'Xiaomi için bir izin gerekiyor' }),
-        h('div', { class: 'row-sub', text: 'Bu telefonda "Arka planda çalışırken açılır pencere göster" izni kapalıyken ekran koruyucu açılmaz. "Diğer izinler" bölümünden açın.' }),
+        h('div', { class: 'row-title small', text: 'Xiaomi için iki izin gerekiyor' }),
+        h('div', { class: 'row-sub', text: 'Ekran koruyucunun görünmesi için "Diğer izinler" bölümünden şu ikisini açın: "Kilit ekranında göster" ve "Arka planda çalışırken açılır pencere göster".' }),
         h('button', { class: 'btn', text: 'İzin ekranını aç', onclick: () => { A().idle.permission().catch(() => {}); } }),
       ]));
     }, () => {});
