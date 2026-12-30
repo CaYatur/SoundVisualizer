@@ -20,7 +20,7 @@
    açılınca kendiliğinden bağlanma; hedef PC: düzenleyicinin PC ayarını görmesi, Canlı sekmesinden
    karartma, sahne, anlık efekt ve T-bar'ın PC'deki ETKİSİ, telefondan ayar yazımı ve PC'deki
    değişikliğin telefona gelmesi, telefonun kendi ayarının değişmemesi, hedefin telefona dönmesi;
-   bilgisayarda unutulan telefonun kaydını silmesi. */
+   bilgisayarda unutulan telefonun bağlanmayı bırakması. */
 const fs = require('fs');
 const path = require('path');
 const D = require('./lib/device.js');
@@ -31,6 +31,7 @@ const PORT = arg('port', '8741');
 // Gerçek telefonda bilgisayarın ağ adresi (--host=192.168.x.x); emülatörde 10.0.2.2
 const HOST = arg('host', '10.0.2.2');
 // --soak=600: PC hedefi, akıcı önizleme ve Canlı sekmesi açıkken N saniye dayanıklılık turu
+// USB'li telefon: adb reverse tcp:8741 tcp:8741, sonra --host=127.0.0.1 --keep
 const SOAK = Number(arg('soak', '0'));
 const root = path.join(__dirname, '..', '..');
 let bad = 0;
@@ -67,8 +68,11 @@ async function desktop() {
   // Önceki koşudan kalan cihazlar
   await pc.ev('window.api.phoneLinkForgetAll()');
 
-  D.adb(['shell', 'pm', 'clear', D.PKG]);
-  for (const p of ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.POST_NOTIFICATIONS']) { try { D.adb(['shell', 'pm', 'grant', D.PKG, p]); } catch { /* Android 12'de bildirim izni yok */ } }
+  // --keep: kişisel telefonda uygulamanın verisi silinmez, izin verilmez
+  if (!process.argv.includes('--keep')) {
+    D.adb(['shell', 'pm', 'clear', D.PKG]);
+    for (const p of ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.POST_NOTIFICATIONS']) { try { D.adb(['shell', 'pm', 'grant', D.PKG, p]); } catch { /* Android 12'de bildirim izni yok */ } }
+  }
   let page = await open();
   let ev = (js) => page.evaluate(js);
   const ready = async () => { for (let i = 0; i < 100 && !(await ev('!!(window.SVShell && window.SVShell.state().ready)')); i++) await sleep(200); await sleep(600); };
@@ -369,10 +373,10 @@ async function desktop() {
   check('hedef telefona döndü, telefonun ayarı', back.target === 'phone' && (await ev('window.SVAndroid.config.get().master')) === phoneMaster0 && await ev(`document.querySelector('#sv-shell .nav [data-tab="live"]').hidden`));
   await ev('window.SVShell.close && window.SVShell.close()');
 
-  // ---- Bilgisayarda unutulan telefon kaydını siler
+  // ---- Bilgisayarda unutulan telefon denemeyi bırakır; kayıt durur (yanıtın kimliği doğrulanmamış, PcLink.kt)
   await pc.ev(`window.api.phoneLinkForgetAll()`);
   const s6 = await waitState(['error', 'idle'], 30000);
-  check('unutulunca telefon kaydı silindi', (s6.saved || []).length === 0 && (s6.error === 'unknown-device' || s6.state === 'idle'), s6);
+  check('unutulunca bağlanmayı bıraktı', s6.error === 'unknown-device' || s6.state === 'idle', s6);
 
   page.close();
   pc.close();

@@ -10986,7 +10986,9 @@ ipcMain.handle('backup:plan', async () => {
 
 ipcMain.handle('backup:export', async (e, opts) => {
   if (backupBusy) return { ok: false, error: 'BUSY' };
-  const stamp = new Date().toISOString().slice(0, 10);
+  const day = new Date();
+  day.setMinutes(day.getMinutes() - day.getTimezoneOffset()); // dosya adında yerel gün
+  const stamp = day.toISOString().slice(0, 10);
   const r = await dialog.showSaveDialog(adminWin, {
     title: trUi('Tam Yedek Al', 'Create Full Backup'),
     defaultPath: 'soundvisualizer-yedek-' + stamp + fullBackup.EXT,
