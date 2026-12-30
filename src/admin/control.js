@@ -233,8 +233,9 @@
     if (action === 'nextVisualizer' || action === 'prevVisualizer') {
       const stack = stackLive(cfg);
       const cur = stack ? window.SVLayers.currentType(cfg, 'visualizer') : cfg.visualizer.type;
-      const i = VIS_CYCLE.indexOf(cur);
       const d = action === 'nextVisualizer' ? 1 : -1;
+      const at = VIS_CYCLE.indexOf(cur);
+      const i = at < 0 && d < 0 ? 0 : at; // listede olmayan tür (karartma): ileri ilke, geri sonuncuya
       const next = VIS_CYCLE[(i + d + VIS_CYCLE.length) % VIS_CYCLE.length];
       if (stack) window.SVLayers.adoptVisualizer(cfg, { type: next });
       else cfg.visualizer.type = next;

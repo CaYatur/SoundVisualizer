@@ -232,7 +232,10 @@
     const trk = rampTrack(tl, c);
     if (!trk) return null;
     const dur = Math.max(0, Number(c.dur) || 0);
-    const sig = JSON.stringify([c.start, dur, trk.min, trk.max, trk.keys, trk.solo === true]);
+    // Solo başka parçada da olabilir ve aynı hedefi birden çok şerit sürebilir: hepsi imzada
+    const all = tl.tracks.filter((x) => x && (x.kind === 'automation' && x.target === trk.target));
+    const sig = JSON.stringify([c.start, dur, c.speed, tl.tracks.some((x) => x && x.solo === true),
+      all.map((x) => [x.min, x.max, x.keys, x.solo === true, x.muted === true])]);
     const hit = rampCache.get(c.id);
     if (hit && hit.sig === sig) return hit;
     const n = Math.max(1, Math.ceil(dur / RAMP_STEP));

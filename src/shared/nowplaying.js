@@ -75,7 +75,8 @@
     const base = Math.max(0, num(st.position, 0));
     if (!st.playing) return base;
     const dt = (num(nowMs, 0) - anchorMs(st, num(nowMs, 0))) / 1000;
-    const p = base + Math.max(0, dt);
+    const rate = num(st.rate, 1);
+    const p = base + Math.max(0, dt) * (rate > 0 ? rate : 1);
     const dur = num(st.duration, 0);
     // Süre biliniyorsa sonunu aşma; bilinmiyorsa (canlı yayın) serbest say
     return dur > 0 ? Math.min(p, dur) : p;

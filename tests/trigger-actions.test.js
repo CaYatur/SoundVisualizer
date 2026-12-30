@@ -106,3 +106,9 @@ test('keskinlik: trampet tokmaktan ayrılır, sonuç kare hızıyla değişmez',
   for (let i = 0; i < 60; i++) quiet.push(new Float32Array(2048), 1 / 60);
   assert.strictEqual(quiet.count, 0);
 });
+
+test('aynı kimlikli iki kuralın sayacı ayrı', () => {
+  const r = { id: 'a', source: 'kick', every: 4, gap: 0.25, action: 'nextScene' };
+  const out = run([r, { ...r, action: 'nextBackground' }], 10.2, 60).map((x) => x[1]);
+  assert.deepStrictEqual([out.filter((a) => a === 'nextScene').length, out.filter((a) => a === 'nextBackground').length], [5, 5]);
+});
