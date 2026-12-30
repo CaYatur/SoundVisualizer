@@ -187,6 +187,8 @@
             },
           }),
         ]),
+        U.toggle({ label: 'Isınınca kaliteyi düşür', value: power.thermal !== false, def: true, onChange: (v) => patchPower({ thermal: v }) }),
+        h('div', { class: 'hint', text: A().thermal && A().thermal() ? 'Telefon ısındı: kalite geçici olarak düşürüldü. Soğudukça kendiliğinden geri gelir.' : 'Telefon ısınırsa görüntü kasmasın diye çözünürlük ve kare hızı geçici olarak iner.' }),
         U.toggle({ label: 'Ekranı açık tut', value: power.keepAwake !== false, def: true, onChange: (v) => patchPower({ keepAwake: v }) }),
         pcTarget() ? h('div', { class: 'hint', text: 'Bu ayarlar telefonundur. Bilgisayarınkiler: üstteki hedef düğmesi → PC Ayarları.' }) : null,
       ].filter(Boolean)));
@@ -213,6 +215,7 @@
     onConfig(ctx) { ctx.refresh(); },
   };
 
+  if (A() && A().onThermal) A().onThermal(() => S.softRefresh(page));
   S.tab('settings', page);
   window.SVShellSettings = Object.freeze({ startImport, importStatus });
 })();

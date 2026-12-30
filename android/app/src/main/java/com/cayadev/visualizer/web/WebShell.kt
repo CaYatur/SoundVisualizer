@@ -167,6 +167,7 @@ object WebShell {
         "web/src/mobile/messages.js",
         "web/src/mobile/audio-input.js",
         "web/src/mobile/silence.js",
+        "web/src/mobile/thermal.js",
         "web/src/shared/backup-sections.js",
         // PC bağlantısının uzak ayar deposu (android-host.js hedef PC iken kullanır)
         "web/src/shared/json-delta.js",
@@ -211,6 +212,7 @@ object WebShell {
         "web/src/mobile/shell-display.js",
         "web/src/mobile/shell-settings.js",
         "web/src/mobile/shell-updates.js",
+        "web/src/mobile/shell-inbox.js",
         "web/src/mobile/shell-export.js",
         "web/src/mobile/shell-backup.js",
         "web/src/mobile/shell-pclink.js",

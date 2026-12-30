@@ -10,4 +10,8 @@
     <string name="audio_running">Görselleştirici için ses dinleniyor</string>
     <string name="camera_channel">Kamera</string>
     <string name="camera_running">Görselleştirici kamerayı kullanıyor</string>
+    <string name="tile_label">Görselleştirici</string>
+    <string name="short_audio">Ses kaynağı</string>
+    <string name="short_library">Kitaplık</string>
+    <string name="short_layers">Katmanlar</string>
 </resources>

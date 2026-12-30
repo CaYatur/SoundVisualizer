@@ -241,6 +241,8 @@ Available since phase 0E (requests over the channel in [MESSAGES.md](MESSAGES.md
 | event `backupProgress` | `{ done, total }` in bytes while a phone backup is written. |
 | event `back` | The Back gesture while the page is connected. |
 | event `powerSource` | `{ onBattery }`, on `hello` and when the charger is plugged or unplugged. |
+| event `thermal` | `{ status }`: Android's thermal status (0 none … 6 shutdown), on `hello` and on every change. The page lowers the drawn resolution and frame rate in three steps (`src/mobile/thermal.js`): down at once, up one step a minute. The saved settings stay as they are; `power.thermal: false` turns it off. |
+| `inboxTake`, event `inbox` | Files sent with Android's Share sheet and launcher shortcuts (`share/ShareInbox.kt`). The app copies the files first (a shared read grant is temporary), then sends `inbox`; the scene page empties the box: `{ items: [{ reading } \| { open: tab } \| { audio?: { media, name }, lib?, lyrics?, failed }] }`. The export page never reads it, so a running export is not interrupted. |
 | event `memoryPressure` | `{ level }` (`onTrimMemory`, registered on the application, so it also arrives while only the floating window is up). |
 | `linkStatus` | PC link ([PHONE-LINK.md](../PHONE-LINK.md)): `{ state, pc, level, digits, error, saved, discovered }`. `state` is `idle`, `connecting`, `approve` (QR: approve on the computer), `sas` (code: compare the six digits), `connected`, `reconnecting` or `error`. `saved` has no keys. |
 | `linkPairQr { qr }`, `linkPairCode { host, port, code }` | Start pairing; progress arrives as `linkState`. Fail at once with `bad-qr` or `bad-input`. |

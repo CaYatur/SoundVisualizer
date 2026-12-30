@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
         askLibrary.launch(arrayOf("*/*"))
     }
 
-    private fun libraryDocs(uris: List<android.net.Uri>): List<Pair<() -> String, () -> java.io.InputStream?>> =
+    internal fun libraryDocs(uris: List<android.net.Uri>): List<Pair<() -> String, () -> java.io.InputStream?>> =
         uris.map { u ->
             Pair({
                 var name = com.cayadev.visualizer.media.MediaPick.displayName(this, u)
@@ -286,6 +286,11 @@ class MainActivity : ComponentActivity() {
         // Uygulamaya dönüldü: kamera artık ön planda, hizmet gerekmez
         com.cayadev.visualizer.media.CameraService.stop(this)
         EngineHost.attach(frame)
+        /* Paylaş ile gelen dosya ve kısayol: yalnız gerçek açılışta. Ekran yeniden kurulurken
+           ya da son uygulamalardan dönüşte aynı niyet yine gelir, ikinci kez alınmaz. */
+        if (savedInstanceState == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            com.cayadev.visualizer.share.ShareInbox.accept(this, intent)
+        }
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePipParams() }
         /* Ekran kenarı boşlukları (çentik, sistem çubukları) sayfaya dp olarak gider:
            uygulama tam ekran, sayfanın kendi viewport'u bunları bilmiyor. Çubuklar
@@ -316,6 +321,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeBackFromFloating()
+        // Motor kurulamadıysa (eski WebView) alacak sayfa da yok
+        if (::frame.isInitialized) com.cayadev.visualizer.share.ShareInbox.accept(this, intent)
     }
 
     /* Uygulama öne geldi: yüzen pencere açıksa kapanır, aynı motor bu ekrana döner.

@@ -449,6 +449,8 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                 app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 reply.ok()
             }
+            // Paylaş ile gelenler ve kısayollar (share/ShareInbox.kt); kutu okununca boşalır
+            "inboxTake" -> reply.ok(JSONObject().put("items", com.cayadev.visualizer.share.ShareInbox.take()))
             "floatingState" -> reply.ok(floatingState())
             /* Geri tuşu kökte: uygulama arkaya alınır, Activity KAPATILMAZ (onDestroy
                motoru ve sesi kapatırdı). Medya uygulamalarındaki davranış. */

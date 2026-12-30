@@ -67,7 +67,7 @@
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
-    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(),
+    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(),
   };
 
   let config = null;
@@ -201,6 +201,10 @@
       onBattery = !!(v && v.onBattery);
       ev.powerSource.emit({ onBattery });
       emitLowPower();
+    } else if (name === 'thermal') {
+      onThermal(v && v.status);
+    } else if (name === 'inbox') {
+      ev.inbox.emit(v);
     } else if (name === 'audioStatus') {
       state.audioStatus = v;
       // Kaynak değişti ya da durdu: sessizlik sayacı baştan
@@ -643,6 +647,8 @@
      tıkanmışken ~16 fps): sayfa ile uygulama arası gidiş-dönüş p50 157 ms → 50 ms; Canlı
      sekmesinin düğmeleri ve kaydırıcıları bu yolu kullanıyor. Sayfa kapanınca normal hız. */
   const CONTROL_FPS = 15;
+  const TH = window.SVThermal;
+  const thermal = TH ? TH.create() : null;
   let stageCovered = false;
   let controlFocus = false;
   function phonePower(p) {
@@ -653,7 +659,22 @@
     if (limit && short > limit) out.renderScale = Math.max(0.4, (Number(p.renderScale) || 1) * (limit / short));
     if (stageCovered) out.fpsCap = COVERED_FPS;
     else if (controlFocus) out.fpsCap = out.fpsCap > 0 ? Math.min(out.fpsCap, CONTROL_FPS) : CONTROL_FPS;
-    return out;
+    // Seçim telefonundur: hedef PC iken `p` bilgisayarın güç ayarıdır
+    const off = config && config.power && config.power.thermal === false;
+    return thermal && !off ? TH.apply(out, thermal.state.level) : out;
+  }
+  /* Isınınca kalite (src/mobile/thermal.js): yalnız çizim kopyası; `power.thermal: false` kapatır. */
+  let thermalTimer = 0;
+  function onThermal(status) {
+    if (!thermal) return;
+    const at = now();
+    const changed = status == null ? thermal.step(at) : thermal.set(status, at);
+    clearTimeout(thermalTimer);
+    const wait = thermal.wait(at);
+    if (wait) thermalTimer = setTimeout(() => onThermal(null), wait + 20);
+    if (!changed) return;
+    if (isEnginePage && config && config.power) ev.configPatch.emit({ power: phonePower(config.power) });
+    ev.thermal.emit(thermal.state.level);
   }
   let sheetOpen = false;
   function setControlFocus(on) {
@@ -1952,6 +1973,22 @@
     onChrome: (cb) => ev.chrome.add(cb),
     onMeter: (cb) => ev.meter.add(cb),
     onLowPower: (cb) => { ev.lowPower.add(cb); if (lowPowerOn != null) cb(lowPowerOn); },
+    /** Isınma kademesi (0 normal … 3): Ayarlar'daki bilgi satırı */
+    thermal: () => (thermal && !(config && config.power && config.power.thermal === false) ? thermal.state.level : 0),
+    onThermal: (cb) => ev.thermal.add(cb),
+    /* Paylaş ile gelenler ve kısayollar (share/ShareInbox.kt). take() kutuyu boşaltır. */
+    inbox: Object.freeze({
+      take: async () => {
+        const r = (await request('inboxTake')) || {};
+        const items = Array.isArray(r.items) ? r.items : [];
+        for (const it of items) {
+          const up = it && it.lib && Array.isArray(it.lib.upsert) ? it.lib.upsert : [];
+          if (up.length) ev.presetsDelta.emit({ upsert: up, remove: [], gen: Number(it.lib.gen) || 0 });
+        }
+        return items;
+      },
+      onItem: (cb) => ev.inbox.add(cb),
+    }),
     app: Object.freeze({ toBackground: () => request('appToBack') }),
     /* Yeni sürüm uyarısı (PLAN K13): denetim uygulamada, sayfa adres vermez. Uygulama kendini
        kurmaz; open() sürüm sayfasını tarayıcıda açar. Durum: { status: idle|available|latest|

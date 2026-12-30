@@ -683,23 +683,24 @@
     fileImporting = true;
     fileImport = null;
     ctx.refresh();
-    A().libraries.importFiles().then((r) => {
-      const got = r || {};
-      fileImport = { ok: true, r: got };
-      const added = Number(got.added) || 0;
-      const images = Number(got.images) || 0;
-      const videos = Number(got.videos) || 0;
-      if (added) {
-        imported = (Array.isArray(got.upsert) ? got.upsert : []).map((p) => p && p.id).filter(Boolean);
-        filter = 'added';
-      }
-      if (images || videos) { mediaLibs = null; mediaOpen = false; }
-      if ((images || videos) && !added) section = 'media';
-      else if (added && !images && !videos) section = 'milkdrop';
-    }, (e) => {
+    A().libraries.importFiles().then((r) => showImport(r || {}), (e) => {
       const c = String((e && e.message) || e);
       fileImport = c === 'cancelled' ? null : { ok: false, code: c };
     }).then(() => { fileImporting = false; if (ctx) ctx.refresh(); });
+  }
+  /* Alınanların sonucu ve göründükleri bölüm (dosya seçici ya da Paylaş ile) */
+  function showImport(got) {
+    fileImport = { ok: true, r: got };
+    const added = Number(got.added) || 0;
+    const images = Number(got.images) || 0;
+    const videos = Number(got.videos) || 0;
+    if (added) {
+      imported = (Array.isArray(got.upsert) ? got.upsert : []).map((p) => p && p.id).filter(Boolean);
+      filter = 'added';
+    }
+    if (images || videos) { mediaLibs = null; mediaOpen = false; }
+    if (images || videos) section = 'media';
+    else if (added) section = 'milkdrop';
   }
   function fileStatus() {
     if (fileImporting) return h('div', { class: 'banner info', role: 'status' }, [icon('download'), h('div', { class: 'grow-text', text: 'Dosyalar okunuyor…' })]);
@@ -780,6 +781,8 @@
     applyTemplate(id) { const T = window.SVTemplates; const t = T && T.TEMPLATES.find((x) => x.id === id); if (t) applyTemplate(t, null); },
     /** Presetin resmi (Katman Ekle → Studio). */
     presetArt: (kind, p) => presetArt(kind, p),
+    /** Paylaş ile gelen dosyaların sonucu (shell-inbox.js) */
+    received(r) { showImport(r || {}); S.open('library'); },
     /** Sözler bölümüyle aç (söz katmanının ayarlarından). */
     lyrics() { section = 'lyrics'; S.open('library'); },
   });
