@@ -128,7 +128,7 @@
          video gibi hızlanır, geri oynatırken ileri gitmez. Dururken ilerler: çizelge durmuşken
          sahne canlı sesle çalınmaya devam ediyor. */
       const pr = plan.playing === true ? Number(plan.rate) || 1 : 1;
-      if (pr < 0) dt = 0;
+      if (pr < 0) dt = 1e-6; // sıfır değil: modlar 0'ı "bilinmiyor" sayıp 1/60 alıyor
       else if (pr !== 1) dt = Math.min(0.1, dt * pr);
       this.size(this.from, w, h); this.size(this.to, w, h);
       const fromCtx = this.from.getContext('2d');

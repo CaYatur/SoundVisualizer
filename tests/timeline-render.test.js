@@ -216,5 +216,5 @@ test('kare farkı taşıma hızını izler: 2× hızlanır, geri oynatırken ile
   draw({ playing: true, rate: 16 });
   draw({ playing: true, rate: -1 });
   draw({ playing: false, rate: 1 });
-  assert.deepEqual(seen, [0.016, 0.032, 0.1, 0, 0.016]);
+  assert.deepEqual(seen, [0.016, 0.032, 0.1, 1e-6, 0.016]);
 });
