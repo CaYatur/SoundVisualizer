@@ -32,7 +32,9 @@ function measure(name) {
   const sil = [...run(['-i', f, '-vn', '-af', 'silencedetect=noise=-35dB:d=0.3', '-f', 'null', '-']).matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
   const fr = [...run(['-i', f, '-an', '-vf', 'showinfo', '-f', 'null', '-']).matchAll(/pts_time:([\d.]+)/g)].map((m) => +m[1]);
   const dur = /Duration: (\d+):(\d+):([\d.]+)/.exec(info);
-  return { video: /Video: h264/.test(info), size: (/, (\d{3,}x\d{3,})/.exec(info) || [])[1], audio: /Audio: aac/.test(info), sec: dur ? +dur[1] * 3600 + +dur[2] * 60 + +dur[3] : 0, beeps: sil, frames: fr.length, first: fr[0], last: fr[fr.length - 1] };
+  // Dosya sessizken biterse son satır bip değil, dosyanın sonu
+  const sec = dur ? +dur[1] * 3600 + +dur[2] * 60 + +dur[3] : 0;
+  return { video: /Video: h264/.test(info), size: (/, (\d{3,}x\d{3,})/.exec(info) || [])[1], audio: /Audio: aac/.test(info), sec, beeps: sil.filter((t) => !sec || sec - t > 0.15), frames: fr.length, first: fr[0], last: fr[fr.length - 1] };
 }
 
 (async () => {
