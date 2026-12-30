@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yalnız bir sekme açarlar (share/ShareRules.kt TABS) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="audio" android:enabled="true" android:icon="@drawable/ic_short_audio" android:shortcutShortLabel="@string/short_audio">
+        <intent android:action="com.cayadev.visualizer.OPEN" android:targetPackage="com.cayadev.visualizer" android:targetClass="com.cayadev.visualizer.MainActivity">
+            <extra android:name="tab" android:value="audio" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="library" android:enabled="true" android:icon="@drawable/ic_short_library" android:shortcutShortLabel="@string/short_library">
+        <intent android:action="com.cayadev.visualizer.OPEN" android:targetPackage="com.cayadev.visualizer" android:targetClass="com.cayadev.visualizer.MainActivity">
+            <extra android:name="tab" android:value="library" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="layers" android:enabled="true" android:icon="@drawable/ic_short_layers" android:shortcutShortLabel="@string/short_layers">
+        <intent android:action="com.cayadev.visualizer.OPEN" android:targetPackage="com.cayadev.visualizer" android:targetClass="com.cayadev.visualizer.MainActivity">
+            <extra android:name="tab" android:value="layers" />
+        </intent>
+    </shortcut>
+</shortcuts>

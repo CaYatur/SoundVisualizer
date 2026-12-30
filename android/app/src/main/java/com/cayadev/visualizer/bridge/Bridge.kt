@@ -101,6 +101,7 @@ class Bridge(
                 proxy.postMessage(out.toString())
                 // Yeni sayfa pil durumunu ve ekran kenarı boşluklarını hemen bilsin
                 event("powerSource", JSONObject().put("onBattery", PowerWatch.onBattery))
+                event("thermal", JSONObject().put("status", com.cayadev.visualizer.ThermalWatch.status))
                 com.cayadev.visualizer.EngineHost.activity?.lastInsets?.let { event("insets", it) }
                 com.cayadev.visualizer.EngineHost.sendUiMode(context.applicationContext.resources.configuration)
                 /* Sayfa hazır. Açılıştan önce ölçülen parça bu andan önce

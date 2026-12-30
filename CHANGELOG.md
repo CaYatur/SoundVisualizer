@@ -43,6 +43,11 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   timeline is paused, and the memory of unused animated logos is freed.
 - **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
   no longer removes a saved computer.
+- **Android: open files with Share.** Send a song, pictures, videos, MilkDrop presets or lyrics from another app: the
+  song plays, the rest goes to the library.
+- **Android: quality follows the temperature.** When the phone gets hot, resolution and frame rate drop in steps and
+  come back as it cools down. It can be turned off in Settings.
+- **Android: quick access** from the Quick Settings panel and with a long press on the app icon.
 - **Stricter checks on what a paired phone, the web remote and web layers may reach**, and tighter limits on the
   data the app accepts from other programs on the network.
 - **Settings are safer when another program holds the file**: a failed write no longer leaves a half-written

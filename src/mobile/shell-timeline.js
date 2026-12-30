@@ -459,6 +459,7 @@
     pAt = performance.now();
     refreshAt = pAt + (songWait ? 250 : 500);
     if (!v.has) return;
+    if (!TL() || !cfg()) return; // sayfa yeni yüklendi: çizelge motoru ya da ayar henüz yok
     if (songWait) {
       if ((Number(v.at) || 0) < songWait.after) return;
       if (v.playing) resume(pos);
