@@ -27,9 +27,32 @@
         compositor: () => new window.SVTransition.Compositor(),
       };
       this.children = new Map();
+      this.fxPool = []; // biten kliplerin efekt motorları (LayerStack._closeFx)
       this.compositor = this.env.compositor();
       this.from = this.env.canvas();
       this.to = this.env.canvas();
+    }
+    /* Yaklaşan kliplerin efekt programları (SVTimelineCompose.ahead). Klip başladığı karede
+       derlenince kare yüzlerce ms duruyordu (telefon emülatöründe ölçüldü). */
+    warm(next) {
+      const types = new Set();
+      const add = (list) => { for (const f of Array.isArray(list) ? list : []) if (f && f.enabled !== false) types.add(f.type); };
+      for (const u of next.units) { add(u.cfg.postfx); for (const l of u.layers || []) add(l.postfx); }
+      this.warming = types.size ? { types: [...types], overlap: next.overlap, at: 0 } : null;
+    }
+    warmStep(now) {
+      const w = this.warming;
+      if (!w || now < w.at) return;
+      w.at = now + 150; // birer birer: GPU süreci arada kareleri de yetiştirsin
+      const running = [];
+      for (const c of this.children.values()) for (const fx of [c.stack.postfx, c.stack.layerFx]) if (fx && fx.warm) running.push(fx);
+      if (!this.fxPool.length && (w.overlap || !running.length)) {
+        if (typeof window === 'undefined' || !window.SVPostFX) { this.warming = null; return; }
+        this.fxPool.push(new window.SVPostFX.PostFX());
+        return;
+      }
+      const targets = this.fxPool.length ? this.fxPool : running;
+      if (!targets.map((fx) => fx.warm(w.types)).some(Boolean)) this.warming = null;
     }
     size(c, w, h) { if (c.width !== w) c.width = w; if (c.height !== h) c.height = h; }
     prepare(plan) {
@@ -49,7 +72,7 @@
       if (back > 1e-6 && !pauseSettle) {
         kept = new Map();
         for (const [id, c] of this.children) kept.set(id, keepOnRewind(c.stack));
-        this.dispose();
+        this.closeChildren();
       }
       this.time = plan.time;
       const units = plan.units || [];
@@ -61,6 +84,7 @@
           c = { stack: this.env.stack(), sig: null, modulator: typeof window !== 'undefined' && window.SVModulation ? new window.SVModulation.Modulator() : null };
           this.children.set(u.id, c);
           c.stack.perf = this.perf; // süre ölçümü (#454)
+          c.stack.fxPool = this.fxPool;
           if (c.modulator) { const own = c.stack; c.modulator.motionSource = () => (own.shaderVideo ? own.shaderVideo() : null); }
           // Korunan oynatıcılar aynı klibin yeni yığınına: aynı kaynak anahtarıyla syncMedia yeniden açmaz
           keep = kept && kept.get(u.id);
@@ -164,9 +188,9 @@
         let image = s.compCanvas;
         if (s.postfx && s._lostNow && s._lostNow(s.postfx, '_fxRevivedAt')) {
           const chain = s.postfx.chain; s.postfx.dispose();
-          s.postfx = new window.SVPostFX.PostFX(); s.postfx.setChain(chain);
+          s.postfx = s._newFx ? s._newFx() : new window.SVPostFX.PostFX(); s.postfx.setChain(chain);
         }
-        if (s.postfx && s.postfx.hasWork()) {
+        if (s.postfx && s.postfx.hasWork() && (!s.postfx.settled || s.postfx.settled())) {
           s.postfx.resize(w, h); s.postfx.render(image, audio, localT, dt, true); image = s.postfx.canvas;
         }
         /* GEÇİŞ YOKSA DOĞRUDAN (#905). Eskiden her klip için alt bileşim `from`a, oradan `to`ya
@@ -204,7 +228,11 @@
       return Object.keys(out).length ? out : null;
     }
     assetModes() { return Array.from(this.children.values()).flatMap((c) => c.stack._assetModes()); }
-    dispose() { for (const c of this.children.values()) c.stack.dispose(); this.children.clear(); }
+    closeChildren() { for (const c of this.children.values()) c.stack.dispose(); this.children.clear(); }
+    dispose() {
+      this.closeChildren();
+      for (const fx of this.fxPool.splice(0)) { try { fx.dispose(); } catch { /* bağlam zaten gitti */ } }
+    }
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { Renderer };
   if (typeof window !== 'undefined') window.SVTimelineRender = { Renderer };

@@ -419,6 +419,18 @@ void main(){
     return spread && !displace;
   }
 
+  // Saydam modun son geçişi (_resolveAlpha)
+  const RESOLVE =
+    'uniform float uSpread;\n' +
+    'void main(){\n' +
+    '  vec4 src = texture(uPrev, vUV);\n' +
+    '  vec3 c = texture(uTex, vUV).rgb;\n' +
+    '  vec3 added = max(c - src.rgb, 0.0);\n' +
+    '  float glow = uSpread * max(max(added.r, added.g), added.b);\n' +
+    '  float a = max(src.a, glow);\n' +
+    '  outColor = a > 0.0 ? vec4(clamp(c / a, 0.0, 1.0), a) : vec4(0.0);\n' +
+    '}';
+
   // ==========================================================================
   class PostFX {
     constructor() {
@@ -764,16 +776,7 @@ void main(){
        Tuval premultipliedAlpha: false; bileşimci rengi a ile çarpar. */
     _resolveAlpha(tex, spread) {
       const gl = this.gl;
-      const e = this.programs.__resolve || this._makeProgram('__resolve',
-        'uniform float uSpread;\n' +
-        'void main(){\n' +
-        '  vec4 src = texture(uPrev, vUV);\n' +
-        '  vec3 c = texture(uTex, vUV).rgb;\n' +
-        '  vec3 added = max(c - src.rgb, 0.0);\n' +
-        '  float glow = uSpread * max(max(added.r, added.g), added.b);\n' +
-        '  float a = max(src.a, glow);\n' +
-        '  outColor = a > 0.0 ? vec4(clamp(c / a, 0.0, 1.0), a) : vec4(0.0);\n' +
-        '}');
+      const e = this.programs.__resolve || this._endResolve() || this._makeProgram('__resolve', RESOLVE);
       if (!e) return;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, this.width, this.height);
@@ -788,6 +791,24 @@ void main(){
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    /* Son geçişin programı hazır mı. Değilse derlemeyi arka planda başlatır: çizelge o kareleri
+       efektsiz gösterir. Sormadan çizmek kareyi derleme bitene dek bekletiyordu. */
+    settled() {
+      const gl = this.gl;
+      const L = window.SVGlLink;
+      if (!gl || !L || this.programs.__resolve || !L.canWait(gl)) return true;
+      const h = this._jobs.__resolve || (this._jobs.__resolve = L.begin(gl, VERT, HEAD + RESOLVE, ['aPos']));
+      return L.ready(gl, h);
+    }
+
+    _endResolve() {
+      const h = this._jobs.__resolve;
+      if (!h) return null;
+      delete this._jobs.__resolve;
+      const r = window.SVGlLink.end(this.gl, h);
+      return r.ok ? (this.programs.__resolve = { prog: r.prog, loc: {} }) : null;
     }
 
     _makeProgram(name, body) {
@@ -821,6 +842,44 @@ void main(){
        yüzeyi yeni bir tuval ve yeni bir bağlamla baştan kuruyor. */
     contextLost() {
       return !!(this.gl && this.gl.isContextLost && this.gl.isContextLost());
+    }
+
+    /* Yaklaşan sahnenin efektlerini önden hazırlar; her çağrıda EN ÇOK BİR adım: başlat ya da
+       bitir. Uzantı yoksa bitirmek bekletir; derlemeye önce süre tanınır. Döner: iş kaldı mı. */
+    warm(types) {
+      const gl = this.gl;
+      const L = window.SVGlLink;
+      if (!gl || !L || this.contextLost()) return false;
+      for (const k of types.filter((x) => EFFECTS[x]).concat('__resolve')) {
+        if (this.programs[k] || this._failed[k]) continue;
+        const h = this._jobs[k];
+        if (!h) {
+          this._jobs[k] = L.begin(gl, VERT, HEAD + (k === '__resolve' ? RESOLVE : EFFECTS[k].frag), ['aPos']);
+          return true;
+        }
+        if (L.canWait(gl) ? !L.ready(gl, h) : performance.now() - h.startedAt < 700) return true;
+        const e = k === '__resolve' ? this._endResolve() : this._compile(k);
+        if (!e) { this._failed[k] = true; return true; }
+        return true;
+      }
+      return false;
+    }
+
+    /* Biten sahnenin motoru yenisine devredilebilsin: bağlam ve derlenmiş programlar kalır,
+       görüntüye etki eden her durum (izler, vuruş, ek dokular) sıfırlanır; sonuç yeni açılmış
+       motorla aynıdır. false: bağlam gitmiş, kapatılmalı. */
+    recycle() {
+      if (!this.gl || this.contextLost()) return false;
+      for (const k of [...this._hist.keys()]) this._dropHistory(k);
+      this.setChain([]);
+      this._beat = 0;
+      this._beatAvg = 0;
+      this._renders = 0;
+      this._live.length = 0;
+      this._chopAudio = null;
+      this.layerPicture = null;
+      this.perfOf = null;
+      return true;
     }
 
     dispose() {

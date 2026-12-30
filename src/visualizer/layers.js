@@ -1202,8 +1202,17 @@
       this._noteWanted();
     }
 
+    /* Sahneyle birlikte biten efekt motoru. Çizelgede (`fxPool`, timeline-render.js) sonraki klibe
+       kalır: yeni bağlam ve yeniden derleme her klip başında kareyi donduruyordu. */
+    _closeFx(fx) {
+      if (!fx) return;
+      const pool = this.fxPool;
+      if (pool && pool.length < 2 && fx.recycle && fx.recycle()) { pool.push(fx); return; }
+      try { fx.dispose(); } catch { /* bağlam zaten gitti */ }
+    }
+
     _newFx() {
-      const fx = new window.SVPostFX.PostFX();
+      const fx = (this.fxPool && this.fxPool.pop()) || new window.SVPostFX.PostFX();
       fx.layerPicture = (id) => this.layerPicture(id);
       fx.perfOf = () => this.perf;
       return fx;
@@ -2946,7 +2955,10 @@
       if (this.timelineRenderer) { this.timelineRenderer.dispose(); this.timelineRenderer = null; }
       for (const e of this.entries) this._disposeEntry(e);
       this.entries = [];
-      if (this.postfx) { this.postfx.dispose(); this.postfx = null; }
+      this._closeFx(this.postfx);
+      this.postfx = null;
+      this._closeFx(this.layerFx);
+      this.layerFx = null;
       if (this._ownsMedia) {
         this._dropMedia(new Set());
         this._flushHeldMedia();
