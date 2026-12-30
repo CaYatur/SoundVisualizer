@@ -233,6 +233,9 @@ object WebShell {
         "web/src/mobile/export-ui.js",
         // Canlı kayıt: kart (Dışa Aktar sayfasında) ve süre çipi
         "web/src/mobile/shell-record.js",
+        // MIDI denetleyici (Ayarlar): giriş WebView'in Web MIDI'sinden
+        "web/src/mobile/midi-map.js",
+        "web/src/mobile/shell-midi.js",
     )
 
     private fun installHostScripts(context: Context, web: WebView, debug: Boolean, page: String, output: Boolean) {

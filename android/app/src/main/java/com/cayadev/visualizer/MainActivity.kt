@@ -7,6 +7,7 @@
 package com.cayadev.visualizer
 
 import android.Manifest
+import com.cayadev.visualizer.midi.BleMidi
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -133,6 +134,39 @@ class MainActivity : ComponentActivity() {
         pendingCamera?.invoke(false)
         pendingCamera = done
         askCamera.launch(Manifest.permission.CAMERA)
+    }
+
+    /* Bluetooth MIDI denetleyici (midi/BleMidi.kt): önce izin (Android 12+), sonra sistemin
+       kendi aygıt penceresi. İkisinin sonucu da aynı yanıta gider. */
+    private var pendingMidi: Bridge.Reply? = null
+    private val askNearby = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) chooseMidi() else endMidi("permission-denied")
+    }
+    private val askMidi = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode != RESULT_OK) { endMidi("cancelled"); return@registerForActivityResult }
+        // Yeni bulunan aygıtın kendi nesnesi: adres türünü taşır, yalnız adresle bağlanmak her zaman yetmiyor
+        @Suppress("DEPRECATION")
+        val found = r.data?.getParcelableExtra<android.os.Parcelable>(android.companion.CompanionDeviceManager.EXTRA_DEVICE)
+        val device = (found as? android.bluetooth.le.ScanResult)?.device ?: found as? android.bluetooth.BluetoothDevice
+        BleMidi.openAll(this, device)
+        endMidi(null)
+    }
+
+    private fun endMidi(error: String?) {
+        val reply = pendingMidi ?: return
+        pendingMidi = null
+        if (error == null) reply.ok(BleMidi.state(this)) else reply.fail(error)
+    }
+
+    private fun chooseMidi() {
+        if (!BleMidi.enabled(this)) { endMidi("bt-off"); return }
+        BleMidi.choose(this, { askMidi.launch(androidx.activity.result.IntentSenderRequest.Builder(it).build()) }, ::endMidi)
+    }
+
+    fun addMidi(reply: Bridge.Reply) {
+        endMidi("cancelled")
+        pendingMidi = reply
+        if (BleMidi.permitted(this)) chooseMidi() else askNearby.launch(Manifest.permission.BLUETOOTH_CONNECT)
     }
 
     /* MilkDrop presetleri (.milk, .milk2): birden çok dosya. Uzantının kayıtlı bir türü yok,
@@ -456,6 +490,7 @@ class MainActivity : ComponentActivity() {
         } else if (isFinishing) {
             com.cayadev.visualizer.record.LiveRecord.stop(applicationContext)
             OutputHub.close(this)
+            BleMidi.closeAll()
             // Görüntüsü olmayan sesi yakalamaya devam etmenin anlamı yok
             AudioService.stop(this)
             EngineHost.destroy()

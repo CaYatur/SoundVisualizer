@@ -1,0 +1,5 @@
+<devices>
+    <device manufacturer="CaYaDev" product="Probe" name="SV Probe">
+        <output-port name="out" />
+    </device>
+</devices>

@@ -18,6 +18,7 @@ import com.cayadev.visualizer.audio.AudioHub
 import com.cayadev.visualizer.audio.AudioService
 import com.cayadev.visualizer.bridge.Bridge
 import com.cayadev.visualizer.export.ExportFlow
+import com.cayadev.visualizer.midi.BleMidi
 import com.cayadev.visualizer.export.ExportHub
 import com.cayadev.visualizer.player.PlayerHub
 import com.cayadev.visualizer.player.PlayerService
@@ -462,6 +463,15 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                 if (why == null) reply.ok(OutputHub.state(app)) else reply.fail(why)
             }
             "recordStop" -> { com.cayadev.visualizer.record.LiveRecord.stop(app); reply.ok() }
+            // Bluetooth MIDI denetleyici (midi/BleMidi.kt); USB olanı sayfa kendisi buluyor
+            "midiBtOpen" -> {
+                BleMidi.listener = { EngineHost.bridge?.event("midiBt", it) }
+                BleMidi.openAll(app)
+                reply.ok(BleMidi.state(app))
+            }
+            "midiBtClose" -> { BleMidi.closeAll(); reply.ok() }
+            "midiBtAdd" -> if (live == null) reply.fail("cancelled") else live.addMidi(reply)
+            "midiBtRemove" -> { BleMidi.remove(app, args.optString("address")); reply.ok(BleMidi.state(app)) }
             // Çizelgenin sesi sayfada üretiliyor: 16 bit stereo, base64
             "recordPcm" -> {
                 val raw = java.nio.ByteBuffer.wrap(android.util.Base64.decode(args.optString("s"), android.util.Base64.NO_WRAP)).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
