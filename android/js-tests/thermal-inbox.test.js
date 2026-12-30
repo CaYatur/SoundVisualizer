@@ -47,7 +47,7 @@ test('ısı: beklerken yeniden ısınırsa sayaç baştan', () => {
 test('ısı: ayar yalnız aşağı çekiliyor, asıl nesne değişmiyor', () => {
   const p = { fpsCap: 0, renderScale: 1, keepAwake: true };
   assert.strictEqual(T.apply(p, 0), p);
-  assert.deepStrictEqual(T.apply(p, 1), { fpsCap: 30, renderScale: 0.85, keepAwake: true });
+  assert.deepStrictEqual(T.apply(p, 1), { fpsCap: 30, adaptiveHold: true, renderScale: 0.85, keepAwake: true });
   assert.strictEqual(T.apply({ fpsCap: 12, renderScale: 0.5 }, 3).fpsCap, 12);
   assert.strictEqual(T.apply({ fpsCap: 12, renderScale: 0.5 }, 3).renderScale, 0.4);
   assert.strictEqual(T.apply({ renderScale: 0.3 }, 3).renderScale, 0.3, 'tabandan küçük seçim büyümez');

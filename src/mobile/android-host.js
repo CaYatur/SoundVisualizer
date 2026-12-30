@@ -993,7 +993,9 @@
     const B = window.SVBackupSections;
     const rows = [];
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); rows.push([k, localStorage.getItem(k)]); } } catch (e) { /* depo yok */ }
-    const stamp = new Date().toISOString().slice(0, 10);
+    const day = new Date();
+    day.setMinutes(day.getMinutes() - day.getTimezoneOffset()); // dosya adında yerel gün
+    const stamp = day.toISOString().slice(0, 10);
     return request('backupExport', Object.assign({
       sections, name: 'soundvisualizer-telefon-yedek-' + stamp + '.svbackup',
       settings: JSON.stringify(B.pickSettings(config, sections)), local: JSON.stringify(B.pickLocal(rows, sections)),

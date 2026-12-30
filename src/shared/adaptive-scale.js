@@ -34,6 +34,7 @@
   const DROP_RATIO = 0.12;
   const CALM_RATIO = 0.02;
   const MISS_FACTOR = 1.6;
+  const HOT_LOAD = 0.7; // sıcakken ortalama aralık hedefin bu katını aşmamalı
   const RAISE_AFTER = 5; // sakin pencere sayısı (10 sn)
   const RAISE_MAX = 60; // iki dakika
   const round = (v) => Math.round(v * 100) / 100;
@@ -60,7 +61,11 @@
          minPeriod  hedef kare aralığı (ms). Kare hızı sınırı varken (ör. 30 FPS) hedef o
                     sınırdır, ekranın yenileme hızı değil: sınırı tutturan bir sahne 75 Hz'e
                     göre "kare kaçırıyor" sayılıp boşuna bulanıyordu (#453).
-         floor      en düşük ölçek; kullanıcı ayarı (power.adaptiveFloor). */
+         floor      en düşük ölçek; kullanıcı ayarı (power.adaptiveFloor).
+         hold       yükseltme yok (telefon ısındı). Kare sınırı 30'a inince sahne rahatlıyor ve
+                    ölçek 0,5'ten 1'e çıkıyordu: ısınan telefonda grafik işi artıyordu.
+                    Sınırı kıl payı tutturmak da yetmez (27 kare/sn'de grafik hep doluydu):
+                    boş kareler ekran hızında dönmüyorsa ölçek iner. */
     function tick(dt, t) {
       if (!(dt > 2) || dt > 500) return null;
       const lim = t && t.floor > 0 ? Math.min(1, Math.max(0.2, t.floor)) : floor;
@@ -74,10 +79,11 @@
       if (dt > want * MISS_FACTOR) missed += Math.max(1, Math.round(dt / want) - 1);
       if (acc < WINDOW_MS) return null;
       const ratio = missed / Math.max(1, frames + missed);
+      const busy = !!(t && t.hold && t.minPeriod > 0 && acc / frames > t.minPeriod * HOT_LOAD);
       acc = 0; frames = 0; missed = 0;
       if (skip > 0) { skip--; return null; }
       if (sinceRaise >= 0) sinceRaise++;
-      if (ratio > DROP_RATIO) {
+      if (ratio > DROP_RATIO || busy) {
         calm = 0;
         // Yükseltmenin hemen ardından düşüş: bu sahne o basamağı taşımıyor, daha uzun bekle
         if (sinceRaise >= 0 && sinceRaise <= 2) raiseAfter = Math.min(RAISE_MAX, raiseAfter * 2);
@@ -88,7 +94,7 @@
         return scale;
       }
       if (ratio <= CALM_RATIO) calm++; else calm = 0;
-      if (scale < 1 && calm >= raiseAfter) {
+      if (scale < 1 && calm >= raiseAfter && !(t && t.hold)) {
         calm = 0;
         scale = round(Math.min(1, scale + STEP));
         sinceRaise = 0;

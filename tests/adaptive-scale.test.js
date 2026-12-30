@@ -49,13 +49,24 @@ test('sakinleşince on saniye sonra yükselir; hemen ardından kare kaçarsa bek
   run(a, 4200, 1000 / 75, 3);
   const low = a.scale();
   assert.ok(low < 1);
-  const up = run(a, 16000, 1000 / 75);
+  // Isınan telefon (hold): rahatlayan sahnede ölçek yükselmez, iş artmaz
+  for (let t = 0; t < 40000; t += 1000 / 60) assert.strictEqual(a.tick(1000 / 60, { minPeriod: 1000 / 30, floor: 0.5, hold: true }), null);
+  // Sıcakken 30'luk sınırı 27 ile tutturan sahne grafiği doldurur: taban ölçeğe kadar iner
+  const hot = A.create();
+  hot.tick(1000 / 60, { minPeriod: 1000 / 30, floor: 0.5, hold: true });
+  for (let t = 0; t < 40000; t += 36.5) hot.tick(36.5, { minPeriod: 1000 / 30, floor: 0.5, hold: true });
+  assert.strictEqual(hot.scale(), 0.5);
+  const b = A.create();
+  run(b, 2100, 1000 / 75);
+  run(b, 4200, 1000 / 75, 3);
+  assert.strictEqual(b.scale(), low);
+  const up = run(b, 16000, 1000 / 75);
   assert.deepStrictEqual(up, [Math.round((low + 0.1) * 100) / 100], 'bir basamak yukarı');
-  assert.strictEqual(a.raiseAfter(), 5);
+  assert.strictEqual(b.raiseAfter(), 5);
   // Yükseltilen basamak taşınmıyor
-  run(a, 6500, 1000 / 75, 3);
-  assert.strictEqual(a.raiseAfter(), 10, 'bir sonraki yükseltme yirmi saniye bekler');
-  assert.ok(a.scale() <= low + 1e-9);
+  run(b, 6500, 1000 / 75, 3);
+  assert.strictEqual(b.raiseAfter(), 10, 'bir sonraki yükseltme yirmi saniye bekler');
+  assert.ok(b.scale() <= low + 1e-9);
 });
 
 test('uzun aralık (gizli pencere) ve bozuk değer ölçülmez; reset başa döner', () => {
@@ -75,7 +86,7 @@ test('çıkış penceresi: ölçek kullanıcının ölçeğiyle çarpılır, kap
   const v = read('src/visualizer/visualizer.js');
   assert.match(v, /const rs = clamp\(clamp\(cfg\.power\.renderScale, 0\.4, 1\) \* autoScale, 0\.4, 1\) \* window\.SVLowPower\.outputScale\(cfg, displayId, window\.innerHeight \* dpr\);/);
   assert.match(v, /if \(cfg\.power\.adaptiveScale === false\) \{\s*if \(autoScale !== 1\) \{ adaptive\.reset\(\); autoScale = 1; resize\(\); \}/);
-  assert.match(v, /adaptiveOpts\.minPeriod = cap > 0 \? 1000 \/ cap : 0;\s*adaptiveOpts\.floor = cfg\.power\.adaptiveFloor;\s*const next = adaptive\.tick\(rafDt, adaptiveOpts\);\s*if \(next != null\) \{ autoScale = next; resize\(\); \}/);
+  assert.match(v, /adaptiveOpts\.minPeriod = cap > 0 \? 1000 \/ cap : 0;\s*adaptiveOpts\.floor = cfg\.power\.adaptiveFloor;\s*adaptiveOpts\.hold = cfg\.power\.adaptiveHold === true;[^\n]*\s*const next = adaptive\.tick\(rafDt, adaptiveOpts\);\s*if \(next != null\) \{ autoScale = next; resize\(\); \}/);
   for (const page of ['src/visualizer/index.html', 'src/web/overlay.html']) {
     const html = read(page);
     assert.ok(html.indexOf('adaptive-scale.js') > 0 && html.indexOf('adaptive-scale.js') < html.lastIndexOf('visualizer.js'), page);

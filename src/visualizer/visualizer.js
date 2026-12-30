@@ -203,7 +203,7 @@
      katmanında kapalı. */
   const adaptiveHere = typeof location !== 'undefined' && /(?:\?|&)svAdaptive=1(?:&|$)/.test(location.search);
   const adaptive = adaptiveHere && window.SVAdaptiveScale ? window.SVAdaptiveScale.create() : null;
-  const adaptiveOpts = { minPeriod: 0, floor: 0 };
+  const adaptiveOpts = { minPeriod: 0, floor: 0, hold: false };
   let autoScale = 1;
   /* Kaçan kare oranı (shared/frame-strain.js): panel önizlemesinin "Otomatik" kipi çıkış
      gerçekten zorlanıyor mu buradan öğreniyor. Uyarlanır Çözünürlük kapalıyken de ölçülür. */
@@ -678,6 +678,7 @@
         // Nesne her karede yeniden kurulmuyor: çıkış penceresinde kare başına çöp bırakmasın
         adaptiveOpts.minPeriod = cap > 0 ? 1000 / cap : 0;
         adaptiveOpts.floor = cfg.power.adaptiveFloor;
+        adaptiveOpts.hold = cfg.power.adaptiveHold === true; // yalnız ısınan telefon (mobile/thermal.js)
         const next = adaptive.tick(rafDt, adaptiveOpts);
         if (next != null) { autoScale = next; resize(); }
       }
