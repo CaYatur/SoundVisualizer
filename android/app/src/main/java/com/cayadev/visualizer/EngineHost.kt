@@ -118,7 +118,6 @@ object EngineHost {
         ThermalWatch.listener = { s ->
             bridge?.event("thermal", JSONObject().put("status", s))
             OutputHub.event("thermal", JSONObject().put("status", s))
-            SoloStage.event("thermal", JSONObject().put("status", s))
         }
         OutputHub.start(app)
         ThermalWatch.start(app)

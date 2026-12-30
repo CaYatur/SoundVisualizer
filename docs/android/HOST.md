@@ -329,7 +329,7 @@ the engine page with `&svOut=1&svSolo=dream|wall`. Choices are in `power.idle`, 
 - `EngineHost.stores()` opens only the files. The listeners of the app itself are still set up when the app opens in
   the same process.
 
-`node android/tools/probe-idle.js dream|wall` checks both on an emulator from a cold process.
+`node android/tools/probe-idle.js dream|wall|wall-app` checks both on an emulator from a cold process.
 
 ### MIDI controllers
 

@@ -32,7 +32,9 @@
     return next;
   }
 
-  const isCamera = (l) => !!(l && l.kind === 'media' && l.settings && l.settings.media && l.settings.media.source === 'camera');
+  // Kaynağı yazılmamış ortam katmanı da kameradır (defaults.js: 'webcam'); yalnız dosya kalır
+  const live = (m) => !m || m.source !== 'file';
+  const isCamera = (l) => !!(l && l.kind === 'media' && live(l.settings && l.settings.media));
   /* Motorun göreceği ayar. Karartma kalkar, çizelge durur (saati yok), kamera katmanı çıkar:
      duvar kâğıdı kamerayı kendiliğinden açmamalı. */
   function view(cfg, kind, keys, def) {
@@ -44,7 +46,7 @@
     if (c.timeline && typeof c.timeline === 'object') c.timeline = Object.assign({}, c.timeline, { enabled: false });
     if (c.autovj && typeof c.autovj === 'object') c.autovj = Object.assign({}, c.autovj, { enabled: false });
     if (Array.isArray(c.layers)) c.layers = c.layers.filter((l) => !isCamera(l));
-    if (c.media && c.media.source === 'camera') c.media = Object.assign({}, c.media, { enabled: false });
+    if (c.media && live(c.media)) c.media = Object.assign({}, c.media, { enabled: false });
     return c;
   }
 

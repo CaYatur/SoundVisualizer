@@ -36,7 +36,8 @@ class SoloStage(private val context: Context, private val kind: String, private 
     private val main = Handler(Looper.getMainLooper())
     private var web: WebView? = null
     private var bridge: Bridge? = null
-    private var visible = false
+    // null: daha hiç söylenmedi. Gizliyken kurulan sayfa da durdurulsun (yeni WebView çalışır başlar)
+    private var visible: Boolean? = null
     private var sound = false
     private var stamp = 0L
     private val sink: (ByteArray) -> Unit = { bytes -> bridge?.postBinary(bytes) }
@@ -78,7 +79,7 @@ class SoloStage(private val context: Context, private val kind: String, private 
         syncSound()
     }
 
-    private fun syncSound() { if (visible && sound && web != null) MixWave.add(app, this) else MixWave.remove(this) }
+    private fun syncSound() { if (visible == true && sound && web != null) MixWave.add(app, this) else MixWave.remove(this) }
 
     private fun changedAt(): Long = File(app.filesDir, "profile").let { d -> listOf("settings.json", "scenes.json", "library.json").sumOf { File(d, it).lastModified() } }
     private fun reloadIfChanged() {

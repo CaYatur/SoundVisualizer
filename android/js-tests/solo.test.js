@@ -12,7 +12,8 @@ const path = require('path');
 const S = require('../../src/mobile/solo.js');
 const read = (f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 
-const cam = { id: 'k', kind: 'media', settings: { media: { source: 'camera' } } };
+const cam = { id: 'k', kind: 'media', settings: { media: { source: 'webcam' } } };
+const file = { id: 'v', kind: 'media', settings: { media: { source: 'file', file: 'a.mp4' } } };
 const cfg = () => ({
   isBlackout: true, timeline: { enabled: true, clips: 3 }, autovj: { enabled: true }, visualizer: { type: 'bars' }, layers: [{ id: 'a', kind: 'visualizer' }, cam],
   scenes: [{ id: 's1', name: 'x', data: { visualizer: { type: 'wave' }, layers: [cam, { id: 'b', kind: 'background' }] } }], power: { idle: { dream: { scene: 's1' }, wall: { scene: 'silinmis', fps: 15 } } },
@@ -26,6 +27,14 @@ test('tek başına sahne: karartma, çizelge ve kamera yok; kayıtlı ayar deği
   assert.strictEqual(v.autovj.enabled, false);
   assert.deepStrictEqual(v.layers.map((l) => l.id), ['a']); // silinmiş sahne: uygulamadaki son hâl
   assert.deepStrictEqual(c, cfg());
+});
+
+test('kamera süzgeci gerçek kaynak adına bakar; video katmanı kalır', () => {
+  const src = /source: '(\w+)', \/\/ 'webcam' \| 'file'/.exec(read('src/shared/defaults.js'))[1];
+  assert.strictEqual(src, cam.settings.media.source);
+  const v = S.view({ layers: [cam, file, { id: 'x', kind: 'media', settings: {} }], media: { enabled: true, source: src } }, 'wall', [], {});
+  assert.deepStrictEqual(v.layers.map((l) => l.id), ['v']);
+  assert.strictEqual(v.media.enabled, false);
 });
 
 test('seçilen sahne: sahnede olmayan anahtar varsayılandan gelir', () => {

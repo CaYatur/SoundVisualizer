@@ -15,6 +15,7 @@ import android.hardware.display.VirtualDisplay
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.util.Log
 import android.view.SurfaceHolder
@@ -64,8 +65,14 @@ class SceneWallpaper : WallpaperService() {
             val p = ScenePresentation(applicationContext, d)
             try { p.show() } catch (e: RuntimeException) { Log.w(TAG, "duvar kâğıdı penceresi açılamadı", e); return }
             show = p
-            // Hep çöken bir sahne sonsuz döngüye girmesin
-            stage = SoloStage(p.context, "wall") { drop(); if (++fails <= 3) main.postDelayed({ if (stage == null) build() }, 4000L * fails) }.also { it.open(p.frame) }
+            // Hep çöken bir sahne sonsuz döngüye girmesin; bir dakika çalışan sahne sayacı sıfırlar
+            val born = SystemClock.elapsedRealtime()
+            stage = SoloStage(p.context, "wall") {
+                drop()
+                fails = if (SystemClock.elapsedRealtime() - born > 60_000) 1 else fails + 1
+                // Görünmüyorsa şimdi değil, görününce kurulur
+                if (fails <= 3) main.postDelayed({ if (stage == null && isVisible) build() }, 4000L * fails)
+            }.also { it.open(p.frame) }
             ready = true
             sync()
         }
@@ -76,11 +83,11 @@ class SceneWallpaper : WallpaperService() {
             stage?.setVisible(on)
             main.removeCallbacks(freeze)
             if (on && power?.isPowerSaveMode == true) main.postDelayed(freeze, if (ready) 6000 else 1500)
-            ready = false
+            if (on) ready = false
         }
         private val freeze = Runnable { stage?.setVisible(false) }
 
-        override fun onVisibilityChanged(visible: Boolean) { super.onVisibilityChanged(visible); sync() }
+        override fun onVisibilityChanged(visible: Boolean) { super.onVisibilityChanged(visible); if (visible && stage == null && fails <= 3) build() else sync() }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             stage?.setVisible(false)

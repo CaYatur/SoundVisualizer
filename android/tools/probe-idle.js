@@ -6,7 +6,7 @@
  */
 'use strict';
 /* EKRAN KORUYUCU VE CANLI DUVAR KÂĞIDI, çalışan emülatörde (geliştirme sürümü):
-     node android/tools/probe-idle.js dream|wall [görüntülerin klasörü]
+     node android/tools/probe-idle.js dream|wall|wall-app [görüntülerin klasörü]
    İkisi de uygulama hiç açılmadan başlatılır. Ses ve çalan parça için android/tonegen kurulu
    olmalı. Android'in ekran koruyucu ayarları sonunda eski hâline döner; duvar kâğıdı sınama
    cihazında kalır (Android başka uygulamanın onu geri almasına izin vermiyor). */
@@ -15,7 +15,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const D = require('./lib/device');
 const { adb, sleep } = D;
-const kind = process.argv[2] === 'wall' ? 'wall' : 'dream';
+const kind = process.argv[2] === 'dream' ? 'dream' : 'wall';
 const out = process.argv[3];
 const TONE = D.PKG + '.tonegen';
 let bad = 0;
@@ -31,7 +31,7 @@ const LISTEN = `new Promise((r) => { const max = []; window.api.onNativeAudio((f
 
 async function common(p) {
   await until(() => p.evaluate('!!(window.SVStage && SVStage.stack() && SVStage.stack().entries.length)'), 15000);
-  const st = await p.evaluate('({ shell: !!document.getElementById("sv-shell"), cap: SVStage.stack().prevCfg.power.fpsCap, cam: SVStage.stack().prevCfg.layers.some((l) => l.settings && l.settings.media && l.settings.media.source === "camera"), black: !!SVStage.stack().prevCfg.isBlackout, layers: SVStage.stack().prevCfg.layers.length })');
+  const st = await p.evaluate('({ shell: !!document.getElementById("sv-shell"), cap: SVStage.stack().prevCfg.power.fpsCap, cam: SVStage.stack().prevCfg.layers.some((l) => l.settings && l.settings.media && l.settings.media.source !== "file"), black: !!SVStage.stack().prevCfg.isBlackout, layers: SVStage.stack().prevCfg.layers.length })');
   check('sahne çiziliyor: arayüz, karartma ve kamera yok', !st.shell && !st.black && !st.cam && st.layers > 0, st);
   check('kare sınırı', st.cap === (kind === 'dream' ? 30 : 20), st.cap);
   const w = await p.evaluate('window.__svHost.request ? window.__svHost.request("storeWrite", { files: { "settings.json": "{}" } }).then(() => "yazdı", (e) => e.message) : "yok"');
@@ -128,7 +128,16 @@ async function wall() {
     check('pil tasarrufunda durdu', (await stats(p, 1500)) <= 1);
   } finally { sh('settings put global low_power 0; cmd battery reset'); }
   check('tasarruf bitince sürdü', await until(async () => (await stats(p, 1000)) > 2, 6000));
+  // Isı: uygulama hiç açılmadan da duyulur (720p'nin ölçeği 0,67; ısınınca iner)
+  const scale = () => p.evaluate('SVStage.stack().prevCfg.power.renderScale');
+  const cool = await scale();
+  sh('cmd thermalservice override-status 3');
+  try { check('ısınınca çözünürlük iniyor (uygulama açılmadan)', await until(async () => (await scale()) < cool - 0.1, 6000), [cool, await scale()]); } finally { sh('cmd thermalservice reset'); }
   p.close();
+}
+
+/* Duvar kâğıdı ile uygulama aynı süreçte (önce `wall` koşmuş olmalı) */
+async function wallApp() {
   // Uygulama aynı süreçte: önde iken duvar kâğıdı durur; değişen sahne dönünce görünür
   sh(`am start -n ${D.PKG}/.MainActivity`);
   let a = null;
@@ -140,10 +149,38 @@ async function wall() {
   sh('input keyevent KEYCODE_HOME');
   const q = await page();
   check('uygulamadaki değişiklik duvar kâğıdında', await until(() => q.evaluate(`SVStage.stack().prevCfg.probeMark === ${JSON.stringify(mark)}`), 9000));
+  const f = await stats(q, 2000);
+  check('uygulamadan ana ekrana dönünce çiziyor', f > 5, f);
+  // Seçilen sahne ve kare sınırı
+  const sc = await a.evaluate('(() => { const c = SVAndroid.config.get(); const id = c.scenes && c.scenes[0] && c.scenes[0].id; window.__idle = (c.power || {}).idle; if (id) { SVAndroid.config.patchLocal({ power: Object.assign({}, c.power, { idle: { wall: { scene: id, fps: 15 } } }) }); return SVAndroid.config.flush().then(() => ({ id, layers: ((c.scenes[0].data || {}).layers || []).map((l) => l.id) })); } return null; })()');
+  if (sc) {
+    sh('am start -a android.settings.SETTINGS'); await sleep(1500); sh('input keyevent KEYCODE_HOME');
+    const same = () => q.evaluate('[SVStage.stack().prevCfg._activeSceneId, SVStage.stack().prevCfg.power.fpsCap, SVStage.stack().prevCfg.layers.map((l) => l.id).join()]');
+    check('seçilen sahne ve kare sınırı', await until(async () => { const r = await same(); return r[0] === sc.id && r[1] === 15 && (!sc.layers.length || r[2] === sc.layers.join()); }, 8000), [sc, await same()]);
+    await a.evaluate('(() => { const c = SVAndroid.config.get(); SVAndroid.config.patchLocal({ power: Object.assign({}, c.power, { idle: window.__idle }) }); return SVAndroid.config.flush(); })()');
+  } else check('sınama için kayıtlı sahne var', false);
   await a.evaluate('(() => { const c = Object.assign({}, SVAndroid.config.get()); delete c.probeMark; SVAndroid.config.set(c); return SVAndroid.config.flush(); })()');
   check('sayfada hata yok', !q.logs.some((l) => /^(error|exception)/.test(l)), q.logs.slice(0, 4));
   a.close();
   q.close();
+  // Gizliyken ölen süreç: Android hizmeti geri getirir, sayfa görünmeden çizmez
+  sh('am start -a android.settings.SETTINGS');
+  await sleep(1500);
+  const old = D.pidOf();
+  sh(`run-as ${D.PKG} kill -9 ${old}`);
+  if (await until(() => D.pidOf() && D.pidOf() !== old && D.devtoolsSocket(D.pidOf()), 15000)) {
+    await sleep(3000);
+    const r = await page();
+    const n = await stats(r, 2000);
+    check('gizliyken kurulan sayfa çizmiyor', n <= 1, n);
+    sh('input keyevent KEYCODE_HOME');
+    await sleep(2000);
+    check('görününce çiziyor', (await stats(r, 2000)) > 5);
+    r.close();
+  } else {
+    sh('input keyevent KEYCODE_HOME');
+    check('gizliyken ölen süreç görününce geri geldi', await until(() => D.devtoolsSocket(D.pidOf()), 15000));
+  }
 }
 
-(kind === 'wall' ? wall() : dream()).then(() => { console.log(bad ? bad + ' SORUN' : 'HEPSİ TAMAM'); process.exit(bad ? 1 : 0); }, (e) => { console.error(e); process.exit(1); });
+(process.argv[2] === 'wall-app' ? wallApp() : kind === 'wall' ? wall() : dream()).then(() => { console.log(bad ? bad + ' SORUN' : 'HEPSİ TAMAM'); process.exit(bad ? 1 : 0); }, (e) => { console.error(e); process.exit(1); });
