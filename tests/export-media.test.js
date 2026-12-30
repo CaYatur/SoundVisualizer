@@ -62,7 +62,8 @@ test('bağlantılar: ana süreç kopyayı hazırlıyor, sunuyor, siliyor; dışa
   assert.match(main, /const mediaMap = await prepareExportMedia\(ff, jobCfg, renderSec > 0 \? renderSec : \(audioSec \|\| 0\), w, h\);/);
   assert.match(main, /\n    mediaMap,\n/);
   assert.match(main, /exportMediaTemp\.paths\.has\(path\.resolve\(raw\)\)/, 'sv-media kopyayı sunar');
-  assert.match(main, /function finalizeExport\(status, message, opts\) \{\n  if \(!exportState\) return; \/\/ tek sefer\n  cleanupExportMedia\(\);/);
+  assert.match(main, /function finalizeExport\(status, message, opts\) \{\n  if \(!exportState\) return; \/\/ tek sefer\n/);
+  assert.match(main, /exportWin\.destroy\(\); \} catch \{\}\n  \}\n  exportWin = null;\n  cleanupExportMedia\(\);/, 'pencere kapanmadan ara video silinmez');
   assert.match(main, /if \(exportMedia\.hasAlpha\(probe\.err\)\) continue;/);
   const media = read('src/visualizer/modes/media.js');
   assert.match(media, /if \(map && typeof map\[file\] === 'string' && map\[file\]\) return map\[file\];/);

@@ -123,6 +123,7 @@ function create(opts) {
         await Promise.all(list(dir).slice(keep).map((f) => fsp.unlink(path.join(dir, f)).catch(() => {})));
         return true;
       } catch {
+        dirty = true; // disk dolu ya da dosya kilitli: sonraki aralıkta yine denenir
         return false;
       } finally {
         writing = false;
@@ -148,7 +149,7 @@ function create(opts) {
       timer = setInterval(() => {
         if (!dirty) return;
         dirty = false;
-        try { api.snapshotAsync(getCfg()); } catch { /* */ }
+        try { api.snapshotAsync(getCfg()); } catch { dirty = true; }
       }, ms);
       if (timer.unref) timer.unref();
     },

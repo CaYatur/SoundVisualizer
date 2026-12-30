@@ -40,6 +40,10 @@ const VERSION_TIMEOUT_MS = 700;
 const CONNECT_TIMEOUT_MS = 4000;
 /* Yeniden bağlanma: sunucu kapalıyken saniyede bir denemek hem anlamsız hem
    günlükleri doldurur. Artan aralık, üst sınırla. */
+/* Sınırsız boy ya da sayı bildiren bozuk sunucu belleği doldurmasın. Gerçek bir aygıt
+   tanımı birkaç yüz KB'ı geçmiyor. */
+const MAX_BODY = 16 * 1024 * 1024;
+const MAX_DEVICES = 1024;
 const RETRY_MS = [1000, 2000, 5000, 10000, 30000];
 
 let socket = null;
@@ -86,6 +90,7 @@ function consume(chunk) {
       if (buffer.length >= P.HEADER_SIZE) buffer = Buffer.alloc(0);
       return;
     }
+    if (head.size > MAX_BODY) { buffer = Buffer.alloc(0); if (socket) socket.destroy(); return; }
     if (buffer.length < P.HEADER_SIZE + head.size) return;
     const body = buffer.subarray(P.HEADER_SIZE, P.HEADER_SIZE + head.size);
     buffer = buffer.subarray(P.HEADER_SIZE + head.size);
@@ -135,7 +140,7 @@ async function negotiate() {
 
 async function enumerate() {
   const countReply = await request(P.CMD.REQUEST_CONTROLLER_COUNT, P.encodeControllerCount());
-  const count = countReply.body.length >= 4 ? countReply.body.readUInt32LE(0) : 0;
+  const count = Math.min(MAX_DEVICES, countReply.body.length >= 4 ? countReply.body.readUInt32LE(0) : 0);
   const list = [];
   for (let i = 0; i < count; i++) {
     let reply;
@@ -223,6 +228,7 @@ function connect(cfg) {
       setState({ connected: false, devices: [], drivable: 0 });
       cleanup();
       scheduleRetry(cfg);
+      reject(new Error('bağlantı kapandı')); // kurulmuşsa etkisiz
     });
     s.on('data', (d) => consume(d));
     s.on('connect', async () => {

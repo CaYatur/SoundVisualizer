@@ -595,7 +595,7 @@ function saveSettings(config) {
   if (saveTimer) clearTimeout(saveTimer);
   else saveFirstAt = now;
   const wait = Math.max(0, Math.min(SAVE_DELAY_MS, saveFirstAt + SAVE_MAX_WAIT_MS - now));
-  saveTimer = setTimeout(flushSettings, wait);
+  saveTimer = setTimeout(() => flushSettings(true), wait);
 }
 
 // Bekleyen kayıt atılır: diskteki dosya yüklendiyse eski hâli üstüne yazılmasın
@@ -605,7 +605,12 @@ function dropQueuedSave() {
   saveQueued = null;
 }
 
-function flushSettings() {
+/* canWait: zamanlayıcıdan gelen kayıt. Dosya o an okunamıyorsa (başka bir program yazıyor)
+   değişip değişmediği bilinmiyor: üstüne yazmak yerine birazdan yeniden denenir. Kapanışta ve
+   zorunlu kayıtta beklenecek vakit yok, kısa bir yeniden okumadan sonra yazılır. */
+const SAVE_UNREADABLE_TRIES = 10;
+let saveUnreadable = 0;
+function flushSettings(canWait) {
   const config = saveQueued;
   dropQueuedSave();
   // Öz test ayarları geri yazdıysa bekleyen kayıt onu ezmemeli
@@ -616,7 +621,19 @@ function flushSettings() {
   /* Başkası dosyayı bu kopya en son bıraktıktan sonra değiştirdiyse ÜSTÜNE
      YAZILMAZ (#564): yapılandırma bellekte kalır, kullanıcıya sorulur. */
   if (settingsGuardOn) {
-    if (!settingsConflict && settingsFilesChanged() === true) raiseSettingsConflict();
+    let changed = settingsConflict ? true : settingsFilesChanged();
+    if (changed === null && canWait === true && ++saveUnreadable <= SAVE_UNREADABLE_TRIES) {
+      saveQueued = config;
+      saveFirstAt = Date.now();
+      saveTimer = setTimeout(() => flushSettings(true), SAVE_DELAY_MS);
+      return;
+    }
+    for (let i = 0; changed === null && canWait !== true && i < 3; i++) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+      changed = settingsFilesChanged();
+    }
+    saveUnreadable = 0;
+    if (!settingsConflict && changed === true) raiseSettingsConflict();
     if (settingsConflict) {
       pendingSettings = texts;
       return;
@@ -633,7 +650,7 @@ function writeSettingsTexts(texts) {
     settingsStore.write(
       texts,
       (name, text) => { if (settingsGuardOn) settingsGuards.get(name).remember(text); },
-      (name) => !settingsGuardOn || settingsGuards.get(name).changed() === false,
+      (name) => !settingsGuardOn || settingsGuards.get(name).changed() !== true,
     );
     return true;
   } catch (e) {
@@ -4998,7 +5015,7 @@ ipcMain.handle('settings-conflict:resolve', (e, choice) => {
   if (choice === 'keep') {
     const texts = pendingSettings != null
       ? pendingSettings
-      : currentConfig ? settingsStore.serialize(currentConfig) : null;
+      : currentConfig ? settingsStore.serialize(redundancyDiskView(currentConfig)) : null;
     if (texts == null || !writeSettingsTexts(texts)) return { ok: false, error: 'write' };
     pendingSettings = null;
     settingsConflict = null;
@@ -6124,6 +6141,15 @@ function linkControlOps() {
 let linkUp = null;
 /* Telefon ↔ PC video başvurusu (link-media.js): kitaplık kimliği ortak dil */
 let linkMedia = null;
+// Telefon yamasının yol kuralı (link-guard.js check opts)
+const linkGuardOpts = {
+  seen: new Set(),
+  // Video kitaplığı ve telefonun yolladığı çizelge sesi (file.end o klasörün adresini döner)
+  allow: (p) => [mediaLibDir(), path.join(app.getPath('userData'), 'timeline-audio')].some((dir) => {
+    const rel = path.relative(dir, p);
+    return !!rel && !path.isAbsolute(rel) && rel.split(/[\\/]/)[0] !== '..';
+  }),
+};
 function linkMediaApi() {
   if (!linkMedia) linkMedia = linkMediaLib.createLinkMedia({ library: mediaLibrary, libDir: () => mediaLibDir(), mediaUrl });
   return linkMedia;
@@ -6770,7 +6796,7 @@ function linkEditOps() {
   const newId = (pre) => pre + Date.now().toString(36) + require('crypto').randomBytes(4).toString('hex');
   const sceneData = (data) => {
     if (data == null) return null;
-    const g = linkGuard.checkSceneData(data, currentConfig || {});
+    const g = linkGuard.checkSceneData(data, currentConfig || {}, linkGuardOpts);
     if (!g.ok) throw bad(g.error, g.key);
     return g.patch;
   };
@@ -6780,7 +6806,7 @@ function linkEditOps() {
       const level = (ctx && ctx.device && ctx.device.level) || 'view';
       // Telefonun kendi video adresi PC'ye yazılmaz: kitaplık kimliği PC'nin dosyasına çevrilir
       const patch = linkMediaApi().rewritePatch(args.patch).patch;
-      const g = linkGuard.check(patch, currentConfig || {}, level);
+      const g = linkGuard.check(patch, currentConfig || {}, level, linkGuardOpts);
       if (!g.ok) throw bad(g.error, g.key);
       return linkPanelRun('patch', { patch: g.patch, final: args.final !== false }).then(() => ({ rev: linkMirror.rev }));
     },
@@ -6793,7 +6819,7 @@ function linkEditOps() {
       const cur = currentConfig && currentConfig.timeline !== undefined ? currentConfig.timeline : null;
       const next = JsonDelta.apply(cur, args.ops);
       if (next == null || typeof next !== 'object' || Array.isArray(next)) throw bad('stale');
-      const g = linkGuard.check(linkMediaApi().rewritePatch({ timeline: next }).patch, currentConfig || {}, level);
+      const g = linkGuard.check(linkMediaApi().rewritePatch({ timeline: next }).patch, currentConfig || {}, level, linkGuardOpts);
       if (!g.ok) throw bad(g.error, g.key);
       return linkPanelRun('patch', { patch: g.patch, final: args.final !== false }).then(() => ({ rev: linkMirror.rev }));
     },
@@ -11792,7 +11818,8 @@ function cleanupExportMedia() {
   const dir = exportMediaTemp.dir;
   exportMediaTemp.dir = null;
   exportMediaTemp.paths.clear();
-  if (dir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* kilitli: işletim sistemi temizler */ } }
+  // Kapanan pencerenin tuttuğu dosya birkaç yüz ms daha kilitli kalabiliyor: arka planda yeniden denenir
+  if (dir) fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }, () => { /* hâlâ kilitli: işletim sistemi temizler */ });
 }
 async function exportTimelineTags(cfg) {
   const A = require('../shared/timeline-audio.js');
@@ -12509,7 +12536,6 @@ ipcMain.on('export:error', (e, msg) => finalizeExport('error', msg));
 
 function finalizeExport(status, message, opts) {
   if (!exportState) return; // tek sefer
-  cleanupExportMedia();
   // Çizelge sesinin geçici karışımı (#1172): bitince, iptalde ve hatada
   if (exportState.timelineMix) timelineAudio.cleanup();
   exportMediaPaths.clear();
@@ -12558,6 +12584,7 @@ function finalizeExport(status, message, opts) {
     try { exportWin.destroy(); } catch {}
   }
   exportWin = null;
+  cleanupExportMedia(); // pencere kapandıktan sonra: açık video dosyası silinemiyor
 
   /* Başarıda geçici çıktı asıl adına taşınıyor; taşınamazsa iş HATA
      sayılıyor ve geçici dosya yerinde kalıyor (kaybolmasın). İptal ve
@@ -15917,6 +15944,9 @@ function shutdownCleanup() {
   if (mcpHandle) mcpHandle.stop().catch(() => {});
 }
 
+// Kapanış sorusu açılamadı: uygulama açık kalır, kullanıcı yeniden deneyebilir
+function quitAskFailed(e) { console.error('[çıkış] onay sorulamadı:', e && e.message); }
+
 app.on('before-quit', (e) => {
   if (forceQuitApp || signalQuit || SMOKE) {
     // Sinyal çıkışını tutma: kurucuyu yine başlat, sonra temizle
@@ -15930,12 +15960,12 @@ app.on('before-quit', (e) => {
   }
   if (recordingBlocksClose()) {
     e.preventDefault();
-    confirmRecordingLoss().then((ok) => { if (ok) app.quit(); });
+    confirmRecordingLoss().then((ok) => { if (ok) app.quit(); }).catch(quitAskFailed);
     return;
   }
   if (exportBlocksClose()) {
     e.preventDefault();
-    confirmExportLoss().then((ok) => { if (ok) app.quit(); });
+    confirmExportLoss().then((ok) => { if (ok) app.quit(); }).catch(quitAskFailed);
     return;
   }
   const cfg = currentConfig || loadSettings();
@@ -15946,7 +15976,7 @@ app.on('before-quit', (e) => {
         forceQuitApp = true;
         app.quit();
       }
-    });
+    }).catch(quitAskFailed);
     return;
   }
   if (armSilentInstall(e)) return;

@@ -231,9 +231,10 @@ async function silence(ff, seconds) {
       p = spawn(ff, ['-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', sec.toFixed(3), '-c:a', 'pcm_s16le', out],
         { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     } catch { return resolve({ code: -1, err: 'spawn failed' }); }
+    mixProc = p; // iptal bunu da durdurur
     p.stderr.on('data', (d) => { if (err.length < 8000) err += d.toString(); });
     p.on('error', () => resolve({ code: -1, err }));
-    p.on('close', (code) => resolve({ code, err }));
+    p.on('close', (code) => { if (mixProc === p) mixProc = null; resolve({ code, err }); });
   });
   if (res.code !== 0 || !fs.existsSync(out)) {
     cleanup();
