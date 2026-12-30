@@ -130,9 +130,9 @@ const remove = () => { try { D.adb(['uninstall', PROBE]); } catch { /* kurulu de
 
     // Çıkar-tak: basılı efekt bırakılır, aygıt geri gelince düğmeler sürer
     send(hx(0x90, 3, 100)); await sleep(300);
-    remove();
+    D.adb(['shell', 'pm disable-user --user 0 ' + PROBE]); // kaldırıp kurmak gerçek telefonda her seferinde onay istiyor
     check('aygıt çıkınca efekt bırakıldı', await until(async () => (await ev('window.__fx')).pop() === '', 5000), await ev('window.__fx'));
-    install(path.join(dir, 'probe.apk')); await sleep(2500);
+    D.adb(['shell', 'pm enable ' + PROBE]); await sleep(2500);
     const t1 = await ev(type);
     check('aygıt geri gelince sürüyor', await until(async () => { try { send(hx(0x90, 4, 100) + ' ' + hx(0x80, 4, 0)); } catch { return false; } await sleep(700); return (await ev(type)) !== t1; }, 10000));
     check('sayfada hata yok', !a.logs.some((l) => /error/i.test(String(l.level || l.type || ''))), a.logs.filter((l) => /error/i.test(String(l.level || l.type || ''))).slice(0, 3));
