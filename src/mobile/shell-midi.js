@@ -144,17 +144,18 @@
   });
 
   // ---- Aygıtlar ----
-  let access = null;
-  let error = '';
+  let ports = []; // { id, name }
+  const frames = new Map(); // giriş → bayt ayırıcı
+  let listening = false;
   let last = '';
   let learning = ''; // öğrenilen eşlemenin kimliği
   let watching = false; // MIDI sayfası açık: aygıt listesi ve son sinyal
   let bt = null; // { supported, on, devices: [{ address, name, open }] }
   let lastEl = null;
-  const inputs = () => (access ? Array.from(access.inputs.values()).filter((i) => i.state !== 'disconnected') : []);
+  const inputs = () => ports;
 
-  function onMessage(ev, port) {
-    const e = M.parse(ev.data);
+  function onMessage(data, port) {
+    const e = M.parse(data);
     if (!e) return;
     if (watching) { last = M.label(e); if (lastEl) lastEl.textContent = tr(last.split(' ')[0]) + last.slice(last.indexOf(' ')); }
     const m = own();
@@ -172,32 +173,40 @@
     if (!M.accepts(m.deviceId, port, known)) return;
     engine.feed(e, m.mappings, port, known);
   }
-  function bind() {
-    if (!access) return;
-    const need = own().enabled || learning || watching;
-    for (const i of access.inputs.values()) i.onmidimessage = need ? (ev) => onMessage(ev, i.id) : null;
-  }
-  let opening = null;
-  function open() {
-    if (access || opening) return opening || Promise.resolve();
-    if (!navigator.requestMIDIAccess) { error = 'old'; return Promise.resolve(); }
-    opening = navigator.requestMIDIAccess().then((a) => {
-      access = a;
-      error = '';
-      a.onstatechange = () => { engine.release(own().mappings); bind(); if (watching) S.softRefresh(page); };
-    }, () => { error = 'denied'; }).then(() => { opening = null; });
-    return opening;
+  if (A() && A().midi) {
+    A().midi.onPorts((v) => {
+      ports = Array.isArray(v && v.ports) ? v.ports : [];
+      frames.clear();
+      engine.release(own().mappings); // çıkarılan aygıtta basılı kalan tuş
+      if (watching) S.softRefresh(page);
+    });
+    A().midi.onData((v) => {
+      if (!v || !listening) return;
+      let f = frames.get(v.id);
+      if (!f) frames.set(v.id, (f = M.framer()));
+      for (const m of f(v.bytes)) onMessage(m, v.id);
+    });
   }
   let btOpen = false;
   function sync() {
     const on = own().enabled;
-    if (!on && !watching && !learning) { engine.release(own().mappings); bind(); if (btOpen) { btOpen = false; A().midiBt.close().catch(() => {}); } return Promise.resolve(); }
+    if (!on && !watching && !learning) {
+      engine.release(own().mappings);
+      if (btOpen) { btOpen = false; A().midiBt.close().catch(() => {}); }
+      if (listening) { listening = false; ports = []; A().midi.stop().catch(() => {}); }
+      return;
+    }
     if (on || watching) { btOpen = true; A().midiBt.open().then((s) => { bt = s; if (watching) S.softRefresh(page); }, () => {}); }
-    return open().then(() => { bind(); });
+    listening = true;
+    A().midi.start().catch(() => {});
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { engine.release(own().mappings); return; }
-    if (own().enabled) sync(); // uyuyan Bluetooth aygıtı geri gelmiş olabilir
+    if (document.visibilityState === 'hidden') {
+      engine.release(own().mappings);
+      if (listening) { listening = false; A().midi.stop().catch(() => {}); }
+      return;
+    }
+    if (own().enabled || watching) sync(); // uyuyan Bluetooth aygıtı geri gelmiş olabilir
   });
   /* Tuş basılıyken hedef değişti: efekt, basıldığı yerde bırakılır; yoksa orada takılı kalırdı. */
   let wasPc = onPc();
@@ -291,12 +300,11 @@
     size: 'tall',
     title: 'MIDI denetleyici',
     render(body, ctx) {
-      if (!watching) { watching = true; sync().then(() => S.softRefresh(page)); }
+      if (!watching) { watching = true; sync(); }
       const m = own();
       const list = inputs();
       const rows = [switchRow('MIDI denetleyiciyi kullan', onPc() ? 'Hedef bilgisayar: düğmeler oradaki sahneyi yönetir.' : 'USB kablosuyla ya da Bluetooth ile bağlanan denetleyici sahneyi yönetir.', m.enabled, (v) => { save({ enabled: v }); sync(); ctx.refresh(); })];
-      if (error) rows.push(h('div', { class: 'hint', text: error === 'old' ? 'Android System WebView bu özelliği desteklemiyor. Play Store\'dan güncelleyin.' : 'Android MIDI erişimini açmadı.' }));
-      else if (!list.length) rows.push(h('div', { class: 'hint', text: 'Takılı denetleyici yok. USB için telefona uygun bir OTG adaptörü gerekebilir.' }));
+      if (!list.length) rows.push(h('div', { class: 'hint', text: 'Takılı denetleyici yok. USB için telefona uygun bir OTG adaptörü gerekebilir.' }));
       else if (list.length === 1) rows.push(h('div', { class: 'ctl-row' }, [icon('check'), h('div', { class: 'row-text' }, [h('div', { class: 'row-title small', text: list[0].name || 'MIDI' })])]));
       else {
         const has = list.some((i) => i.id === m.deviceId);
@@ -345,5 +353,5 @@
     const list = inputs();
     return list.length ? list.map((i) => i.name || 'MIDI').join(', ') : tr('Takılı denetleyici yok');
   }
-  window.SVShellMidi = Object.freeze({ page: () => page, sub, _feed: (bytes, port) => onMessage({ data: bytes }, port || 'test'), _flush: flush });
+  window.SVShellMidi = Object.freeze({ page: () => page, sub, _feed: (bytes, port) => onMessage(bytes, port || 'test'), _flush: flush });
 })();

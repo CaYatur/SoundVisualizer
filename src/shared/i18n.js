@@ -404,8 +404,6 @@
     'MIDI denetleyiciyi kullan': 'Use a MIDI controller',
     'Hedef bilgisayar: düğmeler oradaki sahneyi yönetir.': 'The target is the computer: the controls run the scene there.',
     'USB kablosuyla ya da Bluetooth ile bağlanan denetleyici sahneyi yönetir.': 'A controller connected by USB cable or Bluetooth runs the scene.',
-    'Android System WebView bu özelliği desteklemiyor. Play Store\'dan güncelleyin.': 'Android System WebView does not support this. Update it in the Play Store.',
-    'Android MIDI erişimini açmadı.': 'Android did not allow MIDI access.',
     'Takılı denetleyici yok. USB için telefona uygun bir OTG adaptörü gerekebilir.': 'No controller is connected. USB may need an OTG adapter that fits the phone.',
     'Son sinyal': 'Last signal',
     'Bluetooth': 'Bluetooth',

@@ -72,6 +72,46 @@ test('basma gücü istenirse nota değeri; bilinmeyen aygıt ve hedef', () => {
   assert.strictEqual(r.v['visualizer.glow'], 1);
 });
 
+test('bayt akışı iletilere bölünüyor: running status, yarım ileti, araya giren saat, SysEx', () => {
+  const f = M.framer();
+  assert.deepStrictEqual(f([0xb0, 7, 10, 7, 11, 0xf8, 7]), [[0xb0, 7, 10], [0xb0, 7, 11]]);
+  assert.deepStrictEqual(f([12, 0xf0, 1, 2, 3, 0xf7, 5, 6]), [[0xb0, 7, 12]]);
+  assert.deepStrictEqual(f([0xc1, 5, 0x91, 60, 0xf8, 100]), [[0xc1, 5], [0x91, 60, 100]]);
+});
+
+test('MIDI uygulamanın kendi okuyucusundan gelir; kapanınca dinleme de kapanır', async () => {
+  const vm = require('vm');
+  const fs = require('fs');
+  const at = (f) => require('path').join(__dirname, '../..', f);
+  const src = fs.readFileSync(at('src/mobile/shell-midi.js'), 'utf8');
+  // WebView'in Web MIDI'si aygıt görünüp kaybolunca uygulamayı çökertiyor
+  assert.ok(!src.includes('requestMIDIAccess'));
+  assert.match(fs.readFileSync(at('android/app/src/main/java/com/cayadev/visualizer/midi/MidiIn.kt'), 'utf8'), /catch \(e: RuntimeException\)/);
+  const cfg = { control: { midi: { enabled: true, mappings: [{ id: 'a', kind: 'note', cc: 1, target: 'fx:flash' }] } } };
+  const log = [];
+  let onPorts = null;
+  let onData = null;
+  let vis = null;
+  const document = { addEventListener: (n, f) => { vis = f; }, visibilityState: 'visible' };
+  const host = {
+    config: { get: () => cfg, local: () => cfg, ready: () => Promise.resolve() }, target: { get: () => ({}), onChange() {} },
+    momentary: (l) => log.push('fx:' + l),
+    midi: { start: () => { log.push('aç'); return Promise.resolve(); }, stop: () => { log.push('kapat'); return Promise.resolve(); }, onPorts: (f) => { onPorts = f; }, onData: (f) => { onData = f; } },
+    midiBt: { onChange() {}, open: () => Promise.resolve({}) },
+  };
+  const w = { SVMidiMap: M, SVShellUI: {}, SVShell: { h() {}, icon() {}, A: () => host, softRefresh() {} } };
+  vm.runInNewContext(src, { window: w, document, navigator: {}, setTimeout, clearTimeout, Date });
+  await new Promise((r) => setTimeout(r, 5));
+  onPorts({ ports: [{ id: 'Pad#0', name: 'Pad' }] });
+  assert.strictEqual(w.SVShellMidi.sub(), 'Pad');
+  onData({ id: 'Pad#0', bytes: [0x90, 1, 100] });
+  onPorts({ ports: [] }); // kablo çekildi: efekt bırakılır
+  document.visibilityState = 'hidden';
+  vis();
+  onData({ id: 'Pad#0', bytes: [0x90, 1, 100] });
+  assert.deepStrictEqual(log, ['aç', 'fx:flash', 'fx:', 'kapat']);
+});
+
 test('hedef değişince basılı efekt basıldığı yerde bırakılıyor', () => {
   const vm = require('vm');
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../src/mobile/shell-midi.js'), 'utf8');

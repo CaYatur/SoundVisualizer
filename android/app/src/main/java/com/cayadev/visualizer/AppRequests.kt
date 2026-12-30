@@ -478,6 +478,13 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                     .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(app, com.cayadev.visualizer.idle.SceneWallpaper::class.java)),
                 android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             // Bluetooth MIDI denetleyici (midi/BleMidi.kt); USB olanı sayfa kendisi buluyor
+            // MIDI denetleyicileri (midi/MidiIn.kt): yalnız açıkken dinlenir
+            "midiStart" -> {
+                com.cayadev.visualizer.midi.MidiIn.events = { name, v -> EngineHost.bridge?.event(name, v) }
+                com.cayadev.visualizer.midi.MidiIn.start(app)
+                reply.ok()
+            }
+            "midiStop" -> { com.cayadev.visualizer.midi.MidiIn.stop(); reply.ok() }
             "midiBtOpen" -> {
                 BleMidi.listener = { EngineHost.bridge?.event("midiBt", it) }
                 BleMidi.openAll(app)

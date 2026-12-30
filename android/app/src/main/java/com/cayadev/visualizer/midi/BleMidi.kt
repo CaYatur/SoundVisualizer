@@ -33,9 +33,8 @@ import java.util.UUID
 
 /* BLUETOOTH MIDI (docs/android/HOST.md "MIDI controllers").
 
-   USB denetleyiciyi WebView'in Web MIDI'si kendisi buluyor. Bluetooth olanı Android listeye
-   ancak bir uygulama açınca koyuyor; burası yalnız onu yapar: açar, açık tutar, bırakır.
-   Baytlar buradan geçmez.
+   USB denetleyici Android'in listesinde kendiliğinden çıkar. Bluetooth olanı ancak bir uygulama
+   açınca listeye giriyor; burası yalnız onu yapar: açar, açık tutar, bırakır. Baytları MidiIn okur.
 
    Yakındaki aygıtları sistemin kendi penceresi arar (CompanionDeviceManager): konum ve tarama
    izni gerekmez, uygulama yalnız kullanıcının seçtiği aygıtı görür. Bağlanmak için Android 12+

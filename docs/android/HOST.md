@@ -242,6 +242,7 @@ Available since phase 0E (requests over the channel in [MESSAGES.md](MESSAGES.md
 | event `recordDone` | `{ uri, name, ms, why }`, or `{ error }`. `why` says the recording ended by itself (`space`, `display`, `engine`, `encode`). |
 | `recordPcm { rate, s }` | The timeline's sound, which is made in the page, for the recording: 16-bit stereo, base64. |
 | `outputDrawn` | The recording's page has drawn the scene; recording starts here. |
+| `midiStart`, `midiStop`, events `midiPorts { ports: [{ id, name }] }`, `midiIn { id, bytes }` | MIDI input (`midi/MidiIn.kt`). Bytes are raw and grouped for 8 ms. An id stays the same after a restart or a replug. |
 | `midiBtOpen`, `midiBtClose`, `midiBtAdd`, `midiBtRemove { address }`, event `midiBt` | Bluetooth MIDI controllers (`midi/BleMidi.kt`): `{ supported, devices: [{ address, name, open }] }`. `midiBtAdd` fails with `permission-denied`, `bt-off`, `no-device` or `cancelled`. |
 | `dreamSettings`, `wallpaperPick` | Open Android's screensaver settings, and its live wallpaper preview with this app's service. `no-settings` when the manufacturer removed the screen. |
 | `castSettings` | Opens Android's own screen for choosing a wireless display. |
@@ -333,9 +334,11 @@ the engine page with `&svOut=1&svSolo=dream|wall`. Choices are in `power.idle`, 
 
 ### MIDI controllers
 
-Settings → MIDI controller. The page reads MIDI with the WebView's own Web MIDI (`navigator.requestMIDIAccess`), so USB
-controllers need no native code. `src/mobile/midi-map.js` turns bytes into settings and actions; `shell-midi.js` is the
-page. Mappings are kept in `control.midi`, in the desktop's format, and always belong to the phone. What they drive is
+Settings → MIDI controller. `midi/MidiIn.kt` opens every controller Android lists (USB, Bluetooth, virtual) and sends the
+bytes to the page. The WebView's own Web MIDI is **not** used: when a device appears and vanishes at once (a loose USB
+plug), its callback crashes the app, and a request made while the app starts sometimes comes back empty.
+`src/mobile/midi-map.js` splits the bytes into messages and turns them into settings and actions; `shell-midi.js` is the
+page. Controllers are open only while MIDI is on, or its page is open, and the app is visible. Mappings are kept in `control.midi`, in the desktop's format, and always belong to the phone. What they drive is
 the current target: with the computer as target, settings are written there and actions go through `run`.
 
 - Values are written at most every 40 ms, whatever the controller sends. An action runs once per press.

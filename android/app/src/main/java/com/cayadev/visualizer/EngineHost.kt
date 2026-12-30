@@ -184,6 +184,7 @@ object EngineHost {
     }
 
     fun destroy() {
+        com.cayadev.visualizer.midi.MidiIn.stop() // yeni sayfa kendisi yeniden açar
         bridge?.detach()
         web?.let {
             (it.parent as? ViewGroup)?.removeView(it)

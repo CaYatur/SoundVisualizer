@@ -67,7 +67,7 @@
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
-    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(), recordDone: listeners(), midiBt: listeners(),
+    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(), recordDone: listeners(), midiBt: listeners(), midiPorts: listeners(), midiIn: listeners(),
   };
 
   /* İKİNCİ EKRAN (OutputHub.kt). Aynı motor, ikinci bir sayfada (`env.output`): ayar dosyası,
@@ -334,6 +334,10 @@
       onThermal(v && v.status);
     } else if (name === 'output') {
       onOutputState(v);
+    } else if (name === 'midiPorts') {
+      ev.midiPorts.emit(v);
+    } else if (name === 'midiIn') {
+      ev.midiIn.emit(v);
     } else if (name === 'midiBt') {
       ev.midiBt.emit(v);
     } else if (name === 'recordDone') {
@@ -2168,6 +2172,13 @@
     momentary: (list) => { if (!pc.on || !list.length) ev.momentaryFx.emit(Array.isArray(list) ? list.map(String) : []); },
     /* Bluetooth MIDI (midi/BleMidi.kt): { supported, devices: [{ address, name, open }] }. Açılan
        aygıt navigator.requestMIDIAccess listesinde görünür. */
+    /* MIDI denetleyicileri (midi/MidiIn.kt): açıkken baytlar gelir */
+    midi: Object.freeze({
+      start: () => request('midiStart'),
+      stop: () => request('midiStop'),
+      onPorts: (cb) => ev.midiPorts.add(cb),
+      onData: (cb) => ev.midiIn.add(cb),
+    }),
     midiBt: Object.freeze({
       open: () => request('midiBtOpen'),
       close: () => request('midiBtClose'),
