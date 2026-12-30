@@ -12,6 +12,7 @@
     <string name="camera_channel">Camera</string>
     <string name="camera_running">The visualizer is using the camera</string>
     <string name="tile_label">Visualizer</string>
+    <string name="wallpaper_info">Your scene, moving with the music</string>
     <string name="short_audio">Audio source</string>
     <string name="short_library">Library</string>
     <string name="short_layers">Layers</string>

@@ -174,6 +174,8 @@ object WebShell {
         "web/src/shared/json-delta.js",
         "web/src/mobile/pc-remote.js",
         "web/src/shared/link-phone.js",
+        // Ekran koruyucu ve duvar kâğıdının sayfası (idle/SoloStage.kt)
+        "web/src/mobile/solo.js",
         HOST_JS,
         "web/src/shared/ui-themes.js",
         "web/src/shared/mode-catalog.js",
@@ -236,6 +238,8 @@ object WebShell {
         // MIDI denetleyici (Ayarlar): giriş WebView'in Web MIDI'sinden
         "web/src/mobile/midi-map.js",
         "web/src/mobile/shell-midi.js",
+        // Ekran koruyucu ve canlı duvar kâğıdı ayarları (Görüntüleme)
+        "web/src/mobile/shell-idle.js",
     )
 
     private fun installHostScripts(context: Context, web: WebView, debug: Boolean, page: String, output: Boolean) {

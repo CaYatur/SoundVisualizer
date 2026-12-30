@@ -593,16 +593,7 @@
     const c = cfg();
     const S = window.SVSchema;
     if (!c || !sc || !S) return;
-    const def = window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {};
-    const next = Object.assign({}, c);
-    const data = sc.data || {};
-    for (const k of S.SCENE_KEYS) {
-      const v = data[k] !== undefined ? data[k] : def[k];
-      if (v === undefined) delete next[k];
-      else next[k] = JSON.parse(JSON.stringify(v));
-    }
-    next._activeSceneId = sc.id;
-    A().config.set(next);
+    A().config.set(window.SVSolo.withScene(c, sc, S.SCENE_KEYS, window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {}));
     grabSceneThumb(sc.id);
   }
   /* SAHNENİN KÜÇÜK RESMİ (masaüstündeki grabSceneThumb, src/admin/admin.js): sahne açılınca,

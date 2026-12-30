@@ -51,7 +51,7 @@ const remove = () => { try { D.adb(['uninstall', PROBE]); } catch { /* kurulu de
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-midi-'));
   remove();
   install(build(dir));
-  const a = await D.connect(await D.launch());
+  let a = await D.connect(await D.launch());
   const ev = (s) => a.evaluate(s);
   await until(() => ev('!!(window.SVShellMidi && SVAndroid.config.get() && SVShell.state().visible !== false)'), 15000);
   const keep = await ev('JSON.stringify({ control: SVAndroid.config.get().control || {}, visualizer: SVAndroid.config.get().visualizer, layers: SVAndroid.config.get().layers, scenes: SVAndroid.config.get().scenes || [], milkdrop: SVAndroid.config.get().milkdrop, _activeSceneId: SVAndroid.config.get()._activeSceneId || null, isBlackout: false })');
@@ -113,9 +113,9 @@ const remove = () => { try { D.adb(['uninstall', PROBE]); } catch { /* kurulu de
     const bars = `(() => { const c = ${G}; return SVLayers.effectivePath(c, 'visualizer.barCount').split('.').reduce((o, k) => o[k], c); })()`;
     await ev(`(() => { const c = JSON.parse(JSON.stringify(${G})); c.visualizer.barCount = 64; SVLayers.setEffective(c, 'visualizer.barCount', 64); SVAndroid.config.patch({ visualizer: c.visualizer, layers: c.layers }); return 1; })()`);
     const b0 = await ev(bars);
-    send(Array(10).fill(hx(0xb0, 20, 1)).join(' ')); await sleep(500);
+    send(Array(10).fill(hx(0xb0, 20, 1)).join(' ')); await until(async () => (await ev(bars)) >= b0 + 10, 4000);
     const b1 = await ev(bars);
-    send(Array(10).fill(hx(0xb0, 20, 127)).join(' ')); await sleep(500);
+    send(Array(10).fill(hx(0xb0, 20, 127)).join(' ')); await until(async () => Math.abs((await ev(bars)) - b0) <= 1, 4000);
     check('sonsuz düğme ileri ve geri', b1 > b0 && Math.abs((await ev(bars)) - b0) <= 1, [b0, b1, await ev(bars)]);
     send(hx(0x90, 1, 100) + ' ' + hx(0x80, 1, 0)); await sleep(700);
     check('sahne tuşu', (await ev(`${G}._activeSceneId`)) === 'p2');
@@ -136,6 +136,13 @@ const remove = () => { try { D.adb(['uninstall', PROBE]); } catch { /* kurulu de
     const t1 = await ev(type);
     check('aygıt geri gelince sürüyor', await until(async () => { try { send(hx(0x90, 4, 100) + ' ' + hx(0x80, 4, 0)); } catch { return false; } await sleep(700); return (await ev(type)) !== t1; }, 10000));
     check('sayfada hata yok', !a.logs.some((l) => /error/i.test(String(l.level || l.type || ''))), a.logs.filter((l) => /error/i.test(String(l.level || l.type || ''))).slice(0, 3));
+    // MIDI açıkken yeniden açılış: ilk istek boş ya da yanıtsız kalabiliyor
+    await ev('SVAndroid.config.flush()');
+    for (const n of [1, 2, 3]) {
+      a.close();
+      a = await D.connect(await D.launch());
+      check('açılışta aygıt bulundu ' + n, await until(async () => /Probe/.test(await ev('SVShellMidi.sub()')), 12000), await ev('SVShellMidi.sub()'));
+    }
   } finally {
     await ev(`(() => { SVAndroid.config.patch(${keep}); return SVAndroid.config.flush(); })()`).catch(() => {});
     await sleep(600);

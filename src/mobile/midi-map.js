@@ -11,6 +11,24 @@
    target: ayar yolu ('visualizer.glow'), 'action:nextScene', 'scene:<id>' ya da 'fx:flash'
    (son ikisi yalnız telefonda). */
 (function () {
+  /** Bayt akışını iletilere böler (USB'de "running status" ve yarım ileti gelebilir). */
+  function framer() {
+    let st = 0; // geçerli durum baytı; SysEx içinde 0
+    let data = [];
+    return (bytes) => {
+      const out = [];
+      for (const b of bytes || []) {
+        if (b >= 0xf8) continue; // saat iletileri araya girer, akışı bozmaz
+        if (b & 0x80) { st = b < 0xf0 ? b : 0; data = []; continue; }
+        if (!st) continue;
+        data.push(b);
+        const need = (st & 0xf0) === 0xc0 || (st & 0xf0) === 0xd0 ? 1 : 2;
+        if (data.length === need) { out.push([st].concat(data)); data = []; }
+      }
+      return out;
+    };
+  }
+
   /** Tek ileti → { kind, channel, num, raw, on } ya da null (saat, SysEx, perde…). */
   function parse(d) {
     if (!d || d.length < 3) return null;
@@ -99,7 +117,7 @@
     };
   }
 
-  const api = { parse, label, valueFor, posOf, accepts, create };
+  const api = { framer, parse, label, valueFor, posOf, accepts, create };
   if (typeof window !== 'undefined') window.SVMidiMap = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

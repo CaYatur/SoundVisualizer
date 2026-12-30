@@ -77,7 +77,7 @@ async function connect(pid, notId, opts) {
   for (let i = 0; i < 50 && !page; i++) {
     try {
       const list = await (await fetch('http://127.0.0.1:' + port + '/json')).json();
-      page = list.find((p) => p.type === 'page' && String(p.url).startsWith(ORIGIN) && p.id !== notId && /[?&]svOut=1/.test(p.url) === !!(opts && opts.output));
+      page = list.find((p) => p.type === 'page' && String(p.url).startsWith(ORIGIN) && p.id !== notId && (/[?&]svSolo=(\w+)/.exec(p.url) || [])[1] === (opts || {}).solo && /[?&]svOut=1/.test(p.url) === !!(opts && (opts.output || opts.solo)));
     } catch { /* henüz hazır değil */ }
     if (!page) await sleep(200);
   }
@@ -167,4 +167,4 @@ async function allowListener() {
   await sleep(500);
 }
 
-module.exports = { PKG, ORIGIN, sdkDir, adb, adbPath, launch, pidOf, connect, sleep, screencap, allowListener };
+module.exports = { PKG, ORIGIN, sdkDir, adb, adbPath, launch, pidOf, devtoolsSocket, connect, sleep, screencap, allowListener };

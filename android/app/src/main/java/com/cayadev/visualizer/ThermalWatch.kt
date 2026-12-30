@@ -36,6 +36,8 @@ object ThermalWatch {
                 if (s == status) return@addThermalStatusListener
                 status = s
                 listener?.invoke(s)
+                // Uygulama hiç açılmadıysa dinleyici yok; ekran koruyucu ve duvar kâğıdı yine de duyar
+                com.cayadev.visualizer.idle.SoloStage.event("thermal", org.json.JSONObject().put("status", s))
             }
         } catch (e: RuntimeException) {
             // Isı bilgisini vermeyen cihaz: kalite kendiliğinden düşmez, gerisi aynı

@@ -51,7 +51,7 @@ object OutputHub {
     private const val SHOT_WIDTH = 480
 
     private val main = Handler(Looper.getMainLooper())
-    private var show: Show? = null
+    private var show: ScenePresentation? = null
     private var web: WebView? = null
     private var bridge: Bridge? = null
     private var started = false
@@ -80,6 +80,8 @@ object OutputHub {
 
     private fun displays(app: Context): List<Display> =
         app.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            // Kendi sanal ekranlarımız (duvar kâğıdı, canlı kayıt) TV değil
+            .filter { it.flags and Display.FLAG_PRIVATE == 0 || it.name != "SoundVisualizer" }
             .filter { it.displayId != Display.DEFAULT_DISPLAY && !(recFps > 0 && it.displayId == show?.display?.displayId) }
 
     fun state(app: Context): JSONObject {
@@ -104,7 +106,7 @@ object OutputHub {
     fun openOn(app: Context, d: Display, rec: Int): Boolean {
         closeNow()
         recFps = rec
-        val s = Show(app, d)
+        val s = ScenePresentation(app, d)
         try {
             s.show()
         } catch (e: RuntimeException) {
@@ -220,18 +222,19 @@ object OutputHub {
         }
     }
 
-    private class Show(context: Context, display: Display) : Presentation(context, display, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
-        val frame = FrameLayout(getContext()).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-
-        override fun onCreate(savedInstanceState: Bundle?) {
-            super.onCreate(savedInstanceState)
-            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            setCancelable(false)
-            setContentView(frame)
-        }
-    }
 }
 
+/* Yalnız sahneyi taşıyan pencere: TV, canlı kayıt ve duvar kâğıdının sanal ekranı. */
+class ScenePresentation(context: Context, display: Display) : Presentation(context, display, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
+    val frame = FrameLayout(getContext()).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        setCancelable(false)
+        setContentView(frame)
+    }
+}
 /* Çıkış sayfasının isteyebildikleri: yalnız sahneyi çizmek için OKUDUKLARI. Ayar yazamaz,
    ses kaynağı, bağlantı ya da pencere açamaz. */
 class OutputRequests(private val context: Context, private val app: Bridge.RequestHandler) : Bridge.RequestHandler {
