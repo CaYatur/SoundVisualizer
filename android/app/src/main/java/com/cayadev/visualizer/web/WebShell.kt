@@ -62,7 +62,7 @@ object WebShell {
      * PLAN 0E7); bu yüzden burada Activity'ye özgü hiçbir şey kullanılmaz.
      */
     @SuppressLint("SetJavaScriptEnabled")
-    fun create(context: Context, debug: Boolean, page: String, onRendererGone: (WebView) -> Unit): WebView {
+    fun create(context: Context, debug: Boolean, page: String, output: Boolean = false, onRendererGone: (WebView) -> Unit): WebView {
         if (debug) WebView.setWebContentsDebuggingEnabled(true)
         val appContext = context.applicationContext
         val loader = WebViewAssetLoader.Builder()
@@ -150,7 +150,7 @@ object WebShell {
             }
         }
 
-        installHostScripts(context, web, debug, page)
+        installHostScripts(context, web, debug, page, output)
         return web
     }
 
@@ -159,6 +159,7 @@ object WebShell {
        aynı tayf ve halka), demo ses, ayar dosyalarının biçimi ve v4 göçü,
        ileti biçimi, ses girişi ve sessizlik algılama, window.api; en son arayüz
        temaları ve mobil arayüz kabuğu (sayfanın betikleri bitince kurulur). */
+    private const val HOST_JS = "web/src/mobile/android-host.js"
     private val HOST_SCRIPTS = listOf(
         "web/src/shared/audio-spectrum.js",
         "web/src/shared/demo-audio.js",
@@ -173,7 +174,7 @@ object WebShell {
         "web/src/shared/json-delta.js",
         "web/src/mobile/pc-remote.js",
         "web/src/shared/link-phone.js",
-        "web/src/mobile/android-host.js",
+        HOST_JS,
         "web/src/shared/ui-themes.js",
         "web/src/shared/mode-catalog.js",
         "web/src/shared/autovj.js",
@@ -232,16 +233,18 @@ object WebShell {
         "web/src/mobile/export-ui.js",
     )
 
-    private fun installHostScripts(context: Context, web: WebView, debug: Boolean, page: String) {
+    private fun installHostScripts(context: Context, web: WebView, debug: Boolean, page: String, output: Boolean) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         val origins = setOf(ORIGIN)
         /* Sayfa adı adresten: aynı motor sayfa değiştirebiliyor (dışa aktarım, ExportFlow).
            [page] yalnız ilk yükleme için; belge başı betiği her sayfada yeniden çalışır. */
-        val env = "window.__SV_ANDROID = Object.freeze({ debug: $debug, " +
+        val env = "window.__SV_ANDROID = Object.freeze({ debug: $debug, output: $output, " +
             "page: (location.pathname.indexOf('/assets/web/') === 0 ? location.pathname.slice(12) : ${jsString(page)}), " +
             "version: ${jsString(com.cayadev.visualizer.BuildConfig.VERSION_NAME)}, webview: ${jsString(webViewVersion(context))} });"
         WebViewCompat.addDocumentStartJavaScript(web, env, origins)
-        for (path in HOST_SCRIPTS) WebViewCompat.addDocumentStartJavaScript(web, readAsset(context, path), origins)
+        // İkinci ekranın sayfası yalnız çizer: arayüz betikleri hiç yüklenmez
+        val scripts = if (output) HOST_SCRIPTS.subList(0, HOST_SCRIPTS.indexOf(HOST_JS) + 1) else HOST_SCRIPTS
+        for (path in scripts) WebViewCompat.addDocumentStartJavaScript(web, readAsset(context, path), origins)
     }
 
     private fun readAsset(context: Context, path: String): String =

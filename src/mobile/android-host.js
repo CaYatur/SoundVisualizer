@@ -67,8 +67,101 @@
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
-    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(),
+    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(),
   };
+
+  /* İKİNCİ EKRAN (OutputHub.kt). Aynı motor, ikinci bir sayfada (`env.output`): ayar dosyası,
+     çalar ve bağlantı bu sayfada; o sayfa motora giden her şeyi buradan alır. Olaylar tek
+     yerden, dinleyicilere dağıtılırken aktarılır. Çıkış açıkken bu sayfa sahneyi çizmez:
+     motora boş katman listesi gider (kayıtlı ayar ve arayüz aynı kalır). */
+  const IS_OUT = !!(window.__SV_ANDROID && window.__SV_ANDROID.output);
+  const RELAY = ['config', 'configPatch', 'presets', 'presetsDelta', 'nowPlaying', 'showClock', 'momentaryFx', 'lyricsClock', 'lyricsLib', 'mdSprite', 'texturesChanged', 'mediaScrub', 'tbar'];
+  const KEEP = ['nowPlaying', 'showClock', 'momentaryFx', 'lyricsClock', 'lyricsLib']; // geç açılan çıkışa son hâli
+  const output = { open: false, display: null, displays: [] };
+  const outLast = {};
+  let outMd = '';
+  const outPresets = new Map(); // sayfa açıkken gelen presetler (PC'ninkiler diskte yok)
+  function idle(c) {
+    if (!output.open || !c || typeof c !== 'object') return c;
+    const o = Object.assign({}, c);
+    if (Array.isArray(c.layers)) o.layers = [];
+    if (Array.isArray(c.postfx)) o.postfx = [];
+    if (c.timeline && typeof c.timeline === 'object') o.timeline = Object.assign({}, c.timeline, { enabled: false });
+    // Geçiş, bırakılan sahnenin WebGL bağlamlarını bir süre daha tutardı
+    if (c.transition && typeof c.transition === 'object') o.transition = Object.assign({}, c.transition, { enabled: false });
+    return o;
+  }
+  /* Güç ayarı ham gider: çıkış kendi ekranına göre ölçekler, telefondaki açık sayfanın düşük
+     kare sınırını almaz. */
+  function relay(k, v) {
+    if (!output.open) return;
+    if ((k === 'config' || k === 'configPatch') && v && v.power && config && config.power) v = Object.assign({}, v, { power: config.power });
+    // Metin olarak: uygulama büyük ayarı çözüp yeniden kurmasın, olduğu gibi geçirsin
+    request('outputRelay', { k, s: JSON.stringify(v === undefined ? null : v) }).catch(() => {});
+  }
+  if (IS_OUT) {
+    // Son hâl, motor dinlemeye başlamadan gelebilir: saklanır
+    for (const k of KEEP) ev[k] = memory();
+  } else {
+    for (const k of RELAY) {
+      const emit = ev[k].emit;
+      const cfgKey = k === 'config' || k === 'configPatch';
+      ev[k].emit = (v) => {
+        if (KEEP.indexOf(k) >= 0) outLast[k] = v;
+        if (k === 'presetsDelta' && v) {
+          for (const id of v.remove || []) outPresets.delete(String(id));
+          for (const p of v.upsert || []) outPresets.set(String(p.id), p);
+        }
+        relay(k, v);
+        emit(cfgKey ? idle(v) : v);
+      };
+    }
+  }
+  function onOutputState(v) {
+    const was = output.open;
+    Object.assign(output, { open: !!(v && v.open), display: v ? v.display : null, displays: (v && v.displays) || [] });
+    if (was !== output.open && config) ev.config.emit(engineOf(viewCfg()));
+    if (!output.open) { outMd = ''; ev.outputShot.emit(null); }
+    ev.output.emit(output);
+  }
+  function outputSnapshot() {
+    if (!output.open || !config) return; // ayar yüklenince requestConfig gönderir
+    relay('hold', timelineHold);
+    relay('config', engineOf(viewCfg()));
+    if (outPresets.size) relay('presetsDelta', { upsert: Array.from(outPresets.values()), remove: [], gen: Date.now() });
+    for (const k of KEEP) if (k in outLast) relay(k, outLast[k]);
+  }
+  /* Çizelgenin kendi sesi bu sayfada üretiliyor (uygulamadan gelen ses oraya zaten gidiyor) */
+  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096)); return btoa(s); };
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  function relayFrame(f) {
+    if (!output.open || !timelineHold) return;
+    relay('audio', { freq: b64(f.freq), time: b64(f.time), left: b64(f.left), right: b64(f.right), sampleRate: f.sampleRate });
+  }
+  let outFirst = null;
+  const outConfig = IS_OUT ? new Promise((r) => { outFirst = r; }) : null;
+  function onRelay(m) {
+    if (!m || !m.k) return;
+    const v = JSON.parse(m.s);
+    if (m.k === 'hold') {
+      timelineHold = !!v;
+      state.source = v ? 'timeline' : 'demo';
+    } else if (m.k === 'config') {
+      config = v;
+      const c = engineView(v);
+      if (outFirst) { outFirst(c); outFirst = null; } else ev.config.emit(c);
+    } else if (m.k === 'configPatch') {
+      if (!config) return;
+      config = Object.assign({}, config, v);
+      ev.configPatch.emit(engineView(v));
+    } else if (m.k === 'audio') {
+      lastNativeAt = now();
+      ev.audio.emit({ freq: unb64(v.freq), time: unb64(v.time), left: unb64(v.left), right: unb64(v.right), sampleRate: v.sampleRate });
+    } else if (RELAY.indexOf(m.k) >= 0) {
+      if (m.k === 'nowPlaying') nowPlaying = v;
+      ev[m.k].emit(v);
+    }
+  }
 
   let config = null;
   let geometryLock = false;
@@ -94,6 +187,7 @@
     state.nativeFrames++;
     state.audioFrames++;
     ev.audio.emit(frame);
+    relayFrame(frame);
     const s = silence && silence.push(frame, now());
     if (s) {
       state.silent = s === 'silent';
@@ -124,6 +218,7 @@
   function onBinary(buf) {
     const h = M && M.readHeader(buf);
     if (!h || !input) { state.badBinary++; return; }
+    if (IS_OUT && timelineHold) return; // çizelgenin sesi telefonun sayfasından gelir
     if (h.type === M.TYPE_PCM) {
       const m = M.readPcm(buf);
       /* Çizelge sesi seçiliyken, ya da hedef bu telefonken PC paketi görüntünün üstüne binmez.
@@ -203,6 +298,16 @@
       emitLowPower();
     } else if (name === 'thermal') {
       onThermal(v && v.status);
+    } else if (name === 'output') {
+      onOutputState(v);
+    } else if (name === 'outputReady') {
+      outputSnapshot();
+    } else if (name === 'outputShot') {
+      if (output.open) ev.outputShot.emit({ src: 'data:image/jpeg;base64,' + v.jpeg, width: v.width, height: v.height });
+    } else if (name === 'outputMeter') {
+      outMd = String((v && v.s) || '');
+    } else if (name === 'relay') {
+      if (IS_OUT) onRelay(v);
     } else if (name === 'inbox') {
       ev.inbox.emit(v);
     } else if (name === 'audioStatus') {
@@ -653,7 +758,8 @@
   let controlFocus = false;
   function phonePower(p) {
     const out = Object.assign({}, p);
-    const limit = MAX_RES[p.maxRes == null ? 720 : p.maxRes];
+    const res = IS_OUT ? p.outputRes : p.maxRes;
+    const limit = MAX_RES[res == null ? 720 : res];
     const dpr = window.devicePixelRatio || 1;
     const short = Math.min(window.screen.width, window.screen.height) * dpr;
     if (limit && short > limit) out.renderScale = Math.max(0.4, (Number(p.renderScale) || 1) * (limit / short));
@@ -1394,6 +1500,7 @@
   wantsPcSong = () => pc.state === 'connected' && !audioSend && (pc.on || usePcAudio || playPc);
   /* Görüntü PC sesini ne zaman izler. Hedef bu telefonken bağlantı tek başına yetmez. */
   function followPcAudio() {
+    if (IS_OUT) return true; // hangi sesin geleceğine telefonun sayfası karar verdi
     if (audioSend || pc.state !== 'connected') return false;
     return !(pc.on && previewMode !== 'smooth') && (pc.on || usePcAudio || playPc);
   }
@@ -1913,6 +2020,7 @@
       /* Çizelge sesi: görüntüyü ve çalan parçayı bu kaynak sürer. PC paketi o sırada yok sayılır. */
       timeline: (on) => {
         timelineHold = !!on;
+        relay('hold', timelineHold);
         if (!on) timelineNp = null;
         if (on) {
           state.source = 'timeline';
@@ -1976,6 +2084,16 @@
     /** Isınma kademesi (0 normal … 3): Ayarlar'daki bilgi satırı */
     thermal: () => (thermal && !(config && config.power && config.power.thermal === false) ? thermal.state.level : 0),
     onThermal: (cb) => ev.thermal.add(cb),
+    /* İkinci ekran (TV, projektör): { open, display, displays: [{ id, name, width, height }] }.
+       onShot: çıkışın küçük resmi ({ src, width, height }; kapanınca null). */
+    output: Object.freeze({
+      get: () => output,
+      open: (id) => request('outputOpen', id == null ? {} : { display: id }),
+      close: () => request('outputClose'),
+      cast: () => request('castSettings'),
+      onChange: (cb) => ev.output.add(cb),
+      onShot: (cb) => ev.outputShot.add(cb),
+    }),
     /* Paylaş ile gelenler ve kısayollar (share/ShareInbox.kt). take() kutuyu boşaltır. */
     inbox: Object.freeze({
       take: async () => {
@@ -2068,7 +2186,10 @@
 
   /* HOST.md'deki tablo, aynı sırayla. */
   window.api = {
-    requestConfig: () => profile.load().then(() => engineOf(viewCfg())),
+    requestConfig: () => {
+      if (IS_OUT) { request('outputHello').catch(() => {}); return outConfig; }
+      return profile.load().then(() => { outputSnapshot(); return idle(engineOf(viewCfg())); });
+    },
     onConfig: (cb) => ev.config.add(cb),
     onConfigPatch: (cb) => ev.configPatch.add(cb),
     /* Sarma kopyası (#1174) masaüstünde: telefonda kopya yok, eşlem hep boş. Medya modu
@@ -2095,7 +2216,7 @@
        son medya oturumu okunur (şarkı açıkken uygulama yeni açıldıysa). */
     nowPlayingCurrent: () => {
       if (nowPlaying && nowPlaying.has) return resolved(nowPlaying);
-      if (!native) return resolved(nowPlaying);
+      if (!native || IS_OUT) return resolved(nowPlaying);
       return request('nowPlayingStatus').then((s) => {
         const st = s && s.state;
         if (st && st.has) {
@@ -2108,7 +2229,16 @@
     },
     onNativeAudio: (cb) => { ev.audio.add(cb); startDemo(); },
     // Seviye ölçer: arayüzün üst bilgisindeki çubuklar (~30 Hz)
-    sendAudioMeter: (m) => { if (ev.meter.size) ev.meter.emit(m); },
+    sendAudioMeter: (m) => {
+      if (IS_OUT) {
+        // Otomatik geçişin seçtiği preset: telefondaki arayüz adını buradan öğrenir
+        const s = JSON.stringify((m && m.mdPreset) || null);
+        if (s !== outMd) { outMd = s; request('outputMeter', { s }).catch(() => {}); }
+        return;
+      }
+      if (output.open && m) m = Object.assign({}, m, { mdPreset: outMd ? JSON.parse(outMd) : null });
+      if (ev.meter.size) ev.meter.emit(m);
+    },
     sendOscHit: noop, // OSC yok
     sendMessage: noop,
     claimCamRelay: () => resolved(false), // kamera aktarımı yayın istemcileri içindir
@@ -2144,7 +2274,7 @@
       const local = native ? request('logoLibRead', { id }).catch(() => null) : resolved(null);
       return Promise.resolve(local).then((rec) => {
         if (rec && rec.b64) return rec;
-        if (!pc.on) return rec || null;
+        if (!pc.on && !IS_OUT) return rec || null;
         return pcAsk('logo.get', { id }).then((r) => (r && r.ok && r.result && r.result.b64 ? r.result : (rec || null)));
       });
     },

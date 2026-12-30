@@ -38,6 +38,8 @@ class Bridge(
     private val context: Context,
     private val handler: RequestHandler,
     /** Sayfadan gelen ikili iletiler (dışa aktarım kareleri); başlık denetlenmiş olarak. */
+    /** İkinci ekranın sayfası (OutputHub): yalnız çizer, ses kaynağının durumunu üstlenmez. */
+    private val output: Boolean = false,
     private val binary: ((Messages.Header, ByteArray) -> Unit)? = null,
 ) {
     private val tag = "SVBridge"
@@ -89,6 +91,7 @@ class Bridge(
         when (msg.optString("t")) {
             "hello" -> {
                 reply = proxy
+                if (output) { helloOutput(proxy); return }
                 // Ses kaynakları artık bu sayfaya yazar
                 AudioHub.sink = { bytes -> postBinary(bytes) }
                 AudioHub.events = { source, state -> event("audioStatus", JSONObject().put("source", source).put("state", state)) }
@@ -102,6 +105,7 @@ class Bridge(
                 // Yeni sayfa pil durumunu ve ekran kenarı boşluklarını hemen bilsin
                 event("powerSource", JSONObject().put("onBattery", PowerWatch.onBattery))
                 event("thermal", JSONObject().put("status", com.cayadev.visualizer.ThermalWatch.status))
+                com.cayadev.visualizer.OutputHub.send(context)
                 com.cayadev.visualizer.EngineHost.activity?.lastInsets?.let { event("insets", it) }
                 com.cayadev.visualizer.EngineHost.sendUiMode(context.applicationContext.resources.configuration)
                 /* Sayfa hazır. Açılıştan önce ölçülen parça bu andan önce
@@ -119,6 +123,12 @@ class Bridge(
                 }
             }
         }
+    }
+
+    private fun helloOutput(proxy: JavaScriptReplyProxy) {
+        proxy.postMessage(JSONObject().put("t", "hello").put("v", Messages.VERSION).put("app", BuildConfig.VERSION_NAME).put("sdk", Build.VERSION.SDK_INT).toString())
+        event("powerSource", JSONObject().put("onBattery", PowerWatch.onBattery))
+        event("thermal", JSONObject().put("status", com.cayadev.visualizer.ThermalWatch.status))
     }
 
     private fun onBinary(bytes: ByteArray) {
@@ -146,6 +156,7 @@ class Bridge(
     /** Sayfa kapanırken: ses kaynakları artık bu sayfaya yazmaz. */
     fun detach() {
         reply = null
+        if (output) return
         AudioHub.sink = null
         AudioHub.events = null
     }

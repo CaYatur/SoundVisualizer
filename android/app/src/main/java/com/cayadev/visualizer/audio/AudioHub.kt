@@ -30,6 +30,10 @@ object AudioHub {
     @Volatile
     var sink: ((ByteArray) -> Boolean)? = null
 
+    /** İkinci ekranın sayfası (OutputHub); telefonun sayfası dursa da sürer. */
+    @Volatile
+    var outSink: ((ByteArray) -> Boolean)? = null
+
     /** Sayfa durunca kareyi WebView kuyruğuna yazma. PC aktarımı `tap` ile sürer. */
     @Volatile
     var pagePaused = false
@@ -138,6 +142,7 @@ object AudioHub {
     }
 
     private fun post(msg: ByteArray) {
+        outSink?.let { o -> main.post { o(msg) } }
         val s = sink
         /* Arka planda sayfa kareyi işlemez. Kuyruğa yazmak çizim sürecini
            şişirip düşürüyordu; PC'ye giden kopya bundan önce `tap` ile ayrıldı. */
