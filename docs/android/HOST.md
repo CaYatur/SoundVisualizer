@@ -238,6 +238,10 @@ Available since phase 0E (requests over the channel in [MESSAGES.md](MESSAGES.md
 | `outputOpen { display? }`, `outputClose` | Opens the scene on a connected screen (`Presentation`), or closes it. Fails with `no-display`. See "Second screen". |
 | `outputRelay { k, s }` | One engine event for the second screen's page: `k` names it, `s` is its value as JSON text, passed on without parsing. |
 | events `outputReady`, `outputShot`, `outputMeter` | The second screen's page asks for the full state; a 480 px wide picture of it (`{ jpeg, width, height }`, while the app is in front); the MilkDrop preset it is showing. |
+| `recordStart { width, height, fps, bitrate, name }`, `recordStop` | Live recording (`record/LiveRecord.kt`). Fails with `busy` (the TV output is open), `space`, `encoder` or `display`. Progress is `rec: { ready, ms, fps }` in the `output` state; see "Live recording". |
+| event `recordDone` | `{ uri, name, ms, why }`, or `{ error }`. `why` says the recording ended by itself (`space`, `display`, `engine`, `encode`). |
+| `recordPcm { rate, s }` | The timeline's sound, which is made in the page, for the recording: 16-bit stereo, base64. |
+| `outputDrawn` | The recording's page has drawn the scene; recording starts here. |
 | `castSettings` | Opens Android's own screen for choosing a wireless display. |
 | `appToBack` | `moveTaskToBack`; the Activity stays. |
 | `keepAwake { on }` | Keeps the screen on while the engine is shown (the page sends the desktop's `power.keepAwake`, default on; always on on the export page). Set on the engine's container view, so it follows the engine into the floating window and survives an Activity rebuild; not on the WebView itself, because Chromium manages that one for media. |
@@ -299,6 +303,23 @@ and no interface scripts (`__SV_ANDROID.output`):
 - Unplugging the screen or starting an export closes the output and the scene returns to the phone.
 
 `node android/tools/probe-output.js` checks this on an emulator with a simulated second display.
+
+### Live recording
+
+Records the scene as it plays, with its sound, to an MP4 in the gallery. It is the second screen's page on a private
+virtual display whose surface is the video encoder's input, so no frame is copied, the controls are not in the video and
+the scene can be changed while recording. TV output and recording use the same page and exclude each other.
+
+- Recording starts when the page has drawn the scene, not when the button is pressed.
+- **Sound** is the sound the page reacts to: system audio, microphone, the in-app player, the computer's audio or the
+  timeline. The `visualizer` source has only a waveform, so that recording is silent, and the page says so.
+- Sound is placed on the picture's clock (`RecAudio.kt`). Blocks arrive in bursts on a busy phone, so a gap is filled
+  with silence only when it lasts a whole second. The player hands over every block with the time it was heard, also the
+  blocks it no longer shows to the page because they are late.
+- The recording ends by itself, and keeps what it has, when less free space remains than a copy to the gallery needs, at
+  3.9 GB, or when the page fails. It ends when the app is closed.
+
+`node android/tools/probe-record.js` records on an emulator and measures the file's tracks, length and beep spacing.
 
 ## In-app player (phase 2.3)
 

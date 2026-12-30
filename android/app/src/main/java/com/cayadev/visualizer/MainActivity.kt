@@ -454,6 +454,7 @@ class MainActivity : ComponentActivity() {
             // Motor yüzen pencerede yaşıyor; yalnız bu ekranı bırak
             Log.i(TAG, "Activity kapandı, motor yüzen pencerede sürüyor")
         } else if (isFinishing) {
+            com.cayadev.visualizer.record.LiveRecord.stop(applicationContext)
             OutputHub.close(this)
             // Görüntüsü olmayan sesi yakalamaya devam etmenin anlamı yok
             AudioService.stop(this)

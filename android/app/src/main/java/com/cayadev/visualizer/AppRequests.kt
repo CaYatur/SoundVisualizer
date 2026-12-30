@@ -454,8 +454,21 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             // İkinci ekran (OutputHub.kt)
             "outputState" -> reply.ok(OutputHub.state(app))
             "outputOpen" -> if (OutputHub.open(app, if (args.has("display")) args.optInt("display") else null)) reply.ok(OutputHub.state(app)) else reply.fail("no-display")
-            "outputClose" -> { OutputHub.close(app); reply.ok(OutputHub.state(app)) }
+            "outputClose" -> { if (!com.cayadev.visualizer.record.LiveRecord.active) OutputHub.close(app); reply.ok(OutputHub.state(app)) }
             "outputRelay" -> { OutputHub.relay(args); reply.ok() }
+            // Canlı kayıt (record/LiveRecord.kt); sonuç `recordDone` olayıyla
+            "recordStart" -> {
+                val why = com.cayadev.visualizer.record.LiveRecord.start(app, args)
+                if (why == null) reply.ok(OutputHub.state(app)) else reply.fail(why)
+            }
+            "recordStop" -> { com.cayadev.visualizer.record.LiveRecord.stop(app); reply.ok() }
+            // Çizelgenin sesi sayfada üretiliyor: 16 bit stereo, base64
+            "recordPcm" -> {
+                val raw = java.nio.ByteBuffer.wrap(android.util.Base64.decode(args.optString("s"), android.util.Base64.NO_WRAP)).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val pcm = ShortArray(raw.remaining()).also { raw.get(it) }
+                AudioHub.recTap?.invoke(args.optInt("rate", 48000), 2, pcm, pcm.size, -1.0)
+                reply.ok()
+            }
             // Kablosuz ekran: Android'in kendi yansıtma ayarı
             "castSettings" -> {
                 if (live == null) { reply.fail("no-activity"); return }

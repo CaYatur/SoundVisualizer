@@ -38,6 +38,7 @@ class PcmClock(
 ) {
     class Chunk(val gen: Int, val startFrame: Long, val sampleRate: Int, val channels: Int, val samples: ShortArray) {
         val frames: Int get() = samples.size / channels
+        internal var heard = false
     }
 
     @Volatile
@@ -96,12 +97,22 @@ class PcmClock(
     /**
      * Oynatma konumu [positionMs]'ye kadar duyulmuş olan blokları [out]'a verir.
      * Dönen: bırakılan blok sayısı.
+     *
+     * [heard]: canlı kayıt. Görüntü için bayat sayılıp atılan bloklar dahil HER blok, sırayla ve
+     * bir kez; ikinci değer bloğun başının kaç ms önce çalındığı. Kayıtta sesten parça kaybolmasın.
      */
-    fun release(positionMs: Long, out: (Chunk) -> Unit): Int {
+    fun release(positionMs: Long, heard: ((Chunk, Double) -> Unit)? = null, out: (Chunk) -> Unit): Int {
         val g = gen
         if (g != seenGen) {
             seenGen = g
             segStartMs = positionMs
+        }
+        for (c in queue) {
+            if (c.gen != g) continue
+            val played = (positionMs - segStartMs) * c.sampleRate / 1000
+            if (c.startFrame > played) break
+            // Kayıt yokken de işaretlenir: kayıt başlayınca eski bloklar gelmesin
+            if (!c.heard) { c.heard = true; heard?.invoke(c, (played - c.startFrame) * 1000.0 / c.sampleRate) }
         }
         var n = 0
         while (n < maxPerRelease) {

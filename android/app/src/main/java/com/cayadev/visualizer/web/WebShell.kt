@@ -231,6 +231,8 @@ object WebShell {
         "web/src/mobile/shell-timeline.js",
         "web/src/mobile/shell-timeline-forms.js",
         "web/src/mobile/export-ui.js",
+        // Canlı kayıt: kart (Dışa Aktar sayfasında) ve süre çipi
+        "web/src/mobile/shell-record.js",
     )
 
     private fun installHostScripts(context: Context, web: WebView, debug: Boolean, page: String, output: Boolean) {

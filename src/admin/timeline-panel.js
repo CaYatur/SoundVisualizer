@@ -1943,17 +1943,18 @@
   }
 
   // Son kopyalama anı: Ctrl+V ses panosu ile görsel panodan yenisini seçer
+  // Hangi pano son kopyalandı: ses şeritleriyle ortak sayaç (saatle aynı ms'de eşit kalıyordu)
   let clipStamp = 0;
   function copySelection() {
     if (multi.length > 1) {
       clipboard = { group: TE().copyGroup(pickedClips(), ensureTransport().tl) };
-      if (clipboard.group) clipStamp = Date.now();
+      if (clipboard.group) clipStamp = window.SVClipSeq = (window.SVClipSeq || 0) + 1;
       return !!clipboard.group;
     }
     const c = selClip();
     if (!c) return false;
     clipboard = JSON.parse(JSON.stringify(c));
-    clipStamp = Date.now();
+    clipStamp = window.SVClipSeq = (window.SVClipSeq || 0) + 1;
     return true;
   }
 
