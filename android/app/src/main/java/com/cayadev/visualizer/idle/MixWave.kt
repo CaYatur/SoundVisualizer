@@ -40,7 +40,7 @@ object MixWave {
             v.enabled = false
             v.captureSize = Visualizer.getCaptureSizeRange()[1]
             v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
-            val rate = v.samplingRate / 1000
+            val rate = AudioHub.mixRate(app)
             v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                 override fun onWaveFormDataCapture(x: Visualizer, wave: ByteArray, samplingRate: Int) {
                     val now = SystemClock.uptimeMillis()

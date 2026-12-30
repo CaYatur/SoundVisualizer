@@ -54,6 +54,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   video to the gallery and offers to share it. The buttons are not in the video, and the scene can be changed meanwhile.
 - **Android: MIDI controllers** by USB or Bluetooth. Knobs, faders and pads run settings, scenes, actions and momentary
   effects on the phone, or on the computer when that is the target. Settings → MIDI controller.
+- **Android: frequencies are right on 48 kHz phones.** Without screen-capture audio, the app read the phone's sound at
+  the wrong rate and every tone showed about 8% too low.
 - **Android: screensaver and live wallpaper.** The scene you choose runs while the phone charges or sits in a dock, with
   the time and the song that is playing, or behind the home screen. Both work without opening the app, react to the
   music on the phone, and never use the microphone or the camera. The wallpaper stops when it is not visible and in

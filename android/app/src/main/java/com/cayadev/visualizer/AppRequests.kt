@@ -33,6 +33,18 @@ import org.json.JSONObject
    onayı gereken işler o an ekrandaki Activity'ye (EngineHost.activity) gider,
    ekranda Activity yoksa reddedilir. */
 class AppRequests(private val app: Context) : Bridge.RequestHandler {
+    /* Xiaomi (MIUI, HyperOS) ekran koruyucunun penceresini "Arka planda açılır pencere göster" izni
+       olmadan sessizce engelliyor (ölçüldü, MIUI 14: "Permission Denied Activity … DreamActivity").
+       İznin durumu gizli bir işlem numarasında; okunamazsa "unknown". */
+    private fun dreamGate(): String {
+        if (android.os.Build.MANUFACTURER.lowercase(java.util.Locale.ROOT) !in setOf("xiaomi", "redmi", "poco", "blackshark")) return "ok"
+        return try {
+            val ops = app.getSystemService(android.app.AppOpsManager::class.java)
+            val m = android.app.AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+            if (m.invoke(ops, 10021, app.applicationInfo.uid, app.packageName) == android.app.AppOpsManager.MODE_ALLOWED) "ok" else "blocked"
+        } catch (e: ReflectiveOperationException) { "unknown" }
+    }
+
     /** Sırayla dener: bazı üreticiler Android'in ekranlarından birini kaldırıyor. */
     private fun openAny(live: MainActivity?, reply: Bridge.Reply, vararg screens: android.content.Intent) {
         for (i in screens) {
@@ -473,6 +485,10 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             "recordStop" -> { com.cayadev.visualizer.record.LiveRecord.stop(app); reply.ok() }
             // Ekran koruyucu ve duvar kâğıdı (idle/): seçim Android'in kendi ekranlarında
             "dreamSettings" -> openAny(live, reply, android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+            "dreamGate" -> reply.ok(JSONObject().put("state", dreamGate()))
+            "popupPermission" -> openAny(live, reply,
+                android.content.Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", app.packageName),
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null)))
             "wallpaperPick" -> openAny(live, reply,
                 android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
                     .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(app, com.cayadev.visualizer.idle.SceneWallpaper::class.java)),

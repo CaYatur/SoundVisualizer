@@ -137,7 +137,7 @@ class AudioService : Service() {
             v.captureSize = Visualizer.getCaptureSizeRange()[1]
             v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
             val rate = Visualizer.getMaxCaptureRate()
-            val sr = v.samplingRate / 1000 // mHz → Hz
+            val sr = AudioHub.mixRate(this)
             v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                 override fun onWaveFormDataCapture(vis: Visualizer, waveform: ByteArray, samplingRate: Int) {
                     AudioHub.pushWave(sr, waveform)
