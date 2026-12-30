@@ -55,7 +55,7 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Android: MIDI controllers** by USB or Bluetooth. Knobs, faders and pads run settings, scenes, actions and momentary
   effects on the phone, or on the computer when that is the target. Settings → MIDI controller.
 - **Android: the lower quality on a hot phone also works on phones that do not report their heat.** The battery's
-  temperature is used there.
+  temperature is used there. The automatic resolution also no longer rises while the phone is hot.
 - **Backup files carry the local date.** Just after midnight the name used to say the day before.
 - **Android: frequencies are right on 48 kHz phones.** Without screen-capture audio, the app read the phone's sound at
   the wrong rate and every tone showed about 8% too low.

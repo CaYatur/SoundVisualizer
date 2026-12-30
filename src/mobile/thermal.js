@@ -57,6 +57,7 @@
     const fps = Number(power.fpsCap) || 0;
     return Object.assign({}, power, {
       fpsCap: fps > 0 ? Math.min(fps, l.fps) : l.fps,
+      adaptiveHold: true, // otomatik çözünürlük bu sırada yükselmez (adaptive-scale.js)
       renderScale: Math.max(Math.min(0.4, Number(power.renderScale) || 1), (Number(power.renderScale) || 1) * l.scale),
     });
   }
