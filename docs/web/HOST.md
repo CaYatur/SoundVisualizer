@@ -39,7 +39,7 @@ What the build does for hosting:
 | Version suffix | Other local scripts and stylesheets get `?v=<build hash>`, so a new release never mixes with an old cache. |
 | Precompression | Every text file over 1 KB gets `.br` and `.gz` copies. |
 | Headers | `_headers` (Cloudflare Pages / Netlify) carries the CSP and the cache table below. Every page also has the CSP as a `<meta>` tag, so a host that ignores `_headers` still enforces it. |
-| `noindex` | The app pages are not indexed; the product page is the search entry point. |
+| Indexing | The root `index.html` is the app itself (the control panel) and can be indexed: `index, follow`, a canonical link to `https://app.cayadev.com/soundvisualizer/` and a meta description. The pages under `app/` (`admin`, `visualizer`, `thumbs/index.html`, `thumbs/store-preview.html`) carry `noindex`. |
 
 Measured in headless Edge, first visit of the panel served under `/web/`:
 
@@ -271,5 +271,5 @@ lighting/network outputs are switched off only in the config sent to the engine.
   operating-system "now playing" to read in a browser. Files without a cover leave it empty.
 * Tested in headless Chromium only. Firefox/Safari untested; WebGL2 is required.
 * CaYaDev pack thumbnails come from `presets/previews`; Visual/Background thumbnails from `assets/mode-thumbs` (keys computed at build time like the desktop app, `web-mode-thumbs.js`).
-* Link previews: the landing page (`index.html`) and the admin page it redirects to carry Open Graph / X card tags (`summary_large_image`). The preview image is `assets/og-cover.png` (1200x630), copied from `assets/og-cover.png` in the repository and served at `https://app.cayadev.com/soundvisualizer/assets/og-cover.png`.
+* Link previews: the root page (`index.html`, the app itself) and `app/admin/index.html` carry Open Graph / X card tags (`summary_large_image`). The preview image is `assets/og-cover.png` (1200x630), copied from `assets/og-cover.png` in the repository and served at `https://app.cayadev.com/soundvisualizer/assets/og-cover.png`.
 * Browser-drawn MilkDrop thumbnails are not persisted; they are redrawn on the next visit. Presets that need textures are drawn without them.
