@@ -151,6 +151,26 @@ test('TCP: yanlış parola kare almıyor; köprü de parolayı kanıtlamalı', a
   } finally { rx2.stop(); await new Promise((r) => fake.close(r)); }
 });
 
+test('TCP: dolu port boşalınca köprü kendiliğinden açılır; durdurulan köprü denemeyi bırakır', async () => {
+  const net = require('net');
+  const other = net.createServer();
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  const port = other.address().port;
+  const make = () => B.createSender({ port, host: '127.0.0.1', secret: SECRET, retryMs: 40 });
+  const s = make();
+  const gone = make();
+  try {
+    assert.strictEqual((await s.start()).error, 'EADDRINUSE');
+    await gone.start();
+    await gone.stop();
+    await new Promise((r) => other.close(r));
+    await until(() => s.status().listening);
+    assert.deepStrictEqual([s.status().listening, s.status().error], [true, '']);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.strictEqual(gone.status().listening, false);
+  } finally { await s.stop(); await gone.stop(); }
+});
+
 test('TCP: köprü kapanınca alıcı yeniden bağlanıyor', async () => {
   const sender = B.createSender({ port: 0, host: '127.0.0.1', secret: SECRET });
   const st = await sender.start();
@@ -598,7 +618,7 @@ test('yardımcı akışı: kareler ve PCM paketleri ayrılıyor, hiza kayınca y
 test('yardımcı ve ana süreç PCM isteğini taşıyor', () => {
   const helper = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'loopback-helper.js'), 'utf8');
   assert.match(helper, /const wantPcm = opts\.pcm === true;/);
-  assert.match(helper, /makeCallback\(src, nCh, instances\.length === 0 \? d\.sampleRate \|\| 48000 : 0\)/);
+  assert.match(helper, /makeCallback\(src, nCh, instances\.length === 0 \? d\.sampleRate \|\| 48000 : 0,/);
   const na = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'native-audio.js'), 'utf8');
   assert.match(na, /opts && opts\.pcm \? \{ devices: arr, pcm: true, pcmHold: opts\.pcmHold === true \}/);
   assert.match(na, /frameFormat\.splitHelperStream\(acc,/);

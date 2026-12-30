@@ -41,6 +41,13 @@ test('yayın: yapılandırma ve yama jetonsuz gider, kaynak değişmez', () => {
   assert.ok(!JSON.stringify(Stream.publicConfig({ stream: { token: 'a' } })).includes('"a"'), 'yama');
   assert.deepStrictEqual(Stream.publicConfig({ audio: {} }), { audio: {} });
   assert.strictEqual(Stream.publicConfig(null), null);
+  // Gizli alan listesi (mcp.js) büyüyünce yayın da onu gizlemeli: köprü parolası burada unutulmuştu
+  const secrets = Function('return ' + /SECRET_PATHS = (\[\[.*?\]\]);/.exec(read('src/shared/mcp.js'))[1])();
+  assert.ok(secrets.length >= 8);
+  for (const [a, b] of secrets) {
+    const v = b === 'providers' ? [{ url: 'https://x/?key=GIZLI' }] : 'GIZLI';
+    assert.ok(!JSON.stringify(Stream.publicConfig({ [a]: { [b]: v } })).includes('GIZLI'), a + '.' + b);
+  }
   const src = read('src/main/stream-server.js');
   assert.match(src, /type: 'config', config: publicConfig\(openingConfig\)/);
   assert.match(src, /obj\.type === 'config-patch'\) obj = Object\.assign\(\{\}, obj, \{ patch: publicConfig\(obj\.patch\) \}\)/);

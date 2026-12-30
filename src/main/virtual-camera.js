@@ -128,13 +128,17 @@ function beat() {
   set({ inUse: !!addon.beat() });
 }
 
+let turn = 0; // son istek kazanır: start beklerken gelen stop kamerayı açık bırakmasın
+
 /* Açar ya da ayarı değiştirir. Hata atmaz; sonuç durumdadır. */
 async function start(cfg, opts) {
   const o = opts || {};
   if (o.onChange) onChange = o.onChange;
   const av = available();
   if (!av.ok) { set({ running: false, supported: false, reason: av.reason }); return status(); }
+  const my = ++turn;
   if (busy) await busy;
+  if (my !== turn) return status();
   const c = normalize(cfg);
   if (!state.running) {
     try {
@@ -155,6 +159,7 @@ async function start(cfg, opts) {
 /* unregister: kullanıcı özelliği kapattı; kamera listeden çıkar. */
 async function stop(opts) {
   const drop = !!(opts && opts.unregister);
+  turn++;
   if (timer) { clearInterval(timer); timer = null; }
   const was = state.running;
   set({ running: false, inUse: false, error: null, frames: 0, dropped: 0 });

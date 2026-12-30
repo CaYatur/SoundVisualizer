@@ -65,6 +65,37 @@ test('Dosya yolu: yeni yol yazılamaz, var olan yol taşınabilir; data: adresi 
   assert.strictEqual(G.pathLike('prefix', '/cayadev/x'), false);
 });
 
+test('Medya adresi ve video başvurusu da yoldur: yalnız ayarda duran, kitaplıktaki ya da az önce silinen', () => {
+  const url = (p) => 'sv-media://local/' + encodeURIComponent(p);
+  const loop = 'C:\\Users\\pc\\Videos\\loop.mp4';
+  for (const file of [url('C:\\gizli\\a.mp4'), url('/home/pc/a.mp4'), 'SV-MEDIA://local/x.mp4', '/a.mp4', '\\gizli\\a.mp4']) {
+    no(G.check({ media: { file } }, cur(), 'full'), 'path', 'media');
+    no(G.checkSceneData({ media: { file } }, cur()), 'path', 'media');
+    no(G.check({ timeline: { visual: [{ type: 'video', ref: file }] } }, cur(), 'full'), 'path', 'timeline');
+  }
+  // Ayarda duran dosya hangi biçimde yazılırsa yazılsın aynı dosya
+  assert.ok(G.check({ media: { file: url(loop) } }, cur(), 'edit').ok);
+  // Kitaplık ve yüklenen çizelge sesi
+  const lib = url('D:\\lib\\v1.mp4');
+  assert.ok(G.check({ media: { file: lib } }, cur(), 'edit', { allow: (p) => p === 'D:\\lib\\v1.mp4' }).ok);
+  // Geri al: silinen katmanın videosu aynı oturumda geri konabilir
+  const opts = { seen: new Set() };
+  const had = cur();
+  assert.ok(G.check({ layers: had.layers.filter((l) => l.kind === 'web' || l.locked) }, had, 'edit', opts).ok);
+  const gone = Object.assign(cur(), { layers: [] });
+  const file = had.layers.map((l) => l.settings && l.settings.media && l.settings.media.file).find(Boolean);
+  assert.ok(file);
+  no(G.check({ media: { file } }, Object.assign({}, gone, { media: {} }), 'edit'), 'path');
+  assert.ok(G.check({ media: { file } }, Object.assign({}, gone, { media: {} }), 'edit', opts).ok);
+});
+
+test('Söz sağlayıcısı: telefon yerel ağı gösteren yeni adres yazamaz, PC\'de yazılan durur', () => {
+  const L = (url) => ({ lyricsLookup: { enabled: true, providers: [{ name: 'a', url }] } });
+  for (const u of ['http://192.168.1.1/a', 'http://127.0.0.1:8722/a', 'http://yonlendirici/a', 'http://[::1]/', 'bozuk']) no(G.check(L(u), cur(), 'full'), 'needs-pc', 'lyricsLookup');
+  assert.ok(G.check(L('https://lrclib.net/api/get?track_name={title}'), cur(), 'full').ok);
+  assert.ok(G.check(L('http://192.168.1.5/soz'), Object.assign(cur(), L('http://192.168.1.5/soz')), 'full').ok);
+});
+
 test('Masaüstüne özgü katman: içi değişmez, yenisi eklenmez; saydamlığı ve sırası serbest', () => {
   let layers = clone(cur().layers);
   layers[2].settings.web.url = 'https://kotu.example/';

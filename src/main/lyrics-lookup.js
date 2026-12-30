@@ -201,6 +201,7 @@ function parseId3Lyrics(buf) {
   const size = syncsafe(buf, 6);
   const end = Math.min(buf.length, 10 + size);
   let pos = 10;
+  if ((flags & 0x40) && buf.length < 14) return out; // kesik genişletilmiş başlık
   if (flags & 0x40) pos += ver === 4 ? syncsafe(buf, 10) : buf.readUInt32BE(10) + 4;
   while (pos + 10 <= end) {
     const id = buf.toString('latin1', pos, pos + 4);

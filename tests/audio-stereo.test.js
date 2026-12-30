@@ -367,6 +367,32 @@ test('gonyometre: sol ve sağı çiziyor, kanal uydurmuyor', () => {
 
 // --------------------------------------------------- dışa aktarım, ölçüm
 
+test('farklı hızdaki kaynak karışımın hızına çevrilir: perde ve faz korunur, parça sınırı duyulmaz', () => {
+  assert.strictEqual(F.createResampler(48000, 48000, 2), null);
+  for (const [from, to] of [[44100, 48000], [96000, 48000], [16000, 48000]]) {
+    const rs = F.createResampler(from, to, 2);
+    const hz = 440;
+    const got = [];
+    let k = 0;
+    // Düzensiz parçalar: aygıt ve boru aynı boyda vermiyor
+    for (const n of [512, 1, 37, 512, 3, 900, 512, 512]) {
+      const f = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++, k++) { f[i * 2] = Math.sin(2 * Math.PI * hz * k / from); f[i * 2 + 1] = -f[i * 2]; }
+      got.push(...rs(f));
+    }
+    const frames = got.length / 2;
+    assert.ok(Math.abs(frames - k * to / from) <= 2, from + ' → ' + frames);
+    let worst = 0;
+    for (let i = 0; i < frames; i++) {
+      worst = Math.max(worst, Math.abs(got[i * 2] - Math.sin(2 * Math.PI * hz * i / to)), Math.abs(got[i * 2] + got[i * 2 + 1]));
+    }
+    assert.ok(worst < 0.01, from + ' hata ' + worst);
+  }
+  const helper = read('src/main/loopback-helper.js');
+  assert.match(helper, /instances\.length \? frameFormat\.createResampler\(d\.sampleRate, startedSr, nCh\) : null/);
+  assert.match(helper, /if \(instances\.length === 1\) startedSr = /, 'karışımın hızı sonradan açılan aygıtla değişmez');
+});
+
 test('dışa aktarım iki kanalı çözüyor ve kareye koyuyor', () => {
   const src = read('src/exporter/exporter.js');
   assert.match(src, /pcmL = buf\.getChannelData\(0\);/);

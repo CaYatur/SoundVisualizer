@@ -40,3 +40,28 @@ test('her açılışta önceki oturumun son kopyası geçmişe girer; en çok 12
     assert.strictEqual((await last.history()).length, 11);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('yazılamayan kurtarma kopyası sonraki aralıkta yeniden denenir', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-hist-'));
+  const real = fs.promises.rename;
+  let fail = true;
+  let tries = 0;
+  fs.promises.rename = (...a) => { tries++; return fail ? Promise.reject(Object.assign(new Error('EPERM'), { code: 'EPERM' })) : real(...a); };
+  const settle = async (n) => { for (let i = 0; i < 100 && tries < n; i++) await new Promise((r) => setTimeout(r, 5)); await new Promise((r) => setTimeout(r, 40)); };
+  const r = SR.create({ dir, keep: 5, now: () => Date.now() });
+  try {
+    r.start(() => ({ n: 1 }), 15);
+    r.touch();
+    t.mock.timers.tick(15000);
+    await settle(1);
+    assert.strictEqual(r.latest(), null);
+    fail = false;
+    t.mock.timers.tick(15000);
+    await settle(2);
+    assert.strictEqual(r.latest().config.n, 1);
+    t.mock.timers.tick(15000);
+    await settle(3);
+    assert.strictEqual(tries, 2, 'yazılan kopya yinelenmez');
+  } finally { r.stop(); fs.promises.rename = real; fs.rmSync(dir, { recursive: true, force: true }); }
+});
