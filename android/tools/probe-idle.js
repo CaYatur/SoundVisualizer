@@ -1,0 +1,149 @@
+/*
+ * SoundVisualizer — CaYaDev Ses Görselleştirici
+ * Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+ * https://github.com/CaYatur/SoundVisualizer
+ * SPDX-License-Identifier: MIT
+ */
+'use strict';
+/* EKRAN KORUYUCU VE CANLI DUVAR KÂĞIDI, çalışan emülatörde (geliştirme sürümü):
+     node android/tools/probe-idle.js dream|wall [görüntülerin klasörü]
+   İkisi de uygulama hiç açılmadan başlatılır. Ses ve çalan parça için android/tonegen kurulu
+   olmalı. Android'in ekran koruyucu ayarları sonunda eski hâline döner; duvar kâğıdı sınama
+   cihazında kalır (Android başka uygulamanın onu geri almasına izin vermiyor). */
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const D = require('./lib/device');
+const { adb, sleep } = D;
+const kind = process.argv[2] === 'wall' ? 'wall' : 'dream';
+const out = process.argv[3];
+const TONE = D.PKG + '.tonegen';
+let bad = 0;
+const check = (n, ok, d) => { if (!ok) bad++; console.log((ok ? 'OK   ' : 'FAIL ') + n, d === undefined ? '' : JSON.stringify(d)); };
+const sh = (s) => adb(['shell', s]);
+const until = async (fn, ms) => { for (const end = Date.now() + ms; Date.now() < end;) { try { if (await fn()) return true; } catch { /* henüz yok */ } await sleep(400); } return false; };
+const shot = (n) => { if (out) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, kind + '-' + n + '.png'), D.screencap()); } };
+const page = (pid) => D.connect(pid, null, { solo: kind, keepOnboarding: true });
+const services = (n) => sh(`dumpsys activity services ${D.PKG}`).includes(n);
+const COUNT = '(() => { if (!window.__c) { window.__c = 1; const f = () => { window.__c++; requestAnimationFrame(f); }; f(); } return window.__c; })()';
+// Sınama sesinin sağ kanalı 3500 Hz: demo sinyalinde böyle bir tepe yok
+const LISTEN = `new Promise((r) => { const max = []; window.api.onNativeAudio((f) => { const k = Math.round(3500 / (f.sampleRate / 2048)); const a = Array.from(f.freq); max.push(Math.max(...a.slice(k - 3, k + 4)) - Math.max(a[k - 25], a[k + 25])); }); setTimeout(() => r(Math.max(0, ...max.slice(-20))), 2500); })`;
+
+async function common(p) {
+  await until(() => p.evaluate('!!(window.SVStage && SVStage.stack() && SVStage.stack().entries.length)'), 15000);
+  const st = await p.evaluate('({ shell: !!document.getElementById("sv-shell"), cap: SVStage.stack().prevCfg.power.fpsCap, cam: SVStage.stack().prevCfg.layers.some((l) => l.settings && l.settings.media && l.settings.media.source === "camera"), black: !!SVStage.stack().prevCfg.isBlackout, layers: SVStage.stack().prevCfg.layers.length })');
+  check('sahne çiziliyor: arayüz, karartma ve kamera yok', !st.shell && !st.black && !st.cam && st.layers > 0, st);
+  check('kare sınırı', st.cap === (kind === 'dream' ? 30 : 20), st.cap);
+  const w = await p.evaluate('window.__svHost.request ? window.__svHost.request("storeWrite", { files: { "settings.json": "{}" } }).then(() => "yazdı", (e) => e.message) : "yok"');
+  check('ayar dosyasına yazamaz', w !== 'yazdı', w);
+  check('bilgisayar bağlantısı ve yakalama başlamadı', !services('AudioService'));
+}
+async function sound(p) {
+  const quiet = await p.evaluate(LISTEN);
+  sh(`am start -n ${TONE}/.ToneActivity -e mode allow -e seconds 12`);
+  if (kind === 'wall') { await sleep(1500); sh('input keyevent KEYCODE_HOME'); }
+  await sleep(1500);
+  const loud = await p.evaluate(LISTEN);
+  check('çalan sesi duyuyor (sınama sesi önce ve sonra)', loud > 60 && quiet < 40, [quiet, loud]);
+}
+/* Ham ekran görüntüsü: sağ kenarda ve altta düz siyah kalmamalı (sahnenin zemini siyah değilse). */
+function filled() {
+  const b = execFileSync(D.adbPath(), ['exec-out', 'screencap'], { maxBuffer: 1 << 27 });
+  const [w, h] = [b.readUInt32LE(0), b.readUInt32LE(4)];
+  const lit = (x, y) => { const o = b.length - w * h * 4 + (y * w + x) * 4; return b[o] + b[o + 1] + b[o + 2] > 12; };
+  return [0.4, 0.55].every((v) => lit(w - 6, Math.round(h * v))) && lit(6, h - 40) && lit(w - 6, h - 40);
+}
+const stats = async (p, ms) => { const a = await p.evaluate(COUNT); await sleep(ms); return (await p.evaluate(COUNT)) - a; };
+
+async function dream() {
+  await D.allowListener();
+  const keep = ['secure screensaver_components', 'secure screensaver_enabled', 'secure screensaver_activate_on_sleep', 'system screen_off_timeout', 'global stay_on_while_plugged_in'].map((k) => [k, sh('settings get ' + k)]);
+  try {
+    sh('input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME');
+    sh(`am start -n ${TONE}/.ToneActivity -e mode allow -e seconds 40; am broadcast -n ${TONE}/.SessionReceiver -e id a -e state play -e title 'Gece Parcasi'`);
+    await sleep(700);
+    adb(['shell', 'am', 'force-stop', D.PKG]);
+    sh(`settings put secure screensaver_components ${D.PKG}/.idle.SceneDream; settings put secure screensaver_enabled 1; settings put secure screensaver_activate_on_sleep 1; settings put global stay_on_while_plugged_in 0; settings put system screen_off_timeout 1000`);
+    check('soğuk süreçte açıldı', await until(() => sh('dumpsys power | grep mWakefulness=').includes('Dreaming') && D.devtoolsSocket(D.pidOf()), 40000));
+    const p = await page();
+    await common(p);
+    const box = () => p.evaluate('(document.getElementById("sv-solo") || {}).innerText || ""');
+    check('saat ve çalan parça', await until(async () => /\d:\d\d[\s\S]*Gece Parcasi/.test(await box()), 6000), await box());
+    const loud = await p.evaluate(LISTEN);
+    check('çalan sesi duyuyor', loud > 60, loud);
+    shot('1');
+    p.close();
+    // Dokununca kapanır, kaynaklar bırakılır; uygulama sonra sorunsuz açılır
+    sh('settings put system screen_off_timeout 600000; input tap 500 1500');
+    check('dokununca kapandı', await until(() => sh('dumpsys power | grep mWakefulness=').includes('Awake'), 6000));
+    sh(`am start -n ${D.PKG}/.MainActivity`);
+    let a = null;
+    check('uygulama aynı süreçte açıldı', await until(async () => { a = await D.connect(null, null, { keepOnboarding: true }); return a.evaluate('!!(window.SVShell && SVShell.state().ready)'); }, 20000));
+    check('uygulamanın dinleyicileri kuruldu (çalan parça)', await until(() => a.evaluate('((SVAndroid.nowPlaying.system() || {}).title || "") === "Gece Parcasi"'), 6000));
+    a.close();
+  } finally {
+    for (const [k, v] of keep) sh(v === 'null' ? 'settings delete ' + k : `settings put ${k} ${v}`);
+    sh(`input keyevent KEYCODE_WAKEUP; am broadcast -n ${TONE}/.SessionReceiver -e id a -e state release`);
+  }
+}
+
+async function wall() {
+  const mine = () => sh('dumpsys wallpaper').includes(D.PKG + '/.idle.SceneWallpaper') || sh('dumpsys wallpaper').includes('idle.SceneWallpaper');
+  const tap = (re) => { sh('uiautomator dump /sdcard/sv-ui.xml >/dev/null'); const m = re.exec(sh('cat /sdcard/sv-ui.xml')); if (!m) return false; sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); return true; };
+  if (!mine()) {
+    adb(['shell', 'am', 'force-stop', D.PKG]);
+    sh(`am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT ${D.PKG}/.idle.SceneWallpaper`);
+    check('soğuk süreçte önizleme', await until(() => D.devtoolsSocket(D.pidOf()), 12000));
+    await sleep(4000);
+    shot('0-onizleme');
+    check('duvar kâğıdı yapıldı', await until(() => tap(/text="Set wallpaper"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/), 8000));
+    await sleep(1200);
+    await until(() => tap(/text="Home screen"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/), 4000);
+    await sleep(1500);
+  } else {
+    // Süreç ölünce Android hizmeti kendisi yeniden başlatır (yeniden açılıştaki gibi, Activity yok)
+    const pid = D.pidOf();
+    if (pid) sh(`run-as ${D.PKG} kill -9 ${pid}`);
+    check('süreç ölünce kendiliğinden döndü', await until(() => D.pidOf() && D.pidOf() !== pid && D.devtoolsSocket(D.pidOf()), 25000));
+  }
+  sh('input keyevent KEYCODE_HOME');
+  check('etkin duvar kâğıdı biziz', await until(mine, 5000));
+  const p = await page();
+  await common(p);
+  await sleep(1500);
+  shot('1-ana-ekran');
+  check('sahne ekranı dolduruyor', filled());
+  await sound(p);
+  const run = await stats(p, 2000);
+  sh('am start -a android.settings.SETTINGS');
+  await sleep(2500);
+  const hidden = await stats(p, 2000);
+  check('görünmezken durdu', run > 5 && hidden <= 1, [run, hidden]);
+  sh('input keyevent KEYCODE_HOME');
+  await sleep(1500);
+  check('görününce sürdü', (await stats(p, 2000)) > 5);
+  sh('cmd battery unplug; settings put global low_power 1');
+  try {
+    await sleep(9000);
+    check('pil tasarrufunda durdu', (await stats(p, 1500)) <= 1);
+  } finally { sh('settings put global low_power 0; cmd battery reset'); }
+  check('tasarruf bitince sürdü', await until(async () => (await stats(p, 1000)) > 2, 6000));
+  p.close();
+  // Uygulama aynı süreçte: önde iken duvar kâğıdı durur; değişen sahne dönünce görünür
+  sh(`am start -n ${D.PKG}/.MainActivity`);
+  let a = null;
+  check('uygulama açıldı', await until(async () => { a = await D.connect(null, null, { keepOnboarding: true }); return a.evaluate('!!(window.SVShell && SVShell.state().ready)'); }, 20000));
+  const tv = await a.evaluate('window.__svHost.request("outputState").then((r) => r.displays.map((d) => d.name))');
+  check('duvar kâğıdının sanal ekranı TV listesinde yok', !tv.includes('SoundVisualizer'), tv);
+  const mark = 'k' + Date.now();
+  await a.evaluate(`(() => { const c = SVAndroid.config.get(); SVAndroid.config.patch({ probeMark: ${JSON.stringify(mark)} }); return 1; })()`);
+  sh('input keyevent KEYCODE_HOME');
+  const q = await page();
+  check('uygulamadaki değişiklik duvar kâğıdında', await until(() => q.evaluate(`SVStage.stack().prevCfg.probeMark === ${JSON.stringify(mark)}`), 9000));
+  await a.evaluate('(() => { const c = Object.assign({}, SVAndroid.config.get()); delete c.probeMark; SVAndroid.config.set(c); return SVAndroid.config.flush(); })()');
+  check('sayfada hata yok', !q.logs.some((l) => /^(error|exception)/.test(l)), q.logs.slice(0, 4));
+  a.close();
+  q.close();
+}
+
+(kind === 'wall' ? wall() : dream()).then(() => { console.log(bad ? bad + ' SORUN' : 'HEPSİ TAMAM'); process.exit(bad ? 1 : 0); }, (e) => { console.error(e); process.exit(1); });

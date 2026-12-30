@@ -33,6 +33,14 @@ import org.json.JSONObject
    onayı gereken işler o an ekrandaki Activity'ye (EngineHost.activity) gider,
    ekranda Activity yoksa reddedilir. */
 class AppRequests(private val app: Context) : Bridge.RequestHandler {
+    /** Sırayla dener: bazı üreticiler Android'in ekranlarından birini kaldırıyor. */
+    private fun openAny(live: MainActivity?, reply: Bridge.Reply, vararg screens: android.content.Intent) {
+        for (i in screens) {
+            try { (live ?: return reply.fail("no-activity")).startActivity(i); return reply.ok() } catch (e: Exception) { android.util.Log.i("SVApp", "ekran yok: ${i.action}") }
+        }
+        reply.fail("no-settings")
+    }
+
     /* Sayfanın istekleri (docs/android/HOST.md). Activity kapalıyken (yalnız yüzen
        pencere) gelen istekler de buraya düşer: o zaman `this` artık ekranda
        değildir, izin ve onay isteyenler reddedilir. */
@@ -463,6 +471,12 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                 if (why == null) reply.ok(OutputHub.state(app)) else reply.fail(why)
             }
             "recordStop" -> { com.cayadev.visualizer.record.LiveRecord.stop(app); reply.ok() }
+            // Ekran koruyucu ve duvar kâğıdı (idle/): seçim Android'in kendi ekranlarında
+            "dreamSettings" -> openAny(live, reply, android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+            "wallpaperPick" -> openAny(live, reply,
+                android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(app, com.cayadev.visualizer.idle.SceneWallpaper::class.java)),
+                android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             // Bluetooth MIDI denetleyici (midi/BleMidi.kt); USB olanı sayfa kendisi buluyor
             "midiBtOpen" -> {
                 BleMidi.listener = { EngineHost.bridge?.event("midiBt", it) }

@@ -34,6 +34,16 @@ object AudioHub {
     @Volatile
     var outSink: ((ByteArray) -> Boolean)? = null
 
+    /** Tek başına sahneler (idle/SoloStage.kt): uygulamanın akan sesi onlara da gider. */
+    val solo = java.util.concurrent.CopyOnWriteArraySet<(ByteArray) -> Unit>()
+
+    /** Son ham ses bloğunun anı (uptime ms): akan gerçek ses varken çıkış ölçeri susar. */
+    @Volatile
+    var pcmAt = 0L
+        private set
+
+    fun toSolo(msg: ByteArray) { if (solo.isNotEmpty()) main.post { for (s in solo) s(msg) } }
+
     /** Canlı kaydın sesi (record/LiveRecord.kt): sayfanın gördüğü ses. Son değer bloğun başının
         kaç ms önce duyulduğu; eksi: bilinmiyor, blok şimdi bitti. */
     @Volatile
@@ -98,6 +108,7 @@ object AudioHub {
         val n = if (data === samples) count else data.size
         if (source != Messages.SOURCE_PLAYER) recTap?.invoke(sampleRate, channels, data, n, -1.0)
         if (source == Messages.SOURCE_PC && playPc) speak(sampleRate, channels, data, n)
+        pcmAt = SystemClock.uptimeMillis()
         val msg = Messages.pcmS16(pcmSeq.getAndIncrement() and 0xffffffffL, now(), sampleRate, channels, source, data, n)
         post(msg)
     }
@@ -154,6 +165,7 @@ object AudioHub {
 
     private fun post(msg: ByteArray) {
         outSink?.let { o -> main.post { o(msg) } }
+        toSolo(msg)
         val s = sink
         /* Arka planda sayfa kareyi işlemez. Kuyruğa yazmak çizim sürecini
            şişirip düşürüyordu; PC'ye giden kopya bundan önce `tap` ile ayrıldı. */

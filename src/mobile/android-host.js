@@ -80,6 +80,8 @@
   const output = { open: false, display: null, displays: [], rec: null };
   // Canlı kaydın sayfası: sanal ekranın boyu seçilen boydur, kare hızı da seçilen hız
   const REC_FPS = IS_OUT && typeof location !== 'undefined' ? Number((/[?&]svRec=(\d+)/.exec(location.search) || [])[1]) || 0 : 0;
+  /* Ekran koruyucu ('dream') ya da duvar kâğıdı ('wall'): ayar dosyadan, yazma yok (solo.js) */
+  const SOLO = IS_OUT && window.SVSolo && typeof location !== 'undefined' ? (/[?&]svSolo=(dream|wall)/.exec(location.search) || [])[1] || '' : '';
   const outLast = {};
   let outMd = '';
   const outPresets = new Map(); // sayfa açıkken gelen presetler (PC'ninkiler diskte yok)
@@ -152,6 +154,20 @@
     };
     requestAnimationFrame(step);
   }
+  let soloBox = null;
+  function soloLoad() {
+    return profile.load().then((c) => {
+      const o = window.SVSolo.options(c, SOLO);
+      const S = window.SVSchema;
+      const view = window.SVSolo.view(c, SOLO, (S && S.SCENE_KEYS) || [], window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {});
+      request('soloReady', { sound: o.sound !== false, dim: o.dim === true }).catch(() => {});
+      if (soloBox) soloBox.stop();
+      soloBox = SOLO === 'dream' ? window.SVSolo.overlay(o, ((view && view.layers) || []).some((l) => l && l.kind === 'nowplaying' && l.enabled !== false)) : null;
+      if (soloBox) soloBox.song(nowPlaying);
+      return engineView(view);
+    });
+  }
+  if (SOLO === 'dream') ev.nowPlaying.add((np) => { if (soloBox) soloBox.song(np); });
   let outFirst = null;
   const outConfig = IS_OUT ? new Promise((r) => { outFirst = r; }) : null;
   function onRelay(m) {
@@ -330,6 +346,11 @@
       outMd = String((v && v.s) || '');
     } else if (name === 'relay') {
       if (IS_OUT) onRelay(v);
+    } else if (name === 'soloReload') {
+      if (!SOLO) return;
+      profile.loaded = null;
+      config = null;
+      soloLoad().then((c) => { if (c) ev.config.emit(c); });
     } else if (name === 'inbox') {
       ev.inbox.emit(v);
     } else if (name === 'audioStatus') {
@@ -713,17 +734,17 @@
       if (!native || !P) return (this.loaded = resolved(config));
       this.loaded = domReady().then(() => request('storeRead', { names: P.FILES })).then(async (texts) => {
         const r = P.load(texts, migrateConfig);
-        if (r.broken) {
+        if (r.broken && !SOLO) {
           // Çözülemeyen dosya ilk kayıttan önce kenara: kullanıcı elle kurtarabilsin
           await request('storeCopy', { from: P.MAIN, to: P.BROKEN, overwrite: true });
           this.state.broken = true;
         }
-        if (r.migrated) {
+        if (r.migrated && !SOLO) {
           await request('storeCopy', { from: P.MAIN, to: P.V3_BACKUP, overwrite: false });
           this.state.migrated = true;
         }
         this.state.cleaned = r.cleaned || [];
-        this.saver = P.createSaver({ write: (files) => request('storeWrite', { files }), seed: r.broken ? null : texts });
+        if (!SOLO) this.saver = P.createSaver({ write: (files) => request('storeWrite', { files }), seed: r.broken ? null : texts });
         this.state.loaded = true;
         if (r.cfg && !config) config = r.cfg;
         /* İlk açılış (dosya yok) ya da okunamayan dosya: masaüstündeki yeni kurulum gibi
@@ -780,8 +801,9 @@
   let controlFocus = false;
   function phonePower(p) {
     const out = Object.assign({}, p);
-    const res = REC_FPS ? 'native' : (IS_OUT ? p.outputRes : p.maxRes);
+    const res = REC_FPS ? 'native' : SOLO ? 720 : (IS_OUT ? p.outputRes : p.maxRes);
     if (REC_FPS) out.fpsCap = REC_FPS;
+    else if (SOLO) out.fpsCap = Number(window.SVSolo.options({ power: p }, SOLO).fps) || 30;
     const limit = MAX_RES[res == null ? 720 : res];
     const dpr = window.devicePixelRatio || 1;
     const short = Math.min(window.screen.width, window.screen.height) * dpr;
@@ -1046,7 +1068,7 @@
   function syncAwake() {
     const exporting = String(env.page || '').indexOf('src/exporter/') === 0;
     const on = exporting || !(config && config.power && config.power.keepAwake === false);
-    if (on === awake || !native) return;
+    if (on === awake || !native || SOLO) return;
     awake = on;
     request('keepAwake', { on }).catch(() => { awake = null; });
   }
@@ -2153,6 +2175,8 @@
       remove: (address) => request('midiBtRemove', { address }),
       onChange: (cb) => ev.midiBt.add(cb),
     }),
+    /* Ekran koruyucu ve canlı duvar kâğıdı: Android'in seçme ekranları */
+    idle: Object.freeze({ dream: () => request('dreamSettings'), wall: () => request('wallpaperPick') }),
     app: Object.freeze({ toBackground: () => request('appToBack') }),
     /* Yeni sürüm uyarısı (PLAN K13): denetim uygulamada, sayfa adres vermez. Uygulama kendini
        kurmaz; open() sürüm sayfasını tarayıcıda açar. Durum: { status: idle|available|latest|
@@ -2233,6 +2257,7 @@
   /* HOST.md'deki tablo, aynı sırayla. */
   window.api = {
     requestConfig: () => {
+      if (SOLO) return soloLoad();
       if (IS_OUT) { request('outputHello').catch(() => {}); return outConfig; }
       return profile.load().then(() => { outputSnapshot(); return idle(engineOf(viewCfg())); });
     },
@@ -2262,7 +2287,7 @@
        son medya oturumu okunur (şarkı açıkken uygulama yeni açıldıysa). */
     nowPlayingCurrent: () => {
       if (nowPlaying && nowPlaying.has) return resolved(nowPlaying);
-      if (!native || IS_OUT) return resolved(nowPlaying);
+      if (!native || (IS_OUT && !SOLO)) return resolved(nowPlaying);
       return request('nowPlayingStatus').then((s) => {
         const st = s && s.state;
         if (st && st.has) {

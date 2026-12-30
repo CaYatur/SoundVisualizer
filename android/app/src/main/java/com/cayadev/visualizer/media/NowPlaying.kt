@@ -350,6 +350,7 @@ object NowPlaying {
         }
         last = j
         if (!pagePaused) events?.invoke(j)
+        com.cayadev.visualizer.idle.SoloStage.event("mediaSession", j)
     }
 
     private fun artwork(md: MediaMetadata?): String {

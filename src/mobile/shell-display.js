@@ -114,6 +114,11 @@
         body.appendChild(h('div', { class: 'row-sub', text: 'Orada yalnız sahne görünür, denetimler telefonda kalır. Telefonun ekranı kapanırsa TV de kararabilir.' }));
         body.appendChild(tv);
       }
+      const rest = window.SVShellIdle && window.SVShellIdle.card(ctx);
+      if (rest) {
+        body.appendChild(h('div', { class: 'section-label', text: 'Uygulama kapalıyken' }));
+        body.appendChild(rest);
+      }
       /* Üç düğme eşit görünür: vurgulu düğme "seçili" sanılıyordu (telefon denemesi 25.11).
          Aşağıdaki ayarlar yalnız yüzen pencereye ait; resim içinde resim Android'in kendi
          penceresi, saydamlık/dokunuş/kilit/boyut almaz. */
