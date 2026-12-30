@@ -12,6 +12,7 @@
    Metin önce yandaki geçici dosyaya yazılır, sonra yeniden adlandırılır. Geçici yazım olmazsa
    eski dosyaya hiç dokunulmaz ve hata yukarı gider. Yalnız yeniden adlandırma olmazsa (dosyayı
    virüs tarayıcısı ya da başka bir kopya açık tutuyor) eskisi gibi doğrudan yazılır.
+   O yazım da yarıda kalırsa eski içerik geri konur; o da olmazsa sağlam geçici dosya SİLİNMEZ.
 
    flush: elektrik kesintisine karşı diske indirir; seyrek yazılan kitaplıklar için. Sürekli
    yazılan ayarlarda yok: eşzamanlı bekleme olay döngüsünü durdurur. */
@@ -36,7 +37,17 @@ function writeFileSafe(file, data, opts) {
   try {
     F.renameSync(tmp, target);
   } catch {
-    try { F.writeFileSync(target, data, 'utf8'); } finally { drop(); }
+    let old = null;
+    try { old = F.readFileSync(target); } catch { /* yok ya da okunamıyor */ }
+    try {
+      F.writeFileSync(target, data, 'utf8');
+    } catch (e) {
+      let back = false;
+      if (old) { try { F.writeFileSync(target, old); back = true; } catch { /* disk dolu ya da kilitli */ } }
+      if (back) drop();
+      throw e;
+    }
+    drop();
   }
 }
 

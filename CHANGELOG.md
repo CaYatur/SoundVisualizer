@@ -43,6 +43,14 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   timeline is paused, and the memory of unused animated logos is freed.
 - **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
   no longer removes a saved computer.
+- **Stricter checks on what a paired phone, the web remote and web layers may reach**, and tighter limits on the
+  data the app accepts from other programs on the network.
+- **Settings are safer when another program holds the file**: a failed write no longer leaves a half-written
+  file, and a file that cannot be read for a moment is tried again before anything is written over it.
+- **Audio devices with different sample rates can be mixed** without the second one playing at the wrong speed in the picture.
+- **Fixes**: the audio bridge starts by itself when its port becomes free, stopping the virtual camera while it
+  is starting stops it, cancelling an export also stops the silent soundtrack, temporary export videos are
+  removed, and a failed recovery copy is tried again.
 
 ### Tempo
 

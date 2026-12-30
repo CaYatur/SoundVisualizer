@@ -136,6 +136,12 @@ function hardenSession(ses, getCtx, onBlocked) {
      kendi çözücüsü; aynı ad sayfanın isteğinde de aynı yanıtı verir. */
   const cache = new Map();
   const TTL = 30000;
+  /* Ad çözülemediyse denetim yapılamadı. Doğrudan bağlantıda istek de çözemeyecek: durdurmak
+     bir şey kaybettirmez. Vekil sunucuda adı vekil çözer; orada yerel yanıt hiç gelmeyebilir. */
+  function viaProxy(target) {
+    if (typeof ses.resolveProxy !== 'function') return Promise.resolve(true);
+    return ses.resolveProxy(target).then((r) => !/^\s*DIRECT\s*;?\s*$/i.test(String(r || 'DIRECT')), () => true);
+  }
   function lookup(host) {
     const h = host.toLowerCase();
     const hit = cache.get(h);
@@ -160,8 +166,10 @@ function hardenSession(ses, getCtx, onBlocked) {
     let u;
     try { u = new URL(details.url); } catch { cb({ cancel: true }); return; }
     if (!/^(https?|wss?):$/.test(u.protocol) || SL.hostClass(u.hostname) !== 'public') { cb({}); return; }
-    lookup(u.hostname).then((addrs) => {
-      if (addrs) {
+    lookup(u.hostname).then(async (addrs) => {
+      if ((!addrs || !addrs.length) && typeof ses.resolveHost === 'function' && !(await viaProxy(details.url))) {
+        first = { ok: false, reason: 'UNRESOLVED' };
+      } else if (addrs) {
         const resolved = new Map([[u.hostname.toLowerCase(), addrs]]);
         first = decide(details.url, Object.assign({}, ctx, { resolved }));
       }

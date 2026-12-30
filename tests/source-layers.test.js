@@ -239,6 +239,13 @@ test('bekçi: oturum her izni, aygıtı, ekran paylaşımını ve indirmeyi redd
   assert.deepStrictEqual(await ask('https://rebind.test/'), { cancel: true }, 'genel ad yerel adrese çözülüyor');
   assert.deepStrictEqual(await ask('https://example.org/'), {});
   assert.deepStrictEqual(blocked, ['DOWNLOAD', 'APP_PORT', 'LOCAL', 'REBIND']);
+  // Çözülemeyen ad: doğrudan bağlantıda durur, vekil sunucuda (adı vekil çözer) geçer
+  ses.resolveHost = () => Promise.reject(new Error('ERR_NAME_NOT_RESOLVED'));
+  ses.resolveProxy = () => Promise.resolve('DIRECT');
+  assert.deepStrictEqual(await ask('https://yok.test/'), { cancel: true });
+  assert.strictEqual(blocked.pop(), 'UNRESOLVED');
+  ses.resolveProxy = () => Promise.resolve('PROXY 10.0.0.9:3128');
+  assert.deepStrictEqual(await ask('https://yok.test/'), {});
   WG.hardenSession(ses, () => ({}));
   assert.strictEqual(ses.listenerCount('will-download'), 1, 'iki kez sertleştirilmez');
 });

@@ -59,9 +59,9 @@ test('kaydetme birleştiriliyor: son yapılandırma bekliyor, bir kez yazılıyo
      SAVE_MAX_WAIT_MS sonra (#695): sürükleme boyunca 300 ms'de bir yazılmıyor. */
   assert.match(save, /saveQueued = config;/);
   assert.match(save, /Math\.min\(SAVE_DELAY_MS, saveFirstAt \+ SAVE_MAX_WAIT_MS - now\)/);
-  assert.match(save, /saveTimer = setTimeout\(flushSettings, wait\);/);
+  assert.match(save, /saveTimer = setTimeout\(\(\) => flushSettings\(true\), wait\);/);
   assert.doesNotMatch(save, /writeFileSync|writeSettingsText|JSON\.stringify/, 'gönderim başına eşzamanlı yazım geri gelmiş');
-  const flush = body(MAIN, 'function flushSettings() {');
+  const flush = body(MAIN, 'function flushSettings(canWait) {');
   // Öz test ayarları geri yazdıktan sonra bekleyen kayıt onu ezmemeli
   assert.match(flush, /if \(!config \|\| settingsFrozen\) return;/);
   // Kapanışta bekleyen kayıt kaybolmamalı
@@ -74,8 +74,10 @@ test('kaydetme birleştiriliyor: son yapılandırma bekliyor, bir kez yazılıyo
 });
 
 test('kaydetme çakışmada dosyaya yazmıyor, bekletiyor', () => {
-  const fn = body(MAIN, 'function flushSettings() {');
-  assert.match(fn, /settingsFilesChanged\(\) === true\) raiseSettingsConflict\(\);/);
+  const fn = body(MAIN, 'function flushSettings(canWait) {');
+  assert.match(fn, /changed === true\) raiseSettingsConflict\(\);/);
+  // Çakışmayı "bu kopya" diye çözmek de diske yerel gösteriyi yazar, izlenen birincilinkini değil
+  assert.match(MAIN, /currentConfig \? settingsStore\.serialize\(redundancyDiskView\(currentConfig\)\) : null/);
   assert.match(fn, /if \(settingsConflict\) \{\s*pendingSettings = texts;\s*return;\s*\}/);
   const write = body(MAIN, 'function writeSettingsTexts(texts) {');
   assert.match(write, /settingsGuards\.get\(name\)\.remember\(text\)/,

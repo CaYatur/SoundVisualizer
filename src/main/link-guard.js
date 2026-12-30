@@ -23,6 +23,8 @@
    Sonuç temiz bir kopya; uygulamayı panel yapar (src/admin/link-live.js "patch"). */
 
 const Schema = require('../shared/schema.js');
+const mediaUrl = require('../shared/media-url.js');
+const { hostClass } = require('../shared/source-layers.js');
 
 const EDIT_KEYS = Object.freeze(Schema.SCENE_KEYS.concat([
   'timeline', 'clipdeck', 'setlist', 'autovj', 'tempoSync', 'dynamicTheme', 'master', 'userPresets', 'nowplaying',
@@ -42,20 +44,25 @@ const BAD_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 function fail(error, key, at) { return { ok: false, error, key: key || '', at: at || '' }; }
 
 /* Yol gibi görünen metin: sürücü harfi, UNC, file: adresi, üst klasöre çıkış; adı yol diyen
-   alanda (file/path/dir/folder/src) eğik çizgiyle başlayan mutlak yol. data:/blob:/http(s): değil. */
-const ABS_RE = /^(?:[a-zA-Z]:[\\/]|\\\\|file:)/i;
+   alanda (file/path/dir/folder/src/ref) eğik çizgiyle başlayan mutlak yol ve uygulamanın kendi
+   medya adresi (sv-media: içinde kodlanmış yol taşır). data:/blob:/http(s): değil. */
+const ABS_RE = /^(?:[a-zA-Z]:[\\/]|\\\\|file:|sv-media:)/i;
 const UP_RE = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
 const PATHY_KEY = /(?:file|path|dir|folder|src)$/i;
+const MEDIA_KEY = /^(?:file|ref)$/i; // video başvurusu: kökteki dosya da yoldur
 function pathLike(key, s) {
   if (typeof s !== 'string' || !s) return false;
   if (ABS_RE.test(s) || UP_RE.test(s)) return true;
+  if ((s[0] === '/' || s[0] === '\\') && MEDIA_KEY.test(String(key || ''))) return true;
   return s[0] === '/' && PATHY_KEY.test(String(key || '')) && s.indexOf('/', 1) > 0;
 }
-function knownPaths(cfg) {
-  const out = new Set();
+// Aynı dosyanın adresi ve düz yolu tek değer: karşılaştırma bununla
+function pathOf(s) { return mediaUrl.fromMediaUrl(s) || s; }
+function knownPaths(cfg, into) {
+  const out = into || new Set();
   const walk = (v, key, depth) => {
     if (depth > MAX_DEPTH || v == null) return;
-    if (typeof v === 'string') { if (pathLike(key, v)) out.add(v); return; }
+    if (typeof v === 'string') { if (pathLike(key, v)) out.add(pathOf(v)); return; }
     if (Array.isArray(v)) { for (const x of v) walk(x, key, depth + 1); return; }
     if (typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], k, depth + 1);
   };
@@ -68,8 +75,11 @@ function same(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } ca
 function extMax(row) { return Schema.extendedMax ? Schema.extendedMax(row) : row.max; }
 
 /* (patch, current, level) → { ok, patch } | { ok:false, error, key, at }.
+   opts.seen: bu oturumda ayarda durmuş yollar (Set, burada dolar): telefondaki geri al, az önce
+   silinen videoyu geri koyabilsin. opts.allow(yol): video kitaplığının dosyası gibi izinli yer.
    error: 'bad-args' | 'not-allowed' | 'type' | 'too-big' | 'path' | 'needs-pc' | 'locked' | 'scene' */
-function check(patch, current, level) {
+function check(patch, current, level, opts) {
+  const o = opts || {};
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return fail('bad-args');
   const keys = Object.keys(patch);
   if (!keys.length || keys.length > MAX_KEYS) return fail('bad-args');
@@ -84,6 +94,7 @@ function check(patch, current, level) {
     const v = patch[k];
     if (v === undefined) return fail('type', k);
     const was = cur[k];
+    if (o.seen) knownPaths({ [k]: was }, o.seen);
     if (was !== undefined && was !== null && v !== null && kindOf(was) !== kindOf(v)) return fail('type', k);
     // Yapı ve yol
     let nodes = 0;
@@ -95,7 +106,8 @@ function check(patch, current, level) {
       if (typeof x === 'string') {
         if (pathLike(key, x)) {
           if (!paths) paths = knownPaths(cur);
-          if (!paths.has(x)) bad = fail('path', k, at);
+          const p = pathOf(x);
+          if (!paths.has(p) && !(o.seen && o.seen.has(p)) && !(o.allow && o.allow(p))) bad = fail('path', k, at);
         }
         return;
       }
@@ -118,6 +130,17 @@ function check(patch, current, level) {
   if (Array.isArray(out.layers)) {
     const r = checkLayers(out.layers, Array.isArray(cur.layers) ? cur.layers : []);
     if (r) return r;
+  }
+  /* Söz sağlayıcısına istek BİLGİSAYARDAN çıkar: telefon yerel ağı gösteren yeni bir adres
+     yazamaz (yönlendirici, başka bir cihaz). PC'de yazılmış olan durur. */
+  if (out.lyricsLookup && Array.isArray(out.lyricsLookup.providers)) {
+    const had = new Set(((cur.lyricsLookup && cur.lyricsLookup.providers) || []).map((x) => x && x.url));
+    for (const x of out.lyricsLookup.providers) {
+      if (!x || had.has(x.url) || !x.url) continue;
+      let host = '';
+      try { host = new URL(String(x.url).trim()).hostname; } catch { /* adres değil */ }
+      if (hostClass(host) !== 'public') return fail('needs-pc', 'lyricsLookup');
+    }
   }
   if (Object.prototype.hasOwnProperty.call(out, '_activeSceneId')) {
     const id = out._activeSceneId;
@@ -195,7 +218,7 @@ function clampRanges(out) {
 }
 
 /* Sahne verisi (scene.create / scene.save): sahneye ait anahtarlar, aynı kurallarla. */
-function checkSceneData(data, current) {
+function checkSceneData(data, current, opts) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('bad-args');
   const pick = {};
   for (const k of Object.keys(data)) {
@@ -203,7 +226,7 @@ function checkSceneData(data, current) {
     pick[k] = data[k];
   }
   if (!Object.keys(pick).length) return fail('bad-args');
-  return check(pick, current, 'edit');
+  return check(pick, current, 'edit', opts);
 }
 
 module.exports = { EDIT_KEYS, FULL_KEYS, SOURCE_KINDS, check, checkSceneData, pathLike, knownPaths };

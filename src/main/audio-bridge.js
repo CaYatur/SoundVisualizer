@@ -235,10 +235,12 @@ function artworkId(a) {
 /* ---- Gönderen (köprü) ----------------------------------------------------
    Sunucu; her bağlantı önce sınanır, sonra kare alır. Yavaş alıcının
    kuyruğu büyürse o alıcıya kare atlanır (gecikme birikmesin), sayılır. */
+const LISTEN_RETRY_MS = 5000;
 function createSender(opts) {
   const o = Object.assign({ port: DEFAULT_PORT, host: '0.0.0.0', name: '', id: '', secret: '' }, opts || {});
   const clients = new Set();
   let server = null;
+  let retry = null;
   let seq = 0;
   let pcmSeq = 0;
   let lastMeta = null;
@@ -313,9 +315,23 @@ function createSender(opts) {
     start() {
       if (server) return Promise.resolve(status());
       return new Promise((resolve) => {
-        server = net.createServer(onConn);
-        server.on('error', (e) => { stats.listening = false; stats.error = e && e.code ? e.code : 'error'; emit(); resolve(status()); });
-        server.listen(o.port, o.host, () => { const a = server.address(); if (a && a.port) o.port = a.port; stats.listening = true; stats.error = ''; emit(); resolve(status()); });
+        const s = net.createServer(onConn);
+        server = s;
+        const listen = () => s.listen(o.port, o.host);
+        s.on('error', (e) => {
+          stats.listening = s.listening;
+          stats.error = e && e.code ? e.code : 'error';
+          emit();
+          resolve(status());
+          /* Portu başka bir program tutuyordu ya da ağ kartı hazır değildi: açılana dek denenir.
+             Eskiden köprü, ayar değişmedikçe ya da uygulama kapanmadıkça kapalı kalıyordu. */
+          if (server === s && !s.listening && !retry) {
+            retry = setTimeout(() => { retry = null; if (server === s && !s.listening) listen(); }, o.retryMs || LISTEN_RETRY_MS);
+            if (retry.unref) retry.unref();
+          }
+        });
+        s.on('listening', () => { const a = s.address(); if (a && a.port) o.port = a.port; stats.listening = true; stats.error = ''; emit(); resolve(status()); });
+        listen();
       });
     },
     stop() {
@@ -323,6 +339,7 @@ function createSender(opts) {
       clients.clear();
       const s = server;
       server = null;
+      if (retry) { clearTimeout(retry); retry = null; }
       stats.listening = false;
       return new Promise((r) => (s ? s.close(() => r()) : r()));
     },

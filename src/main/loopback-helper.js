@@ -252,10 +252,11 @@ function writePcm(sr, s16) {
   if (!ok) backpressure = true;
 }
 
-function makeCallback(src, nCh, pcmRate) {
+function makeCallback(src, nCh, pcmRate, resample) {
   return (pcm) => {
     const f = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 4);
-    src.pushFloat32(f, nCh);
+    if (resample) src.pushFloat32(resample(f), nCh);
+    else src.pushFloat32(f, nCh);
     if (pcmRate && wantPcm) writePcm(pcmRate, frameFormat.floatToS16Stereo(f, nCh));
   };
 }
@@ -274,7 +275,9 @@ for (const d of resolved) {
       d.sampleRate,
       FRAME,
       'cap' + d.id,
-      makeCallback(src, nCh, instances.length === 0 ? d.sampleRate || 48000 : 0),
+      makeCallback(src, nCh, instances.length === 0 ? d.sampleRate || 48000 : 0,
+        // Karışımın hızı ilk açılan aygıtınki; başka hızdaki kaynak ona çevrilir
+        instances.length ? frameFormat.createResampler(d.sampleRate, startedSr, nCh) : null),
       null
     );
     inst.start();
@@ -292,7 +295,7 @@ for (const d of resolved) {
     instances.push(inst);
     sources.push(src);
     started.push(d.name);
-    startedSr = d.sampleRate || startedSr;
+    if (instances.length === 1) startedSr = d.sampleRate || startedSr;
   } catch (e) {
     process.stderr.write('DEV-FAIL ' + d.name + ' ' + e.message + '\n');
     process.stderr.write('SRC ' + JSON.stringify({ key: wanted.find((n) => resolveDevice(n) === d) || d.name, state: 'failed', message: String(e.message || '').slice(0, 200) }) + '\n');
@@ -377,13 +380,18 @@ function attachApp(app, index) {
      değil, o yüzden artan baytlar bir sonraki parçaya taşınıyor; taşımasaydık
      kanallar kayar ve ses bozulurdu. */
   let carry = Buffer.alloc(0);
+  const resample = instances.length ? frameFormat.createResampler(APP_RATE, startedSr, 2) : null;
   child.stdout.on('data', (chunk) => {
     const buf = carry.length ? Buffer.concat([carry, chunk]) : chunk;
     const frames = Math.floor(buf.length / 8); // 2 kanal x float32
     if (appWatch[index] && appProcs[index] === child) appWatch[index].lastData = Date.now();
     if (frames > 0) {
       const usable = frames * 8;
-      src.pushStereoLE(buf, frames);
+      if (resample) {
+        const f = new Float32Array(frames * 2);
+        for (let i = 0; i < f.length; i++) f[i] = buf.readFloatLE(i * 4);
+        src.pushFloat32(resample(f), 2);
+      } else src.pushStereoLE(buf, frames);
       // Aygıt yoksa dinlenebilir ses ilk uygulamadan
       if (wantPcm && instances.length === 0 && index === 0) writePcm(APP_RATE, frameFormat.stereoLEToS16(buf, frames));
       carry = Buffer.from(buf.subarray(usable));

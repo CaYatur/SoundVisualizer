@@ -47,6 +47,36 @@ const FRAME_BYTES = 6 + BINS + 3 * FFT_SIZE;
    Android sayfası kareyi aynı halkayla kuruyor. */
 const SourceRings = spectrumLib.SourceRings;
 
+/* Kaynakların hızı farklıysa (44,1 kHz kulaklık + 48 kHz mikrofon) halkalardaki aynı sıra aynı
+   zamana ve tayfta aynı frekansa denk gelmiyordu. Karışımın hızına doğrusal ara değerle
+   çevrilir; parça sınırında önceki örnek saklanır. Hız aynıysa null: çağıran çevirmez. */
+function createResampler(from, to, nCh) {
+  if (!(from > 0) || !(to > 0) || from === to) return null;
+  const ch = Math.max(1, nCh | 0);
+  const step = from / to;
+  const last = new Float32Array(ch);
+  let pos = 1; // 0: önceki parçanın son örneği, 1: bu parçanın ilki
+  return (f) => {
+    const n = (f.length / ch) | 0;
+    if (!n) return new Float32Array(0);
+    const count = Math.max(0, Math.floor((n - pos) / step) + 1);
+    const out = new Float32Array(count * ch);
+    for (let i = 0; i < count; i++) {
+      const p = pos + i * step;
+      const k = Math.floor(p);
+      const t = p - k;
+      for (let c = 0; c < ch; c++) {
+        const a = k > 0 ? f[(k - 1) * ch + c] : last[c];
+        const b = k < n ? f[k * ch + c] : a;
+        out[i * ch + c] = a + (b - a) * t;
+      }
+    }
+    pos += count * step - n;
+    for (let c = 0; c < ch; c++) last[c] = f[(n - 1) * ch + c];
+    return out;
+  };
+}
+
 /* Kaynakları karıştırır. Normalleştirme KARIŞTIRILAN kaynak sayısına göre
    (1/√n) ve bir kez hesaplanıyor; toplama sırası kaynak sırası — eski
    yoldaki mono karışımın birebir aynısı. */
@@ -188,6 +218,6 @@ function splitHelperStream(acc, onFrame, onPcm) {
 
 module.exports = {
   FFT_SIZE, BINS, MARKER0, MARKER1, OFFSET, FRAME_BYTES,
-  SourceRings, mixSources, writeTime, parseFrame, encodeFrame,
+  SourceRings, createResampler, mixSources, writeTime, parseFrame, encodeFrame,
   PCM_MARKER1, PCM_HEAD, PCM_MAX_SAMPLES, floatToS16Stereo, stereoLEToS16, encodePcm, splitHelperStream,
 };
