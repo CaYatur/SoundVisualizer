@@ -67,7 +67,7 @@
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
-    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(),
+    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(), recordDone: listeners(),
   };
 
   /* İKİNCİ EKRAN (OutputHub.kt). Aynı motor, ikinci bir sayfada (`env.output`): ayar dosyası,
@@ -77,7 +77,9 @@
   const IS_OUT = !!(window.__SV_ANDROID && window.__SV_ANDROID.output);
   const RELAY = ['config', 'configPatch', 'presets', 'presetsDelta', 'nowPlaying', 'showClock', 'momentaryFx', 'lyricsClock', 'lyricsLib', 'mdSprite', 'texturesChanged', 'mediaScrub', 'tbar'];
   const KEEP = ['nowPlaying', 'showClock', 'momentaryFx', 'lyricsClock', 'lyricsLib']; // geç açılan çıkışa son hâli
-  const output = { open: false, display: null, displays: [] };
+  const output = { open: false, display: null, displays: [], rec: null };
+  // Canlı kaydın sayfası: sanal ekranın boyu seçilen boydur, kare hızı da seçilen hız
+  const REC_FPS = IS_OUT && typeof location !== 'undefined' ? Number((/[?&]svRec=(\d+)/.exec(location.search) || [])[1]) || 0 : 0;
   const outLast = {};
   let outMd = '';
   const outPresets = new Map(); // sayfa açıkken gelen presetler (PC'ninkiler diskte yok)
@@ -119,7 +121,7 @@
   }
   function onOutputState(v) {
     const was = output.open;
-    Object.assign(output, { open: !!(v && v.open), display: v ? v.display : null, displays: (v && v.displays) || [] });
+    Object.assign(output, { open: !!(v && v.open), display: v ? v.display : null, displays: (v && v.displays) || [], rec: (v && v.rec) || null });
     if (was !== output.open && config) ev.config.emit(engineOf(viewCfg()));
     if (!output.open) { outMd = ''; ev.outputShot.emit(null); }
     ev.output.emit(output);
@@ -138,6 +140,18 @@
     if (!output.open || !timelineHold) return;
     relay('audio', { freq: b64(f.freq), time: b64(f.time), left: b64(f.left), right: b64(f.right), sampleRate: f.sampleRate });
   }
+  /* Kayıt sahne ilk kez çizilince başlar. Katmanlar kurulduktan sonra birkaç kare beklenir. */
+  function whenDrawn(want) {
+    const t = Date.now();
+    let n = 0;
+    const step = () => {
+      const st = window.SVStage && window.SVStage.stack ? window.SVStage.stack() : null;
+      if (st && st.entries.length >= want) n++;
+      if (n < 12 && Date.now() - t < 8000) { requestAnimationFrame(step); return; }
+      request('outputDrawn').catch(() => {});
+    };
+    requestAnimationFrame(step);
+  }
   let outFirst = null;
   const outConfig = IS_OUT ? new Promise((r) => { outFirst = r; }) : null;
   function onRelay(m) {
@@ -149,7 +163,11 @@
     } else if (m.k === 'config') {
       config = v;
       const c = engineView(v);
-      if (outFirst) { outFirst(c); outFirst = null; } else ev.config.emit(c);
+      if (outFirst) {
+        outFirst(c);
+        outFirst = null;
+        if (REC_FPS) whenDrawn(Math.min(1, (c.layers || []).filter((l) => l && l.enabled !== false).length));
+      } else ev.config.emit(c);
     } else if (m.k === 'configPatch') {
       if (!config) return;
       config = Object.assign({}, config, v);
@@ -300,6 +318,8 @@
       onThermal(v && v.status);
     } else if (name === 'output') {
       onOutputState(v);
+    } else if (name === 'recordDone') {
+      ev.recordDone.emit(v);
     } else if (name === 'outputReady') {
       outputSnapshot();
     } else if (name === 'outputShot') {
@@ -758,7 +778,8 @@
   let controlFocus = false;
   function phonePower(p) {
     const out = Object.assign({}, p);
-    const res = IS_OUT ? p.outputRes : p.maxRes;
+    const res = REC_FPS ? 'native' : (IS_OUT ? p.outputRes : p.maxRes);
+    if (REC_FPS) out.fpsCap = REC_FPS;
     const limit = MAX_RES[res == null ? 720 : res];
     const dpr = window.devicePixelRatio || 1;
     const short = Math.min(window.screen.width, window.screen.height) * dpr;
@@ -2033,7 +2054,13 @@
         }
       },
       timelinePcm: (samples, sampleRate) => {
-        if (!timelineHold || !input || !samples || !samples.length) return;
+        if (!timelineHold || !samples || !samples.length) return;
+        if (output.rec) {
+          const s16 = new Int16Array(samples.length);
+          for (let i = 0; i < samples.length; i++) s16[i] = Math.max(-1, Math.min(1, samples[i])) * 32767;
+          request('recordPcm', { rate: sampleRate || 48000, s: b64(new Uint8Array(s16.buffer)) }).catch(() => {});
+        }
+        if (!input) return;
         input.pushPcm({ seq: timelineSeq++, samples, sampleRate: sampleRate || 48000, channels: 2, source: 'timeline' });
         lastNativeAt = now();
         state.source = 'timeline';
@@ -2091,6 +2118,12 @@
       open: (id) => request('outputOpen', id == null ? {} : { display: id }),
       close: () => request('outputClose'),
       cast: () => request('castSettings'),
+      /* Canlı kayıt: { width, height, fps, bitrate, name }. output.rec: { ready, ms, fps } ya da null;
+         bitince onRecorded({ uri, name, ms } ya da { error }). */
+      record: (o) => request('recordStart', o),
+      stopRecord: () => request('recordStop'),
+      shareRecord: (uri) => request('exportShare', { uri }),
+      onRecorded: (cb) => ev.recordDone.add(cb),
       onChange: (cb) => ev.output.add(cb),
       onShot: (cb) => ev.outputShot.add(cb),
     }),

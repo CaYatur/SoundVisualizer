@@ -24,6 +24,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import com.cayadev.visualizer.audio.AudioHub
 import com.cayadev.visualizer.bridge.Bridge
+import com.cayadev.visualizer.record.LiveRecord
 import com.cayadev.visualizer.web.WebShell
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,6 +47,7 @@ object OutputHub {
     private const val TAG = "SVOutput"
     const val PAGE = "src/visualizer/index.html"
     private const val SHOT_MS = 400L
+    private const val REC_SHOT_MS = 120L
     private const val SHOT_WIDTH = 480
 
     private val main = Handler(Looper.getMainLooper())
@@ -56,6 +58,7 @@ object OutputHub {
     private var shotBusy = false
     private var relaunches = 0
     private var dark = false
+    private var recFps = 0
 
     /** Telefonun ekranı açık ve uygulama önde mi (küçük önizleme yalnız o zaman alınır). */
     var phoneVisible = false
@@ -76,12 +79,14 @@ object OutputHub {
     }
 
     private fun displays(app: Context): List<Display> =
-        app.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).filter { it.displayId != Display.DEFAULT_DISPLAY }
+        app.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            .filter { it.displayId != Display.DEFAULT_DISPLAY && !(recFps > 0 && it.displayId == show?.display?.displayId) }
 
     fun state(app: Context): JSONObject {
         val list = JSONArray()
         for (d in displays(app)) list.put(JSONObject().put("id", d.displayId).put("name", d.name).put("width", d.mode.physicalWidth).put("height", d.mode.physicalHeight))
         return JSONObject().put("open", isOpen).put("display", show?.display?.displayId ?: JSONObject.NULL).put("displays", list)
+            .put("rec", LiveRecord.state() ?: JSONObject.NULL)
     }
 
     /** Telefonun sayfasına durum: ekran takıldı/çıktı, çıkış açıldı/kapandı, sayfa yeniden yüklendi. */
@@ -90,8 +95,15 @@ object OutputHub {
     fun open(context: Context, displayId: Int?): Boolean {
         val app = context.applicationContext
         val d = displays(app).let { l -> if (displayId == null) l.firstOrNull() else l.firstOrNull { it.displayId == displayId } } ?: return false
+        if (LiveRecord.active) return false
         if (show?.display?.displayId == d.displayId) { send(app); return true }
+        return openOn(app, d, 0)
+    }
+
+    /** [rec]: canlı kaydın kare hızı (LiveRecord.kt), 0: gerçek ekran. */
+    fun openOn(app: Context, d: Display, rec: Int): Boolean {
         closeNow()
+        recFps = rec
         val s = Show(app, d)
         try {
             s.show()
@@ -101,12 +113,12 @@ object OutputHub {
             return false
         }
         show = s
-        s.setOnDismissListener { if (show === s) close(app) }
+        s.setOnDismissListener { if (show === s) { if (LiveRecord.active) LiveRecord.stop(app, "display") else close(app) } }
         val w = WebShell.create(s.context, BuildConfig.DEBUG, PAGE, output = true) { relaunch(app, d.displayId) }
-        val b = Bridge(app, OutputRequests(AppRequests(app)), output = true)
+        val b = Bridge(app, OutputRequests(app, AppRequests(app)), output = true)
         b.install(w)
         s.frame.addView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        w.loadUrl(WebShell.pageUrl(PAGE) + "&svOut=1")
+        w.loadUrl(WebShell.pageUrl(PAGE) + "&svOut=1" + if (rec > 0) "&svRec=$rec" else "")
         web = w
         bridge = b
         AudioHub.outSink = { bytes -> b.postBinary(bytes) }
@@ -150,6 +162,7 @@ object OutputHub {
         web = null
         val s = show
         show = null
+        recFps = 0
         s?.setOnDismissListener(null)
         try { s?.dismiss() } catch (e: RuntimeException) { Log.w(TAG, "ekran kapanırken", e) }
         shotBusy = false
@@ -158,6 +171,8 @@ object OutputHub {
     /* Çizim süreci iki sayfanın ortak süreci: ölünce telefonun sayfası da yeniden kurulur.
        Önce o; çıkış biraz sonra. Hep çöken bir sahne sonsuz döngüye girmesin diye en çok üç kez. */
     private fun relaunch(app: Context, displayId: Int) {
+        // Kayıt sürüyorsa buraya kadarı saklanır
+        if (LiveRecord.active) { LiveRecord.stop(app, "engine"); return }
         closeNow()
         send(app)
         if (++relaunches > 3) return
@@ -177,7 +192,8 @@ object OutputHub {
     private val shot = object : Runnable {
         override fun run() {
             val s = show ?: return
-            main.postDelayed(this, SHOT_MS)
+            // Kayıtta sahne yalnız bu resimden izleniyor: daha sık
+            main.postDelayed(this, if (recFps > 0) REC_SHOT_MS else SHOT_MS)
             val win = s.window ?: return
             val fw = s.frame.width
             val fh = s.frame.height
@@ -218,9 +234,10 @@ object OutputHub {
 
 /* Çıkış sayfasının isteyebildikleri: yalnız sahneyi çizmek için OKUDUKLARI. Ayar yazamaz,
    ses kaynağı, bağlantı ya da pencere açamaz. */
-class OutputRequests(private val app: Bridge.RequestHandler) : Bridge.RequestHandler {
+class OutputRequests(private val context: Context, private val app: Bridge.RequestHandler) : Bridge.RequestHandler {
     override fun handle(op: String, args: JSONObject, reply: Bridge.Reply) = when {
         op == "outputHello" -> { OutputHub.ready(); reply.ok() }
+        op == "outputDrawn" -> { LiveRecord.drawn(context); reply.ok() }
         op == "outputMeter" -> { EngineHost.bridge?.event("outputMeter", args); reply.ok() }
         op in READ -> app.handle(op, args, reply)
         op == "linkRequest" && args.optString("op") == "logo.get" -> app.handle(op, args, reply)

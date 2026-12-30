@@ -20,7 +20,7 @@ function page(output) {
   const sent = [];
   const native = { postMessage: (m) => { if (typeof m === 'string') sent.push(JSON.parse(m)); } };
   const window = { __SV_ANDROID: { debug: true, page: 'src/visualizer/index.html', output }, SVNative: native, screen: { width: 640, height: 360 }, devicePixelRatio: 3 };
-  const ctx = { window, console, performance, Promise, JSON, Map, Object, Uint8Array, Float32Array, Array, Error, Date, setTimeout, clearTimeout, btoa, atob, String, Number, Math };
+  const ctx = { window, console, performance, Promise, JSON, Map, Object, Uint8Array, Int16Array, Float32Array, Array, Error, Date, setTimeout, clearTimeout, btoa, atob, String, Number, Math };
   vm.createContext(ctx);
   vm.runInContext(read('src/mobile/android-host.js'), ctx);
   const say = (o) => native.onmessage({ data: JSON.stringify(o) });
@@ -127,4 +127,45 @@ test('çıkış sayfası yalnız okuyabilir', () => {
   const ops = [...list.matchAll(/"(\w+)"/g)].map((m) => m[1]);
   assert.ok(ops.length >= 8);
   for (const op of ops) assert.doesNotMatch(op, /Write|Set|Start|Open|Remove|Save|Apply|Send/, op);
+});
+
+/* CANLI KAYIT (record/LiveRecord.kt): aynı ikinci sayfa, sanal ekranda */
+test('kayıt sayfası sahneyi çizince haber verir; ekranın gücü kayıttan bağımsız', async () => {
+  const native = { postMessage: (m) => { if (typeof m === 'string') sent.push(JSON.parse(m)); } };
+  const sent = [];
+  const window = { __SV_ANDROID: { debug: true, page: 'src/visualizer/index.html', output: true }, SVNative: native, screen: { width: 1280, height: 720 }, devicePixelRatio: 1, SVStage: { stack: () => ({ entries: [1, 2] }) } };
+  const ctx = { window, console, performance, Promise, JSON, Map, Object, Uint8Array, Int16Array, Float32Array, Array, Error, Date, setTimeout, clearTimeout, btoa, atob, String, Number, Math, isFinite, location: { search: '?embed=1&svOut=1&svRec=60' }, requestAnimationFrame: (f) => setTimeout(f, 0) };
+  vm.createContext(ctx);
+  vm.runInContext(read('src/mobile/android-host.js'), ctx);
+  const first = window.api.requestConfig();
+  native.onmessage({ data: JSON.stringify({ t: 'evt', ev: 'relay', v: { k: 'config', s: JSON.stringify(CFG) } }) });
+  for (let i = 0; i < 100 && !sent.some((m) => m.op === 'outputDrawn'); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(sent.filter((m) => m.op === 'outputDrawn').length, 1);
+  assert.strictEqual((await first).power.fpsCap, 60);
+});
+
+test('kayıtta çizelgenin sesi uygulamaya gider, kayıt yokken gitmez', () => {
+  const { phone } = pair();
+  const A = phone.w.SVAndroid;
+  A.audio.timeline(true);
+  A.audio.timelinePcm(new Float32Array([0, 1, -1, 2]), 44100);
+  assert.strictEqual(phone.reqs('recordPcm').length, 0);
+  phone.evt('output', Object.assign({}, OPEN, { rec: { ready: true, ms: 0, fps: 30 } }));
+  A.audio.timelinePcm(new Float32Array([0, 1, -1, 2]), 44100);
+  const [r] = phone.reqs('recordPcm');
+  assert.strictEqual(r.rate, 44100);
+  const b = Buffer.from(r.s, 'base64');
+  assert.deepStrictEqual([0, 2, 4, 6].map((i) => b.readInt16LE(i)), [0, 32767, -32767, 32767]);
+});
+
+test('kayıt sonucu ve durumu sayfaya ulaşır', () => {
+  const { phone } = pair();
+  const done = [];
+  phone.w.SVAndroid.output.onRecorded((v) => done.push(plain(v)));
+  phone.evt('output', Object.assign({}, OPEN, { rec: { ready: false, ms: 0, fps: 30 } }));
+  assert.strictEqual(phone.w.SVAndroid.output.get().rec.ready, false);
+  phone.evt('recordDone', { uri: 'content://x', name: 'a.mp4', ms: 5000 });
+  phone.evt('output', { open: false, display: null, displays: [] });
+  assert.strictEqual(phone.w.SVAndroid.output.get().rec, null);
+  assert.strictEqual(done[0].name, 'a.mp4');
 });

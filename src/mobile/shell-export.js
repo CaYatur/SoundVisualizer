@@ -101,6 +101,7 @@
 
   function start(ctx) {
     if (!audioFrom() || busy) return;
+    if (window.SVShellRecord && window.SVShellRecord.active()) { error = tr('Önce canlı kaydı bitirin.'); ctx.refresh(); return; }
     busy = true;
     error = '';
     ctx.refresh();
@@ -152,6 +153,17 @@
     render(body, ctx) {
       // Seçimler her açılışta depodan (başka bir sekmede ya da sınamada değişmiş olabilir)
       if (!busy) prefs = load();
+      const live = window.SVShellRecord && window.SVShellRecord.card(() => {
+        const sz = size();
+        const sc = (A().config.get() || {}).scenes;
+        const id = (A().config.get() || {})._activeSceneId;
+        const cur = Array.isArray(sc) ? sc.find((s) => s && s.id === id) : null;
+        const d = new Date();
+        const two = (n) => String(n).padStart(2, '0');
+        const at = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + '-' + two(d.getMinutes()) + '-' + two(d.getSeconds());
+        return { width: sz.width, height: sz.height, fps: +prefs.fps, bitrate: Math.round(sz.width * sz.height * (+prefs.fps) * (QUALITY[prefs.quality] || QUALITY.mid)), name: ((cur && cur.name) || 'SoundVisualizer') + ' ' + at };
+      });
+      if (live) { body.appendChild(live); body.appendChild(h('div', { class: 'section-label', text: 'Şarkıdan video' })); }
       body.appendChild(h('div', { class: 'hint', text: 'Şu anki sahne seçtiğiniz şarkıyla videoya dönüşür; dosya galeriye kaydedilir. Uzun şarkılar telefonda birkaç dakika sürebilir.' }));
       body.appendChild(U.card([
         U.row('Şarkı', [

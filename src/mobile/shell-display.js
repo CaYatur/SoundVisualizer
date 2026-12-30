@@ -66,7 +66,7 @@
     const own = A().config.local ? A().config.local() : A().config.get();
     const power = (own && own.power) || {};
     const rows = o.displays.map((d) => {
-      const here = o.open && o.display === d.id;
+      const here = o.open && !o.rec && o.display === d.id;
       return h('div', { class: 'ctl-row' }, [
         h('div', { class: 'row-text' }, [
           h('div', { class: 'row-title small', text: d.name }),
@@ -74,7 +74,7 @@
         ]),
         h('button', {
           class: 'btn' + (here ? '' : ' primary'), text: here ? 'Kapat' : 'Sahneyi göster',
-          onclick: () => { (here ? O().close() : O().open(d.id)).catch(() => { S.toast('Ekran açılamadı. Bağlantıyı denetleyip yeniden deneyin.'); }).then(() => ctx.refresh()); },
+          disabled: o.rec ? true : null, onclick: () => { (here ? O().close() : O().open(d.id)).catch(() => { S.toast('Ekran açılamadı. Bağlantıyı denetleyip yeniden deneyin.'); }).then(() => ctx.refresh()); },
         }),
       ]);
     });
@@ -166,12 +166,14 @@
     });
     let known = null;
     let wasOpen = false;
+    let wasRec = false;
     O().onChange((o) => {
       const ids = o.displays.map((d) => d.id);
-      if (known && !o.open && ids.some((id) => known.indexOf(id) < 0)) S.toast('Ekran bağlandı. Sahneyi oraya göndermek için Görüntüleme sayfasını açın.');
-      if (wasOpen && !o.open && !ids.length) S.toast('Ekran bağlantısı kesildi. Sahne telefonda sürüyor.');
+      if (known && !o.open && !o.rec && ids.some((id) => known.indexOf(id) < 0)) S.toast('Ekran bağlandı. Sahneyi oraya göndermek için Görüntüleme sayfasını açın.');
+      if (wasOpen && !o.open && !ids.length && !wasRec) S.toast('Ekran bağlantısı kesildi. Sahne telefonda sürüyor.');
       known = ids;
       wasOpen = o.open;
+      wasRec = !!o.rec;
       S.softRefresh(page);
     });
   }

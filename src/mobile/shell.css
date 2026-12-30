@@ -119,6 +119,9 @@
 /* Üst bilgi sıkışınca (fitHud): tempo iki satır, zaman çizelgesi çipi yalnız simge, en darda kaynak adı gizli */
 #sv-shell .bpm-chip { flex: none; }
 #sv-shell .hud.compact .bpm-chip { flex-direction: column; justify-content: center; gap: 0; padding: 0 8px; line-height: 1.1; }
+/* Canlı kayıt: süre çipi tempo çipinin yerini alır (dar üst bilgide ikisi sığmaz) */
+#sv-shell .rec-chip { flex: none; color: var(--danger-text); border-color: rgb(var(--danger-rgb) / .45); }
+#sv-shell .rec-chip[hidden], #sv-shell .hud.rec-on .bpm-chip { display: none; }
 #sv-shell .hud.compact .bpm-unit { font-size: 9.5px; }
 #sv-shell .hud.compact .tl-mode-chip { flex: none; width: 48px; padding: 0; justify-content: center; }
 #sv-shell .hud.compact .tl-mode-chip .label { display: none; }
