@@ -47,6 +47,28 @@
       fail: 'Bu telefonda canlı duvar kâğıdı seçme ekranı bulunamadı.',
     },
   };
+  /* Xiaomi: pencere izni yoksa ekran koruyucu sessizce açılmıyor. İzin ekranından dönünce yeniden bakılır. */
+  function gateCard(body) {
+    const slot = h('div', { hidden: 'hidden' });
+    body.appendChild(slot);
+    const look = () => A().idle.gate().then((r) => {
+      const st = (r && r.state) || 'ok';
+      slot.hidden = st === 'ok';
+      slot.replaceChildren();
+      if (st === 'ok') return;
+      slot.appendChild(U.card([
+        h('div', { class: 'row-title small', text: 'Xiaomi için iki izin gerekiyor' }),
+        h('div', { class: 'row-sub', text: 'Ekran koruyucunun görünmesi için "Diğer izinler" bölümünden şu ikisini açın: "Kilit ekranında göster" ve "Arka planda çalışırken açılır pencere göster".' }),
+        h('button', { class: 'btn', text: 'İzin ekranını aç', onclick: () => { A().idle.permission().catch(() => {}); } }),
+      ]));
+    }, () => {});
+    const back = () => {
+      if (!slot.isConnected) { document.removeEventListener('visibilitychange', back); return; }
+      if (document.visibilityState === 'visible') look();
+    };
+    document.addEventListener('visibilitychange', back);
+    look();
+  }
   function page(kind) {
     const K = KIND[kind];
     return {
@@ -59,13 +81,14 @@
           // Android bizim hizmetimizi hemen açar: seçimler önce dosyaya
           A().config.flush().then(K.open).catch(() => { S.alert(K.fail); });
         } }, [icon(kind === 'dream' ? 'gear' : 'image'), h('span', { text: K.button })]));
+        if (kind === 'dream') gateCard(body);
         body.appendChild(U.card([
           h('button', { class: 'ctl-row nav-row', onclick: () => {
             S.choose('Sahne', [['', tr('Uygulamadaki son sahne')]].concat(scenes().map((s) => [s.id, s.name || ''])), o.scene).then((v) => { if (v != null) { put(kind, { scene: v }); ctx.refresh(); } });
           } }, [icon('layers'), h('div', { class: 'row-text' }, [h('div', { class: 'row-title small', text: 'Sahne' }), h('div', { class: 'row-sub', text: sceneName(kind) })]), icon('chevron-right')]),
           h('div', { class: 'divider flush' }),
           U.seg({ label: 'Kare sınırı', options: [['15', '15'], ['20', '20'], ['30', '30']], value: String(o.fps), def: String(window.SVSolo.DEF[kind].fps), onChange: (v) => put(kind, { fps: +v }) }),
-          row('Çalan sese tepki ver', 'Uygulamaya ses izni verildiyse telefonda çalan müzikle hareket eder. Mikrofon kullanılmaz.', o.sound !== false, (v) => { put(kind, { sound: v }); ctx.refresh(); }),
+          row('Çalan sese tepki ver', 'Uygulamaya ses izni verildiyse telefonda çalan müzikle hareket eder. Medya sesi kapalıyken tepki vermez. Mikrofon kullanılmaz.', o.sound !== false, (v) => { put(kind, { sound: v }); ctx.refresh(); }),
         ]));
         if (kind === 'dream') {
           body.appendChild(U.card([

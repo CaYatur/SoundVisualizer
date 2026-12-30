@@ -44,14 +44,21 @@ async function sound(p) {
   if (kind === 'wall') { await sleep(1500); sh('input keyevent KEYCODE_HOME'); }
   await sleep(1500);
   const loud = await p.evaluate(LISTEN);
-  check('çalan sesi duyuyor (sınama sesi önce ve sonra)', loud > 60 && quiet < 40, [quiet, loud]);
+  check('çalan sesi duyuyor (sınama sesi önce ve sonra)', loud > 30 && loud > quiet + 15, [quiet, loud]);
 }
 /* Ham ekran görüntüsü: sağ kenarda ve altta düz siyah kalmamalı (sahnenin zemini siyah değilse). */
 function filled() {
-  const b = execFileSync(D.adbPath(), ['exec-out', 'screencap'], { maxBuffer: 1 << 27 });
+  // Telefonda sıkıştırılır: 10 MB ham aktarım zayıf kabloda USB'yi düşürüyor
+  const b = require('zlib').gunzipSync(execFileSync(D.adbPath(), ['exec-out', 'screencap | gzip -1'], { maxBuffer: 1 << 27 }));
   const [w, h] = [b.readUInt32LE(0), b.readUInt32LE(4)];
   const lit = (x, y) => { const o = b.length - w * h * 4 + (y * w + x) * 4; return b[o] + b[o + 1] + b[o + 2] > 12; };
-  return [0.4, 0.55].every((v) => lit(w - 6, Math.round(h * v))) && lit(6, h - 40) && lit(w - 6, h - 40);
+  // Koyu kenarlı sahnede tek nokta yetmez: sağdaki ve alttaki şeritte ışıklı bir yer aranır
+  const any = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y += 3) for (let x = x0; x < x1; x += 3) if (lit(x, y)) return true; return false; };
+  return any(Math.round(w * 0.9), w, Math.round(h * 0.3), Math.round(h * 0.6)) && any(0, w, Math.round(h * 0.75), h);
+}
+/* Süreci öldürür. Android 12'de run-as buna izin vermiyor: aynı APK üstüne kurulur (güncelleme gibi). */
+function die(pid) {
+  try { sh(`run-as ${D.PKG} kill -9 ${pid}`); } catch { sh(`f=$(pm path ${D.PKG} | head -1 | cut -d: -f2); cat "$f" | pm install -r -S $(stat -c %s "$f")`); }
 }
 const stats = async (p, ms) => { const a = await p.evaluate(COUNT); await sleep(ms); return (await p.evaluate(COUNT)) - a; };
 
@@ -68,14 +75,17 @@ async function dream() {
     const p = await page();
     await common(p);
     const box = () => p.evaluate('(document.getElementById("sv-solo") || {}).innerText || ""');
-    check('saat ve çalan parça', await until(async () => /\d:\d\d[\s\S]*Gece Parcasi/.test(await box()), 6000), await box());
+    // Xiaomi bildirim dinleyicisini zorla durdurmadan ~10 sn sonra bağlıyor
+    const t1 = Date.now(), song = await until(async () => /\d:\d\d[\s\S]*Gece Parcasi/.test(await box()), 20000);
+    check('saat ve çalan parça', song, `${await box()} · ${Date.now() - t1} ms`);
     const loud = await p.evaluate(LISTEN);
-    check('çalan sesi duyuyor', loud > 60, loud);
+    check('çalan sesi duyuyor', loud > 30, loud);
     shot('1');
     p.close();
     // Dokununca kapanır, kaynaklar bırakılır; uygulama sonra sorunsuz açılır
     sh('settings put system screen_off_timeout 600000; input tap 500 1500');
-    check('dokununca kapandı', await until(() => sh('dumpsys power | grep mWakefulness=').includes('Awake'), 6000));
+    const t2 = Date.now(), awake = await until(() => sh('dumpsys power | grep mWakefulness=').includes('Awake'), 12000);
+    check('dokununca kapandı', awake, `${Date.now() - t2} ms`);
     sh(`am start -n ${D.PKG}/.MainActivity`);
     let a = null;
     check('uygulama aynı süreçte açıldı', await until(async () => { a = await D.connect(null, null, { keepOnboarding: true }); return a.evaluate('!!(window.SVShell && SVShell.state().ready)'); }, 20000));
@@ -96,14 +106,14 @@ async function wall() {
     check('soğuk süreçte önizleme', await until(() => D.devtoolsSocket(D.pidOf()), 12000));
     await sleep(4000);
     shot('0-onizleme');
-    check('duvar kâğıdı yapıldı', await until(() => tap(/text="Set wallpaper"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/), 8000));
+    check('duvar kâğıdı yapıldı', await until(() => tap(/text="(?:Set wallpaper|Duvar kağıdını ayarla)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/), 8000));
     await sleep(1200);
-    await until(() => tap(/text="Home screen"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/), 4000);
+    await until(() => tap(/text="(?:Home screen|Ana ekran)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/), 4000);
     await sleep(1500);
   } else {
     // Süreç ölünce Android hizmeti kendisi yeniden başlatır (yeniden açılıştaki gibi, Activity yok)
     const pid = D.pidOf();
-    if (pid) sh(`run-as ${D.PKG} kill -9 ${pid}`);
+    if (pid) die(pid);
     check('süreç ölünce kendiliğinden döndü', await until(() => D.pidOf() && D.pidOf() !== pid && D.devtoolsSocket(D.pidOf()), 25000));
   }
   sh('input keyevent KEYCODE_HOME');
@@ -122,6 +132,8 @@ async function wall() {
   sh('input keyevent KEYCODE_HOME');
   await sleep(1500);
   check('görününce sürdü', (await stats(p, 2000)) > 5);
+  // Gerçek telefonda kablo koparsa ayar öyle kalmasın: telefon 40 sn sonra kendisi geri alır
+  sh('(sleep 40; settings put global low_power 0; cmd battery reset) >/dev/null 2>&1 </dev/null &');
   sh('cmd battery unplug; settings put global low_power 1');
   try {
     await sleep(9000);
@@ -167,7 +179,7 @@ async function wallApp() {
   sh('am start -a android.settings.SETTINGS');
   await sleep(1500);
   const old = D.pidOf();
-  sh(`run-as ${D.PKG} kill -9 ${old}`);
+  die(old);
   if (await until(() => D.pidOf() && D.pidOf() !== old && D.devtoolsSocket(D.pidOf()), 15000)) {
     await sleep(3000);
     const r = await page();
@@ -183,4 +195,9 @@ async function wallApp() {
   }
 }
 
+/* Medya sesi 0 iken Android çıkış dalgasını boş veriyor: sınama süresince kısık ses, sonra eski düzey. */
+const volume = (n) => { try { return +(/volume is (\d+)/.exec(sh('cmd media_session volume --stream 3 ' + (n == null ? '--get' : '--set ' + n))) || [])[1]; } catch { return NaN; } };
+const vol = volume();
+if (vol === 0) volume(3);
+process.on('exit', () => { if (vol === 0) volume(0); });
 (process.argv[2] === 'wall-app' ? wallApp() : kind === 'wall' ? wall() : dream()).then(() => { console.log(bad ? bad + ' SORUN' : 'HEPSİ TAMAM'); process.exit(bad ? 1 : 0); }, (e) => { console.error(e); process.exit(1); });

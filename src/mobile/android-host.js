@@ -2187,7 +2187,7 @@
       onChange: (cb) => ev.midiBt.add(cb),
     }),
     /* Ekran koruyucu ve canlı duvar kâğıdı: Android'in seçme ekranları */
-    idle: Object.freeze({ dream: () => request('dreamSettings'), wall: () => request('wallpaperPick') }),
+    idle: Object.freeze({ dream: () => request('dreamSettings'), wall: () => request('wallpaperPick'), gate: () => request('dreamGate'), permission: () => request('popupPermission') }),
     app: Object.freeze({ toBackground: () => request('appToBack') }),
     /* Yeni sürüm uyarısı (PLAN K13): denetim uygulamada, sayfa adres vermez. Uygulama kendini
        kurmaz; open() sürüm sayfasını tarayıcıda açar. Durum: { status: idle|available|latest|

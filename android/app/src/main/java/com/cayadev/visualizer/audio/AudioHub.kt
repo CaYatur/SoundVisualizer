@@ -154,6 +154,12 @@ object AudioHub {
         try { t.release() } catch (_: Exception) {}
     }
 
+    /** Çıkış karışımının gerçek örnekleme hızı. `Visualizer.samplingRate` hep 44100 diyor; 48 kHz
+        çalan telefonda (çoğu) bütün frekanslar %8 aşağıda görünüyordu (ölçüldü, Android 12). */
+    fun mixRate(c: android.content.Context): Int =
+        c.getSystemService(android.media.AudioManager::class.java)
+            ?.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()?.takeIf { it in 8000..192000 } ?: 44100
+
     fun pushWave(sampleRate: Int, wave: ByteArray) {
         post(Messages.wave(waveSeq.getAndIncrement() and 0xffffffffL, now(), sampleRate, wave))
     }

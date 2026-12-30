@@ -33,6 +33,20 @@ import org.json.JSONObject
    onayı gereken işler o an ekrandaki Activity'ye (EngineHost.activity) gider,
    ekranda Activity yoksa reddedilir. */
 class AppRequests(private val app: Context) : Bridge.RequestHandler {
+    /* Xiaomi (MIUI, HyperOS) iki izin istiyor (ölçüldü, MIUI 14): "Arka planda açılır pencere göster"
+       (10021) kapalıyken ekran koruyucunun penceresi sessizce engelleniyor, "Kilit ekranında göster"
+       (10020) kapalıyken pencere açılıyor ama kilit ekranının arkasında kalıyor.
+       Durumları gizli işlem numaralarında; okunamazsa "unknown". */
+    private fun dreamGate(): String {
+        if (android.os.Build.MANUFACTURER.lowercase(java.util.Locale.ROOT) !in setOf("xiaomi", "redmi", "poco", "blackshark")) return "ok"
+        return try {
+            val ops = app.getSystemService(android.app.AppOpsManager::class.java)
+            val m = android.app.AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+            val on = { op: Int -> m.invoke(ops, op, app.applicationInfo.uid, app.packageName) == android.app.AppOpsManager.MODE_ALLOWED }
+            if (on(10020) && on(10021)) "ok" else "blocked"
+        } catch (e: ReflectiveOperationException) { "unknown" }
+    }
+
     /** Sırayla dener: bazı üreticiler Android'in ekranlarından birini kaldırıyor. */
     private fun openAny(live: MainActivity?, reply: Bridge.Reply, vararg screens: android.content.Intent) {
         for (i in screens) {
@@ -473,6 +487,10 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             "recordStop" -> { com.cayadev.visualizer.record.LiveRecord.stop(app); reply.ok() }
             // Ekran koruyucu ve duvar kâğıdı (idle/): seçim Android'in kendi ekranlarında
             "dreamSettings" -> openAny(live, reply, android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+            "dreamGate" -> reply.ok(JSONObject().put("state", dreamGate()))
+            "popupPermission" -> openAny(live, reply,
+                android.content.Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", app.packageName),
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null)))
             "wallpaperPick" -> openAny(live, reply,
                 android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
                     .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(app, com.cayadev.visualizer.idle.SceneWallpaper::class.java)),
