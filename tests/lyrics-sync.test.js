@@ -288,3 +288,12 @@ test('medya oturumu altyazıyı ve takip isteğini bağlar', () => {
     assert.match(read(file), /lyrics-sync\.js/);
   }
 });
+
+test('internetten bulunan söz, oynatıcının zamanlı sözünün önüne geçmez', () => {
+  const live = { has: true, playing: true, title: 'Blinding Lights', artist: 'Weeknd', subtitle: '[00:12.00]OYNATICI\n[00:13.00]SONRA', position: 12, updated: 5, duration: 200 };
+  const auto = Object.assign(item('Blinding Lights', 'Weeknd', LRC), { id: 'auto:x' });
+  const play = (l, library) => sync.playback({ windows: true, follow: true, library, live: l, nowMs: 5, positionAt: np.positionAt }).source;
+  assert.strictEqual(play(live, [auto]), 'system');
+  assert.strictEqual(play(live, [item('Blinding Lights', 'Weeknd', LRC), auto]), 'library', 'kullanıcının dosyası hâlâ önce');
+  assert.strictEqual(play(Object.assign({}, live, { subtitle: '' }), [auto]), 'library', 'oynatıcıda söz yoksa bulunan söz');
+});

@@ -232,6 +232,45 @@
     return copy;
   }
 
+  /* SOL KENARDAN KIRP: klibin sonu yerinde kalır, görünen kareler kaymaz; bölmedeki gibi
+     kaynağın başı kırpılan süre × hız kadar ilerler. `o`: sürüklemenin başındaki
+     { start, dur, inPoint, outPoint } (her adım ondan hesaplanır), `srcDur`: dosya süresi
+     (biliniyorsa). Kaynağın başından öteye uzatılınca baş 0'da kalır. */
+  function trimStart(clip, o, start, tl, srcDur) {
+    const end = o.start + o.dur;
+    clip.start = Math.min(start, end - 0.05);
+    clip.dur = end - clip.start;
+    const a = num(o.inPoint, 0);
+    const b = num(o.outPoint, 0);
+    clip.inPoint = o.inPoint;
+    clip.outPoint = o.outPoint;
+    const moved = clip.start - o.start;
+    if (Math.abs(moved) < 1e-9 || (clip.type === 'video' && clip.freeze === true)) return clip;
+    const TC = typeof require === 'function' && typeof module !== 'undefined' ? require('./timeline-compose.js') : window.SVTimelineCompose;
+    const flat = clip.speed > 0 ? clip.speed : 1;
+    let used = moved * flat;
+    if (tl && TC && TC.clipSpeedAt && TC.clipSpeedAt(tl, clip, o.start) != null) {
+      // Hız rampası: geçen kaynak süresi hızın integrali
+      const n = Math.max(1, Math.min(2000, Math.ceil(Math.abs(moved) * 60)));
+      used = 0;
+      for (let i = 0; i < n; i++) {
+        const v = TC.clipSpeedAt(tl, clip, o.start + ((i + 0.5) / n) * moved);
+        used += ((v == null ? flat : v) * moved) / n;
+      }
+    }
+    if (clip.type === 'video' && clip.reverse === true) {
+      const last = b > 0 ? b : num(srcDur, 0);
+      if (last > 0) clip.outPoint = Math.max(a + 0.05, srcDur > 0 ? Math.min(srcDur, last - used) : last - used);
+      return clip;
+    }
+    let at = Math.max(0, a + used);
+    const stop = clip.type === 'video' ? (b > 0 ? b : num(srcDur, 0)) : 0;
+    // Dönen video bir turdan fazla kırpıldı: aynı kare, turun içindeki yeriyle
+    if (stop - a > 0.1 && at > stop - 0.05) at = clip.loop === false ? stop - 0.05 : a + ((at - a) % (stop - a));
+    clip.inPoint = at;
+    return clip;
+  }
+
   function splitFades(left, right, leftDur, rightDur) {
     left.fadeIn = Math.min(num(left.fadeIn, 0), leftDur);
     left.fadeOut = 0;
@@ -297,16 +336,32 @@
   }
 
   /* BOŞLUĞU KAPATARAK SİL (#1174): seçili klipler parçadan çıkar, aynı parçada
-     arkalarındaki klipler silinen sürenin toplamı kadar sola kayar. Dönen: silinen sayı. */
+     arkalarındaki klipler BOŞALAN süre kadar sola kayar: üst üste binen silinenler bir kez
+     sayılır, kalan bir klibin örttüğü yer boşalmış sayılmaz. Dönen: silinen sayı. */
   function rippleDelete(track, ids) {
     if (!track || !Array.isArray(track.clips)) return 0;
     const want = new Set(ids || []);
     const gone = track.clips.filter((c) => want.has(c.id)).sort((x, y) => x.start - y.start);
     if (!gone.length) return 0;
     track.clips = track.clips.filter((c) => !want.has(c.id));
+    const kept = track.clips.map((c) => [c.start, c.start + c.dur]).sort((x, y) => x[0] - y[0]);
+    const free = [];
+    let last = -Infinity;
+    for (const g of gone) {
+      let from = Math.max(g.start, last);
+      const to = g.start + g.dur;
+      last = Math.max(last, to);
+      for (const [a, b] of kept) {
+        if (b <= from) continue;
+        if (a >= to) break;
+        if (a > from) free.push([from, a]);
+        from = Math.max(from, b);
+      }
+      if (to > from) free.push([from, to]);
+    }
     for (const c of track.clips) {
       let shift = 0;
-      for (const g of gone) if (g.start + g.dur <= c.start + 1e-9) shift += g.dur;
+      for (const [a, b] of free) if (b <= c.start + 1e-9) shift += b - a;
       if (shift > 0) c.start = Math.max(0, c.start - shift);
     }
     sortClips(track);
@@ -588,14 +643,18 @@
     });
   }
 
-  /* Kayıt: gerçek değeri 0..1'e çevirip anahtara yaz. Son anahtara `gap`
-     saniyeden yakınsa onu güncelliyor; nokta yağmuru olmuyor. */
+  /* Kayıt: gerçek değeri 0..1'e çevirip anahtara yaz. `gap` saniyeden yakın
+     anahtar varsa EN YAKININI güncelliyor; nokta yağmuru olmuyor. */
   function recordKey(trk, t, value, gap) {
     if (!trk || !Array.isArray(trk.keys)) return null;
     const span = trk.max - trk.min;
     const v = span ? Math.max(0, Math.min(1, (value - trk.min) / span)) : 0;
     const g = gap == null ? 0.1 : gap;
-    const near = trk.keys.find((k) => Math.abs(k.t - t) < g);
+    let near = null;
+    for (const k of trk.keys) {
+      const d = Math.abs(k.t - t);
+      if (d < g && (!near || d < Math.abs(near.t - t))) near = k;
+    }
     if (near) { near.v = v; return near; }
     const k = { t: Math.max(0, t), v, curve: 'linear' };
     trk.keys.push(k);
@@ -629,6 +688,7 @@
     restore,
     MIN_DUR,
     splitClip,
+    trimStart,
     canJoinVideo,
     joinVideo,
     rippleDelete,

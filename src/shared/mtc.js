@@ -46,7 +46,12 @@
       const piece = (data >> 4) & 0x07;
       const nib = data & 0x0f;
       // Geri sarma: parçalar azalan sırada geliyor
-      if (lastPiece >= 0) dir = piece === ((lastPiece + 7) & 7) ? -1 : piece === ((lastPiece + 1) & 7) ? 1 : dir;
+      if (lastPiece >= 0) {
+        const d = piece === ((lastPiece + 7) & 7) ? -1 : piece === ((lastPiece + 1) & 7) ? 1 : 0;
+        // Sıra koptu ya da yön değişti: eski parçalar başka bir ana ait, yeni tur beklenir
+        if (d !== dir) seen = 0;
+        if (d) dir = d;
+      }
       lastPiece = piece;
       parts[piece] = nib;
       seen |= 1 << piece;
@@ -63,6 +68,7 @@
         const t = toSeconds(h, m, s, f, rate) + (dir > 0 ? 2 / fps : 0);
         base = { t, rate, h, m, s, f };
         quarters = 0;
+        seen = 0;
         return true;
       }
       return false;

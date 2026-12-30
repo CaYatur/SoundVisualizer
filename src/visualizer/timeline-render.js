@@ -124,6 +124,12 @@
     draw(ctx, plan, audio, t, dt, w, h, drawLogo) {
       const units = plan.units || [];
       this.prepare(plan);
+      /* Kare farkıyla ilerleyen hareketler (parçacık, dönüş) taşıma hızını izler: 2×/4×'te
+         video gibi hızlanır, geri oynatırken ileri gitmez. Dururken ilerler: çizelge durmuşken
+         sahne canlı sesle çalınmaya devam ediyor. */
+      const pr = plan.playing === true ? Number(plan.rate) || 1 : 1;
+      if (pr < 0) dt = 1e-6; // sıfır değil: modlar 0'ı "bilinmiyor" sayıp 1/60 alıyor
+      else if (pr !== 1) dt = Math.min(0.1, dt * pr);
       this.size(this.from, w, h); this.size(this.to, w, h);
       const fromCtx = this.from.getContext('2d');
       const toCtx = this.to.getContext('2d');

@@ -384,3 +384,16 @@ test('telefonun bölüm bölüm yedeği: özet bölümleri verir, geri yükleme 
     assert.strictEqual(Sections.mergeSettings(cur, inc, all, false), inc);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('eski sürümün kısmi yedeği: sahneler birleşmeden önce çevrilir', () => {
+  const BS = require('../src/shared/backup-sections.js');
+  const MG = require('../src/shared/migrate-v4.js');
+  const incoming = { docVersion: 3, scenes: [{ id: 's', name: 'S', data: { background: { type: 'gradient' }, visualizer: { type: 'bars' } } }] };
+  MG.migrate(incoming);
+  const out = BS.mergeSettings({ docVersion: 4, language: 'tr' }, incoming, ['scenes'], true);
+  assert.strictEqual(out.docVersion, 4);
+  assert.strictEqual(out.language, 'tr');
+  assert.strictEqual(out.scenes[0].data.layerStack.enabled, true);
+  const admin = fs.readFileSync(path.join(__dirname, '../src/admin/admin.js'), 'utf8');
+  assert.match(admin, /if \(partial\) window\.SVMigrateV4\.migrate\(incoming\);\r?\n\s*if \(partial\) incoming = BS\.mergeSettings\(/);
+});

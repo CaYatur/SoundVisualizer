@@ -11,6 +11,8 @@ const assert = require('node:assert');
 global.window = global.window || {};
 require('../src/shared/defaults.js');
 const SV = global.window.SV;
+const fs = require('fs');
+const path = require('path');
 const TL = require('../src/shared/timeline.js');
 const TE = require('../src/shared/timeline-edit.js');
 window.SVTimeline = TL;
@@ -396,4 +398,66 @@ test('solmalı klip bölününce kesim yerinde kararmaz; birleşince solmalar ge
   const c = mk();
   const d = TE.splitClip(c, 1);
   assert.deepStrictEqual([c.fadeIn, d.fadeIn], [1, 0]);
+});
+
+test('sol kenardan kırpma: görünen kareler yerinde kalır (hız, geri oynatma, donuk kare, döngü, rampa)', () => {
+  const mk = (o) => TL.makeClip(Object.assign({ id: 'k', type: 'video', ref: 'v.mp4', start: 10, dur: 8, inPoint: 2, loop: false }, o));
+  const from = (c) => ({ start: c.start, dur: c.dur, inPoint: c.inPoint, outPoint: c.outPoint });
+  let c = mk({ speed: 2 });
+  const o = from(c);
+  TE.trimStart(c, o, 13);
+  assert.deepStrictEqual([c.start, c.dur, c.inPoint], [13, 5, 8]);
+  TE.trimStart(c, o, 10);
+  assert.deepStrictEqual([c.start, c.dur, c.inPoint], [10, 8, 2], 'aynı sürüklemede geri');
+  TE.trimStart(c, o, 5);
+  assert.deepStrictEqual([c.start, c.dur, c.inPoint], [5, 13, 0], 'kaynağın başından öteye gitmez');
+  TE.trimStart(c, o, 99);
+  assert.ok(Math.abs(c.dur - 0.05) < 1e-9 && Math.abs(c.start - 17.95) < 1e-9);
+  c = mk({ reverse: true, outPoint: 20 });
+  TE.trimStart(c, from(c), 13);
+  assert.deepStrictEqual([c.inPoint, c.outPoint], [2, 17]);
+  c = mk({ freeze: true });
+  TE.trimStart(c, from(c), 13);
+  assert.strictEqual(c.inPoint, 2);
+  c = mk({ loop: true, inPoint: 0 });
+  TE.trimStart(c, from(c), 17, null, 5);
+  assert.strictEqual(c.inPoint, 2, 'dönen video: turun içindeki yer');
+  c = mk({});
+  const tl = TL.makeTimeline({ tracks: [{ kind: 'clip', clips: [c] }, { kind: 'automation', target: 'tl.clip.k.speed', min: 0, max: 4, keys: [{ t: 10, v: 0 }, { t: 14, v: 1 }] }] });
+  TE.trimStart(c, from(c), 12, tl);
+  assert.ok(Math.abs(c.inPoint - 4) < 0.01, 'rampa: ' + c.inPoint);
+  const cfg = fs.readFileSync(path.join(__dirname, '../src/admin/timeline-panel.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../src/mobile/shell-timeline-lane.js'), 'utf8');
+  assert.strictEqual(cfg.match(/TE\(\)\.trimStart\(c, drag\.from, /g).length, 2, 'panel ve telefon');
+});
+
+test('boşluğu kapatarak sil: üst üste binen klipler çakışmaz, boşluk iki kez kapanmaz', () => {
+  const trk = (...cs) => ({ clips: cs.map(([id, start, dur]) => ({ id, start, dur })) });
+  const at = (t) => t.clips.map((c) => [c.id, c.start]);
+  let t = trk(['a', 0, 4], ['b', 2, 4], ['c', 6, 2]);
+  TE.rippleDelete(t, ['a']);
+  assert.deepStrictEqual(at(t), [['b', 0], ['c', 4]]);
+  t = trk(['a', 0, 4], ['b', 2, 4], ['c', 6, 2]);
+  TE.rippleDelete(t, ['a', 'b']);
+  assert.deepStrictEqual(at(t), [['c', 0]]);
+  t = trk(['a', 0, 4], ['b', 5, 1], ['c', 8, 2]);
+  TE.rippleDelete(t, ['a']);
+  assert.deepStrictEqual(at(t), [['b', 1], ['c', 4]], 'aradaki boşluk korunur');
+});
+
+test('otomasyon kaydı en yakın anahtarı günceller', () => {
+  const trk = { min: 0, max: 1, keys: [{ t: 1, v: 0 }, { t: 1.09, v: 0 }] };
+  TE.recordKey(trk, 1.08, 0.5, 0.1);
+  assert.deepStrictEqual(trk.keys.map((k) => k.v), [0, 0.5]);
+});
+
+test('hız rampası: başka parçanın solosu tabloyu yeniler', () => {
+  const TC = require('../src/shared/timeline-compose.js');
+  const tl = TL.makeTimeline({ tracks: [
+    { kind: 'clip', clips: [{ id: 'solo-r', type: 'video', ref: 'v.mp4', start: 0, dur: 10 }] },
+    { kind: 'automation', target: 'tl.clip.solo-r.speed', min: 0, max: 4, keys: [{ t: 0, v: 0.5 }] },
+  ] });
+  const c = tl.tracks[0].clips[0];
+  assert.ok(Math.abs(TC.videoLocalTime(c, 4, tl) - 8) < 1e-6);
+  tl.tracks[0].solo = true;
+  assert.ok(Math.abs(TC.videoLocalTime(c, 4, tl) - 4) < 1e-6);
 });

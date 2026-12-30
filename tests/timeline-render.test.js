@@ -204,3 +204,17 @@ test('geriye sürüklerken parça adı yazısı açık kalır, giriş baştan ba
   assert.ok(h.stacks.length > 10, 'yığın geri giderken baştan kuruluyor');
   assert.ok(Math.min(...back) > 0.99, 'geri giderken yazı sönmez: ' + Math.min(...back));
 });
+
+test('kare farkı taşıma hızını izler: 2× hızlanır, geri oynatırken ilerlemez, dururken sahne canlı kalır', () => {
+  const { r, stacks, ctx } = harness();
+  const seen = [];
+  const draw = (extra) => r.draw(ctx, Object.assign({ time: 1, units: [{ id: 'a', opacity: 1, localTime: 1, rate: 1, layers: [], cfg: { geometry: { zoom: 1 }, layers: [], postfx: [] } }] }, extra), null, 1, 0.016, 100, 50);
+  draw({});
+  stacks[0].drawTo = (c, audio, cfg, t, dt) => { seen.push(dt); };
+  draw({ playing: true, rate: 1 });
+  draw({ playing: true, rate: 2 });
+  draw({ playing: true, rate: 16 });
+  draw({ playing: true, rate: -1 });
+  draw({ playing: false, rate: 1 });
+  assert.deepEqual(seen, [0.016, 0.032, 0.1, 1e-6, 0.016]);
+});

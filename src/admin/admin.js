@@ -8146,6 +8146,9 @@
       return;
     }
     let incoming = r.settings && typeof r.settings === 'object' ? r.settings : {};
+    /* Göç birleştirmeden ÖNCE: birleşik ayar buradaki sürüm damgasını taşıyor, eski yedeğin
+       sahneleri çevrilmeden kalırdı. */
+    if (partial) window.SVMigrateV4.migrate(incoming);
     if (partial) incoming = BS.mergeSettings(JSON.parse(JSON.stringify(cfg)), incoming, secs, true);
     // Dokular uygulamanın klasörüne yazıldı: pencereler listeyi yeniden istesin
     if (r.counts && r.counts.textures) {

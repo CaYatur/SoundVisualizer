@@ -250,7 +250,8 @@
 
   /* null: takip yok. Çağıran duvar saatine ve elle yüklenen dosyaya döner.
      time sayıysa medya konumu. time null ve source manual: duvar saati.
-     Eşleşen kütüphane dosyası sistem oturumundan önce gelir.
+     Eşleşen kütüphane dosyası sistem oturumundan önce gelir; internetten
+     kendiliğinden bulunan söz ise oynatıcının zamanlı sözünden sonra.
      O yoksa zamanlı oynatıcı sözü, o da yoksa zamansız satır.
      line: zamansız oynatıcı satırı, karaoke yok.
      source none: çalan parçanın sözü yok, elle yüklenen dosya çalmaz. */
@@ -275,7 +276,9 @@
       o.library || [],
       o.match || 'exact'
     );
-    if (hit && hit.item) {
+    const sys = systemLyrics(live.subtitle, live);
+    const auto = !!(hit && hit.item && /^auto:/.test(String(hit.item.id || '')));
+    if (hit && hit.item && !(auto && o.follow && sys && sys.kind === 'timed')) {
       return {
         source: 'library',
         text: hit.item.text || '',
@@ -287,7 +290,6 @@
     }
     // Takipsiz çizelge klibinin sözü yok: eski yol (elle/otomatik söz) sürer
     if (timelineClip && !o.follow) return null;
-    const sys = systemLyrics(live.subtitle, live);
     if (sys && sys.kind === 'timed') {
       return { source: 'system', text: sys.text, time: mediaTime(live, nowMs, o.positionAt), line: false };
     }

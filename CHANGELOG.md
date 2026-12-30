@@ -27,6 +27,14 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **A paired phone stays paired after a restart on every computer.** On about one in 256 computers the app could
   not read its own link key again, and the phone could not reconnect. Pairings that v4.0.1
   could not read come back.
+- **Trimming the start of a clip cuts the start of the video** instead of moving the whole video later.
+- **Timeline fixes**: deleting overlapping clips with the gap closed no longer pushes the rest into each other,
+  recording automation changes the nearest key, a speed curve follows solo, and 2× and 4× playback speed up
+  particles and rotation along with the video.
+- **Lyrics fixes**: timed lyrics from the player win over lyrics found online, and lyrics follow the speed of a
+  timeline clip.
+- **More fixes**: Shader Studio sliders change the picture when the scene has its own value, scenes from
+  older partial backups open correctly, and MIDI timecode no longer mixes two positions after a jump.
 - **Stricter checks on what a paired phone, the web remote and web layers may reach**, and tighter limits on the
   data the app accepts from other programs on the network.
 - **Settings are safer when another program holds the file**: a failed write no longer leaves a half-written
