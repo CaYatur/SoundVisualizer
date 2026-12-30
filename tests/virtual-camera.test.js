@@ -83,6 +83,25 @@ for (const p of ['linux', 'darwin']) {
   }));
 }
 
+test('sanal kamera: kare sürerken gelen kapatma, bekleyen açmayı da iptal eder', () => withPlatform('win32', async () => {
+  const n = fakeNative();
+  n.using = true;
+  const x = loadModule(n);
+  try {
+    await x.VC.start({}, { userData: x.user });
+    const sending = x.VC.push(Buffer.alloc(8));
+    await tick();
+    const closing = x.VC.stop();
+    const opening = x.VC.start({}, { userData: x.user });
+    const again = x.VC.stop();
+    n.pushes.forEach((p) => p.done(''));
+    await Promise.all([sending, closing, opening, again]);
+    assert.strictEqual(x.VC.status().running, false);
+    assert.strictEqual(names(n).filter((c) => c === 'open').length, 1, 'iptal edilen açma çalışmadı');
+    assert.strictEqual(names(n).pop(), 'close');
+  } finally { await x.done(); }
+}));
+
 test('sanal kamera: ayarlar sınırdan geçer', () => {
   const VC = require(VC_PATH);
   const def = { width: 1280, height: 720, fps: 30, flipX: false, flipY: false };

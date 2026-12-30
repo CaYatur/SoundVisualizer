@@ -133,6 +133,7 @@ test('kumanda sayfası yalnız Token Koruması kapalıyken çerçevelenemez; yay
     assert.match(cookie, /^sv_remote_token=[^;]+; Path=\/; Max-Age=\d+; HttpOnly; SameSite=Strict$/, 'sayfanın betikleri çerezi okumuyor; aynı makinedeki başka bir sayfanın betiği de okuyamasın');
     const launched = await request(port, '/remote', { Cookie: cookie.split(';')[0] });
     assert.strictEqual(launched.status, 200, 'çerezle açılan kumanda');
+    assert.strictEqual(launched.headers['x-frame-options'], 'DENY', 'çerezle açılan sayfa çerçevelenemez');
     /* Aynı makinedeki başka bir yerel sunucu "aynı site": çerez ona da gidiyor. Çerçevede çerez
        yetmez, yalnız URL'deki jeton; başlığı yollamayan istemci (OBS, eski tarayıcı) etkilenmez. */
     assert.strictEqual((await request(port, '/remote', { Cookie: cookie.split(';')[0], 'Sec-Fetch-Dest': 'iframe' })).status, 401, 'çerezle çerçeve');

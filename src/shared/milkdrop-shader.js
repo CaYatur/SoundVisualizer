@@ -297,6 +297,18 @@
   const Q_COUNT = 32;
   const Q_PACKS = ['_qa', '_qb', '_qc', '_qd', '_qe', '_qf', '_qg', '_qh'];
   const Q_COMP = ['x', 'y', 'z', 'w'];
+  /* MilkDrop 3: q33–q64 (_qi.._qp). Yalnız kullanan shader'a eklenir; ötekilerin metni ve
+     uniform sayısı değişmez. */
+  const Q_PACKS_HI = ['_qi', '_qj', '_qk', '_ql', '_qm', '_qn', '_qo', '_qp'];
+  const Q_HI = /(^|[^A-Za-z0-9_.])(?:q(?:3[3-9]|[45]\d|6[0-4])|_q[i-p])(?![A-Za-z0-9_])/;
+  // Presetin kendisi dosya kapsamında ya da makroyla tanımladıysa ona dokunulmaz
+  function ownsName(globals, n) {
+    if (new RegExp('#\\s*define\\s+' + n + '\\b').test(globals)) return true;
+    for (const m of globals.matchAll(/\b(?:float|half|double|int|bool)[234]?\s+([^;(){}]*)/g)) {
+      if (m[1].split(',').some((x) => new RegExp('^\\s*' + n + '\\b').test(x))) return true;
+    }
+    return false;
+  }
 
   /* MilkDrop'un shader'a verdiği değişkenler. Kullanılmayan uniform'u GLSL
      derleyicisi zaten atıyor, bu yüzden hangisinin kullanıldığını aramak
@@ -389,11 +401,11 @@
      Küresel bir değişkene uniform ile ilk değer verilemez (GLSL ES küresel
      ilk değerin sabit ifade olmasını ister), bu yüzden bildirim burada,
      atama main'in başında. */
-  function globalDecls() {
+  function globalDecls(hi) {
     const q = [];
     for (let i = 0; i < Q_COUNT; i++) q.push('q' + (i + 1));
     return [
-      'float ' + q.join(', ') + ';',
+      'float ' + q.concat(hi || []).join(', ') + ';',
       'vec2 uv, uv_orig;',
       'float rad, ang;',
       'vec3 ret;',
@@ -401,10 +413,14 @@
     ];
   }
 
-  function qAssigns() {
+  function qAssigns(hi) {
     const out = [];
     for (let i = 0; i < Q_COUNT; i++) {
       out.push('  q' + (i + 1) + ' = ' + Q_PACKS[i >> 2] + '.' + Q_COMP[i & 3] + ';');
+    }
+    for (const n of hi || []) {
+      const i = +n.slice(1) - 33;
+      out.push('  ' + n + ' = ' + Q_PACKS_HI[i >> 2] + '.' + Q_COMP[i & 3] + ';');
     }
     return out;
   }
@@ -531,16 +547,26 @@
     'vec3 atan2(vec3 y, vec3 x){ return atan(y, x); }',
     'vec4 atan2(vec4 y, vec4 x){ return atan(y, x); }',
     'float rsqrt(float x){ return inversesqrt(max(x, 1e-9)); }',
-    'float fmod(float a, float b){ return mod(a, b); }',
-    'vec2 fmod(vec2 a, vec2 b){ return mod(a, b); }',
-    'vec3 fmod(vec3 a, vec3 b){ return mod(a, b); }',
+    /* HLSL'in fmod'u ve `%` işleci SIFIRA doğru keser: fmod(-1, 3) = -1. GLSL'in mod'u aşağı
+       yuvarlar ve 2 verir; merkezden ölçülen koordinatta (uv - 0.5) resmin yarısı kayıyordu.
+       Pozitif bölünende ikisi aynı. */
+    'float fmod(float a, float b){ return a - b * trunc(a / b); }',
+    'vec2 fmod(vec2 a, vec2 b){ return a - b * trunc(a / b); }',
+    'vec3 fmod(vec3 a, vec3 b){ return a - b * trunc(a / b); }',
     /* Skaler bölen HLSL'de vektöre yayılıyor: `fmod(abs(r.xy - 2), 4)`
        gerçek koddan (#1342). Yalnız eşit genişlikli sürümler varken
        "no matching overloaded function" oluyordu. */
-    'vec4 fmod(vec4 a, vec4 b){ return mod(a, b); }',
-    'vec2 fmod(vec2 a, float b){ return mod(a, b); }',
-    'vec3 fmod(vec3 a, float b){ return mod(a, b); }',
-    'vec4 fmod(vec4 a, float b){ return mod(a, b); }',
+    'vec4 fmod(vec4 a, vec4 b){ return a - b * trunc(a / b); }',
+    'vec2 fmod(vec2 a, float b){ return a - b * trunc(a / b); }',
+    'vec3 fmod(vec3 a, float b){ return a - b * trunc(a / b); }',
+    'vec4 fmod(vec4 a, float b){ return a - b * trunc(a / b); }',
+    'float mdMod(float a, float b){ return fmod(a, b); }',
+    'vec2 mdMod(vec2 a, vec2 b){ return fmod(a, b); }',
+    'vec3 mdMod(vec3 a, vec3 b){ return fmod(a, b); }',
+    'vec4 mdMod(vec4 a, vec4 b){ return fmod(a, b); }',
+    'vec2 mdMod(vec2 a, float b){ return fmod(a, b); }',
+    'vec3 mdMod(vec3 a, float b){ return fmod(a, b); }',
+    'vec4 mdMod(vec4 a, float b){ return fmod(a, b); }',
     /* HLSL'in `sincos(x, out s, out c)`u: tek çağrıda iki sonuç. GLSL'de
        yok; `out` parametreli yardımcı aynı imzayı veriyor (#1342). */
     'void sincos(float x, out float s, out float c){ s = sin(x); c = cos(x); }',
@@ -987,7 +1013,8 @@
       ['ret', 'vec3'], ['uv', 'vec2'], ['uv_orig', 'vec2'],
       ['rad', 'float'], ['ang', 'float'],
     ]);
-    for (let i = 1; i <= Q_COUNT; i++) m.set('q' + i, 'float');
+    for (let i = 1; i <= 64; i++) m.set('q' + i, 'float');
+    for (const n of Q_PACKS_HI) m.set(n, 'vec4');
     /* MilkDrop'un verdiği uniform'lar. Tip çıkarımı bunları bilmeden
        çalışamaz: `uv*.3 + .01*rand_frame` ifadesinde rand_frame'in vec4
        olduğunu bilmezsek daraltılması gerektiğini de göremeyiz. */
@@ -1357,7 +1384,7 @@
 
   // --------------------------------------------------------------- çeviri
 
-  /* `a % b` -> `mod(a, b)`.
+  /* `a % b` -> `mdMod(a, b)` (HLSL artığı, HELPERS'taki fmod).
 
      GLSL ES'te % yalnızca tam sayılarda var, burada her şey float. HLSL'de
      ise float artığı olağan; presetlerin %6,6'sı kullanıyor (`if(frame%2==0)`
@@ -1423,7 +1450,7 @@
       const right = s.slice(i + 1, b).trim();
       // Operandlardan biri okunamadıysa işleci sil: bozuk bir mod() üretmektense
       if (!left || !right) { s = s.slice(0, i) + ' ' + s.slice(i + 1); continue; }
-      s = s.slice(0, a + 1) + 'mod(' + left + ', ' + right + ')' + s.slice(b);
+      s = s.slice(0, a + 1) + 'mdMod(' + left + ', ' + right + ')' + s.slice(b);
     }
     return s;
   }
@@ -2132,6 +2159,9 @@
     }
 
     const all = parts.globals + '\n' + parts.body;
+    const qHiUsed = Q_HI.test(all);
+    const qHi = [];
+    if (qHiUsed) for (let i = 33; i <= 64; i++) if (!ownsName(parts.globals, 'q' + i)) qHi.push('q' + i);
 
     /* GLSL ES 3.00'ın önişlemcisi #if / #ifdef / #else / #endif / #define'ı
        zaten destekliyor ve korpusta kullanılanlar bunlar. Geriye #include
@@ -2442,11 +2472,12 @@
       .concat(ins)
       .concat(decl, decl.length ? [''] : [])
       .concat(rotDecl, rotDecl.length ? [''] : [])
-      .concat(globalDecls(), HELPERS, [''], fftHelpers);
+      .concat(qHi.length || qHiUsed ? ['uniform vec4 ' + Q_PACKS_HI.join(', ') + ';'] : [])
+      .concat(globalDecls(qHi), HELPERS, [''], fftHelpers);
     const mid = alias.decls.concat(alias.decls.length ? [''] : [])
       .concat(hoisted.decls ? hoisted.decls.split('\n').concat(['']) : []);
     const main = ['void main() {']
-      .concat(qAssigns(), stage === 'warp' ? [
+      .concat(qAssigns(qHi), stage === 'warp' ? [
         '  uv = vUV;',
         '  uv_orig = vUVOrig;',
         '  rad = vRad;',

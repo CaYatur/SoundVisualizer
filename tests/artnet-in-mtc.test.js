@@ -263,3 +263,35 @@ test('Art-Net main sync: a newer disable cancels a pending enable', async () => 
   await Promise.all([enabling, context.syncArtnetIn()]);
   assert.strictEqual(created, 0);
 });
+
+test('MTC: yarım kalan tur, atlanan yerin parçalarıyla karışmaz', () => {
+  const dec = MTC.createDecoder();
+  feedAll(dec, MTC.encodeQuarterFrames(0, 0, 10, 0, 1), 0, 10);
+  const t1 = dec.time();
+  // Kaynak turun ortasında 5. dakikaya atladı: ilk gelen parça 5
+  const next = MTC.encodeQuarterFrames(0, 5, 40, 0, 1);
+  feedAll(dec, next.slice(5), 80, 10);
+  assert.ok(dec.time() < t1 + 1, 'karışık zaman yok: ' + dec.time());
+  feedAll(dec, next, 110, 10);
+  assert.ok(Math.abs(dec.time() - (340 + 2 / 25)) < 1e-9);
+});
+
+test('görselleştirici döngüsü: listede olmayan türden geri, sonuncuya gider', () => {
+  const src = read('src/admin/control.js');
+  const body = src.slice(src.indexOf("const d = action === 'nextVisualizer'"), src.indexOf('if (stack) window.SVLayers.adoptVisualizer(cfg, { type: next })'));
+  const go = new Function('action', 'cur', 'VIS_CYCLE', body + '; return next;');
+  const list = ['a', 'b', 'c'];
+  assert.deepStrictEqual([go('prevVisualizer', 'none', list), go('nextVisualizer', 'none', list), go('prevVisualizer', 'a', list), go('nextVisualizer', 'c', list)], ['c', 'a', 'c', 'a']);
+});
+
+test('Art-Net: sıra baytı ilk pakette de 0 değil (0 = sıra kullanılmıyor)', () => {
+  const key = require.resolve('../src/main/artnet.js');
+  const had = require.cache[key];
+  delete require.cache[key];
+  try {
+    const A = require(key);
+    const seqs = Array.from({ length: 300 }, () => A.buildPacket({ universe: 0 }, Buffer.alloc(2))[12]);
+    assert.strictEqual(seqs[0], 1);
+    assert.ok(!seqs.includes(0));
+  } finally { require.cache[key] = had; }
+});

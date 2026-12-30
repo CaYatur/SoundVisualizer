@@ -53,6 +53,29 @@ test('bağlanır, kendini tanıtır ve aygıtları bulur', async () => {
   });
 });
 
+test('sınırsız boy bildiren bozuk sunucu belleği doldurmaz, bağlantı kesilir', async () => {
+  const net = require('net');
+  let closed = false;
+  const srv = net.createServer((s) => {
+    s.on('error', () => {});
+    s.resume();
+    s.on('close', () => { closed = true; });
+    const h = Buffer.alloc(16);
+    h.write('ORGB', 0, 'ascii');
+    h.writeUInt32LE(40, 8);
+    h.writeUInt32LE(0xfffffff0, 12);
+    s.write(h);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const p = O.start({ enabled: true, host: '127.0.0.1', port: srv.address().port });
+    for (let i = 0; i < 100 && !closed; i++) await sleep(20);
+    assert.ok(closed);
+    // Kurulmadan kapanan bağlantı başlatmayı askıda bırakmaz
+    assert.strictEqual(await Promise.race([p.then((x) => x.connected), sleep(1500)]), false);
+  } finally { await O.stop(); await new Promise((r) => srv.close(r)); }
+});
+
 test('sunucunun protokol sürümüne iner', async () => {
   await withServer({ protocol: 2 }, async (fake, port) => {
     const st = await O.start({ enabled: true, host: '127.0.0.1', port });

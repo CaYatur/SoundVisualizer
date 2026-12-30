@@ -566,5 +566,12 @@
     onLeave() { releaseAll(); },
   };
   S.tab('live', page);
-  window.SVShellLive = { page: () => page, tap, _held: () => Array.from(held) };
+  // MIDI denetleyicinin bastığı efekt aynı kirayla tutulur (shell-midi.js)
+  function hold(id, on) {
+    if (!MOMENTARY.some((m) => m[0] === id) || held.has(id) === !!on) return;
+    if (on) held.add(id); else held.delete(id);
+    sendHeld();
+    paintLive();
+  }
+  window.SVShellLive = { page: () => page, tap, hold, _held: () => Array.from(held) };
 })();

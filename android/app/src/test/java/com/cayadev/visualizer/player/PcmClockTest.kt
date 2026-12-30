@@ -39,6 +39,21 @@ class PcmClockTest {
     }
 
     @Test
+    fun theRecorderHearsEveryBlockOnceEvenThoseTooLateForThePicture() {
+        val c = PcmClock()
+        c.format(48000, 2)
+        c.push(stereo(48000))
+        val heard = mutableListOf<Pair<Long, Double>>()
+        val shown = mutableListOf<Long>()
+        // Ana iş parçacığı 900 ms takıldı: sayfaya en taze iki blok, kayda hepsi
+        for (p in longArrayOf(1000, 1900, 1910)) c.release(p, { k, age -> heard.add(k.startFrame to age) }) { shown.add(it.startFrame) }
+        assertEquals((0 until heard.size).map { it * 512L }, heard.map { it.first })
+        assertEquals(910 * 48 / 512 + 1, heard.size)
+        assertEquals(900.0 - 512 / 48.0, heard[1].second, 0.05)
+        assertTrue(shown.size < 8)
+    }
+
+    @Test
     fun aPlayheadJumpDropsStaleBlocksAndEmitsAtMostTwo() {
         val c = PcmClock()
         c.format(48000, 2)

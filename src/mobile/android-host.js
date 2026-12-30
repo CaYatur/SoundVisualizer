@@ -67,8 +67,135 @@
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
-    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(),
+    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(), recordDone: listeners(), midiBt: listeners(), midiPorts: listeners(), midiIn: listeners(),
   };
+
+  /* İKİNCİ EKRAN (OutputHub.kt). Aynı motor, ikinci bir sayfada (`env.output`): ayar dosyası,
+     çalar ve bağlantı bu sayfada; o sayfa motora giden her şeyi buradan alır. Olaylar tek
+     yerden, dinleyicilere dağıtılırken aktarılır. Çıkış açıkken bu sayfa sahneyi çizmez:
+     motora boş katman listesi gider (kayıtlı ayar ve arayüz aynı kalır). */
+  const IS_OUT = !!(window.__SV_ANDROID && window.__SV_ANDROID.output);
+  const RELAY = ['config', 'configPatch', 'presets', 'presetsDelta', 'nowPlaying', 'showClock', 'momentaryFx', 'lyricsClock', 'lyricsLib', 'mdSprite', 'texturesChanged', 'mediaScrub', 'tbar'];
+  const KEEP = ['nowPlaying', 'showClock', 'momentaryFx', 'lyricsClock', 'lyricsLib']; // geç açılan çıkışa son hâli
+  const output = { open: false, display: null, displays: [], rec: null };
+  // Canlı kaydın sayfası: sanal ekranın boyu seçilen boydur, kare hızı da seçilen hız
+  const REC_FPS = IS_OUT && typeof location !== 'undefined' ? Number((/[?&]svRec=(\d+)/.exec(location.search) || [])[1]) || 0 : 0;
+  /* Ekran koruyucu ('dream') ya da duvar kâğıdı ('wall'): ayar dosyadan, yazma yok (solo.js) */
+  const SOLO = IS_OUT && window.SVSolo && typeof location !== 'undefined' ? (/[?&]svSolo=(dream|wall)/.exec(location.search) || [])[1] || '' : '';
+  const outLast = {};
+  let outMd = '';
+  const outPresets = new Map(); // sayfa açıkken gelen presetler (PC'ninkiler diskte yok)
+  function idle(c) {
+    if (!output.open || !c || typeof c !== 'object') return c;
+    const o = Object.assign({}, c);
+    if (Array.isArray(c.layers)) o.layers = [];
+    if (Array.isArray(c.postfx)) o.postfx = [];
+    if (c.timeline && typeof c.timeline === 'object') o.timeline = Object.assign({}, c.timeline, { enabled: false });
+    // Geçiş, bırakılan sahnenin WebGL bağlamlarını bir süre daha tutardı
+    if (c.transition && typeof c.transition === 'object') o.transition = Object.assign({}, c.transition, { enabled: false });
+    return o;
+  }
+  /* Güç ayarı ham gider: çıkış kendi ekranına göre ölçekler, telefondaki açık sayfanın düşük
+     kare sınırını almaz. */
+  function relay(k, v) {
+    if (!output.open) return;
+    if ((k === 'config' || k === 'configPatch') && v && v.power && config && config.power) v = Object.assign({}, v, { power: config.power });
+    // Metin olarak: uygulama büyük ayarı çözüp yeniden kurmasın, olduğu gibi geçirsin
+    request('outputRelay', { k, s: JSON.stringify(v === undefined ? null : v) }).catch(() => {});
+  }
+  if (IS_OUT) {
+    // Son hâl, motor dinlemeye başlamadan gelebilir: saklanır
+    for (const k of KEEP) ev[k] = memory();
+  } else {
+    for (const k of RELAY) {
+      const emit = ev[k].emit;
+      const cfgKey = k === 'config' || k === 'configPatch';
+      ev[k].emit = (v) => {
+        if (KEEP.indexOf(k) >= 0) outLast[k] = v;
+        if (k === 'presetsDelta' && v) {
+          for (const id of v.remove || []) outPresets.delete(String(id));
+          for (const p of v.upsert || []) outPresets.set(String(p.id), p);
+        }
+        relay(k, v);
+        emit(cfgKey ? idle(v) : v);
+      };
+    }
+  }
+  function onOutputState(v) {
+    const was = output.open;
+    Object.assign(output, { open: !!(v && v.open), display: v ? v.display : null, displays: (v && v.displays) || [], rec: (v && v.rec) || null });
+    if (was !== output.open && config) ev.config.emit(engineOf(viewCfg()));
+    if (!output.open) { outMd = ''; ev.outputShot.emit(null); }
+    ev.output.emit(output);
+  }
+  function outputSnapshot() {
+    if (!output.open || !config) return; // ayar yüklenince requestConfig gönderir
+    relay('hold', timelineHold);
+    relay('config', engineOf(viewCfg()));
+    if (outPresets.size) relay('presetsDelta', { upsert: Array.from(outPresets.values()), remove: [], gen: Date.now() });
+    for (const k of KEEP) if (k in outLast) relay(k, outLast[k]);
+  }
+  /* Çizelgenin kendi sesi bu sayfada üretiliyor (uygulamadan gelen ses oraya zaten gidiyor) */
+  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096)); return btoa(s); };
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  function relayFrame(f) {
+    if (!output.open || !timelineHold) return;
+    relay('audio', { freq: b64(f.freq), time: b64(f.time), left: b64(f.left), right: b64(f.right), sampleRate: f.sampleRate });
+  }
+  /* Kayıt sahne ilk kez çizilince başlar. Katmanlar kurulduktan sonra birkaç kare beklenir. */
+  function whenDrawn(want) {
+    const t = Date.now();
+    let n = 0;
+    const step = () => {
+      const st = window.SVStage && window.SVStage.stack ? window.SVStage.stack() : null;
+      if (st && st.entries.length >= want) n++;
+      if (n < 12 && Date.now() - t < 8000) { requestAnimationFrame(step); return; }
+      request('outputDrawn').catch(() => {});
+    };
+    requestAnimationFrame(step);
+  }
+  let soloBox = null;
+  function soloLoad() {
+    return profile.load().then((c) => {
+      const o = window.SVSolo.options(c, SOLO);
+      const S = window.SVSchema;
+      const view = window.SVSolo.view(c, SOLO, (S && S.SCENE_KEYS) || [], window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {});
+      request('soloReady', { sound: o.sound !== false, dim: o.dim === true }).catch(() => {});
+      if (soloBox) soloBox.stop();
+      soloBox = SOLO === 'dream' ? window.SVSolo.overlay(o, ((view && view.layers) || []).some((l) => l && l.kind === 'nowplaying' && l.enabled !== false)) : null;
+      if (soloBox) soloBox.song(nowPlaying);
+      return engineView(view);
+    });
+  }
+  if (SOLO === 'dream') ev.nowPlaying.add((np) => { if (soloBox) soloBox.song(np); });
+  let outFirst = null;
+  const outConfig = IS_OUT ? new Promise((r) => { outFirst = r; }) : null;
+  function onRelay(m) {
+    if (!m || !m.k) return;
+    const v = JSON.parse(m.s);
+    if (m.k === 'hold') {
+      timelineHold = !!v;
+      state.source = v ? 'timeline' : 'demo';
+    } else if (m.k === 'config') {
+      config = v;
+      const c = engineView(v);
+      if (outFirst) {
+        outFirst(c);
+        outFirst = null;
+        if (REC_FPS) whenDrawn(Math.min(1, (c.layers || []).filter((l) => l && l.enabled !== false).length));
+      } else ev.config.emit(c);
+    } else if (m.k === 'configPatch') {
+      if (!config) return;
+      config = Object.assign({}, config, v);
+      ev.configPatch.emit(engineView(v));
+    } else if (m.k === 'audio') {
+      lastNativeAt = now();
+      ev.audio.emit({ freq: unb64(v.freq), time: unb64(v.time), left: unb64(v.left), right: unb64(v.right), sampleRate: v.sampleRate });
+    } else if (RELAY.indexOf(m.k) >= 0) {
+      if (m.k === 'nowPlaying') nowPlaying = v;
+      ev[m.k].emit(v);
+    }
+  }
 
   let config = null;
   let geometryLock = false;
@@ -94,6 +221,7 @@
     state.nativeFrames++;
     state.audioFrames++;
     ev.audio.emit(frame);
+    relayFrame(frame);
     const s = silence && silence.push(frame, now());
     if (s) {
       state.silent = s === 'silent';
@@ -124,6 +252,7 @@
   function onBinary(buf) {
     const h = M && M.readHeader(buf);
     if (!h || !input) { state.badBinary++; return; }
+    if (IS_OUT && timelineHold) return; // çizelgenin sesi telefonun sayfasından gelir
     if (h.type === M.TYPE_PCM) {
       const m = M.readPcm(buf);
       /* Çizelge sesi seçiliyken, ya da hedef bu telefonken PC paketi görüntünün üstüne binmez.
@@ -201,6 +330,33 @@
       onBattery = !!(v && v.onBattery);
       ev.powerSource.emit({ onBattery });
       emitLowPower();
+    } else if (name === 'thermal') {
+      onThermal(v && v.status);
+    } else if (name === 'output') {
+      onOutputState(v);
+    } else if (name === 'midiPorts') {
+      ev.midiPorts.emit(v);
+    } else if (name === 'midiIn') {
+      ev.midiIn.emit(v);
+    } else if (name === 'midiBt') {
+      ev.midiBt.emit(v);
+    } else if (name === 'recordDone') {
+      ev.recordDone.emit(v);
+    } else if (name === 'outputReady') {
+      outputSnapshot();
+    } else if (name === 'outputShot') {
+      if (output.open) ev.outputShot.emit({ src: 'data:image/jpeg;base64,' + v.jpeg, width: v.width, height: v.height });
+    } else if (name === 'outputMeter') {
+      outMd = String((v && v.s) || '');
+    } else if (name === 'relay') {
+      if (IS_OUT) onRelay(v);
+    } else if (name === 'soloReload') {
+      if (!SOLO) return;
+      profile.loaded = null;
+      config = null;
+      soloLoad().then((c) => { if (c) ev.config.emit(c); });
+    } else if (name === 'inbox') {
+      ev.inbox.emit(v);
     } else if (name === 'audioStatus') {
       state.audioStatus = v;
       // Kaynak değişti ya da durdu: sessizlik sayacı baştan
@@ -582,17 +738,17 @@
       if (!native || !P) return (this.loaded = resolved(config));
       this.loaded = domReady().then(() => request('storeRead', { names: P.FILES })).then(async (texts) => {
         const r = P.load(texts, migrateConfig);
-        if (r.broken) {
+        if (r.broken && !SOLO) {
           // Çözülemeyen dosya ilk kayıttan önce kenara: kullanıcı elle kurtarabilsin
           await request('storeCopy', { from: P.MAIN, to: P.BROKEN, overwrite: true });
           this.state.broken = true;
         }
-        if (r.migrated) {
+        if (r.migrated && !SOLO) {
           await request('storeCopy', { from: P.MAIN, to: P.V3_BACKUP, overwrite: false });
           this.state.migrated = true;
         }
         this.state.cleaned = r.cleaned || [];
-        this.saver = P.createSaver({ write: (files) => request('storeWrite', { files }), seed: r.broken ? null : texts });
+        if (!SOLO) this.saver = P.createSaver({ write: (files) => request('storeWrite', { files }), seed: r.broken ? null : texts });
         this.state.loaded = true;
         if (r.cfg && !config) config = r.cfg;
         /* İlk açılış (dosya yok) ya da okunamayan dosya: masaüstündeki yeni kurulum gibi
@@ -643,17 +799,37 @@
      tıkanmışken ~16 fps): sayfa ile uygulama arası gidiş-dönüş p50 157 ms → 50 ms; Canlı
      sekmesinin düğmeleri ve kaydırıcıları bu yolu kullanıyor. Sayfa kapanınca normal hız. */
   const CONTROL_FPS = 15;
+  const TH = window.SVThermal;
+  const thermal = TH ? TH.create() : null;
   let stageCovered = false;
   let controlFocus = false;
   function phonePower(p) {
     const out = Object.assign({}, p);
-    const limit = MAX_RES[p.maxRes == null ? 720 : p.maxRes];
+    const res = REC_FPS ? 'native' : SOLO ? 720 : (IS_OUT ? p.outputRes : p.maxRes);
+    if (REC_FPS) out.fpsCap = REC_FPS;
+    else if (SOLO) out.fpsCap = Number(window.SVSolo.options({ power: p }, SOLO).fps) || 30;
+    const limit = MAX_RES[res == null ? 720 : res];
     const dpr = window.devicePixelRatio || 1;
     const short = Math.min(window.screen.width, window.screen.height) * dpr;
     if (limit && short > limit) out.renderScale = Math.max(0.4, (Number(p.renderScale) || 1) * (limit / short));
     if (stageCovered) out.fpsCap = COVERED_FPS;
     else if (controlFocus) out.fpsCap = out.fpsCap > 0 ? Math.min(out.fpsCap, CONTROL_FPS) : CONTROL_FPS;
-    return out;
+    // Seçim telefonundur: hedef PC iken `p` bilgisayarın güç ayarıdır
+    const off = config && config.power && config.power.thermal === false;
+    return thermal && !off ? TH.apply(out, thermal.state.level) : out;
+  }
+  /* Isınınca kalite (src/mobile/thermal.js): yalnız çizim kopyası; `power.thermal: false` kapatır. */
+  let thermalTimer = 0;
+  function onThermal(status) {
+    if (!thermal) return;
+    const at = now();
+    const changed = status == null ? thermal.step(at) : thermal.set(status, at);
+    clearTimeout(thermalTimer);
+    const wait = thermal.wait(at);
+    if (wait) thermalTimer = setTimeout(() => onThermal(null), wait + 20);
+    if (!changed) return;
+    if (isEnginePage && config && config.power) ev.configPatch.emit({ power: phonePower(config.power) });
+    ev.thermal.emit(thermal.state.level);
   }
   let sheetOpen = false;
   function setControlFocus(on) {
@@ -896,7 +1072,7 @@
   function syncAwake() {
     const exporting = String(env.page || '').indexOf('src/exporter/') === 0;
     const on = exporting || !(config && config.power && config.power.keepAwake === false);
-    if (on === awake || !native) return;
+    if (on === awake || !native || SOLO) return;
     awake = on;
     request('keepAwake', { on }).catch(() => { awake = null; });
   }
@@ -1373,6 +1549,7 @@
   wantsPcSong = () => pc.state === 'connected' && !audioSend && (pc.on || usePcAudio || playPc);
   /* Görüntü PC sesini ne zaman izler. Hedef bu telefonken bağlantı tek başına yetmez. */
   function followPcAudio() {
+    if (IS_OUT) return true; // hangi sesin geleceğine telefonun sayfası karar verdi
     if (audioSend || pc.state !== 'connected') return false;
     return !(pc.on && previewMode !== 'smooth') && (pc.on || usePcAudio || playPc);
   }
@@ -1892,6 +2069,7 @@
       /* Çizelge sesi: görüntüyü ve çalan parçayı bu kaynak sürer. PC paketi o sırada yok sayılır. */
       timeline: (on) => {
         timelineHold = !!on;
+        relay('hold', timelineHold);
         if (!on) timelineNp = null;
         if (on) {
           state.source = 'timeline';
@@ -1904,7 +2082,13 @@
         }
       },
       timelinePcm: (samples, sampleRate) => {
-        if (!timelineHold || !input || !samples || !samples.length) return;
+        if (!timelineHold || !samples || !samples.length) return;
+        if (output.rec) {
+          const s16 = new Int16Array(samples.length);
+          for (let i = 0; i < samples.length; i++) s16[i] = Math.max(-1, Math.min(1, samples[i])) * 32767;
+          request('recordPcm', { rate: sampleRate || 48000, s: b64(new Uint8Array(s16.buffer)) }).catch(() => {});
+        }
+        if (!input) return;
         input.pushPcm({ seq: timelineSeq++, samples, sampleRate: sampleRate || 48000, channels: 2, source: 'timeline' });
         lastNativeAt = now();
         state.source = 'timeline';
@@ -1952,6 +2136,58 @@
     onChrome: (cb) => ev.chrome.add(cb),
     onMeter: (cb) => ev.meter.add(cb),
     onLowPower: (cb) => { ev.lowPower.add(cb); if (lowPowerOn != null) cb(lowPowerOn); },
+    /** Isınma kademesi (0 normal … 3): Ayarlar'daki bilgi satırı */
+    thermal: () => (thermal && !(config && config.power && config.power.thermal === false) ? thermal.state.level : 0),
+    onThermal: (cb) => ev.thermal.add(cb),
+    /* İkinci ekran (TV, projektör): { open, display, displays: [{ id, name, width, height }] }.
+       onShot: çıkışın küçük resmi ({ src, width, height }; kapanınca null). */
+    output: Object.freeze({
+      get: () => output,
+      open: (id) => request('outputOpen', id == null ? {} : { display: id }),
+      close: () => request('outputClose'),
+      cast: () => request('castSettings'),
+      /* Canlı kayıt: { width, height, fps, bitrate, name }. output.rec: { ready, ms, fps } ya da null;
+         bitince onRecorded({ uri, name, ms } ya da { error }). */
+      record: (o) => request('recordStart', o),
+      stopRecord: () => request('recordStop'),
+      shareRecord: (uri) => request('exportShare', { uri }),
+      onRecorded: (cb) => ev.recordDone.add(cb),
+      onChange: (cb) => ev.output.add(cb),
+      onShot: (cb) => ev.outputShot.add(cb),
+    }),
+    /* Paylaş ile gelenler ve kısayollar (share/ShareInbox.kt). take() kutuyu boşaltır. */
+    inbox: Object.freeze({
+      take: async () => {
+        const r = (await request('inboxTake')) || {};
+        const items = Array.isArray(r.items) ? r.items : [];
+        for (const it of items) {
+          const up = it && it.lib && Array.isArray(it.lib.upsert) ? it.lib.upsert : [];
+          if (up.length) ev.presetsDelta.emit({ upsert: up, remove: [], gen: Number(it.lib.gen) || 0 });
+        }
+        return items;
+      },
+      onItem: (cb) => ev.inbox.add(cb),
+    }),
+    /** Bu telefonun sahnesinde basılı anlık efektler (hedef PC iken Canlı sayfasının işi) */
+    momentary: (list) => { if (!pc.on || !list.length) ev.momentaryFx.emit(Array.isArray(list) ? list.map(String) : []); },
+    /* Bluetooth MIDI (midi/BleMidi.kt): { supported, devices: [{ address, name, open }] }. Açılan
+       aygıt navigator.requestMIDIAccess listesinde görünür. */
+    /* MIDI denetleyicileri (midi/MidiIn.kt): açıkken baytlar gelir */
+    midi: Object.freeze({
+      start: () => request('midiStart'),
+      stop: () => request('midiStop'),
+      onPorts: (cb) => ev.midiPorts.add(cb),
+      onData: (cb) => ev.midiIn.add(cb),
+    }),
+    midiBt: Object.freeze({
+      open: () => request('midiBtOpen'),
+      close: () => request('midiBtClose'),
+      add: () => request('midiBtAdd'),
+      remove: (address) => request('midiBtRemove', { address }),
+      onChange: (cb) => ev.midiBt.add(cb),
+    }),
+    /* Ekran koruyucu ve canlı duvar kâğıdı: Android'in seçme ekranları */
+    idle: Object.freeze({ dream: () => request('dreamSettings'), wall: () => request('wallpaperPick'), gate: () => request('dreamGate'), permission: () => request('popupPermission') }),
     app: Object.freeze({ toBackground: () => request('appToBack') }),
     /* Yeni sürüm uyarısı (PLAN K13): denetim uygulamada, sayfa adres vermez. Uygulama kendini
        kurmaz; open() sürüm sayfasını tarayıcıda açar. Durum: { status: idle|available|latest|
@@ -2031,7 +2267,11 @@
 
   /* HOST.md'deki tablo, aynı sırayla. */
   window.api = {
-    requestConfig: () => profile.load().then(() => engineOf(viewCfg())),
+    requestConfig: () => {
+      if (SOLO) return soloLoad();
+      if (IS_OUT) { request('outputHello').catch(() => {}); return outConfig; }
+      return profile.load().then(() => { outputSnapshot(); return idle(engineOf(viewCfg())); });
+    },
     onConfig: (cb) => ev.config.add(cb),
     onConfigPatch: (cb) => ev.configPatch.add(cb),
     /* Sarma kopyası (#1174) masaüstünde: telefonda kopya yok, eşlem hep boş. Medya modu
@@ -2058,7 +2298,7 @@
        son medya oturumu okunur (şarkı açıkken uygulama yeni açıldıysa). */
     nowPlayingCurrent: () => {
       if (nowPlaying && nowPlaying.has) return resolved(nowPlaying);
-      if (!native) return resolved(nowPlaying);
+      if (!native || (IS_OUT && !SOLO)) return resolved(nowPlaying);
       return request('nowPlayingStatus').then((s) => {
         const st = s && s.state;
         if (st && st.has) {
@@ -2071,7 +2311,16 @@
     },
     onNativeAudio: (cb) => { ev.audio.add(cb); startDemo(); },
     // Seviye ölçer: arayüzün üst bilgisindeki çubuklar (~30 Hz)
-    sendAudioMeter: (m) => { if (ev.meter.size) ev.meter.emit(m); },
+    sendAudioMeter: (m) => {
+      if (IS_OUT) {
+        // Otomatik geçişin seçtiği preset: telefondaki arayüz adını buradan öğrenir
+        const s = JSON.stringify((m && m.mdPreset) || null);
+        if (s !== outMd) { outMd = s; request('outputMeter', { s }).catch(() => {}); }
+        return;
+      }
+      if (output.open && m) m = Object.assign({}, m, { mdPreset: outMd ? JSON.parse(outMd) : null });
+      if (ev.meter.size) ev.meter.emit(m);
+    },
     sendOscHit: noop, // OSC yok
     sendMessage: noop,
     claimCamRelay: () => resolved(false), // kamera aktarımı yayın istemcileri içindir
@@ -2107,7 +2356,7 @@
       const local = native ? request('logoLibRead', { id }).catch(() => null) : resolved(null);
       return Promise.resolve(local).then((rec) => {
         if (rec && rec.b64) return rec;
-        if (!pc.on) return rec || null;
+        if (!pc.on && !IS_OUT) return rec || null;
         return pcAsk('logo.get', { id }).then((r) => (r && r.ok && r.result && r.result.b64 ? r.result : (rec || null)));
       });
     },

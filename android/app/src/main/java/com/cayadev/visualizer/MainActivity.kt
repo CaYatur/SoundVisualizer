@@ -7,6 +7,7 @@
 package com.cayadev.visualizer
 
 import android.Manifest
+import com.cayadev.visualizer.midi.BleMidi
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -135,6 +136,39 @@ class MainActivity : ComponentActivity() {
         askCamera.launch(Manifest.permission.CAMERA)
     }
 
+    /* Bluetooth MIDI denetleyici (midi/BleMidi.kt): önce izin (Android 12+), sonra sistemin
+       kendi aygıt penceresi. İkisinin sonucu da aynı yanıta gider. */
+    private var pendingMidi: Bridge.Reply? = null
+    private val askNearby = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) chooseMidi() else endMidi("permission-denied")
+    }
+    private val askMidi = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode != RESULT_OK) { endMidi("cancelled"); return@registerForActivityResult }
+        // Yeni bulunan aygıtın kendi nesnesi: adres türünü taşır, yalnız adresle bağlanmak her zaman yetmiyor
+        @Suppress("DEPRECATION")
+        val found = r.data?.getParcelableExtra<android.os.Parcelable>(android.companion.CompanionDeviceManager.EXTRA_DEVICE)
+        val device = (found as? android.bluetooth.le.ScanResult)?.device ?: found as? android.bluetooth.BluetoothDevice
+        BleMidi.openAll(this, device)
+        endMidi(null)
+    }
+
+    private fun endMidi(error: String?) {
+        val reply = pendingMidi ?: return
+        pendingMidi = null
+        if (error == null) reply.ok(BleMidi.state(this)) else reply.fail(error)
+    }
+
+    private fun chooseMidi() {
+        if (!BleMidi.enabled(this)) { endMidi("bt-off"); return }
+        BleMidi.choose(this, { askMidi.launch(androidx.activity.result.IntentSenderRequest.Builder(it).build()) }, ::endMidi)
+    }
+
+    fun addMidi(reply: Bridge.Reply) {
+        endMidi("cancelled")
+        pendingMidi = reply
+        if (BleMidi.permitted(this)) chooseMidi() else askNearby.launch(Manifest.permission.BLUETOOTH_CONNECT)
+    }
+
     /* MilkDrop presetleri (.milk, .milk2): birden çok dosya. Uzantının kayıtlı bir türü yok,
        Android onları genel ikili dosya sayar; süzme adla, depoda (store/MilkImport.kt). */
     private var pendingMilk: Bridge.Reply? = null
@@ -182,7 +216,7 @@ class MainActivity : ComponentActivity() {
         askLibrary.launch(arrayOf("*/*"))
     }
 
-    private fun libraryDocs(uris: List<android.net.Uri>): List<Pair<() -> String, () -> java.io.InputStream?>> =
+    internal fun libraryDocs(uris: List<android.net.Uri>): List<Pair<() -> String, () -> java.io.InputStream?>> =
         uris.map { u ->
             Pair({
                 var name = com.cayadev.visualizer.media.MediaPick.displayName(this, u)
@@ -286,6 +320,11 @@ class MainActivity : ComponentActivity() {
         // Uygulamaya dönüldü: kamera artık ön planda, hizmet gerekmez
         com.cayadev.visualizer.media.CameraService.stop(this)
         EngineHost.attach(frame)
+        /* Paylaş ile gelen dosya ve kısayol: yalnız gerçek açılışta. Ekran yeniden kurulurken
+           ya da son uygulamalardan dönüşte aynı niyet yine gelir, ikinci kez alınmaz. */
+        if (savedInstanceState == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            com.cayadev.visualizer.share.ShareInbox.accept(this, intent)
+        }
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePipParams() }
         /* Ekran kenarı boşlukları (çentik, sistem çubukları) sayfaya dp olarak gider:
            uygulama tam ekran, sayfanın kendi viewport'u bunları bilmiyor. Çubuklar
@@ -316,6 +355,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeBackFromFloating()
+        // Motor kurulamadıysa (eski WebView) alacak sayfa da yok
+        if (::frame.isInitialized) com.cayadev.visualizer.share.ShareInbox.accept(this, intent)
     }
 
     /* Uygulama öne geldi: yüzen pencere açıksa kapanır, aynı motor bu ekrana döner.
@@ -405,8 +446,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (FloatingWindow.isShowing) takeBackFromFloating()
-        EngineHost.web?.onResume()
-        notePagePaused(false)
+        shown = true
+        syncPaused()
         // Bildirim erişimi ayarlardan yeni verilmiş olabilir. Dönüşte konum da tazelenir:
         // sayfa durunca söz saati şarkının gerisinde kalıyordu.
         com.cayadev.visualizer.media.NowPlaying.start(this)
@@ -417,13 +458,20 @@ class MainActivity : ComponentActivity() {
         /* Bekleyen ayar kaydı hemen yazılsın: arka plandaki uygulamayı sistem
            haber vermeden kapatabilir (sayfa kaydı 300 ms ile 2 sn bekletiyor). */
         EngineHost.bridge?.event("flush", null)
-        // PiP'te ve yüzen pencerede motor çizmeye devam eder
-        val paused = !isInPictureInPictureMode && !FloatingWindow.isShowing
-        if (paused) {
-            notePagePaused(true)
-            EngineHost.web?.onPause()
-        }
+        shown = false
+        syncPaused()
         super.onPause()
+    }
+
+    private var shown = false
+
+    /* PiP'te ve yüzen pencerede motor çizmeye devam eder. İkinci ekran açıkken de durmaz:
+       TV'deki sahneyi, çizelgeyi ve Otomatik VJ'yi bu sayfa yönetiyor. */
+    fun syncPaused() {
+        val paused = !shown && !isInPictureInPictureMode && !FloatingWindow.isShowing && !OutputHub.isOpen
+        OutputHub.phoneVisible = shown || isInPictureInPictureMode || FloatingWindow.isShowing
+        notePagePaused(paused)
+        if (paused) EngineHost.web?.onPause() else EngineHost.web?.onResume()
     }
 
     /* Sayfa durunca JavaScript saati de durur. Ses ve çalan parça PC'ye
@@ -440,6 +488,9 @@ class MainActivity : ComponentActivity() {
             // Motor yüzen pencerede yaşıyor; yalnız bu ekranı bırak
             Log.i(TAG, "Activity kapandı, motor yüzen pencerede sürüyor")
         } else if (isFinishing) {
+            com.cayadev.visualizer.record.LiveRecord.stop(applicationContext)
+            OutputHub.close(this)
+            BleMidi.closeAll()
             // Görüntüsü olmayan sesi yakalamaya devam etmenin anlamı yok
             AudioService.stop(this)
             EngineHost.destroy()

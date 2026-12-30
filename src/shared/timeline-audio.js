@@ -725,8 +725,9 @@
       album: tag.album || '',
       artwork: tag.artwork || '',
       app: '',
-      position: Math.max(0, c.in + hit.local),
-      duration: c.srcDur > 0 ? c.srcDur : c.in + c.dur,
+      position: Math.max(0, c.in + hit.local * c.rate),
+      rate: c.rate, // konum dosyanın saatinde ilerler (nowplaying.js positionAt)
+      duration: c.srcDur > 0 ? c.srcDur : c.in + c.dur * c.rate,
       updated: num(o.now, 0),
       received: num(o.now, 0),
       src: c.src,

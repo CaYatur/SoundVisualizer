@@ -228,3 +228,14 @@ test('ses şeritleri görsel parçalarla aynı düzende; ayarlar Seçim panelind
   assert.match(ui, /p\.showSide\(box\)/);
   assert.ok(!/tla-inspector/.test(ui), 'satır içi denetçi yok');
 });
+
+test('Çalan Parça konumu klip hızıyla ilerler', () => {
+  const N = require('../src/shared/nowplaying.js');
+  const M = require('../src/shared/timeline-audio.js');
+  const clip = { id: 'a', src: 'a.mp3', name: 'a', start: 10, dur: 20, in: 5, rate: 1.5 };
+  const st = M.nowPlayingAt([{ clips: [clip] }], 14, null, { playing: true, now: 1000 });
+  assert.strictEqual(st.position, 11);
+  assert.strictEqual(st.duration, 35);
+  assert.strictEqual(N.positionAt(st, 3000), 14, 'iki saniyede üç saniyelik ses');
+  assert.strictEqual(N.positionAt(Object.assign({}, st, { rate: undefined }), 3000), 13);
+});

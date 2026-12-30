@@ -30,6 +30,30 @@ object AudioHub {
     @Volatile
     var sink: ((ByteArray) -> Boolean)? = null
 
+    /** İkinci ekranın sayfası (OutputHub); telefonun sayfası dursa da sürer. */
+    @Volatile
+    var outSink: ((ByteArray) -> Boolean)? = null
+
+    /** Tek başına sahneler (idle/SoloStage.kt): uygulamanın akan sesi onlara da gider. */
+    val solo = java.util.concurrent.CopyOnWriteArraySet<(ByteArray) -> Unit>()
+
+    /** Son ham ses bloğunun anı (uptime ms): akan gerçek ses varken çıkış ölçeri susar. */
+    @Volatile
+    var pcmAt = 0L
+        private set
+
+    fun toSolo(msg: ByteArray) { if (solo.isNotEmpty()) main.post { for (s in solo) s(msg) } }
+
+    /** Canlı kaydın sesi (record/LiveRecord.kt): sayfanın gördüğü ses. Son değer bloğun başının
+        kaç ms önce duyulduğu; eksi: bilinmiyor, blok şimdi bitti. */
+    @Volatile
+    var recTap: ((Int, Int, ShortArray, Int, Double) -> Unit)? = null
+
+    /** Çaların her bloğu (PcmClock `heard`): sayfaya bayat diye verilmeyenler dahil. */
+    fun playerHeard(sampleRate: Int, channels: Int, samples: ShortArray, ageMs: Double) {
+        if (!pcAudio) recTap?.invoke(sampleRate, channels, samples, samples.size, ageMs)
+    }
+
     /** Sayfa durunca kareyi WebView kuyruğuna yazma. PC aktarımı `tap` ile sürer. */
     @Volatile
     var pagePaused = false
@@ -82,7 +106,9 @@ object AudioHub {
         val gain = if (source == Messages.SOURCE_PC) pcGain else 1f
         val data = if (gain == 1f) samples else PcmGain.scale(samples, count, gain)
         val n = if (data === samples) count else data.size
+        if (source != Messages.SOURCE_PLAYER) recTap?.invoke(sampleRate, channels, data, n, -1.0)
         if (source == Messages.SOURCE_PC && playPc) speak(sampleRate, channels, data, n)
+        pcmAt = SystemClock.uptimeMillis()
         val msg = Messages.pcmS16(pcmSeq.getAndIncrement() and 0xffffffffL, now(), sampleRate, channels, source, data, n)
         post(msg)
     }
@@ -128,6 +154,12 @@ object AudioHub {
         try { t.release() } catch (_: Exception) {}
     }
 
+    /** Çıkış karışımının gerçek örnekleme hızı. `Visualizer.samplingRate` hep 44100 diyor; 48 kHz
+        çalan telefonda (çoğu) bütün frekanslar %8 aşağıda görünüyordu (ölçüldü, Android 12). */
+    fun mixRate(c: android.content.Context): Int =
+        c.getSystemService(android.media.AudioManager::class.java)
+            ?.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()?.takeIf { it in 8000..192000 } ?: 44100
+
     fun pushWave(sampleRate: Int, wave: ByteArray) {
         post(Messages.wave(waveSeq.getAndIncrement() and 0xffffffffL, now(), sampleRate, wave))
     }
@@ -138,6 +170,8 @@ object AudioHub {
     }
 
     private fun post(msg: ByteArray) {
+        outSink?.let { o -> main.post { o(msg) } }
+        toSolo(msg)
         val s = sink
         /* Arka planda sayfa kareyi işlemez. Kuyruğa yazmak çizim sürecini
            şişirip düşürüyordu; PC'ye giden kopya bundan önce `tap` ile ayrıldı. */

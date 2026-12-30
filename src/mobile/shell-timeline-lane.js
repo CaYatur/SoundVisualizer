@@ -578,6 +578,7 @@
       drag.trk = h.trk;
       drag.start0 = h.clip.start;
       drag.dur0 = h.clip.dur;
+      drag.from = { start: h.clip.start, dur: h.clip.dur, inPoint: h.clip.inPoint, outPoint: h.clip.outPoint };
       drag.t0 = tOf(p.x);
       if (kind === 'move') {
         const picked = api.pickedClips();
@@ -611,6 +612,7 @@
         // Yarım kalan taşıma/kırpma geri alınır
         drag.clip.start = drag.start0;
         drag.clip.dur = drag.dur0;
+        if (drag.kind === 'trimL') { drag.clip.inPoint = drag.from.inPoint; drag.clip.outPoint = drag.from.outPoint; }
         if (drag.group) for (const g of drag.group) g.clip.start = g.start0;
       }
       drag = null;
@@ -726,10 +728,7 @@
         return;
       }
       if (k === 'trimL') {
-        const ns = api.snap(drag.start0 + delta, [c]);
-        const end = drag.start0 + drag.dur0;
-        c.start = Math.min(ns, end - 0.05);
-        c.dur = end - c.start;
+        TE().trimStart(c, drag.from, api.snap(drag.start0 + delta, [c]), tl);
         TE().sortClips(drag.trk);
         return;
       }

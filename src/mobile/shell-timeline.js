@@ -459,6 +459,7 @@
     pAt = performance.now();
     refreshAt = pAt + (songWait ? 250 : 500);
     if (!v.has) return;
+    if (!TL() || !cfg()) return; // sayfa yeni yüklendi: çizelge motoru ya da ayar henüz yok
     if (songWait) {
       if ((Number(v.at) || 0) < songWait.after) return;
       if (v.playing) resume(pos);
@@ -1504,10 +1505,10 @@
     switch (ref) {
       case 'blackout': A().config.patch({ isBlackout: !cfg().isBlackout }); break;
       case 'nextScene': {
-        const list = (cfg().scenes || []).filter(Boolean);
+        // Seçili sahne grubunda, ekrandaki sahneden sonraki (masaüstündeki eylem gibi)
+        const list = S.shownScenes().filter(Boolean);
         if (!list.length) break;
-        runAction.scene = ((runAction.scene || 0) + 1) % list.length;
-        S.recallScene(list[runAction.scene].id);
+        S.recallScene(list[(list.findIndex((s) => s.id === cfg()._activeSceneId) + 1) % list.length].id);
         break;
       }
       case 'nextVisualizer': cycle('visualizer', 1); break;
@@ -1521,6 +1522,7 @@
         A().config.patch({ background: bg });
         break;
       }
+      case 'tlPlay': play(); break;
       case 'tlPause': pause(); break;
       case 'tlStop': stop(); break;
       case 'tlNextMarker': jumpMarker(1); break;
@@ -1582,6 +1584,8 @@
     pcOn,
     dockOpen: () => dockOn,
     head: () => headTime(),
+    /** Eylemi çalıştırır (MIDI denetleyici) */
+    run: (id) => runAction(id),
     /** Probe ve sınama */
     _state: () => { const t = syncTransportFromAnchor(); return { head: t.time, playing: isPlaying(t), waiting: !!songWait, wait: songWait && { at: songWait.at, after: isFinite(songWait.after) ? songWait.after : null, ms: Math.round(performance.now() - songWait.since) }, refreshing, gen: seekGen, sel: selection, multi: multi.slice(), pick: pickMode, mode: modeOn(), anchor, wide: !!(ui.refs && ui.refs.wide) }; },
     _seek: (t) => seek(t),

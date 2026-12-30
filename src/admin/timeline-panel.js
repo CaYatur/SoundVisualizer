@@ -1943,17 +1943,18 @@
   }
 
   // Son kopyalama anı: Ctrl+V ses panosu ile görsel panodan yenisini seçer
+  // Hangi pano son kopyalandı: ses şeritleriyle ortak sayaç (saatle aynı ms'de eşit kalıyordu)
   let clipStamp = 0;
   function copySelection() {
     if (multi.length > 1) {
       clipboard = { group: TE().copyGroup(pickedClips(), ensureTransport().tl) };
-      if (clipboard.group) clipStamp = Date.now();
+      if (clipboard.group) clipStamp = window.SVClipSeq = (window.SVClipSeq || 0) + 1;
       return !!clipboard.group;
     }
     const c = selClip();
     if (!c) return false;
     clipboard = JSON.parse(JSON.stringify(c));
-    clipStamp = Date.now();
+    clipStamp = window.SVClipSeq = (window.SVClipSeq || 0) + 1;
     return true;
   }
 
@@ -2413,7 +2414,7 @@
           ? pickedClips().filter((p) => !p.trk.locked).map((p) => ({ trackId: p.trk.id, clip: p.clip, start0: p.clip.start }))
           : null;
         // Kilitli parçada seçilebiliyor ama taşınamıyor
-        drag = trk.locked ? { kind: 'select' } : { kind: h.kind, trackId: trk.id, clip: c, t0: tOf(x), start0: c.start, dur0: c.dur, group, x0: x, y0: y };
+        drag = trk.locked ? { kind: 'select' } : { kind: h.kind, trackId: trk.id, clip: c, t0: tOf(x), start0: c.start, dur0: c.dur, from: { start: c.start, dur: c.dur, inPoint: c.inPoint, outPoint: c.outPoint }, group, x0: x, y0: y };
       } else if (h.kind === 'key') {
         selection = { kind: 'key', trackId: trk.id, keyIndex: h.ki };
         drag = trk.locked ? { kind: 'select' } : { kind: 'key', trackId: trk.id, key: trk.keys[h.ki], top: RULER_H + h.index * TRACK_H + 6, bot: RULER_H + (h.index + 1) * TRACK_H - 6 };
@@ -2604,10 +2605,8 @@
             if (to) { drag.trackId = to.id; selection = { kind: 'clip', trackId: to.id, clipId: c.id }; }
           }
         } else if (drag.kind === 'trimL') {
-          const ns = snap(drag.start0 + delta, e.altKey, [c]);
-          const end = drag.start0 + drag.dur0;
-          c.start = Math.min(ns, end - 0.05);
-          c.dur = end - c.start;
+          const strip = c.type === 'video' ? strips.get(c.ref) : null;
+          TE().trimStart(c, drag.from, snap(drag.start0 + delta, e.altKey, [c]), transport.tl, strip && strip.dur);
         } else {
           c.dur = Math.max(0.05, snap(drag.start0 + drag.dur0 + delta, e.altKey, [c]) - c.start);
         }

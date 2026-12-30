@@ -55,6 +55,9 @@ object ExportFlow {
      */
     fun open(context: Context, args: JSONObject): JSONObject {
         val app = context.applicationContext
+        // Aynı anda iki sahne çizmek dışa aktarmayı yavaşlatır, WebGL sınırını da aşabilir
+        check(!com.cayadev.visualizer.record.LiveRecord.active) { "recording" }
+        com.cayadev.visualizer.OutputHub.close(app)
         /* Sessiz çizelge işi (#1172, audioFrom "none"): şarkı yok, kopyalanacak dosya yok.
            Sayfa sessizliği kendisi üretir; videoya ses izi girmez. */
         if (args.optString("audioFrom") == "none" && args.optString("audioUri").isEmpty()) {

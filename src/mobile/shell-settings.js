@@ -187,6 +187,8 @@
             },
           }),
         ]),
+        U.toggle({ label: 'Isınınca kaliteyi düşür', value: power.thermal !== false, def: true, onChange: (v) => patchPower({ thermal: v }) }),
+        h('div', { class: 'hint', text: A().thermal && A().thermal() ? 'Telefon ısındı: kalite geçici olarak düşürüldü. Soğudukça kendiliğinden geri gelir.' : 'Telefon ısınırsa görüntü kasmasın diye çözünürlük ve kare hızı geçici olarak iner.' }),
         U.toggle({ label: 'Ekranı açık tut', value: power.keepAwake !== false, def: true, onChange: (v) => patchPower({ keepAwake: v }) }),
         pcTarget() ? h('div', { class: 'hint', text: 'Bu ayarlar telefonundur. Bilgisayarınkiler: üstteki hedef düğmesi → PC Ayarları.' }) : null,
       ].filter(Boolean)));
@@ -195,6 +197,8 @@
         // data-tour: ilk açılış turunun son adımı bu satırı gösterir (#1118)
         window.SVShellPcLink ? tourMark(navRow('monitor', 'PC\'ye Bağlan', window.SVShellPcLink.rowSub(), () => ctx.push(window.SVShellPcLink.page())), 'pclink') : null,
         window.SVShellPcLink ? h('div', { class: 'divider flush' }) : null,
+        window.SVShellMidi ? navRow('keys', 'MIDI denetleyici', window.SVShellMidi.sub(), () => ctx.push(window.SVShellMidi.page())) : null,
+        window.SVShellMidi ? h('div', { class: 'divider flush' }) : null,
         navRow('upload', 'Yedek Al', 'Bölümleri seçin; telefonda ve bilgisayarda açılır', () => ctx.push(window.SVShellBackup.exportPage())),
         h('div', { class: 'divider flush' }),
         navRow('download', 'Yedekten Geri Yükle', 'Telefon ya da bilgisayar yedeği (.svbackup, settings.json)', () => window.SVShellBackup.openRestore(ctx)),
@@ -213,6 +217,7 @@
     onConfig(ctx) { ctx.refresh(); },
   };
 
+  if (A() && A().onThermal) A().onThermal(() => S.softRefresh(page));
   S.tab('settings', page);
   window.SVShellSettings = Object.freeze({ startImport, importStatus });
 })();

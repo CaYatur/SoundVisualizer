@@ -755,6 +755,11 @@
           if (Array.isArray(base.layers) && base.layers.some((l) => l && l.kind === 'media' && l.enabled !== false)) stack.syncMedia(base);
         }
         if (r.fx) stack.setPostFX(base.postfx);
+        if (stack.timelineRenderer) {
+          const next = tlDriving ? TC.ahead(cfg, showT, tlLive, base.timelineComposition ? base.timelineComposition.rate : 1) : null;
+          if (next) stack.timelineRenderer.warm(next);
+          stack.timelineRenderer.warmStep(performance.now());
+        }
         window.SVShowDebug.time = showT;
         window.SVShowDebug.composed = r.restore ? null : (tlLive.active || []).slice();
         window.SVShowDebug.black = !!tlLive.black;
@@ -1307,6 +1312,13 @@
       window.SVLyricsSync.installLibrary(window.api);
     }
     window.addEventListener('resize', resize);
+    // Ölçekleme değişip pencere boyu aynı kalırsa resize gelmiyor: oran ayrıca izlenir
+    const watchScale = () => {
+      if (!window.matchMedia) return;
+      const q = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+      if (q.addEventListener) q.addEventListener('change', () => { resize(); watchScale(); }, { once: true });
+    };
+    watchScale();
 
     raf = requestAnimationFrame(frame);
   }

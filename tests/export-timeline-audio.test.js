@@ -265,4 +265,10 @@ test('sessiz WAV: çizelgenin uzunluğunda (ffmpeg varsa)', async (t) => {
   M.cleanup();
   assert.ok(!fs.existsSync(r.file));
   assert.strictEqual((await M.silence(ff, 0)).ok, false);
+  // İptal sessiz çizelgeyi de hemen durdurur
+  const t0 = Date.now();
+  const long = M.silence(ff, 36000);
+  setTimeout(() => M.abort(), 60);
+  assert.strictEqual((await long).ok, false);
+  assert.ok(Date.now() - t0 < 5000);
 });

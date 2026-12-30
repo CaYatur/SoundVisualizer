@@ -235,9 +235,19 @@
     previewRaf = 0;
   }
 
+  // Kaydırıcının değeri: sahnede kayıtlıysa o, yoksa varsayılan
+  const valueOf = (c) => (c.value == null ? c.default : c.value);
+  /* Değişiklik presetin varsayılanıdır; sahnede kalan eski değer onu gölgelemesin,
+     yoksa ne önizleme ne de kayıttan sonra sahne değişirdi. */
+  function setValue(c, v) {
+    c.default = v;
+    delete c.value;
+    markDirty();
+  }
+
   function valuesFor(preset) {
     const out = {};
-    for (const c of preset.controls || []) out[c.name] = c.value == null ? c.default : c.value;
+    for (const c of preset.controls || []) out[c.name] = valueOf(c);
     return out;
   }
 
@@ -399,6 +409,7 @@
     const cfg = P().cfg();
     cfg.custom.params = cfg.custom.params || {};
     if (Object.keys(values).length) cfg.custom.params[r.preset.id] = values;
+    else delete cfg.custom.params[r.preset.id];
     P().push(true);
     selectedId = r.preset.id;
     dirty = false;
@@ -775,11 +786,11 @@
       let value;
       if (c.type === 'slider' || !c.type) {
         const num = (v) => String(Math.round((Number(v) || 0) * 1000) / 1000);
-        const val = el('span', { class: 'val', text: num(c.default) });
+        const val = el('span', { class: 'val', text: num(valueOf(c)) });
         const range = el('input', {
-          type: 'range', min: c.min == null ? 0 : c.min, max: c.max == null ? 1 : c.max, step: c.step == null ? 0.01 : c.step, value: c.default == null ? 0 : c.default,
+          type: 'range', min: c.min == null ? 0 : c.min, max: c.max == null ? 1 : c.max, step: c.step == null ? 0.01 : c.step, value: valueOf(c) == null ? 0 : valueOf(c),
           'aria-label': labelVal,
-          oninput: (e) => { c.default = parseFloat(e.target.value); val.textContent = num(c.default); markDirty(); },
+          oninput: (e) => { setValue(c, parseFloat(e.target.value)); val.textContent = num(c.default); },
         });
         value = [range, val];
         for (const [key, cap] of [['min', 'En Az'], ['max', 'En Çok'], ['step', 'Adım']]) {
@@ -790,12 +801,12 @@
         }
       } else if (c.type === 'color') {
         value = [el('input', {
-          class: 'p-in', type: 'color', value: c.default || '#3aa6ff',
-          oninput: (e) => { c.default = e.target.value; markDirty(); },
+          class: 'p-in', type: 'color', value: valueOf(c) || '#3aa6ff',
+          oninput: (e) => { setValue(c, e.target.value); },
         })];
       } else {
-        const t = el('input', { type: 'checkbox', onchange: (e) => { c.default = e.target.checked; markDirty(); } });
-        t.checked = !!c.default;
+        const t = el('input', { type: 'checkbox', onchange: (e) => { setValue(c, e.target.checked); } });
+        t.checked = !!valueOf(c);
         value = [el('label', { class: 'switch small' }, [t, el('span', { class: 'track' })])];
       }
 

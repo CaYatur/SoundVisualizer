@@ -17,6 +17,7 @@ import android.webkit.WebView
 import com.cayadev.visualizer.bridge.Bridge
 import com.cayadev.visualizer.bridge.Messages
 import com.cayadev.visualizer.export.ExportHub
+import com.cayadev.visualizer.idle.SoloStage
 import com.cayadev.visualizer.player.PlayerHub
 import com.cayadev.visualizer.store.ProfileStore
 import com.cayadev.visualizer.web.WebShell
@@ -64,16 +65,21 @@ object EngineHost {
 
     fun unregister(a: MainActivity) { if (activityRef?.get() === a) activityRef = null }
 
+    private var watched = false
+
+    /** Dosya depoları. Ekran koruyucu ve duvar kâğıdı motoru kurmadan yalnız bunları kullanır (idle/SoloStage.kt). */
+    fun stores(app: Context) {
+        if (!::exportHub.isInitialized) exportHub = ExportHub(app) { name, v -> bridge?.event(name, v) }
+        if (!::profile.isInitialized) profile = ProfileStore(app)
+    }
+
     /** Motoru kurar (yoksa) ve döndürür. İstekler [handler]'a gider. */
     fun ensure(context: Context, page: String, debug: Boolean, handler: Bridge.RequestHandler): WebView {
         web?.let { if (this.page == page) return it }
         destroy()
         val app = context.applicationContext
-        if (!::exportHub.isInitialized) exportHub = ExportHub(app) { name, v -> bridge?.event(name, v) }
-        if (!::profile.isInitialized) {
-            profile = ProfileStore(app)
-            watchApp(app)
-        }
+        stores(app)
+        if (!watched) { watched = true; watchApp(app) }
         val w = WebShell.create(app, debug, page) { dead -> rebuild(app, dead, debug, handler) }
         val b = Bridge(app, handler) { head, bytes ->
             if (head.type == Messages.TYPE_VIDEO_FRAME) exportHub.frame(bytes)
@@ -90,8 +96,11 @@ object EngineHost {
     /* Uygulama düzeyinde bir kez: pil durumu ve bellek baskısı. Activity değil
        uygulama dinliyor, çünkü motor yüzen pencerede Activity'siz de yaşıyor. */
     private fun watchApp(app: Context) {
-        PowerWatch.listener = { b -> bridge?.event("powerSource", JSONObject().put("onBattery", b)) }
-        PlayerHub.events = { v -> bridge?.event("playerState", v) }
+        PowerWatch.listener = { b ->
+            bridge?.event("powerSource", JSONObject().put("onBattery", b))
+            OutputHub.event("powerSource", JSONObject().put("onBattery", b))
+        }
+        PlayerHub.events = { v -> bridge?.event("playerState", v); SoloStage.event("playerState", v) }
         // Başka uygulamalarda çalan parça (bildirim erişimi verildiyse)
         com.cayadev.visualizer.media.NowPlaying.init(app)
         com.cayadev.visualizer.media.NowPlaying.events = { v -> bridge?.event("mediaSession", v) }
@@ -106,6 +115,12 @@ object EngineHost {
         com.cayadev.visualizer.store.LyricsHub.init(app)
         com.cayadev.visualizer.store.LyricsHub.events = { items -> bridge?.event("lyricsLib", org.json.JSONObject().put("items", items)) }
         PowerWatch.start(app)
+        ThermalWatch.listener = { s ->
+            bridge?.event("thermal", JSONObject().put("status", s))
+            OutputHub.event("thermal", JSONObject().put("status", s))
+        }
+        OutputHub.start(app)
+        ThermalWatch.start(app)
         app.registerComponentCallbacks(object : ComponentCallbacks2 {
             /* Arka plana geçiş (UI_HIDDEN) ve sistemin bellek istemesi: sayfa bekleyen
                kaydı yazar. Android 14'ten beri yalnız UI_HIDDEN ve BACKGROUND geliyor. */
@@ -169,6 +184,7 @@ object EngineHost {
     }
 
     fun destroy() {
+        com.cayadev.visualizer.midi.MidiIn.stop() // yeni sayfa kendisi yeniden açar
         bridge?.detach()
         web?.let {
             (it.parent as? ViewGroup)?.removeView(it)

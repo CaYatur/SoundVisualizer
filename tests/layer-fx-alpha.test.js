@@ -64,5 +64,5 @@ test('genel zincir sahnenin saydamlığına bakmaya devam ediyor', () => {
   const B = bare(read('src/visualizer/layers.js'));
   assert.match(B, /this\.postfx\.render\(src, audio, t, dt, seeThrough\(cfg\)\);/);
   assert.match(B, /this\._applyLayerFX\(e, l, audio, t, dt, true\);/);
-  assert.match(B, /if \(!fx\.render\(e\.canvas, audio, t, dt, !!see\)\) return;/);
+  assert.match(B, /if \(!fx\.render\(e\.canvas, audio, t, dt, !!see, 'l' \+ \(l\.id \|\| this\.entries\.indexOf\(e\)\)\)\) return;/);
 });

@@ -125,7 +125,7 @@ test('devralma verisi: izlerken hep birincilin kopyası; yetkide seçilen ya da 
 
 test('ana süreç: diske yerel gösteri, yetkide son kopya tutuluyor, bırakınca yeniden eşleme', () => {
   const main = read('src/main/main.js');
-  const flush = main.slice(main.indexOf('function flushSettings() {'), main.indexOf('function writeSettingsTexts('));
+  const flush = main.slice(main.indexOf('function flushSettings(canWait) {'), main.indexOf('function writeSettingsTexts('));
   assert.match(flush, /settingsStore\.serialize\(redundancyDiskView\(config\)\)/);
   const view = main.slice(main.indexOf('function redundancyDiskView(config) {'), main.indexOf('function packageMediaMap() {'));
   assert.match(view, /return sp\.forDisk\(config\);/);

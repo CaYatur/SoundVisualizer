@@ -60,7 +60,7 @@ class AudioService : Service() {
                 val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(EXTRA_RESULT_DATA)
                 // Android 14+: tür bildirilerek ön plana geçmek, izni kullanmadan ÖNCE şart
-                foreground(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+                if (!foreground(source, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)) return START_NOT_STICKY
                 val mpm = getSystemService(MediaProjectionManager::class.java)
                 val p = data?.let { mpm.getMediaProjection(code, it) }
                 if (p == null) { fail(source, "no-projection"); return START_NOT_STICKY }
@@ -74,11 +74,11 @@ class AudioService : Service() {
                 startRecord(source) { b -> b.setAudioPlaybackCaptureConfig(captureConfig(p)) }
             }
             SOURCE_MIC -> {
-                foreground(micType())
+                if (!foreground(source, micType())) return START_NOT_STICKY
                 startRecord(source) { b -> b.setAudioSource(MediaRecorder.AudioSource.UNPROCESSED) }
             }
             SOURCE_VISUALIZER -> {
-                foreground(micType())
+                if (!foreground(source, micType())) return START_NOT_STICKY
                 startVisualizer()
             }
             else -> stopSelf()
@@ -137,7 +137,7 @@ class AudioService : Service() {
             v.captureSize = Visualizer.getCaptureSizeRange()[1]
             v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
             val rate = Visualizer.getMaxCaptureRate()
-            val sr = v.samplingRate / 1000 // mHz → Hz
+            val sr = AudioHub.mixRate(this)
             v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                 override fun onWaveFormDataCapture(vis: Visualizer, waveform: ByteArray, samplingRate: Int) {
                     AudioHub.pushWave(sr, waveform)
@@ -174,7 +174,9 @@ class AudioService : Service() {
     /* Mikrofon türü Android 11'de geldi; Android 10'da tür verilmez. */
     private fun micType(): Int = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
 
-    private fun foreground(type: Int) {
+    /* false: sistem izin vermedi (arka plandan başlatma, geri alınan izin). Yakalanmayan hata
+       uygulamayı kapatıyordu. */
+    private fun foreground(source: String, type: Int): Boolean {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.audio_channel), NotificationManager.IMPORTANCE_LOW))
@@ -185,7 +187,14 @@ class AudioService : Service() {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .build()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, n, type)
+        return try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, n, type)
+            true
+        } catch (e: Exception) {
+            Log.w(tag, "ön plan hizmeti başlatılamadı", e)
+            fail(source, "foreground-${e.javaClass.simpleName}")
+            false
+        }
     }
 
     override fun onDestroy() {

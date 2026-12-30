@@ -234,13 +234,29 @@ Available since phase 0E (requests over the channel in [MESSAGES.md](MESSAGES.md
 | event `playerState` | The same object, on every change (play/pause, track, metadata, seek, end, error). |
 | `pipEnter { w, h }` | System picture-in-picture with aspect `w:h`, clamped to 1:2.39…2.39:1. |
 | event `windowChrome` | `{ pip }` when picture-in-picture starts or ends, `{ floating }` when the floating window opens or closes. Only the interface gets it; the engine's `onWindowChrome` is the desktop window bar's (`{ show }`). |
+| `outputState`, event `output` | Second screen (TV, projector; `OutputHub.kt`): `{ open, display, displays: [{ id, name, width, height }] }`. The event arrives on `hello` and whenever a screen is connected or removed or the output opens or closes. |
+| `outputOpen { display? }`, `outputClose` | Opens the scene on a connected screen (`Presentation`), or closes it. Fails with `no-display`. See "Second screen". |
+| `outputRelay { k, s }` | One engine event for the second screen's page: `k` names it, `s` is its value as JSON text, passed on without parsing. |
+| events `outputReady`, `outputShot`, `outputMeter` | The second screen's page asks for the full state; a 480 px wide picture of it (`{ jpeg, width, height }`, while the app is in front); the MilkDrop preset it is showing. |
+| `recordStart { width, height, fps, bitrate, name }`, `recordStop` | Live recording (`record/LiveRecord.kt`). Fails with `busy` (the TV output is open), `space`, `encoder` or `display`. Progress is `rec: { ready, ms, fps }` in the `output` state; see "Live recording". |
+| event `recordDone` | `{ uri, name, ms, why }`, or `{ error }`. `why` says the recording ended by itself (`space`, `display`, `engine`, `encode`). |
+| `recordPcm { rate, s }` | The timeline's sound, which is made in the page, for the recording: 16-bit stereo, base64. |
+| `outputDrawn` | The recording's page has drawn the scene; recording starts here. |
+| `midiStart`, `midiStop`, events `midiPorts { ports: [{ id, name }] }`, `midiIn { id, bytes }` | MIDI input (`midi/MidiIn.kt`). Bytes are raw and grouped for 8 ms. An id stays the same after a restart or a replug. |
+| `midiBtOpen`, `midiBtClose`, `midiBtAdd`, `midiBtRemove { address }`, event `midiBt` | Bluetooth MIDI controllers (`midi/BleMidi.kt`): `{ supported, devices: [{ address, name, open }] }`. `midiBtAdd` fails with `permission-denied`, `bt-off`, `no-device` or `cancelled`. |
+| `dreamSettings`, `wallpaperPick` | Open Android's screensaver settings, and its live wallpaper preview with this app's service. `no-settings` when the manufacturer removed the screen. |
+| `dreamGate`, `popupPermission` | Xiaomi phones need two permissions for the screensaver: without "display pop-up windows while running in the background" its window is blocked, and without "show on Lock screen" it stays behind the lock screen. `dreamGate` answers `{state: 'ok'\|'blocked'\|'unknown'}`; `popupPermission` opens the page where the user turns it on. |
+| `castSettings` | Opens Android's own screen for choosing a wireless display. |
 | `appToBack` | `moveTaskToBack`; the Activity stays. |
 | `keepAwake { on }` | Keeps the screen on while the engine is shown (the page sends the desktop's `power.keepAwake`, default on; always on on the export page). Set on the engine's container view, so it follows the engine into the floating window and survives an Activity rebuild; not on the WebView itself, because Chromium manages that one for media. |
+| `soloReady { sound, dim }`, event `soloReload` | Only between `SoloStage` and its page: what the page chose, and "the settings files changed". |
 | event `insets` | `{ top, right, bottom, left }` in dp; sent on every change and again on `hello`. |
 | event `uiMode` | `{ dark }`: the device's light or dark setting; sent on `hello` and on every change. WebView's `prefers-color-scheme` does not follow it. Read through `systemDark()` / `onSystemDark(cb)`. |
 | event `backupProgress` | `{ done, total }` in bytes while a phone backup is written. |
 | event `back` | The Back gesture while the page is connected. |
 | event `powerSource` | `{ onBattery }`, on `hello` and when the charger is plugged or unplugged. |
+| event `thermal` | `{ status }`: Android's thermal status (0 none … 6 shutdown), on `hello` and on every change. The page lowers the drawn resolution and frame rate in three steps (`src/mobile/thermal.js`): down at once, up one step a minute. The saved settings stay as they are; `power.thermal: false` turns it off. |
+| `inboxTake`, event `inbox` | Files sent with Android's Share sheet and launcher shortcuts (`share/ShareInbox.kt`). The app copies the files first (a shared read grant is temporary), then sends `inbox`; the scene page empties the box: `{ items: [{ reading } \| { open: tab } \| { audio?: { media, name }, lib?, lyrics?, failed }] }`. The export page never reads it, so a running export is not interrupted. |
 | event `memoryPressure` | `{ level }` (`onTrimMemory`, registered on the application, so it also arrives while only the floating window is up). |
 | `linkStatus` | PC link ([PHONE-LINK.md](../PHONE-LINK.md)): `{ state, pc, level, digits, error, saved, discovered }`. `state` is `idle`, `connecting`, `approve` (QR: approve on the computer), `sas` (code: compare the six digits), `connected`, `reconnecting` or `error`. `saved` has no keys. |
 | `linkPairQr { qr }`, `linkPairCode { host, port, code }` | Start pairing; progress arrives as `linkState`. Fail at once with `bad-qr` or `bad-input`. |
@@ -276,6 +292,81 @@ The engine (the one WebView) belongs to the app, not to the screen (`EngineHost`
 context and moved between the full-screen Activity and the floating window. If the system destroys the Activity while
 the floating window is up, the engine keeps drawing; reopening the app shows the same engine without rebuilding the scene.
 
+### Second screen
+
+A TV or projector connected by cable or wirelessly shows only the scene; the controls stay on the phone. The phone's
+page is also the editor, so it cannot move there. `OutputHub` opens a second page on that screen with the same engine
+and no interface scripts (`__SV_ANDROID.output`):
+
+- **It only draws.** Everything the engine receives is copied from the phone's page (`outputRelay`); a page that starts
+  late gets the settings, clock, song and lyrics it missed. Its requests are limited to a short list of reads
+  (`OutputRequests`): it cannot save settings, start audio or open windows. Audio blocks go to both pages.
+- **One scene at a time.** While the output is open the phone's own engine gets an empty layer list and shows a small
+  picture of the TV instead. The saved settings and the interface keep the real scene.
+- **The phone's page keeps running in the background**, because it drives the timeline, Auto VJ and every change.
+- The output draws at `power.outputRes` (720p by default), separately from the phone's own limit.
+- Unplugging the screen or starting an export closes the output and the scene returns to the phone.
+
+`node android/tools/probe-output.js` checks this on an emulator with a simulated second display.
+
+### Screensaver and wallpaper
+
+View → When the app is closed. Two Android services show a scene without the app being open: `idle/SceneDream.kt`
+(`DreamService`) and `idle/SceneWallpaper.kt` (`WallpaperService`). Both use `idle/SoloStage.kt`: their own WebView on
+the engine page with `&svOut=1&svSolo=dream|wall`. Choices are in `power.idle`, and always belong to the phone.
+
+- **Read only.** The page reads the settings files itself (`storeRead`) and cannot write them. `SoloStage` answers only
+  the TV page's read requests and its own few. It never starts the PC link, audio capture or the microphone.
+- `src/mobile/solo.js` prepares the copy the engine draws: the chosen scene, no blackout, no timeline, no Auto VJ, and
+  **no camera layers**.
+- **Sound** comes from what the app is already playing or capturing, or else from the output mix (`idle/MixWave.kt`, the
+  `Visualizer` effect on session 0) when the audio permission was granted before. Nothing asks for a permission here. In
+  silence the page keeps its own calm motion.
+- **Wallpaper drawing.** A WebView cannot draw on a wallpaper surface, so it draws on a virtual display whose surface is
+  the wallpaper's. That display must have the surface's size: a smaller one is not scaled up, and `setFixedSize` throws
+  for a real wallpaper (the preview allows it).
+- The wallpaper stops drawing when it is not visible and in battery saver; the last frame stays. When it becomes
+  visible again it reloads the settings if the files changed.
+- Android may run the preview and the real wallpaper together, so nothing in `SoloStage` is a singleton.
+- `EngineHost.stores()` opens only the files. The listeners of the app itself are still set up when the app opens in
+  the same process.
+
+`node android/tools/probe-idle.js dream|wall|wall-app` checks both on an emulator from a cold process.
+
+### MIDI controllers
+
+Settings → MIDI controller. `midi/MidiIn.kt` opens every controller Android lists (USB, Bluetooth, virtual) and sends the
+bytes to the page. The WebView's own Web MIDI is **not** used: when a device appears and vanishes at once (a loose USB
+plug), its callback crashes the app, and a request made while the app starts sometimes comes back empty.
+`src/mobile/midi-map.js` splits the bytes into messages and turns them into settings and actions; `shell-midi.js` is the
+page. Controllers are open only while MIDI is on, or its page is open, and the app is visible. Mappings are kept in `control.midi`, in the desktop's format, and always belong to the phone. What they drive is
+the current target: with the computer as target, settings are written there and actions go through `run`.
+
+- Values are written at most every 40 ms, whatever the controller sends. An action runs once per press.
+- A device id from a computer's backup is unknown on the phone; the mapping then listens to every controller.
+- **Bluetooth** (`midi/BleMidi.kt`): Android lists a Bluetooth controller only after an app has opened it. The app opens
+  the ones the user picked in Android's own window (`CompanionDeviceManager`), and closes them when MIDI is turned off.
+  No scan or location permission; Android 12+ asks for "Nearby devices" when Add is pressed.
+
+`node android/tools/probe-midi.js` installs a virtual controller on an emulator and tests learning, faders, notes, an
+endless knob and unplugging. USB and Bluetooth hardware need a real phone.
+
+### Live recording
+
+Records the scene as it plays, with its sound, to an MP4 in the gallery. It is the second screen's page on a private
+virtual display whose surface is the video encoder's input, so no frame is copied, the controls are not in the video and
+the scene can be changed while recording. TV output and recording use the same page and exclude each other.
+
+- Recording starts when the page has drawn the scene, not when the button is pressed.
+- **Sound** is the sound the page reacts to: system audio, microphone, the in-app player, the computer's audio or the
+  timeline. The `visualizer` source has only a waveform, so that recording is silent, and the page says so.
+- Sound is placed on the picture's clock (`RecAudio.kt`). Blocks arrive in bursts on a busy phone, so a gap is filled
+  with silence only when it lasts a whole second. The player hands over every block with the time it was heard, also the
+  blocks it no longer shows to the page because they are late.
+- The recording ends by itself, and keeps what it has, when less free space remains than a copy to the gallery needs, at
+  3.9 GB, or when the page fails. It ends when the app is closed.
+
+`node android/tools/probe-record.js` records on an emulator and measures the file's tracks, length and beep spacing.
 
 ## In-app player (phase 2.3)
 

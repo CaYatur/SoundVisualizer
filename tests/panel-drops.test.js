@@ -76,10 +76,9 @@ test('MilkDrop: flaş sınırlayıcının önceki karesi boyut değişiminde ta�
 
 test('ekran efektleri: iz geçmişi boyut değişiminde taşınıyor', () => {
   const p = read('src/visualizer/postfx.js');
-  const rs = p.slice(p.indexOf('    resize(w, h) {'), p.indexOf('    _makeTarget(W, H) {'));
-  assert.match(rs, /const old = gl && this\.prevFbo && this\.fbo\[0\]/);
-  assert.match(rs, /gl\.blitFramebuffer\(0, 0, old\.w, old\.h, 0, 0, W, H, gl\.COLOR_BUFFER_BIT, gl\.LINEAR\);/);
-  assert.ok(rs.indexOf('this._allocate();') < rs.indexOf('blitFramebuffer'), 'yeni hedefe kopyalanıyor');
+  const rs = p.slice(p.indexOf('    _history(key, t) {'), p.indexOf('    _dropHistory(key) {'));
+  assert.match(rs, /gl\.blitFramebuffer\(0, 0, h\.w, h\.h, 0, 0, this\.width, this\.height, gl\.COLOR_BUFFER_BIT, gl\.LINEAR\);/);
+  assert.ok(rs.indexOf('blitFramebuffer') < rs.indexOf('this._dropHistory(key);\n        h ='.replace('\n', p.includes('\r\n') ? '\r\n' : '\n')), 'eski hedef kopyadan sonra bırakılıyor');
 });
 
 test('zaman çizelgesi: geçişsiz klip tek çizimle basılıyor (dört tam ekran kopya yok)', () => {
@@ -113,4 +112,53 @@ test('geçişin sonunda giden sahne kareden sonra atılıyor (kapsayıcılı yı
   const end = l.slice(l.indexOf('    endTransition() {'), l.indexOf('    tbar(m) {'));
   assert.match(end, /if \(this\.container && gone\.length && typeof setTimeout === 'function'\)/);
   assert.match(end, /\} else \{\s*for \(const e of gone\) out\._disposeEntry\(e\);/, 'kapsayıcısız (dışa aktarım, test) hemen');
+});
+
+test('iz efekti: kendi önceki sonucunu okur, katmanların izi karışmaz, ara verince boş başlar', () => {
+  const key = require.resolve('../src/visualizer/postfx.js');
+  const had = { window: global.window, document: global.document };
+  let id = 0, bound = {}, unit = 0, fbo = null;
+  const passes = [];
+  const base = {
+    createTexture: () => ({ t: ++id }), createFramebuffer: () => ({ f: ++id }), createBuffer: () => ({}),
+    activeTexture: (u) => { unit = u; }, bindTexture: (k, x) => { bound[unit] = x; },
+    bindFramebuffer: (k, x) => { fbo = x; }, framebufferTexture2D: (a, b, c, tex) => { fbo.tex = tex; },
+    getUniformLocation: (p, n) => n, uniform1f: (n, v) => { if (n === 'uStep') base.step = v; },
+    useProgram: (p) => { base.prog = p; }, TEXTURE0: 0, TEXTURE1: 1, getExtension: () => null,
+    drawArrays: () => { passes.push({ prog: base.prog, src: bound[0], prev: bound[1], out: fbo && fbo.tex, step: base.step }); },
+    getShaderParameter: () => true, getProgramParameter: () => true, createShader: () => ({}), createProgram: () => ({ copy: true }),
+  };
+  const gl = new Proxy(base, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  global.document = { createElement: () => ({ width: 0, height: 0, getContext: () => gl }) };
+  global.window = { SVGlLink: { canWait: () => false, ready: () => true, begin: (g, v, f) => ({ f }), end: (g, h) => ({ ok: true, prog: { trails: /uStep/.test(h.f) } }), drop() {} } };
+  delete require.cache[key];
+  try {
+    require(key);
+    const fx = new global.window.SVPostFX.PostFX();
+    fx.setChain([{ id: 'a', type: 'trails' }]);
+    fx.resize(64, 32);
+    const run = (t, k, dt) => { passes.length = 0; fx.render({}, null, t, dt || 1 / 60, true, k); return passes.find((p) => p.prog.trails); };
+    const a1 = run(0, 'l1'), b1 = run(0, 'l2'), a2 = run(1 / 60, 'l1'), b2 = run(1 / 60, 'l2'), a3 = run(2 / 60, 'l1', 1 / 30);
+    assert.strictEqual(a2.prev, a1.out, 'önceki SONUÇ okunur');
+    assert.strictEqual(b2.prev, b1.out);
+    assert.notStrictEqual(a2.prev, b2.prev);
+    assert.strictEqual(a3.prev, a2.out);
+    assert.notStrictEqual(a3.prev, a3.out, 'okunan hedefe çizilmez');
+    assert.ok(Math.abs(a3.step - 2) < 1e-9, '30 fps karesi iki adım');
+    assert.notStrictEqual(run(9, 'l1').prev, a3.out, 'uzun aradan sonra eski kare gelmez');
+  } finally { global.window = had.window; global.document = had.document; delete require.cache[key]; }
+});
+
+test('GIF hızı: ses değişince kare geri sıçramaz, sessizken hız aynı', () => {
+  const src = read('src/visualizer/layers.js');
+  const body = src.slice(src.indexOf('    _gifLead('), src.indexOf('    _logoDrawable('));
+  const o = new Function('return {' + body.replace(/\/\*[\s\S]*$/, '') + '}')();
+  let last = -1;
+  for (let i = 0; i <= 600; i++) {
+    const t = 3600 + i / 60;
+    const ms = t * 1000 + o._gifLead('a.gif', 1, 1.5, i % 2 ? 1 : 0, t);
+    if (last >= 0) assert.ok(ms > last && ms - last < 50, 'adım ' + (ms - last));
+    last = ms;
+  }
+  assert.strictEqual(o._gifLead('b.gif', 1, 0, 1, 5), 0);
 });

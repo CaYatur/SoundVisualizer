@@ -860,7 +860,7 @@
     const b = A().copyClips(tracks(), picked());
     if (!b) return false;
     board = b;
-    boardStamp = Date.now() + (performance.now() % 1) * 1e-3;
+    boardStamp = window.SVClipSeq = (window.SVClipSeq || 0) + 1;
     return true;
   }
   function cutSel() { return copySel() && removeSel(false); }

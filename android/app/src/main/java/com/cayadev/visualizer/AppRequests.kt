@@ -18,6 +18,7 @@ import com.cayadev.visualizer.audio.AudioHub
 import com.cayadev.visualizer.audio.AudioService
 import com.cayadev.visualizer.bridge.Bridge
 import com.cayadev.visualizer.export.ExportFlow
+import com.cayadev.visualizer.midi.BleMidi
 import com.cayadev.visualizer.export.ExportHub
 import com.cayadev.visualizer.player.PlayerHub
 import com.cayadev.visualizer.player.PlayerService
@@ -32,6 +33,28 @@ import org.json.JSONObject
    onayı gereken işler o an ekrandaki Activity'ye (EngineHost.activity) gider,
    ekranda Activity yoksa reddedilir. */
 class AppRequests(private val app: Context) : Bridge.RequestHandler {
+    /* Xiaomi (MIUI, HyperOS) iki izin istiyor (ölçüldü, MIUI 14): "Arka planda açılır pencere göster"
+       (10021) kapalıyken ekran koruyucunun penceresi sessizce engelleniyor, "Kilit ekranında göster"
+       (10020) kapalıyken pencere açılıyor ama kilit ekranının arkasında kalıyor.
+       Durumları gizli işlem numaralarında; okunamazsa "unknown". */
+    private fun dreamGate(): String {
+        if (android.os.Build.MANUFACTURER.lowercase(java.util.Locale.ROOT) !in setOf("xiaomi", "redmi", "poco", "blackshark")) return "ok"
+        return try {
+            val ops = app.getSystemService(android.app.AppOpsManager::class.java)
+            val m = android.app.AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+            val on = { op: Int -> m.invoke(ops, op, app.applicationInfo.uid, app.packageName) == android.app.AppOpsManager.MODE_ALLOWED }
+            if (on(10020) && on(10021)) "ok" else "blocked"
+        } catch (e: ReflectiveOperationException) { "unknown" }
+    }
+
+    /** Sırayla dener: bazı üreticiler Android'in ekranlarından birini kaldırıyor. */
+    private fun openAny(live: MainActivity?, reply: Bridge.Reply, vararg screens: android.content.Intent) {
+        for (i in screens) {
+            try { (live ?: return reply.fail("no-activity")).startActivity(i); return reply.ok() } catch (e: Exception) { android.util.Log.i("SVApp", "ekran yok: ${i.action}") }
+        }
+        reply.fail("no-settings")
+    }
+
     /* Sayfanın istekleri (docs/android/HOST.md). Activity kapalıyken (yalnız yüzen
        pencere) gelen istekler de buraya düşer: o zaman `this` artık ekranda
        değildir, izin ve onay isteyenler reddedilir. */
@@ -448,6 +471,57 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
                 com.cayadev.visualizer.media.CameraService.stop(app)
                 app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 reply.ok()
+            }
+            // Paylaş ile gelenler ve kısayollar (share/ShareInbox.kt); kutu okununca boşalır
+            "inboxTake" -> reply.ok(JSONObject().put("items", com.cayadev.visualizer.share.ShareInbox.take()))
+            // İkinci ekran (OutputHub.kt)
+            "outputState" -> reply.ok(OutputHub.state(app))
+            "outputOpen" -> if (OutputHub.open(app, if (args.has("display")) args.optInt("display") else null)) reply.ok(OutputHub.state(app)) else reply.fail("no-display")
+            "outputClose" -> { if (!com.cayadev.visualizer.record.LiveRecord.active) OutputHub.close(app); reply.ok(OutputHub.state(app)) }
+            "outputRelay" -> { OutputHub.relay(args); reply.ok() }
+            // Canlı kayıt (record/LiveRecord.kt); sonuç `recordDone` olayıyla
+            "recordStart" -> {
+                val why = com.cayadev.visualizer.record.LiveRecord.start(app, args)
+                if (why == null) reply.ok(OutputHub.state(app)) else reply.fail(why)
+            }
+            "recordStop" -> { com.cayadev.visualizer.record.LiveRecord.stop(app); reply.ok() }
+            // Ekran koruyucu ve duvar kâğıdı (idle/): seçim Android'in kendi ekranlarında
+            "dreamSettings" -> openAny(live, reply, android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+            "dreamGate" -> reply.ok(JSONObject().put("state", dreamGate()))
+            "popupPermission" -> openAny(live, reply,
+                android.content.Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", app.packageName),
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null)))
+            "wallpaperPick" -> openAny(live, reply,
+                android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(app, com.cayadev.visualizer.idle.SceneWallpaper::class.java)),
+                android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            // Bluetooth MIDI denetleyici (midi/BleMidi.kt); USB olanı sayfa kendisi buluyor
+            // MIDI denetleyicileri (midi/MidiIn.kt): yalnız açıkken dinlenir
+            "midiStart" -> {
+                com.cayadev.visualizer.midi.MidiIn.events = { name, v -> EngineHost.bridge?.event(name, v) }
+                com.cayadev.visualizer.midi.MidiIn.start(app)
+                reply.ok()
+            }
+            "midiStop" -> { com.cayadev.visualizer.midi.MidiIn.stop(); reply.ok() }
+            "midiBtOpen" -> {
+                BleMidi.listener = { EngineHost.bridge?.event("midiBt", it) }
+                BleMidi.openAll(app)
+                reply.ok(BleMidi.state(app))
+            }
+            "midiBtClose" -> { BleMidi.closeAll(); reply.ok() }
+            "midiBtAdd" -> if (live == null) reply.fail("cancelled") else live.addMidi(reply)
+            "midiBtRemove" -> { BleMidi.remove(app, args.optString("address")); reply.ok(BleMidi.state(app)) }
+            // Çizelgenin sesi sayfada üretiliyor: 16 bit stereo, base64
+            "recordPcm" -> {
+                val raw = java.nio.ByteBuffer.wrap(android.util.Base64.decode(args.optString("s"), android.util.Base64.NO_WRAP)).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val pcm = ShortArray(raw.remaining()).also { raw.get(it) }
+                AudioHub.recTap?.invoke(args.optInt("rate", 48000), 2, pcm, pcm.size, -1.0)
+                reply.ok()
+            }
+            // Kablosuz ekran: Android'in kendi yansıtma ayarı
+            "castSettings" -> {
+                if (live == null) { reply.fail("no-activity"); return }
+                try { live.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)); reply.ok() } catch (e: Exception) { reply.fail("no-screen") }
             }
             "floatingState" -> reply.ok(floatingState())
             /* Geri tuşu kökte: uygulama arkaya alınır, Activity KAPATILMAZ (onDestroy

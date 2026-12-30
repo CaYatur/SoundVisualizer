@@ -56,7 +56,9 @@
       for (const s of SOURCES) this.hits[s] = this.det[s].push(levels[s], dt);
       const out = [], seen = new Set();
       for (const raw of (Array.isArray(rules) ? rules : []).slice(0, MAX)) {
-        const r = normalize(raw), key = r.id + '|' + r.source;
+        const r = normalize(raw);
+        let key = r.id + '|' + r.source;
+        while (seen.has(key)) key += '|'; // elle yazılan ayarda aynı kimlik: sayaçlar yine ayrı
         seen.add(key);
         let st = this.state.get(key);
         if (!st) this.state.set(key, (st = { n: 0, last: -1e9 }));

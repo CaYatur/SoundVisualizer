@@ -103,7 +103,7 @@ class PlayerService : MediaSessionService() {
     /* Oynarken 10 ms'de bir: duyulmuş blokları sayfaya ver. */
     private val tick = object : Runnable {
         override fun run() {
-            clock.release(player.currentPosition) { c ->
+            clock.release(player.currentPosition, { c, age -> AudioHub.playerHeard(c.sampleRate, c.channels, c.samples, age) }) { c ->
                 AudioHub.pushPcm(c.sampleRate, c.channels, Messages.SOURCE_PLAYER, c.samples, c.samples.size)
                 released++
             }

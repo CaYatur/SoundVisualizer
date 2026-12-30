@@ -19,6 +19,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **No more jumping after a long run**: Liquid Metal, Spiral, Underwater, Vortex and Pinwheel moved further
   with every change in the sound the longer the app had been open. City no longer changes all its
   buildings when one of them grows.
+- **Timeline scenes start without a freeze.** A scene with effects used to stop the picture while it set them up; now
+  they are prepared ahead. Timelines with effects on single layers also no longer use more GPU memory with every clip.
 - **The screensaver no longer dims Spout and Syphon output.**
 - **The panel no longer freezes after a reload behind another window**, for example after changing the
   language or recovering from a crash while a full-screen output covers it.
@@ -27,6 +29,48 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **A paired phone stays paired after a restart on every computer.** On about one in 256 computers the app could
   not read its own link key again, and the phone could not reconnect. Pairings that v4.0.1
   could not read come back.
+- **Trimming the start of a clip cuts the start of the video** instead of moving the whole video later.
+- **Timeline fixes**: deleting overlapping clips with the gap closed no longer pushes the rest into each other,
+  recording automation changes the nearest key, a speed curve follows solo, and 2× and 4× playback speed up
+  particles and rotation along with the video.
+- **Lyrics fixes**: timed lyrics from the player win over lyrics found online, and lyrics follow the speed of a
+  timeline clip.
+- **More fixes**: Shader Studio sliders change the picture when the scene has its own value, scenes from
+  older partial backups open correctly, and MIDI timecode no longer mixes two positions after a jump.
+- **The Trails effect leaves real trails.** It only echoed the last frame before. Trails have the same length at every
+  frame rate, and the trails of two layers no longer mix.
+- **MilkDrop**: shaders of MilkDrop 3 presets can read q33 to q64, the remainder of negative numbers is the same as
+  in MilkDrop, and shapes of the new preset no longer cover the custom waves of the old one during a blend.
+- **Picture fixes**: an animated logo that follows the music no longer jumps, Stereo Trails keeps drawing while the
+  timeline is paused, and the memory of unused animated logos is freed.
+- **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
+  no longer removes a saved computer.
+- **Android: open files with Share.** Send a song, pictures, videos, MilkDrop presets or lyrics from another app: the
+  song plays, the rest goes to the library.
+- **Android: quality follows the temperature.** When the phone gets hot, resolution and frame rate drop in steps and
+  come back as it cools down. It can be turned off in Settings.
+- **Android: quick access** from the Quick Settings panel and with a long press on the app icon.
+- **Android: live recording.** One tap on the Export page records the scene with the sound that is playing, saves the
+  video to the gallery and offers to share it. The buttons are not in the video, and the scene can be changed meanwhile.
+- **Android: MIDI controllers** by USB or Bluetooth. Knobs, faders and pads run settings, scenes, actions and momentary
+  effects on the phone, or on the computer when that is the target. Settings → MIDI controller.
+- **Android: frequencies are right on 48 kHz phones.** Without screen-capture audio, the app read the phone's sound at
+  the wrong rate and every tone showed about 8% too low.
+- **Android: screensaver and live wallpaper.** The scene you choose runs while the phone charges or sits in a dock, with
+  the time and the song that is playing, or behind the home screen. Both work without opening the app, react to the
+  music on the phone, and never use the microphone or the camera. The wallpaper stops when it is not visible and in
+  battery saver. View → When the app is closed.
+- **Android: scene on a TV or projector.** Connect a screen by cable or wirelessly and open it on the Display page: only
+  the scene is shown there and the controls stay on the phone, with a small picture of the TV. The TV keeps running
+  while the app is in the background.
+- **Stricter checks on what a paired phone, the web remote and web layers may reach**, and tighter limits on the
+  data the app accepts from other programs on the network.
+- **Settings are safer when another program holds the file**: a failed write no longer leaves a half-written
+  file, and a file that cannot be read for a moment is tried again before anything is written over it.
+- **Audio devices with different sample rates can be mixed** without the second one playing at the wrong speed in the picture.
+- **Fixes**: the audio bridge starts by itself when its port becomes free, stopping the virtual camera while it
+  is starting stops it, cancelling an export also stops the silent soundtrack, temporary export videos are
+  removed, and a failed recovery copy is tried again.
 
 ### Tempo
 

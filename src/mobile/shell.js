@@ -168,6 +168,11 @@
     window.addEventListener('blur', up);
     document.addEventListener('focusout', () => setTimeout(flushSoft, 0), true);
   }
+  /* MIDI düğmesi çevrilirken ayar saniyede yirmi kez yazılır: motor her değeri hemen alır,
+     açık sayfa en çok 0,3 saniyede bir yeniden çizilir. */
+  let quiet = false;
+  let quietTimer = 0;
+  function quietly(fn) { quiet = true; try { fn(); } finally { quiet = false; } }
   // onConfig bu görünümü alır: refresh yukarıdaki kurala uyar, geri kalanı ctx ile aynı
   const softCtx = Object.create(ctx, { refresh: { value: () => softRefresh() } });
   // Sayfa kapanırken kendi işini bırakır (ör. okunmuş yedeğin geçici dosyaları)
@@ -588,16 +593,7 @@
     const c = cfg();
     const S = window.SVSchema;
     if (!c || !sc || !S) return;
-    const def = window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {};
-    const next = Object.assign({}, c);
-    const data = sc.data || {};
-    for (const k of S.SCENE_KEYS) {
-      const v = data[k] !== undefined ? data[k] : def[k];
-      if (v === undefined) delete next[k];
-      else next[k] = JSON.parse(JSON.stringify(v));
-    }
-    next._activeSceneId = sc.id;
-    A().config.set(next);
+    A().config.set(window.SVSolo.withScene(c, sc, S.SCENE_KEYS, window.SV && window.SV.defaultConfig ? window.SV.defaultConfig() : {}));
     grabSceneThumb(sc.id);
   }
   /* SAHNENİN KÜÇÜK RESMİ (masaüstündeki grabSceneThumb, src/admin/admin.js): sahne açılınca,
@@ -621,7 +617,9 @@
       requestAnimationFrame(() => {
         if ((cfg() || {})._activeSceneId !== id) return;
         const stage = document.getElementById('stage');
-        const list = stage ? stage.querySelectorAll('canvas') : [];
+        // TV açıkken telefonun sahnesi boş: TV'nin küçük resmi kullanılır (shell-display.js)
+        const tv = document.getElementById('sv-out-shot');
+        const list = tv && !tv.hidden && tv.naturalWidth ? [tv] : (stage ? stage.querySelectorAll('canvas') : []);
         if (!list.length) return;
         const cv = document.createElement('canvas');
         cv.width = 240;
@@ -630,11 +628,12 @@
         g.fillStyle = '#000';
         g.fillRect(0, 0, cv.width, cv.height);
         list.forEach((n) => {
-          if (!n.width || !n.height || n.style.display === 'none') return;
+          const nw = n.naturalWidth || n.width, nh = n.naturalHeight || n.height;
+          if (!nw || !nh || n.style.display === 'none') return;
           // Tuval sahnenin oranında değilse ortası (telefon dik tutulunca)
-          const k = Math.min(n.width / 16, n.height / 9);
+          const k = Math.min(nw / 16, nh / 9);
           const sw = 16 * k, sh = 9 * k;
-          try { g.drawImage(n, (n.width - sw) / 2, (n.height - sh) / 2, sw, sh, 0, 0, cv.width, cv.height); } catch (e) { /* henüz çizilmedi */ }
+          try { g.drawImage(n, (nw - sw) / 2, (nh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height); } catch (e) { /* henüz çizilmedi */ }
         });
         try { localStorage.setItem(SCENE_THUMB + id, cv.toDataURL('image/webp', 0.7)); } catch (e) { /* depo dolu: mod resmi kalır */ }
         // Ekrandaki bütün kutular (şerit, Kitaplık → Sahneler) hemen yeni resme geçer: sayfa
@@ -1068,6 +1067,7 @@
       if (n !== liveMd) { liveMd = n; if (state.ready) renderScenes(); }
     });
     const changed = () => {
+      if (quiet) { if (!quietTimer) quietTimer = setTimeout(() => { quietTimer = 0; changed(); }, 300); return; }
       applyTheme(); renderScenes(); refreshChrome();
       const top = ctx.top;
       if (top && top.onConfig) top.onConfig(softCtx);
@@ -1103,6 +1103,8 @@
     /** Dışarıdan gelen değişiklik için yenileme: dokunma ya da yazma sürerken bekler. page
         verilirse yalnız o sayfa üstteyken. */
     softRefresh,
+    /** fn içindeki ayar yazımı ekranı en çok 0,3 saniyede bir çizdirir (sürekli akan değerler) */
+    quiet: quietly,
     /** Üstteki sayfa bu mu */
     isTop: (page) => !!refs.sheet && !!ctx.top && (ctx.top === page || ctx.top.src === page),
     /** PC'nin hata kodunun cümlesi (yoksa boş) */

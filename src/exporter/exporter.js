@@ -403,6 +403,7 @@
       return (img.decode ? img.decode() : new Promise((r) => { img.onload = r; img.onerror = r; })).catch(() => null);
     }));
     if (window.SVGifPlayer && gifs.length) {
+      window.SVGifPlayer.keepAll = true;
       const waits = [];
       gifs.forEach((lg) => {
         const src = L.logoFileSrc(lg);
