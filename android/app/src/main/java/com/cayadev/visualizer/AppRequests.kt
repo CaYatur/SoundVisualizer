@@ -451,6 +451,16 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             }
             // Paylaş ile gelenler ve kısayollar (share/ShareInbox.kt); kutu okununca boşalır
             "inboxTake" -> reply.ok(JSONObject().put("items", com.cayadev.visualizer.share.ShareInbox.take()))
+            // İkinci ekran (OutputHub.kt)
+            "outputState" -> reply.ok(OutputHub.state(app))
+            "outputOpen" -> if (OutputHub.open(app, if (args.has("display")) args.optInt("display") else null)) reply.ok(OutputHub.state(app)) else reply.fail("no-display")
+            "outputClose" -> { OutputHub.close(app); reply.ok(OutputHub.state(app)) }
+            "outputRelay" -> { OutputHub.relay(args); reply.ok() }
+            // Kablosuz ekran: Android'in kendi yansıtma ayarı
+            "castSettings" -> {
+                if (live == null) { reply.fail("no-activity"); return }
+                try { live.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)); reply.ok() } catch (e: Exception) { reply.fail("no-screen") }
+            }
             "floatingState" -> reply.ok(floatingState())
             /* Geri tuşu kökte: uygulama arkaya alınır, Activity KAPATILMAZ (onDestroy
                motoru ve sesi kapatırdı). Medya uygulamalarındaki davranış. */

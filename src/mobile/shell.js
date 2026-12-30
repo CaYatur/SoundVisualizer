@@ -621,7 +621,9 @@
       requestAnimationFrame(() => {
         if ((cfg() || {})._activeSceneId !== id) return;
         const stage = document.getElementById('stage');
-        const list = stage ? stage.querySelectorAll('canvas') : [];
+        // TV açıkken telefonun sahnesi boş: TV'nin küçük resmi kullanılır (shell-display.js)
+        const tv = document.getElementById('sv-out-shot');
+        const list = tv && !tv.hidden && tv.naturalWidth ? [tv] : (stage ? stage.querySelectorAll('canvas') : []);
         if (!list.length) return;
         const cv = document.createElement('canvas');
         cv.width = 240;
@@ -630,11 +632,12 @@
         g.fillStyle = '#000';
         g.fillRect(0, 0, cv.width, cv.height);
         list.forEach((n) => {
-          if (!n.width || !n.height || n.style.display === 'none') return;
+          const nw = n.naturalWidth || n.width, nh = n.naturalHeight || n.height;
+          if (!nw || !nh || n.style.display === 'none') return;
           // Tuval sahnenin oranında değilse ortası (telefon dik tutulunca)
-          const k = Math.min(n.width / 16, n.height / 9);
+          const k = Math.min(nw / 16, nh / 9);
           const sw = 16 * k, sh = 9 * k;
-          try { g.drawImage(n, (n.width - sw) / 2, (n.height - sh) / 2, sw, sh, 0, 0, cv.width, cv.height); } catch (e) { /* henüz çizilmedi */ }
+          try { g.drawImage(n, (nw - sw) / 2, (nh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height); } catch (e) { /* henüz çizilmedi */ }
         });
         try { localStorage.setItem(SCENE_THUMB + id, cv.toDataURL('image/webp', 0.7)); } catch (e) { /* depo dolu: mod resmi kalır */ }
         // Ekrandaki bütün kutular (şerit, Kitaplık → Sahneler) hemen yeni resme geçer: sayfa

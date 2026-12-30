@@ -90,7 +90,10 @@ object EngineHost {
     /* Uygulama düzeyinde bir kez: pil durumu ve bellek baskısı. Activity değil
        uygulama dinliyor, çünkü motor yüzen pencerede Activity'siz de yaşıyor. */
     private fun watchApp(app: Context) {
-        PowerWatch.listener = { b -> bridge?.event("powerSource", JSONObject().put("onBattery", b)) }
+        PowerWatch.listener = { b ->
+            bridge?.event("powerSource", JSONObject().put("onBattery", b))
+            OutputHub.event("powerSource", JSONObject().put("onBattery", b))
+        }
         PlayerHub.events = { v -> bridge?.event("playerState", v) }
         // Başka uygulamalarda çalan parça (bildirim erişimi verildiyse)
         com.cayadev.visualizer.media.NowPlaying.init(app)
@@ -106,7 +109,11 @@ object EngineHost {
         com.cayadev.visualizer.store.LyricsHub.init(app)
         com.cayadev.visualizer.store.LyricsHub.events = { items -> bridge?.event("lyricsLib", org.json.JSONObject().put("items", items)) }
         PowerWatch.start(app)
-        ThermalWatch.listener = { s -> bridge?.event("thermal", JSONObject().put("status", s)) }
+        ThermalWatch.listener = { s ->
+            bridge?.event("thermal", JSONObject().put("status", s))
+            OutputHub.event("thermal", JSONObject().put("status", s))
+        }
+        OutputHub.start(app)
         ThermalWatch.start(app)
         app.registerComponentCallbacks(object : ComponentCallbacks2 {
             /* Arka plana geçiş (UI_HIDDEN) ve sistemin bellek istemesi: sayfa bekleyen

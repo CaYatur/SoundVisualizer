@@ -234,6 +234,11 @@ Available since phase 0E (requests over the channel in [MESSAGES.md](MESSAGES.md
 | event `playerState` | The same object, on every change (play/pause, track, metadata, seek, end, error). |
 | `pipEnter { w, h }` | System picture-in-picture with aspect `w:h`, clamped to 1:2.39…2.39:1. |
 | event `windowChrome` | `{ pip }` when picture-in-picture starts or ends, `{ floating }` when the floating window opens or closes. Only the interface gets it; the engine's `onWindowChrome` is the desktop window bar's (`{ show }`). |
+| `outputState`, event `output` | Second screen (TV, projector; `OutputHub.kt`): `{ open, display, displays: [{ id, name, width, height }] }`. The event arrives on `hello` and whenever a screen is connected or removed or the output opens or closes. |
+| `outputOpen { display? }`, `outputClose` | Opens the scene on a connected screen (`Presentation`), or closes it. Fails with `no-display`. See "Second screen". |
+| `outputRelay { k, s }` | One engine event for the second screen's page: `k` names it, `s` is its value as JSON text, passed on without parsing. |
+| events `outputReady`, `outputShot`, `outputMeter` | The second screen's page asks for the full state; a 480 px wide picture of it (`{ jpeg, width, height }`, while the app is in front); the MilkDrop preset it is showing. |
+| `castSettings` | Opens Android's own screen for choosing a wireless display. |
 | `appToBack` | `moveTaskToBack`; the Activity stays. |
 | `keepAwake { on }` | Keeps the screen on while the engine is shown (the page sends the desktop's `power.keepAwake`, default on; always on on the export page). Set on the engine's container view, so it follows the engine into the floating window and survives an Activity rebuild; not on the WebView itself, because Chromium manages that one for media. |
 | event `insets` | `{ top, right, bottom, left }` in dp; sent on every change and again on `hello`. |
@@ -278,6 +283,22 @@ The engine (the one WebView) belongs to the app, not to the screen (`EngineHost`
 context and moved between the full-screen Activity and the floating window. If the system destroys the Activity while
 the floating window is up, the engine keeps drawing; reopening the app shows the same engine without rebuilding the scene.
 
+### Second screen
+
+A TV or projector connected by cable or wirelessly shows only the scene; the controls stay on the phone. The phone's
+page is also the editor, so it cannot move there. `OutputHub` opens a second page on that screen with the same engine
+and no interface scripts (`__SV_ANDROID.output`):
+
+- **It only draws.** Everything the engine receives is copied from the phone's page (`outputRelay`); a page that starts
+  late gets the settings, clock, song and lyrics it missed. Its requests are limited to a short list of reads
+  (`OutputRequests`): it cannot save settings, start audio or open windows. Audio blocks go to both pages.
+- **One scene at a time.** While the output is open the phone's own engine gets an empty layer list and shows a small
+  picture of the TV instead. The saved settings and the interface keep the real scene.
+- **The phone's page keeps running in the background**, because it drives the timeline, Auto VJ and every change.
+- The output draws at `power.outputRes` (720p by default), separately from the phone's own limit.
+- Unplugging the screen or starting an export closes the output and the scene returns to the phone.
+
+`node android/tools/probe-output.js` checks this on an emulator with a simulated second display.
 
 ## In-app player (phase 2.3)
 

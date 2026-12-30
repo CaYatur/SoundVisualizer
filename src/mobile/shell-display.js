@@ -57,6 +57,43 @@
     return h('button', { class: 'card big' + (primary ? ' primary' : ''), onclick }, [icon(name), h('span', { text: label })]);
   }
 
+  /* TV YA DA PROJEKTÖR (android-host.js SVAndroid.output). Orada yalnız sahne; telefonda
+     denetimler ve TV'deki görüntünün küçük resmi. */
+  const O = () => (A() && A().output) || null;
+  function outputCard(ctx) {
+    const o = O() && O().get();
+    if (!o) return null;
+    const own = A().config.local ? A().config.local() : A().config.get();
+    const power = (own && own.power) || {};
+    const rows = o.displays.map((d) => {
+      const here = o.open && o.display === d.id;
+      return h('div', { class: 'ctl-row' }, [
+        h('div', { class: 'row-text' }, [
+          h('div', { class: 'row-title small', text: d.name }),
+          h('div', { class: 'row-sub', text: d.width + ' × ' + d.height }),
+        ]),
+        h('button', {
+          class: 'btn' + (here ? '' : ' primary'), text: here ? 'Kapat' : 'Sahneyi göster',
+          onclick: () => { (here ? O().close() : O().open(d.id)).catch(() => { S.toast('Ekran açılamadı. Bağlantıyı denetleyip yeniden deneyin.'); }).then(() => ctx.refresh()); },
+        }),
+      ]);
+    });
+    if (!rows.length) {
+      rows.push(h('div', { class: 'ctl-row' }, [
+        h('div', { class: 'row-text' }, [
+          h('div', { class: 'row-title small', text: 'Bağlı ekran yok' }),
+          h('div', { class: 'row-sub', text: 'Kabloyla bağlayın ya da kablosuz ekranı seçin.' }),
+        ]),
+        h('button', { class: 'btn', text: 'Kablosuz ekran', onclick: () => { O().cast().catch(() => { S.toast('Bu telefonda kablosuz ekran ayarı bulunamadı.'); }); } }),
+      ]));
+    }
+    rows.push(U.seg({
+      label: 'TV çözünürlüğü', options: [['720', '720p'], ['1080', '1080p'], ['native', 'Ekran']], value: power.outputRes == null ? '720' : String(power.outputRes), def: '720',
+      onChange: (v) => A().config.patchLocal({ power: Object.assign({}, power, { outputRes: v }) }),
+    }));
+    return U.card(rows);
+  }
+
   const page = {
     size: 'tall',
     title: 'Görüntüleme',
@@ -71,6 +108,12 @@
             .then(() => A().floating.set({ keepAspect: prefs.keepAspect, locked: prefs.locked }), (e) => { lastError = String((e && e.message) || e); ctx.refresh(); });
         }),
       ]));
+      const tv = outputCard(ctx);
+      if (tv) {
+        body.appendChild(h('div', { class: 'section-label', text: 'TV ya da projektör' }));
+        body.appendChild(h('div', { class: 'row-sub', text: 'Orada yalnız sahne görünür, denetimler telefonda kalır. Telefonun ekranı kapanırsa TV de kararabilir.' }));
+        body.appendChild(tv);
+      }
       /* Üç düğme eşit görünür: vurgulu düğme "seçili" sanılıyordu (telefon denemesi 25.11).
          Aşağıdaki ayarlar yalnız yüzen pencereye ait; resim içinde resim Android'in kendi
          penceresi, saydamlık/dokunuş/kilit/boyut almaz. */
@@ -108,6 +151,30 @@
       ]));
     },
   };
+
+  /* Telefonun kendi sahnesi TV açıkken çizilmez; yerine TV'nin küçük resmi. Kabuğun DIŞINDA:
+     tam ekranda ve küçük pencerede kabuk gizleniyor, orada da görünsün. */
+  if (O()) {
+    const shot = h('img', { id: 'sv-out-shot', alt: '', hidden: true, decoding: 'async' });
+    Object.assign(shot.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', objectFit: 'contain', background: '#000', pointerEvents: 'none' });
+    const place = () => document.body.insertBefore(shot, document.getElementById('sv-shell'));
+    O().onShot((v) => {
+      if (!v) { shot.hidden = true; shot.removeAttribute('src'); return; }
+      if (!shot.isConnected) place();
+      shot.src = v.src;
+      shot.hidden = false;
+    });
+    let known = null;
+    let wasOpen = false;
+    O().onChange((o) => {
+      const ids = o.displays.map((d) => d.id);
+      if (known && !o.open && ids.some((id) => known.indexOf(id) < 0)) S.toast('Ekran bağlandı. Sahneyi oraya göndermek için Görüntüleme sayfasını açın.');
+      if (wasOpen && !o.open && !ids.length) S.toast('Ekran bağlantısı kesildi. Sahne telefonda sürüyor.');
+      known = ids;
+      wasOpen = o.open;
+      S.softRefresh(page);
+    });
+  }
 
   window.SVShellDisplay = Object.freeze({ page: () => page, prefs: () => Object.assign({}, prefs) });
 })();

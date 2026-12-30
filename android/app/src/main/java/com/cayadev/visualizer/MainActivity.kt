@@ -412,8 +412,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (FloatingWindow.isShowing) takeBackFromFloating()
-        EngineHost.web?.onResume()
-        notePagePaused(false)
+        shown = true
+        syncPaused()
         // Bildirim erişimi ayarlardan yeni verilmiş olabilir. Dönüşte konum da tazelenir:
         // sayfa durunca söz saati şarkının gerisinde kalıyordu.
         com.cayadev.visualizer.media.NowPlaying.start(this)
@@ -424,13 +424,20 @@ class MainActivity : ComponentActivity() {
         /* Bekleyen ayar kaydı hemen yazılsın: arka plandaki uygulamayı sistem
            haber vermeden kapatabilir (sayfa kaydı 300 ms ile 2 sn bekletiyor). */
         EngineHost.bridge?.event("flush", null)
-        // PiP'te ve yüzen pencerede motor çizmeye devam eder
-        val paused = !isInPictureInPictureMode && !FloatingWindow.isShowing
-        if (paused) {
-            notePagePaused(true)
-            EngineHost.web?.onPause()
-        }
+        shown = false
+        syncPaused()
         super.onPause()
+    }
+
+    private var shown = false
+
+    /* PiP'te ve yüzen pencerede motor çizmeye devam eder. İkinci ekran açıkken de durmaz:
+       TV'deki sahneyi, çizelgeyi ve Otomatik VJ'yi bu sayfa yönetiyor. */
+    fun syncPaused() {
+        val paused = !shown && !isInPictureInPictureMode && !FloatingWindow.isShowing && !OutputHub.isOpen
+        OutputHub.phoneVisible = shown || isInPictureInPictureMode || FloatingWindow.isShowing
+        notePagePaused(paused)
+        if (paused) EngineHost.web?.onPause() else EngineHost.web?.onResume()
     }
 
     /* Sayfa durunca JavaScript saati de durur. Ses ve çalan parça PC'ye
@@ -447,6 +454,7 @@ class MainActivity : ComponentActivity() {
             // Motor yüzen pencerede yaşıyor; yalnız bu ekranı bırak
             Log.i(TAG, "Activity kapandı, motor yüzen pencerede sürüyor")
         } else if (isFinishing) {
+            OutputHub.close(this)
             // Görüntüsü olmayan sesi yakalamaya devam etmenin anlamı yok
             AudioService.stop(this)
             EngineHost.destroy()

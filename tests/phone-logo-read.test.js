@@ -8,6 +8,7 @@ const path = require('path');
 test('logoLibRead falls back to logo.get only while the PC is the target', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/mobile/android-host.js'), 'utf8');
   assert.match(src, /if \(rec && rec\.b64\) return rec/);
-  assert.match(src, /if \(!pc\.on\) return rec \|\| null/);
+  // The second screen's page does not know the target; the phone's page decided what it draws
+  assert.match(src, /if \(!pc\.on && !IS_OUT\) return rec \|\| null/);
   assert.match(src, /pcAsk\('logo\.get', \{ id \}\)/);
 });
