@@ -35,6 +35,14 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   timeline clip.
 - **More fixes**: Shader Studio sliders change the picture when the scene has its own value, scenes from
   older partial backups open correctly, and MIDI timecode no longer mixes two positions after a jump.
+- **The Trails effect leaves real trails.** It only echoed the last frame before. Trails have the same length at every
+  frame rate, and the trails of two layers no longer mix.
+- **MilkDrop**: shaders of MilkDrop 3 presets can read q33 to q64, the remainder of negative numbers is the same as
+  in MilkDrop, and shapes of the new preset no longer cover the custom waves of the old one during a blend.
+- **Picture fixes**: an animated logo that follows the music no longer jumps, Stereo Trails keeps drawing while the
+  timeline is paused, and the memory of unused animated logos is freed.
+- **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
+  no longer removes a saved computer.
 - **Stricter checks on what a paired phone, the web remote and web layers may reach**, and tighter limits on the
   data the app accepts from other programs on the network.
 - **Settings are safer when another program holds the file**: a failed write no longer leaves a half-written

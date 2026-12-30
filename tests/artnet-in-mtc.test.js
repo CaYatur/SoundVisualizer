@@ -283,3 +283,15 @@ test('görselleştirici döngüsü: listede olmayan türden geri, sonuncuya gide
   const list = ['a', 'b', 'c'];
   assert.deepStrictEqual([go('prevVisualizer', 'none', list), go('nextVisualizer', 'none', list), go('prevVisualizer', 'a', list), go('nextVisualizer', 'c', list)], ['c', 'a', 'c', 'a']);
 });
+
+test('Art-Net: sıra baytı ilk pakette de 0 değil (0 = sıra kullanılmıyor)', () => {
+  const key = require.resolve('../src/main/artnet.js');
+  const had = require.cache[key];
+  delete require.cache[key];
+  try {
+    const A = require(key);
+    const seqs = Array.from({ length: 300 }, () => A.buildPacket({ universe: 0 }, Buffer.alloc(2))[12]);
+    assert.strictEqual(seqs[0], 1);
+    assert.ok(!seqs.includes(0));
+  } finally { require.cache[key] = had; }
+});

@@ -352,7 +352,10 @@ object PcLink {
                 }
                 "error" -> {
                     val c = m.optString("code", "error")
-                    if (c == "unknown-device") { wantPc = null; store.remove(rec.id) } // bilgisayar bu telefonu unuttu
+                    /* Kayıt SİLİNMEZ: bu yanıt kimliği doğrulanmadan geliyor, ağdaki başka bir cihaz da
+                       yazabilir. Denemeler durur; gerçekten unutulduysa yeniden eşleşme kaydı yeniler,
+                       kullanıcı "Unut" da diyebilir. */
+                    if (c == "unknown-device") wantPc = null
                     fail(c)
                 }
             }

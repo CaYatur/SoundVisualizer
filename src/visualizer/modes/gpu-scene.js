@@ -111,14 +111,20 @@ vec3 dither(vec3 c){ return c + (h21(gl_FragCoord.xy) - 0.5) / 255.0; }
   function context() {
     if (gl || failed) return gl;
     canvas = document.createElement('canvas');
+    const own = canvas;
     canvas.width = 2;
     canvas.height = 2;
     gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl || typeof gl.createProgram !== 'function') { gl = null; failed = true; return null; }
     // Sürücü sıfırlanırsa bağlam geri istenir; dönene dek modlar 2D yedeğini çizer
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); progs = new Map(); });
-    const own = canvas;
-    canvas.addEventListener('webglcontextrestored', () => { if (own === canvas) setup(); });
+    canvas.addEventListener('webglcontextlost', (e) => { if (own !== canvas) return; e.preventDefault(); progs = new Map(); });
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (own === canvas) { setup(); return; }
+      // Yerine yenisi kuruldu: geç dönen bağlam tarayıcının sınırından yer tutmasın
+      const c = own.getContext('webgl2');
+      const ext = c && c.getExtension('WEBGL_lose_context');
+      if (ext) ext.loseContext();
+    });
     setup();
     return gl;
   }

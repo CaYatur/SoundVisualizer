@@ -397,3 +397,16 @@ test('üst üste açılan OSCQuery ve mDNS tek sokette kalır', async () => {
     assert.strictEqual(await probe(second), 0);
   }
 });
+
+test('OSC: boyu pakete sığmayan blob iletiyi geçersiz kılar; geçerli blob atlanır', () => {
+  const P = require('../src/main/osc-server.js').parsePacket;
+  const msg = (len, body, tail) => {
+    const n = Buffer.alloc(4);
+    n.writeInt32BE(len);
+    return Buffer.concat([Buffer.from('/a\0\0,bT\0'), n, Buffer.from(body), Buffer.from(tail || [])]);
+  };
+  const run = (b) => { const out = []; P(b, out); return out.map((m) => m.args); };
+  assert.deepStrictEqual(run(msg(3, [1, 2, 3, 0])), [[null, true]]);
+  assert.deepStrictEqual(run(msg(400, [1, 2, 3, 0])), []);
+  assert.deepStrictEqual(run(msg(-1, [])), []);
+});

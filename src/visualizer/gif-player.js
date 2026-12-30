@@ -61,6 +61,32 @@
     return { frames, durations, width, height };
   }
 
+  function closeFrames(list) {
+    if (list) list.forEach((b) => { try { b.close(); } catch { /* yok */ } });
+  }
+
+  /* Çözülmüş kareler GPU belleği tutar ve hiç bırakılmıyordu: gece boyunca logo değiştiren bir
+     gösteride birikiyordu. Sınır aşılınca bir süredir çizilmeyen GIF'ler bırakılır; ekrandakiler
+     her karede `get` ile tazelenir. Dışa aktarma hepsini baştan yükler ve `keepAll` der. */
+  const MAX_BYTES = 256 * 1024 * 1024;
+  const IDLE_MS = 30000;
+  const bytesOf = (e) => (e.frames ? e.frames.length * e.width * e.height * 4 : 0);
+  function trim(fresh) {
+    if (api.keepAll) return;
+    let sum = 0;
+    CACHE.forEach((e) => { sum += bytesOf(e); });
+    const old = [...CACHE].filter(([, e]) => e !== fresh && e.status === 'ready' && Date.now() - (e.used || 0) > IDLE_MS)
+      .sort((a, b) => (a[1].used || 0) - (b[1].used || 0));
+    for (const [src, e] of old) {
+      if (sum <= MAX_BYTES) return;
+      sum -= bytesOf(e);
+      CACHE.delete(src);
+      closeFrames(e.frames);
+      e.frames = null;
+      e.status = 'dropped';
+    }
+  }
+
   function load(src) {
     if (!src) return null;
     let entry = CACHE.get(src);
@@ -70,6 +96,7 @@
     entry.promise = (async () => {
       const bytes = await srcToBytes(src);
       const dec = await decodeGif(bytes, (partial) => {
+        entry.partial = partial.frames;
         entry.frames = partial.frames;
         entry.durations = partial.durations;
         entry.width = partial.width;
@@ -82,8 +109,13 @@
       entry.width = dec.width;
       entry.height = dec.height;
       entry.status = 'ready';
+      entry.partial = null;
+      trim(entry);
     })().catch((e) => {
       entry.status = 'error';
+      entry.frames = null;
+      closeFrames(entry.partial);
+      entry.partial = null;
       entry.error = e && e.message ? e.message : String(e);
       setTimeout(() => {
         if (CACHE.get(src) === entry && entry.status === 'error') CACHE.delete(src);
@@ -94,7 +126,9 @@
 
   function get(src) {
     if (!src) return null;
-    return CACHE.get(src) || load(src);
+    const e = CACHE.get(src) || load(src);
+    if (e) e.used = Date.now();
+    return e;
   }
 
   function frameAt(entry, ms, loopMode, reverse) {
@@ -103,11 +137,10 @@
   }
 
   function clear() {
-    CACHE.forEach((e) => {
-      if (e.frames) e.frames.forEach((b) => { try { b.close(); } catch { /* yok */ } });
-    });
+    CACHE.forEach((e) => closeFrames(e.frames));
     CACHE.clear();
   }
 
-  window.SVGifPlayer = { isGifSrc, load, get, frameAt, clear };
+  const api = { isGifSrc, load, get, frameAt, clear, keepAll: false };
+  window.SVGifPlayer = api;
 })();

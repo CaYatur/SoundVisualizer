@@ -257,18 +257,23 @@ void main(){
     trails: {
       label: 'İz / Yankı',
       needsPrev: true,
+      spreads: true, // iz, şeklin dışına ışık bırakır: saydam sahnede örtüye katılmalı
       params: [
         { name: 'decay', label: 'Sönme', min: 0.5, max: 0.99, step: 0.005, default: 0.86 },
         { name: 'zoom', label: 'Yakınlaşma', min: 0.95, max: 1.05, step: 0.001, default: 1.004 },
         { name: 'rotate', label: 'Dönüş', min: -0.05, max: 0.05, step: 0.001, default: 0 },
       ],
       audio: ['zoom'],
-      frag: `uniform float decay, zoom, rotate;
+      /* uStep: geçen süre / (1/60 sn). Ayarlar kare başınaydı; iz artık biriktiği için 30 fps
+         dışa aktarma ile 144 Hz ekran aynı uzunlukta iz bırakmalı. Çıkarılan yarım basamak:
+         8 bitte küçük değerler yuvarlanıp hiç sönmüyordu (soluk hayalet kalırdı). */
+      frag: `uniform float decay, zoom, rotate, uStep;
 void main(){
   vec2 c = vUV - 0.5;
-  float s = sin(rotate), co = cos(rotate);
-  vec2 p = mat2(co, -s, s, co) * c / max(0.5, zoom) + 0.5;
-  vec3 prev = texture(uPrev, p).rgb * decay;
+  float r = rotate * uStep;
+  float s = sin(r), co = cos(r);
+  vec2 p = mat2(co, -s, s, co) * c / pow(max(0.5, zoom), uStep) + 0.5;
+  vec3 prev = max(texture(uPrev, p).rgb * pow(decay, uStep) - 0.5 / 255.0, 0.0);
   vec3 cur = texture(uTex, vUV).rgb;
   outColor = vec4(max(cur, prev), 1.0);
 }`,
@@ -429,8 +434,7 @@ void main(){
       this.height = 2;
       this.fbo = [null, null];
       this.tex = [null, null];
-      this.prevFbo = null;
-      this.prevTex = null;
+      this._hist = new Map(); // iz geçmişi: anahtar -> { read, write, w, h, t }
       this.srcTex = null;
       this.chain = [];
       this.error = null;
@@ -503,28 +507,52 @@ void main(){
       const W = Math.max(2, w | 0);
       const H = Math.max(2, h | 0);
       if (W === this.width && H === this.height && this.fbo[0]) return;
-      /* İz ve yarık tarama önceki kareyi okuyor (`prevTex`). Boyut değişince yeni hedef boş
-         kuruluyordu: uyarlanır çözünürlüğün her basamağında iz bir anda siliniyordu (#905,
-         MilkDrop'taki #453 düzeltmesinin aynısı). Eski kare yeni boyuta kopyalanıyor. */
-      const gl = this.gl;
-      const old = gl && this.prevFbo && this.fbo[0] ? { fb: this.prevFbo, tex: this.prevTex, w: this.width, h: this.height } : null;
-      if (old) { this.prevFbo = null; this.prevTex = null; }
       this.width = W;
       this.height = H;
       this.canvas.width = W;
       this.canvas.height = H;
       this._allocate();
-      if (old) {
+    }
+
+    /* İZ GEÇMİŞİ. Her iz efektinin KENDİ sonucu saklanır: zincirin sonu saklansaydı ondan sonraki
+       parlama her karede kendini beslerdi. Anahtar katman + efektin sırası; katman efektleri tek
+       PostFX'i paylaşıyor ve bir katmanın izi ötekine geçiyordu. İki hedef dönüşümlü: biri
+       okunurken öbürüne çizilir. Zaman geri sardıysa ya da yarım saniyeden uzun ara verildiyse
+       (sahne değişti, çizelge atladı) iz boş başlar. */
+    _history(key, t) {
+      const gl = this.gl;
+      let h = this._hist.get(key);
+      if (h && !(t >= h.t - 1e-6 && t - h.t <= 0.5)) { this._dropHistory(key); h = null; }
+      if (!h) {
+        h = { read: this._makeTarget(this.width, this.height), write: this._makeTarget(this.width, this.height), w: this.width, h: this.height, t };
+        this._hist.set(key, h);
+      } else if (h.w !== this.width || h.h !== this.height) {
+        /* Boyut değişince iz silinmez, yeni boyuta kopyalanır (#905): uyarlanır çözünürlüğün
+           her basamağında bir anda kayboluyordu. */
+        const read = this._makeTarget(this.width, this.height);
+        const write = this._makeTarget(this.width, this.height);
         try {
-          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, old.fb);
-          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.prevFbo);
-          gl.blitFramebuffer(0, 0, old.w, old.h, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
-        } catch (e) { /* kopyalanamazsa iz boş başlar: eski davranış */ }
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, h.read.fb);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, read.fb);
+          gl.blitFramebuffer(0, 0, h.w, h.h, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+        } catch (e) { /* kopyalanamazsa iz boş başlar */ }
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-        gl.deleteFramebuffer(old.fb);
-        gl.deleteTexture(old.tex);
+        this._dropHistory(key);
+        h = { read, write, w: this.width, h: this.height, t };
+        this._hist.set(key, h);
       }
+      h.t = t;
+      h.used = this._renders;
+      return h;
+    }
+
+    _dropHistory(key) {
+      const gl = this.gl;
+      const h = this._hist.get(key);
+      if (!h) return;
+      this._hist.delete(key);
+      for (const x of [h.read, h.write]) { gl.deleteFramebuffer(x.fb); gl.deleteTexture(x.tex); }
     }
 
     _makeTarget(W, H) {
@@ -553,9 +581,6 @@ void main(){
         this.fbo[i] = t.fb;
         this.tex[i] = t.tex;
       }
-      const p = this._makeTarget(this.width, this.height);
-      this.prevFbo = p.fb;
-      this.prevTex = p.tex;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
@@ -568,10 +593,6 @@ void main(){
         this.fbo[i] = null;
         this.tex[i] = null;
       }
-      if (this.prevFbo) gl.deleteFramebuffer(this.prevFbo);
-      if (this.prevTex) gl.deleteTexture(this.prevTex);
-      this.prevFbo = null;
-      this.prevTex = null;
     }
 
     setChain(list) {
@@ -601,7 +622,8 @@ void main(){
             boş piksele yazdığı renk örtü SAYILMAZ — aksi halde asıl şekil
             ile kaymış kopya üst üste biner.
        Saydam olmayan modda hiçbir şey değişmiyor. */
-    render(source, audio, t, dt, seeThrough) {
+    /* histKey: katman kimliği (paylaşılan zincirde iz geçmişi katman başına ayrı) */
+    render(source, audio, t, dt, seeThrough, histKey) {
       const gl = this.gl;
       if (!gl || !this.chain.length) return false;
       if (!this.fbo[0]) this._allocate();
@@ -646,6 +668,8 @@ void main(){
       for (const fx of this.chain) if (this._compile(fx.type)) live.push(fx);
       const n = live.length;
       if (!n && toScreen) this._copyToScreen();
+      this._renders = (this._renders || 0) + 1;
+      const step = dt > 0 ? Math.min(6, dt * 60) : 1;
 
       for (let i = 0; i < n; i++) {
         const fx = live[i];
@@ -654,15 +678,19 @@ void main(){
         const last = i === n - 1;
         const tm = perf ? perf.begin('fx', String(fx.id || fx.type + i), fx.type, gl) : null;
 
+        const hist = def.needsPrev ? this._history((histKey || '') + ':' + i, t || 0) : null;
         gl.useProgram(entry.prog);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, last && toScreen ? null : this.fbo[write]);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, hist ? hist.write.fb : last && toScreen ? null : this.fbo[write]);
 
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, inputTex);
         gl.uniform1i(this._u(entry, 'uTex'), 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, this.prevTex);
-        gl.uniform1i(this._u(entry, 'uPrev'), 1);
+        if (hist) {
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, hist.read.tex);
+          gl.uniform1i(this._u(entry, 'uPrev'), 1);
+          gl.uniform1f(this._u(entry, 'uStep'), step);
+        }
 
         gl.uniform2f(this._u(entry, 'uRes'), this.width, this.height);
         gl.uniform1f(this._u(entry, 'uTime'), t);
@@ -688,7 +716,13 @@ void main(){
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         if (tm) perf.end(tm);
 
-        if (!last || !toScreen) {
+        if (hist) {
+          const done = hist.write;
+          hist.write = hist.read;
+          hist.read = done;
+          inputTex = done.tex;
+          if (last && toScreen) this._copyToScreen(done.tex);
+        } else if (!last || !toScreen) {
           inputTex = this.tex[write];
           write = 1 - write;
         }
@@ -696,35 +730,17 @@ void main(){
 
       if (!toScreen) this._resolveAlpha(inputTex, chainSpreads(live));
 
-      /* İz efekti bir sonraki karede önceki sonucu okur. Ekran tamponundan
-         kopyalamak yerine son ara hedefi saklamak yeterli; zincirin sonunda
-         doğrudan ekrana çizildiği için son kareyi ayrıca kopyalıyoruz. */
-      if (this.chain.some((f) => EFFECTS[f.type] && EFFECTS[f.type].needsPrev)) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.prevFbo);
-        gl.viewport(0, 0, this.width, this.height);
-        const copy = this._compile('__copy') || this._makeCopy();
-        if (copy) {
-          gl.useProgram(copy.prog);
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, this.srcTex);
-          gl.uniform1i(this._u(copy, 'uTex'), 0);
-          gl.uniform2f(this._u(copy, 'uRes'), this.width, this.height);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        }
-      }
+      // Silinen katmanın ya da zincirden çıkan izin dokuları GPU'da kalmasın
+      if (this._hist.size) for (const [k, h] of this._hist) if (this._renders - h.used > 600) this._dropHistory(k);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return true;
     }
 
-    _makeCopy() {
-      return this._makeProgram('__copy', 'void main(){ outColor = texture(uTex, vUV); }');
-    }
-
     /* Hiçbir efekt hazır değil: sahne efektsiz görünsün. Bu yüzey görünürken
        katman tuvalleri gizli, çizilmezse ekran boşalırdı. Efektler gibi opak:
        saydam olmayan yolda boş köşe saydam kalmamalı (öz test bunu ölçüyor). */
-    _copyToScreen() {
+    _copyToScreen(tex) {
       const gl = this.gl;
       const copy = this.programs.__opaque
         || this._makeProgram('__opaque', 'void main(){ outColor = vec4(texture(uTex, vUV).rgb, 1.0); }');
@@ -732,7 +748,7 @@ void main(){
       gl.useProgram(copy.prog);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.srcTex);
+      gl.bindTexture(gl.TEXTURE_2D, tex || this.srcTex);
       gl.uniform1i(this._u(copy, 'uTex'), 0);
       gl.uniform2f(this._u(copy, 'uRes'), this.width, this.height);
       gl.clearColor(0, 0, 0, 0);
@@ -811,6 +827,7 @@ void main(){
       const gl = this.gl;
       if (!gl) return;
       this._release();
+      for (const k of [...this._hist.keys()]) this._dropHistory(k);
       for (const k in EFFECTS) if (EFFECTS[k].dispose) EFFECTS[k].dispose(gl, this);
       for (const k in this.programs) gl.deleteProgram(this.programs[k].prog);
       this.programs = {};

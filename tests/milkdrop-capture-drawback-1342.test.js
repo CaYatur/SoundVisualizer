@@ -244,7 +244,7 @@ test('tutulan görüntü kendi dokusunda, o anki adreslemeyle; önceki kareye do
 
 // ------------------------------------------------------------ arka çizim
 
-test('arka çizim: sıra eski şekiller, eski dalgalar, yeni şekiller, yeni dalgalar; kopya yalnız şekil varsa', () => {
+test('arka çizim: önce iki presetin şekilleri, sonra dalgaları; kopya yalnız şekil varsa', () => {
   const log = [];
   const mk = (shBack, wvBack) => ({
     shapes: [{ enabled: true, drawBack: shBack }], waves: [{ enabled: true, drawBack: wvBack }],
@@ -271,7 +271,7 @@ test('arka çizim: sıra eski şekiller, eski dalgalar, yeni şekiller, yeni dal
   assert.strictEqual(s._backCap, 'CAP');
   assert.deepStrictEqual(log.map((x) => x.join(' ')), [
     'copy [object Object]', 'bind', 'samples',
-    'S old 0.75 true', 'W old 0.75 true', 'S new 0.25 true', 'W new 0.25 true']);
+    'S old 0.75 true', 'S new 0.25 true', 'W old 0.75 true', 'W new 0.25 true']);
   run(mk(false, true), null);
   assert.deepStrictEqual(log.map((x) => x[0]), ['bind', 'samples', 'S', 'W'], 'yalnız dalga: kopya yok');
 });
