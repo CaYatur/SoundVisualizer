@@ -139,18 +139,18 @@ test('rewrite: static niteleyicisini kaldırır', () => {
 // --------------------------------------------------------------- % işleci
 
 test('rewrite: yüzde işlecini mod çağrısına çevirir', () => {
-  assert.match(T.rewrite('if(frame%2==0.0) x=1;'), /mod\(frame, 2\.0\)/);
+  assert.match(T.rewrite('if(frame%2==0.0) x=1;'), /mdMod\(frame, 2\.0\)/);
 });
 
 /* İlk yazımda tarama parantezde durup ifadeyi ortadan bölüyordu:
    `tex2D(s,uv)mod(.x, b)` gibi bir şey çıkıyordu. */
 test('rewrite: yüzde işlecinin sol yanındaki çağrıyı bütün alır', () => {
-  assert.match(T.rewrite('a = tex2D(s,uv).x % b;'), /mod\(tex2D\(s,uv\)\.x, b\)/);
+  assert.match(T.rewrite('a = tex2D(s,uv).x % b;'), /mdMod\(tex2D\(s,uv\)\.x, b\)/);
 });
 
 /* % ile * aynı öncelikte ve soldan birleşir: b*c%d, (b*c)%d demek. */
 test('rewrite: çarpma zincirini yüzde işlecinin soluna toplar', () => {
-  assert.match(T.rewrite('y = b*c % d;'), /mod\(b\*c, d\)/);
+  assert.match(T.rewrite('y = b*c % d;'), /mdMod\(b\*c, d\)/);
 });
 
 // ------------------------------------------------------- atama sarmalayıcısı

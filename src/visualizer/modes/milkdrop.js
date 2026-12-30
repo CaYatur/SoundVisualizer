@@ -3059,6 +3059,7 @@ void main(){
         'blur1_min', 'blur1_max', 'blur2_min', 'blur2_max', 'blur3_min', 'blur3_max',
         'blur1_scale', 'blur2_scale', 'blur3_scale',
         '_qa', '_qb', '_qc', '_qd', '_qe', '_qf', '_qg', '_qh',
+        '_qi', '_qj', '_qk', '_ql', '_qm', '_qn', '_qo', '_qp',
         'sv_fft_hz', 'mouse', 'sysTime', 'sysDate',
       ]) L[n] = u(n);
       return L;
@@ -3283,8 +3284,10 @@ void main(){
       }
 
       const q = (i) => P.get('q' + i) || 0;
-      const packs = ['_qa', '_qb', '_qc', '_qd', '_qe', '_qf', '_qg', '_qh'];
-      for (let p = 0; p < 8; p++) {
+      const packs = ['_qa', '_qb', '_qc', '_qd', '_qe', '_qf', '_qg', '_qh',
+        '_qi', '_qj', '_qk', '_ql', '_qm', '_qn', '_qo', '_qp']; // son sekizi MilkDrop 3 (q33–q64)
+      for (let p = 0; p < 16; p++) {
+        if (p > 7 && !L[packs[p]]) continue;
         set4(packs[p], q(p * 4 + 1), q(p * 4 + 2), q(p * 4 + 3), q(p * 4 + 4));
       }
     }
@@ -4124,10 +4127,11 @@ void main(){
          kalıyor. */
       if (oldCtx) {
         this._drawShapes(gl, GW, GH, this.oldPreset, 1 - this.blendProg);
-        this._drawCustomWaves(gl, audio, this.oldPreset, 1 - this.blendProg);
       }
       this._drawShapes(gl, GW, GH, this.preset, oldCtx ? this.blendProg : 1);
       this._drawEmbLayer(gl, 1, dst, GW, GH);
+      // Bütün şekiller bütün dalgalardan önce: yeni presetin şekli giden dalgayı örtmesin
+      if (oldCtx) this._drawCustomWaves(gl, audio, this.oldPreset, 1 - this.blendProg);
       this._drawCustomWaves(gl, audio, this.preset, oldCtx ? this.blendProg : 1);
       this._drawEmbLayer(gl, 2, dst, GW, GH);
       /* VARSAYILAN DALGA geçişte de TEK kez çiziliyor ve bu MilkDrop'un
@@ -5567,11 +5571,9 @@ void main(){
       gl.viewport(0, 0, GW, GH);
       if (need & 2) this._waveSamples(audio, this._fileVal('fwavescale', 1), this._fileVal('fwavesmoothing', 0.75));
       this._shapeSrcTex = src.tex;
-      if (O) {
-        this._drawShapes(gl, GW, GH, O, 1 - this.blendProg, true);
-        this._drawCustomWaves(gl, audio, O, 1 - this.blendProg, true);
-      }
+      if (O) this._drawShapes(gl, GW, GH, O, 1 - this.blendProg, true);
       this._drawShapes(gl, GW, GH, this.preset, O ? this.blendProg : 1, true);
+      if (O) this._drawCustomWaves(gl, audio, O, 1 - this.blendProg, true);
       this._drawCustomWaves(gl, audio, this.preset, O ? this.blendProg : 1, true);
     }
 

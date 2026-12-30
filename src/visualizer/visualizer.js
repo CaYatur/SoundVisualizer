@@ -1307,6 +1307,13 @@
       window.SVLyricsSync.installLibrary(window.api);
     }
     window.addEventListener('resize', resize);
+    // Ölçekleme değişip pencere boyu aynı kalırsa resize gelmiyor: oran ayrıca izlenir
+    const watchScale = () => {
+      if (!window.matchMedia) return;
+      const q = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+      if (q.addEventListener) q.addEventListener('change', () => { resize(); watchScale(); }, { once: true });
+    };
+    watchScale();
 
     raf = requestAnimationFrame(frame);
   }

@@ -110,9 +110,9 @@ test('görselleştirici: arkaplan süzgeci kuruluyor ve iki yola da veriliyor', 
 
 test('efekt zinciri: saydam modda alfa geri kazanılıyor', () => {
   const src = read('src/visualizer/postfx.js');
-  assert.match(src, /render\(source, audio, t, dt, seeThrough\)/);
+  assert.match(src, /render\(source, audio, t, dt, seeThrough, histKey\)/);
   assert.match(src, /UNPACK_PREMULTIPLY_ALPHA_WEBGL, !toScreen/);
-  assert.match(src, /gl\.bindFramebuffer\(gl\.FRAMEBUFFER, last && toScreen \? null : this\.fbo\[write\]\)/);
+  assert.match(src, /gl\.bindFramebuffer\(gl\.FRAMEBUFFER, hist \? hist\.write\.fb : last && toScreen \? null : this\.fbo\[write\]\)/);
   assert.match(src, /if \(!toScreen\) this\._resolveAlpha\(inputTex, chainSpreads\(live\)\)/);
   assert.match(src, /float a = max\(src\.a, glow\)/);
   assert.match(src, /uSpread/);

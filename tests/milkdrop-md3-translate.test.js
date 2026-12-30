@@ -14,6 +14,8 @@
  */
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
 const T = require('../src/shared/milkdrop-shader.js');
 
 const çevir = (src, stage) => T.translate(src, { stage: stage || 'comp', acc: true });
@@ -94,7 +96,7 @@ test('presetin kendi fract/mod tanımı GLSL yerleşiğini yeniden tanımlamıyo
   assert.match(g, /mod_p\(/);
   // `%` işlecinin karşılığı yerleşik mod'a gitmeli, presetinkine değil
   assert.match(gövde('float mod(float a, float b) { return a; }\nshader_body { ret.x = time % 2.0; }'),
-    /[^_]mod\(time, 2\.0\)/);
+    /mdMod\(time, 2\.0\)/);
 });
 
 test('ön eksiz doku adı (`sampler MyTex_001;`) doku planına giriyor', () => {
@@ -161,4 +163,35 @@ test('yerleşik vektörün değişken indeksi tamsayıya çevriliyor', () => {
   const g = gövde('shader_body { for (int i = 0; i < 3; i++) ret[i] = max(ret[i], 0.5); }');
   assert.match(g, /ret\[int\(i\)\]/);
   assert.doesNotMatch(g, /ret\[i\]/);
+});
+
+test('q33–q64: yalnız kullanan shader alır, presetin kendi adına dokunulmaz', () => {
+  const tr = (src) => T.translate(src, { stage: 'comp' }).glsl;
+  const plain = tr('shader_body { ret = q32; }');
+  assert.doesNotMatch(plain, /_qi|q33/);
+  const hi = tr('float a = q33;\nshader_body { ret = q33 + q64 * _qj.x; }');
+  assert.match(hi, /uniform vec4 _qi, _qj, _qk, _ql, _qm, _qn, _qo, _qp;/);
+  assert.match(hi, /  q33 = _qi\.x;/);
+  assert.match(hi, /  q64 = _qp\.w;/);
+  const own = tr('float2 x, q40;\nshader_body { q40 = uv; ret.xy = q40 + q41; }');
+  assert.doesNotMatch(own, /q40 = _qj/);
+  assert.match(own, /  q41 = _qk\.x;/);
+  const engine = fs.readFileSync(path.join(__dirname, '../src/visualizer/modes/milkdrop.js'), 'utf8');
+  assert.match(engine, /for \(let p = 0; p < 16; p\+\+\) \{\r?\n\s*if \(p > 7 && !L\[packs\[p\]\]\) continue;/);
+});
+
+test('fmod ve % sıfıra doğru keser (HLSL), GLSL mod gibi aşağı yuvarlamaz', () => {
+  const g = T.translate('shader_body { ret.x = (uv.x - 0.5) % 0.2 + fmod(uv.y, 3); }', { stage: 'comp' }).glsl;
+  assert.match(g, /mdMod\(/);
+  assert.match(g, /float fmod\(float a, float b\)\{ return a - b \* trunc\(a \/ b\); \}/);
+  assert.match(g, /float mdMod\(float a, float b\)\{ return fmod\(a, b\); \}/);
+});
+
+test('geçişte bütün şekiller bütün özel dalgalardan önce çizilir', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../src/visualizer/modes/milkdrop.js'), 'utf8');
+  const order = (body) => [...body.matchAll(/this\.(_drawShapes|_drawCustomWaves)\(gl, (?:GW, GH|audio), (O|this\.oldPreset|this\.preset)\b/g)].map((m) => m[1].slice(5, 8) + (m[2] === 'this.preset' ? '+' : '-'));
+  const at = s.indexOf('this._drawEmbLayer(gl, 0, dst, GW, GH);');
+  assert.deepStrictEqual(order(s.slice(at, s.indexOf('this._drawEmbLayer(gl, 2, dst, GW, GH);', at))), ['Sha-', 'Sha+', 'Cus-', 'Cus+']);
+  const b = s.indexOf('    _drawBack(gl, src, audio, GW, GH, oldCtx) {');
+  assert.deepStrictEqual(order(s.slice(b, s.indexOf('/* Custom dalgalar.', b))), ['Sha-', 'Sha+', 'Cus-', 'Cus+']);
 });

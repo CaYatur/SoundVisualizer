@@ -19,7 +19,8 @@
 
    Güvenlik:
    - Varsayılan olarak yalnızca 127.0.0.1 dinlenir; "LAN" açıkça açılmalıdır.
-   - LAN modunda her istek geçerli bir jeton ister (URL ?token= veya başlık).
+   - Jeton (URL ?token= veya başlık) ayrı bir ayardır; LAN açılırken panel jetonsuz
+     kullanımın riskini söyler ve onay ister.
    - Statik dosyalar yalnızca uygulamanın src/ dizininden ve beyaz listedeki
      uzantılarla servis edilir; yol normalize edilip dizin dışına çıkış engellenir.
 */

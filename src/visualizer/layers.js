@@ -1293,6 +1293,25 @@
       }
     }
 
+    /* Sese bağlı hızın o ana kadar kazandırdığı süre (ms). Hız geçen SÜRENİN tamamıyla
+       çarpılıyordu: ses değiştikçe kare indeksi ileri geri sıçrıyor, uygulama açık kaldıkça
+       sıçrama büyüyordu. */
+    _gifLead(src, speed, react, band, t) {
+      if (!(react > 0)) return 0;
+      const map = this._gifClock || (this._gifClock = new Map());
+      const key = speed + '|' + react + '|' + src;
+      let s = map.get(key);
+      if (!s) {
+        if (map.size > 32) map.clear();
+        map.set(key, (s = { t, ms: 0 }));
+      }
+      const d = t - s.t;
+      if (d < 0) s.ms = 0;
+      else s.ms += Math.min(0.25, d) * 1000 * speed * react * band;
+      s.t = t;
+      return s.ms;
+    }
+
     _logoDrawable(lg, src, audio, t) {
       const animated = (typeof window !== 'undefined' && window.SVGif)
         ? window.SVGif.isAnimatedLogo(lg, src)
@@ -1302,8 +1321,8 @@
         if (entry && entry.status === 'ready' && entry.frames && entry.frames.length) {
           const av = bandValue(audio, (lg && lg.audioBand) || 'bass');
           const speed = lg && lg.speed > 0 ? lg.speed : 1;
-          const mul = 1 + Math.min(1, (lg && lg.audioSpeed) || 0) * av * 1.5;
-          const ms = (t || 0) * 1000 * speed * mul;
+          const react = Math.min(1, (lg && lg.audioSpeed) || 0) * 1.5;
+          const ms = (t || 0) * 1000 * speed + this._gifLead(src, speed, react, av, t || 0);
           const idx = window.SVGifPlayer.frameAt(entry, ms, (lg && lg.loop) || 'loop', !!(lg && lg.reverse));
           const bmp = entry.frames[idx];
           if (bmp) return { source: bmp, width: entry.width || bmp.width, height: entry.height || bmp.height };
@@ -2519,7 +2538,7 @@
       fx.setChain(chain);
       if (!fx.hasWork()) return;
       fx.resize(this.width, this.height);
-      if (!fx.render(e.canvas, audio, t, dt, !!see)) return;
+      if (!fx.render(e.canvas, audio, t, dt, !!see, 'l' + (l.id || this.entries.indexOf(e)))) return;
       const ctx = e.ctx || (e.canvas.getContext ? e.canvas.getContext('2d') : null);
       if (!ctx || !drawable(fx.canvas)) return;
       ctx.save();

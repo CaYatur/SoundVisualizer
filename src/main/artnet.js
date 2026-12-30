@@ -26,7 +26,7 @@ const OPCODE_DMX = 0x5000;
 const PROTOCOL_VERSION = 14;
 
 let socket = null;
-let sequence = 0;
+let sequence = 1; // 0 = "sıra kullanılmıyor", hiç gönderilmez
 let state = { running: false, error: null, host: '', universe: 0, packets: 0, lastSend: 0 };
 let lastSendAt = 0;
 

@@ -1109,7 +1109,9 @@
       // kilitsiz ölçümde saniyede yüzlerce kez boyamak kuyruk bırakıyor ve
       // bu kuyruk SONRAKİ sahnenin ilk saniyelerine yazılıyordu. 120 Hz
       // boyama yeter; 60 ve 75 Hz'de her kare yine boyanır.
-      const paint = this._paintT == null || t - this._paintT >= 1 / 120;
+      // Kare farkı toplanır, saat değil: saat dururken ya da geri sararken boyama kesiliyordu
+      this._paintGap = (this._paintGap == null ? 1 : this._paintGap) + step;
+      const paint = this._paintGap >= 1 / 120 - 1e-6;
       const halfW = W / H / 2 + 0.05;
       for (let i = 0; i < ST_POOL; i++) {
         if (!this.alive[i]) continue;
@@ -1119,7 +1121,7 @@
         if (this.py[i] < 0 || this.px[i] < -halfW || this.px[i] > halfW) this.alive[i] = 0;
       }
       if (!paint) return;
-      this._paintT = t;
+      this._paintGap = 0;
 
       // Kovalara sayma
       const counts = this.counts;

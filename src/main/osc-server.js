@@ -82,7 +82,9 @@ function parseMessage(buf) {
       } else if (t === 'b') {
         if (pos + 4 > buf.length) return null;
         const len = buf.readInt32BE(pos);
-        pos += 4 + Math.ceil(Math.max(0, len) / 4) * 4;
+        pos += 4;
+        if (len < 0 || len > buf.length - pos) return null; // boy pakete sığmıyor: bozuk ileti
+        pos += Math.ceil(len / 4) * 4;
         args.push(null);
       } else {
         break;
