@@ -52,6 +52,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Android: quick access** from the Quick Settings panel and with a long press on the app icon.
 - **Android: live recording.** One tap on the Export page records the scene with the sound that is playing, saves the
   video to the gallery and offers to share it. The buttons are not in the video, and the scene can be changed meanwhile.
+- **Android: MIDI controllers** by USB or Bluetooth. Knobs, faders and pads run settings, scenes, actions and momentary
+  effects on the phone, or on the computer when that is the target. Settings → MIDI controller.
 - **Android: scene on a TV or projector.** Connect a screen by cable or wirelessly and open it on the Display page: only
   the scene is shown there and the controls stay on the phone, with a small picture of the TV. The TV keeps running
   while the app is in the background.

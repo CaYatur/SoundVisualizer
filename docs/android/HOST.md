@@ -242,6 +242,7 @@ Available since phase 0E (requests over the channel in [MESSAGES.md](MESSAGES.md
 | event `recordDone` | `{ uri, name, ms, why }`, or `{ error }`. `why` says the recording ended by itself (`space`, `display`, `engine`, `encode`). |
 | `recordPcm { rate, s }` | The timeline's sound, which is made in the page, for the recording: 16-bit stereo, base64. |
 | `outputDrawn` | The recording's page has drawn the scene; recording starts here. |
+| `midiBtOpen`, `midiBtClose`, `midiBtAdd`, `midiBtRemove { address }`, event `midiBt` | Bluetooth MIDI controllers (`midi/BleMidi.kt`): `{ supported, devices: [{ address, name, open }] }`. `midiBtAdd` fails with `permission-denied`, `bt-off`, `no-device` or `cancelled`. |
 | `castSettings` | Opens Android's own screen for choosing a wireless display. |
 | `appToBack` | `moveTaskToBack`; the Activity stays. |
 | `keepAwake { on }` | Keeps the screen on while the engine is shown (the page sends the desktop's `power.keepAwake`, default on; always on on the export page). Set on the engine's container view, so it follows the engine into the floating window and survives an Activity rebuild; not on the WebView itself, because Chromium manages that one for media. |
@@ -303,6 +304,22 @@ and no interface scripts (`__SV_ANDROID.output`):
 - Unplugging the screen or starting an export closes the output and the scene returns to the phone.
 
 `node android/tools/probe-output.js` checks this on an emulator with a simulated second display.
+
+### MIDI controllers
+
+Settings → MIDI controller. The page reads MIDI with the WebView's own Web MIDI (`navigator.requestMIDIAccess`), so USB
+controllers need no native code. `src/mobile/midi-map.js` turns bytes into settings and actions; `shell-midi.js` is the
+page. Mappings are kept in `control.midi`, in the desktop's format, and always belong to the phone. What they drive is
+the current target: with the computer as target, settings are written there and actions go through `run`.
+
+- Values are written at most every 40 ms, whatever the controller sends. An action runs once per press.
+- A device id from a computer's backup is unknown on the phone; the mapping then listens to every controller.
+- **Bluetooth** (`midi/BleMidi.kt`): Android lists a Bluetooth controller only after an app has opened it. The app opens
+  the ones the user picked in Android's own window (`CompanionDeviceManager`), and closes them when MIDI is turned off.
+  No scan or location permission; Android 12+ asks for "Nearby devices" when Add is pressed.
+
+`node android/tools/probe-midi.js` installs a virtual controller on an emulator and tests learning, faders, notes, an
+endless knob and unplugging. USB and Bluetooth hardware need a real phone.
 
 ### Live recording
 

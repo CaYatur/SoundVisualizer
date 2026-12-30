@@ -67,7 +67,7 @@
     showClock: listeners(), momentaryFx: listeners(), lyricsClock: listeners(), lyricsLib: listeners(), mdSprite: listeners(),
     texturesChanged: listeners(), mediaScrub: listeners(), exitHint: listeners(), tbar: listeners(),
     silence: listeners(), audioStatus: listeners(), memory: listeners(), player: listeners(),
-    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(), recordDone: listeners(),
+    insets: listeners(), back: listeners(), chrome: listeners(), meter: listeners(), lowPower: listeners(), thermal: listeners(), inbox: listeners(), output: listeners(), outputShot: listeners(), recordDone: listeners(), midiBt: listeners(),
   };
 
   /* İKİNCİ EKRAN (OutputHub.kt). Aynı motor, ikinci bir sayfada (`env.output`): ayar dosyası,
@@ -318,6 +318,8 @@
       onThermal(v && v.status);
     } else if (name === 'output') {
       onOutputState(v);
+    } else if (name === 'midiBt') {
+      ev.midiBt.emit(v);
     } else if (name === 'recordDone') {
       ev.recordDone.emit(v);
     } else if (name === 'outputReady') {
@@ -2139,6 +2141,17 @@
         return items;
       },
       onItem: (cb) => ev.inbox.add(cb),
+    }),
+    /** Bu telefonun sahnesinde basılı anlık efektler (hedef PC iken Canlı sayfasının işi) */
+    momentary: (list) => { if (!pc.on || !list.length) ev.momentaryFx.emit(Array.isArray(list) ? list.map(String) : []); },
+    /* Bluetooth MIDI (midi/BleMidi.kt): { supported, devices: [{ address, name, open }] }. Açılan
+       aygıt navigator.requestMIDIAccess listesinde görünür. */
+    midiBt: Object.freeze({
+      open: () => request('midiBtOpen'),
+      close: () => request('midiBtClose'),
+      add: () => request('midiBtAdd'),
+      remove: (address) => request('midiBtRemove', { address }),
+      onChange: (cb) => ev.midiBt.add(cb),
     }),
     app: Object.freeze({ toBackground: () => request('appToBack') }),
     /* Yeni sürüm uyarısı (PLAN K13): denetim uygulamada, sayfa adres vermez. Uygulama kendini

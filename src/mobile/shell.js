@@ -168,6 +168,11 @@
     window.addEventListener('blur', up);
     document.addEventListener('focusout', () => setTimeout(flushSoft, 0), true);
   }
+  /* MIDI düğmesi çevrilirken ayar saniyede yirmi kez yazılır: motor her değeri hemen alır,
+     açık sayfa en çok 0,3 saniyede bir yeniden çizilir. */
+  let quiet = false;
+  let quietTimer = 0;
+  function quietly(fn) { quiet = true; try { fn(); } finally { quiet = false; } }
   // onConfig bu görünümü alır: refresh yukarıdaki kurala uyar, geri kalanı ctx ile aynı
   const softCtx = Object.create(ctx, { refresh: { value: () => softRefresh() } });
   // Sayfa kapanırken kendi işini bırakır (ör. okunmuş yedeğin geçici dosyaları)
@@ -1071,6 +1076,7 @@
       if (n !== liveMd) { liveMd = n; if (state.ready) renderScenes(); }
     });
     const changed = () => {
+      if (quiet) { if (!quietTimer) quietTimer = setTimeout(() => { quietTimer = 0; changed(); }, 300); return; }
       applyTheme(); renderScenes(); refreshChrome();
       const top = ctx.top;
       if (top && top.onConfig) top.onConfig(softCtx);
@@ -1106,6 +1112,8 @@
     /** Dışarıdan gelen değişiklik için yenileme: dokunma ya da yazma sürerken bekler. page
         verilirse yalnız o sayfa üstteyken. */
     softRefresh,
+    /** fn içindeki ayar yazımı ekranı en çok 0,3 saniyede bir çizdirir (sürekli akan değerler) */
+    quiet: quietly,
     /** Üstteki sayfa bu mu */
     isTop: (page) => !!refs.sheet && !!ctx.top && (ctx.top === page || ctx.top.src === page),
     /** PC'nin hata kodunun cümlesi (yoksa boş) */

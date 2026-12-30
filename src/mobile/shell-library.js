@@ -96,6 +96,7 @@
     const fb = art(p.id, p.name);
     return window.SVPreviewLive ? window.SVPreviewLive.art(kind, p, fb) : fb;
   }
+  const libTarget = () => target;
   function mdArt(p) { return presetArt('md', p); }
 
   // ---- MilkDrop ----
@@ -125,7 +126,8 @@
     return fold(p.name).indexOf(f) >= 0 || fold(tr(p.name || '')).indexOf(f) >= 0 || fold(p.author).indexOf(f) >= 0;
   }
 
-  async function applyMd(p, ctx) {
+  async function applyMd(p, ctx, layer) {
+    const target = layer === undefined ? libTarget() : layer;
     let src = typeof p.source === 'string' && p.source ? p.source : '';
     if (!src && window.api && window.api.milkdropPresetSource) src = await window.api.milkdropPresetSource(p.id);
     if (!src) { (S.alert || S.confirm)(tr('Preset okunamadı.'), 'Tamam'); return; }
@@ -153,6 +155,21 @@
     A().config.patch(patch);
     pushRecent(p.id);
     if (ctx) ctx.refresh();
+  }
+  /* Sıradaki (1), önceki (-1) ya da rastgele (0) preset; sayfa açık olmadan (MIDI denetleyici).
+     En üstteki görünen MilkDrop katmanı neyi çiziyorsa o değişir. */
+  function mdStep(d) {
+    const c = cfg();
+    const l = (c.layers || []).filter((x) => x && x.kind === 'visualizer' && x.type === 'milkdrop' && x.enabled !== false).pop();
+    if (!l) { S.toast('Sahnede MilkDrop katmanı yok.'); return; }
+    const alone = !!(l.settings && l.settings.milkdrop && l.settings.milkdrop.independent);
+    const list = mdList();
+    if (!list.length) return;
+    const now = alone ? l.settings.milkdrop.presetId : (c.milkdrop && c.milkdrop.presetId) || '';
+    const i = list.findIndex((p) => p.id === now);
+    const n = list.length;
+    const next = d ? (i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n) : (i < 0 ? Math.floor(Math.random() * n) : (i + 1 + Math.floor(Math.random() * (n - 1))) % n);
+    applyMd(list[next], null, alone ? { layerId: l.id } : null);
   }
   function toggleFav(id, ctx) {
     const L = lib();
@@ -779,6 +796,7 @@
     templates() { section = 'templates'; S.open('library'); },
     /** Şablonu kimliğiyle uygular (zaman çizelgesinin şablon klipleri). */
     applyTemplate(id) { const T = window.SVTemplates; const t = T && T.TEMPLATES.find((x) => x.id === id); if (t) applyTemplate(t, null); },
+    mdStep,
     /** Presetin resmi (Katman Ekle → Studio). */
     presetArt: (kind, p) => presetArt(kind, p),
     /** Paylaş ile gelen dosyaların sonucu (shell-inbox.js) */
