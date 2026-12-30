@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  SoundVisualizer — CaYaDev Ses Görselleştirici
+  Copyright (c) 2026 Çağan Turgut (CaYatur) — CaYaDev, https://cayadev.com
+  https://github.com/CaYatur/SoundVisualizer
+  SPDX-License-Identifier: MIT
+-->
 <!-- Sınama aracı: emülatörde sanal bir MIDI denetleyici. Uygulamanın parçası değil, APK'ya girmez
      (android/tools/probe-midi.js derler, kurar ve sonunda kaldırır). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.cayadev.midiprobe">
