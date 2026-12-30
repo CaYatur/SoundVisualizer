@@ -65,6 +65,11 @@ test('ID3 USLT ve SYLT okunur, zamanlı olan tercih edilir', async () => {
   assert.match(r.text, /^\[00:01\.50\]/);
 });
 
+test('kesik genişletilmiş ID3 başlığı aramayı düşürmez', () => {
+  const b = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0x40, 0, 0, 0, 2, 0, 0]);
+  assert.deepStrictEqual(LL.parseId3Lyrics(b), { synced: '', unsynced: '' });
+});
+
 test('ffmetadata lyrics etiketi (Vorbis LYRICS / MP4) okunur', () => {
   const m = tags.parseFfmetadata([';FFMETADATA1', 'title=A', 'LYRICS=[00:01.00]bir\\', '[00:02.00]iki'].join('\n'));
   assert.match(m.lyrics, /\[00:01\.00\]bir\n\[00:02\.00\]iki/);

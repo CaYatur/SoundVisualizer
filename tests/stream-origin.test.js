@@ -127,6 +127,19 @@ test('sunucunun verdiği adresler denetimden geçer', async () => {
   }
 });
 
+test('bozuk yüzde kodu hata atmaz, ret yanıtı alır', async () => {
+  const port = await startOn(true);
+  try {
+    assert.ok((await get(port, '/app/%')) >= 400);
+    assert.ok((await get(port, '/app/%zz.js')) >= 400);
+  } finally { await S.stop(); }
+  const open = await startOn(false);
+  try {
+    assert.strictEqual(await get(open, '/app/%'), 403);
+    assert.strictEqual(await get(open, '/health'), 200);
+  } finally { await S.stop(); }
+});
+
 test('video ve çerezler başka sitelere açılmaz', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'stream-server.js'), 'utf8');
   assert.ok(!src.includes("'Access-Control-Allow-Origin': '*'"), 'video her siteye açık');

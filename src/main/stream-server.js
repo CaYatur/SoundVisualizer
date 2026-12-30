@@ -355,6 +355,11 @@ function publicConfig(cfg) {
   if (mq && typeof mq === 'object' && mq.password) {
     out = Object.assign({}, out, { mqtt: Object.assign({}, mq, { password: '' }) });
   }
+  // Ses köprüsünün eşleşme parolası: ağa hiç gitmemeli, iki taraf birbirini onunla doğruluyor
+  const br = cfg.bridge;
+  if (br && typeof br === 'object' && br.secret) {
+    out = Object.assign({}, out, { bridge: Object.assign({}, br, { secret: '' }) });
+  }
   const md = cfg.milkdrop;
   if (md && typeof md.textureDir === 'string' && md.textureDir) {
     const tag = 'textures:' + crypto.createHash('sha256').update(md.textureDir).digest('hex').slice(0, 12);
@@ -534,11 +539,14 @@ function fallbackList() {
 // ----------------------------------------------------------------------------
 // HTTP
 // ----------------------------------------------------------------------------
+// Bozuk yüzde kodu (%, %zz) hata atıyordu: yakalanmayan istisna panelde hata kutusu açıyor
+function decodePart(s) { try { return decodeURIComponent(s); } catch { return ''; } }
+
 function extractCookieToken(cookieHeader, name) {
   if (!cookieHeader) return '';
   const n = name || 'sv_token';
   const match = String(cookieHeader).match(new RegExp('(?:^|;\\s*)' + n + '=([^;]+)'));
-  return match ? decodeURIComponent(match[1]) : '';
+  return match ? decodePart(match[1]) : '';
 }
 
 function extractRefererToken(referer) {
@@ -560,7 +568,7 @@ function safeCompare(given, expected) {
 
 function serveStatic(res, urlPath) {
   // /app/... -> src/... (yalnızca beyaz listedeki uzantılar)
-  const rel = decodeURIComponent(urlPath.replace(/^\/app\//, ''));
+  const rel = decodePart(urlPath.replace(/^\/app\//, ''));
   const ext = path.extname(rel).toLowerCase();
   if (!MIME[ext] || ext === '.mp4' || ext === '.webm' || ext === '.mkv' || ext === '.mov') {
     res.writeHead(403).end('forbidden');
@@ -687,9 +695,11 @@ function handleRequest(req, res) {
        çerçevede açıp tıklatabilirdi (Karartma, sahne; clickjacking). Çerçeve
        yalnız bu durumda yasak: koruma açıkken yabancı site jetonu bilmiyor
        (401), Home Assistant panosu gibi jetonlu gömmeler çalışmaya devam ediyor.
-       Yayın sayfasında düğme yok, o çerçevelenebilir kalıyor. */
+       Yayın sayfasında düğme yok, o çerçevelenebilir kalıyor.
+       Koruma açıkken jeton yalnız çerezden geldiyse yine yasak: Sec-Fetch-Dest yollamayan
+       tarayıcıda yukarıdaki çerçeve ayrımı yapılamıyor. */
     sendPage(res, path.join(ROOT, 'web', 'remote.html'), state.requireToken ? 'sv_remote_token' : null, state.requireToken ? expected : null,
-      state.requireToken ? null : NO_FRAME);
+      state.requireToken && safeCompare(urlToken, expected) ? null : NO_FRAME);
     return;
   }
 

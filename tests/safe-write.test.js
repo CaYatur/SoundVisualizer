@@ -39,6 +39,28 @@ test('yeniden adlandırma kilide takılırsa doğrudan yazılır', () => inDir((
   assert.deepStrictEqual(fs.readdirSync(dir), ['a.json']);
 }));
 
+test('kilitli dosyaya doğrudan yazım yarıda kalırsa eski içerik döner; dönemezse geçici dosya durur', () => inDir((dir) => {
+  const f = path.join(dir, 'a.json');
+  fs.writeFileSync(f, 'eski');
+  let broken = false;
+  const F = (stay) => Object.assign({}, fs, {
+    renameSync: () => boom('EPERM'),
+    writeFileSync: (p, d, o) => {
+      if (p !== f || (broken && !stay)) return fs.writeFileSync(p, d, o);
+      broken = true;
+      fs.writeFileSync(p, String(d).slice(0, 2));
+      return boom('ENOSPC');
+    },
+  });
+  assert.throws(() => writeFileSafe(f, 'yepyeni', { fs: F(false) }), /ENOSPC/);
+  assert.strictEqual(fs.readFileSync(f, 'utf8'), 'eski');
+  assert.deepStrictEqual(fs.readdirSync(dir), ['a.json']);
+  assert.throws(() => writeFileSafe(f, 'yepyeni', { fs: F(true) }), /ENOSPC/);
+  const left = fs.readdirSync(dir).filter((n) => n !== 'a.json');
+  assert.strictEqual(left.length, 1);
+  assert.strictEqual(fs.readFileSync(path.join(dir, left[0]), 'utf8'), 'yepyeni');
+}));
+
 test('sembolik bağ bağ olarak kalır', (t) => inDir((dir) => {
   const real = path.join(dir, 'gercek.json');
   const link = path.join(dir, 'bag.json');
