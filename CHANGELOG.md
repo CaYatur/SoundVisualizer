@@ -63,6 +63,9 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   the time and the song that is playing, or behind the home screen. Both work without opening the app, react to the
   music on the phone, and never use the microphone or the camera. The wallpaper stops when it is not visible and in
   battery saver. View → When the app is closed.
+- **Android: touch the scene.** Draw with one finger: the line moves with the sound and fades. Zoom, rotate and move
+  the scene with two fingers, and double-tap to reset. It also shows on a connected TV and in live recordings, and
+  MilkDrop presets that follow the mouse follow your finger. Can be turned off on the Display page.
 - **Android: scene on a TV or projector.** Connect a screen by cable or wirelessly and open it on the Display page: only
   the scene is shown there and the controls stay on the phone, with a small picture of the TV. The TV keeps running
   while the app is in the background.

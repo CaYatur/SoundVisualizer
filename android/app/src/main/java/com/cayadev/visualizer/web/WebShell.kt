@@ -176,6 +176,8 @@ object WebShell {
         "web/src/shared/link-phone.js",
         // Ekran koruyucu ve duvar kâğıdının sayfası (idle/SoloStage.kt)
         "web/src/mobile/solo.js",
+        // Sahnede dokunma: TV ve canlı kayıt sayfası da çizer
+        "web/src/mobile/scene-touch.js",
         HOST_JS,
         "web/src/shared/ui-themes.js",
         "web/src/shared/mode-catalog.js",
@@ -235,6 +237,7 @@ object WebShell {
         "web/src/mobile/export-ui.js",
         // Canlı kayıt: kart (Dışa Aktar sayfasında) ve süre çipi
         "web/src/mobile/shell-record.js",
+        "web/src/mobile/shell-touch.js",
         // MIDI denetleyici (Ayarlar): giriş WebView'in Web MIDI'sinden
         "web/src/mobile/midi-map.js",
         "web/src/mobile/shell-midi.js",

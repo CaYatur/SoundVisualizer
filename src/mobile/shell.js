@@ -1075,7 +1075,8 @@
     window.api.onConfig(changed);
     window.api.onConfigPatch(changed);
     // Tam ekrandayken sahneye dokunmak arayüzü geri getirir
-    document.addEventListener('pointerup', () => { if (state.fullscreen) setFullscreen(false); }, true);
+    // (sahnede çizim ve iki parmak hareketi çıkarmaz: src/mobile/shell-touch.js)
+    document.addEventListener('pointerup', () => { if (state.fullscreen && !(window.SVShellTouch && window.SVShellTouch.busy())) setFullscreen(false); }, true);
     // Tempo çipi saniyede dört kez; arayüz gizliyken yazılmaz
     setInterval(() => {
       if (!root || root.classList.contains('hidden') || !window.SVMobileVJ) return;

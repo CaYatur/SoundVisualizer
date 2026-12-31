@@ -292,6 +292,15 @@ The engine (the one WebView) belongs to the app, not to the screen (`EngineHost`
 context and moved between the full-screen Activity and the floating window. If the system destroys the Activity while
 the floating window is up, the engine keeps drawing; reopening the app shows the same engine without rebuilding the scene.
 
+### Touching the scene
+
+`src/mobile/shell-touch.js` turns fingers on the scene into `{ v: { x, y, s, a, z }, smooth }` (view) or
+`{ p: [stroke, 'down' | 'move' | 'up', x, y] }` (positions 0..1) and calls `SVAndroid.touch.send`. `src/mobile/scene-touch.js`
+draws them on the page that shows the scene: this one, or the second screen and live recording through `outputRelay`
+(`k: 'touch'`). The view is a CSS transform on `#stage`; it always covers the screen, and it is not saved. A gesture does not
+leave full screen; a short tap still does. Off while the target is a computer, or with `power.touch: false`.
+Emulator check: `android/tools/probe-touch.js`.
+
 ### Second screen
 
 A TV or projector connected by cable or wirelessly shows only the scene; the controls stay on the phone. The phone's

@@ -114,6 +114,20 @@
         body.appendChild(h('div', { class: 'row-sub', text: 'Orada yalnız sahne görünür, denetimler telefonda kalır. Telefonun ekranı kapanırsa TV de kararabilir.' }));
         body.appendChild(tv);
       }
+      if (window.SVShellTouch) {
+        const Tch = window.SVShellTouch;
+        body.appendChild(h('div', { class: 'section-label', text: 'Sahnede dokunma' }));
+        body.appendChild(U.card([h('div', { class: 'ctl-row' }, [
+          h('div', { class: 'row-text' }, [
+            h('div', { class: 'row-title small', text: 'Parmakla çiz, yakınlaştır, döndür' }),
+            h('div', { class: 'row-sub', text: 'Tek parmakla çizin, iki parmakla yakınlaştırıp döndürün. Çift dokunuş görünümü sıfırlar. TV\'de ve canlı kayıtta da görünür.' }),
+          ]),
+          h('button', {
+            class: 'toggle', role: 'switch', 'aria-label': 'Sahnede dokunma', 'aria-checked': Tch.enabled() ? 'true' : 'false',
+            onclick: () => { Tch.enable(!Tch.enabled()); ctx.refresh(); },
+          }),
+        ])]));
+      }
       const rest = window.SVShellIdle && window.SVShellIdle.card(ctx);
       if (rest) {
         body.appendChild(h('div', { class: 'section-label', text: 'Uygulama kapalıyken' }));

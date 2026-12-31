@@ -132,6 +132,7 @@
     if (!output.open || !config) return; // ayar yüklenince requestConfig gönderir
     relay('hold', timelineHold);
     relay('config', engineOf(viewCfg()));
+    if (touchView) relay('touch', { v: touchView });
     if (outPresets.size) relay('presetsDelta', { upsert: Array.from(outPresets.values()), remove: [], gen: Date.now() });
     for (const k of KEEP) if (k in outLast) relay(k, outLast[k]);
   }
@@ -168,6 +169,18 @@
     });
   }
   if (SOLO === 'dream') ev.nowPlaying.add((np) => { if (soloBox) soloBox.song(np); });
+  /* Sahnede dokunma (scene-touch.js): parmaklar sahnenin çizildiği sayfaya gider; TV ya da canlı
+     kayıt açıkken oraya, değilken bu sayfaya. */
+  let touchBox = null;
+  let touchView = null;
+  function touchTake(m) {
+    if (!touchBox) {
+      if (!window.SVSceneTouch) return;
+      touchBox = window.SVSceneTouch.layer(window.document, { colors: () => (config && config.background && config.background.gradient && config.background.gradient.colors) || [] });
+      ev.audio.add((f) => { if (f && f.time) touchBox.feed(f.time); });
+    }
+    touchBox.take(m);
+  }
   let outFirst = null;
   const outConfig = IS_OUT ? new Promise((r) => { outFirst = r; }) : null;
   function onRelay(m) {
@@ -176,6 +189,8 @@
     if (m.k === 'hold') {
       timelineHold = !!v;
       state.source = v ? 'timeline' : 'demo';
+    } else if (m.k === 'touch') {
+      touchTake(v);
     } else if (m.k === 'config') {
       config = v;
       const c = engineView(v);
@@ -2141,6 +2156,15 @@
     /** Isınma kademesi (0 normal … 3): Ayarlar'daki bilgi satırı */
     thermal: () => (thermal && !(config && config.power && config.power.thermal === false) ? thermal.state.level : 0),
     onThermal: (cb) => ev.thermal.add(cb),
+    /** Sahnede dokunma: { v: görünüm, smooth } ya da { p: [çizgi no, 'down'|'move'|'up', x, y] } */
+    touch: Object.freeze({
+      send: (m) => {
+        if (m && m.v) touchView = m.v;
+        if (output.open) relay('touch', m);
+        // Görünüm burada da tutulur: TV kapanınca sahne telefonda aynı yerden sürer
+        if (!output.open || (m && m.v)) touchTake(m);
+      },
+    }),
     /* İkinci ekran (TV, projektör): { open, display, displays: [{ id, name, width, height }] }.
        onShot: çıkışın küçük resmi ({ src, width, height }; kapanınca null). */
     output: Object.freeze({
