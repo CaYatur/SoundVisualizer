@@ -61,7 +61,7 @@ test('uygulama ortak kuralı ve kabuk modülünü PC bağlantısından sonra yü
 
 test('karşılamadan sonra PC ile bağlanma sorusu; evet PC\'ye Bağlan sayfasını açar', () => {
   const src = read('src/mobile/shell-onboarding.js');
-  assert.match(src, /const linkPage = !pcLinked\(\) && window\.SVShellPcLink \? await askPc\(\) : false;/);
+  assert.match(src, /const linkPage = !TV && !pcLinked\(\) && window\.SVShellPcLink \? await askPc\(\) : false;/);
   assert.match(src, /S\.openPage\(window\.SVShellPcLink\.page\(\)\);/);
   // Geri tuşu "Şimdi değil" ile aynı
   assert.match(src, /close = S\.overlay\(node, \(\) => \{ close = null; resolve\(false\); \}\);/);

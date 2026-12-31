@@ -505,6 +505,7 @@
      yüksekliğine göre hesaplanır. touch-action: none ve pointer capture olmadan
      tarayıcı dikey kaydırmayı alıp pointercancel gönderiyor. */
   function dragRow(grip, row, onMove) {
+    grip.svMove = onMove; // kumandayla sıralama (shell-keys.js)
     grip.addEventListener('pointerdown', (e) => {
       const box = row.parentNode;
       if (!box) return;
@@ -1014,9 +1015,11 @@
     toast(PC_ERR[e.error] || 'PC değişikliği uygulamadı.');
   }
 
+  /* Televizyon görüntünün kenarını kesebiliyor: her kenarda ekranın %5'i boş kalır */
+  const TV_INSET = env.tv ? { top: 27, right: 48, bottom: 27, left: 48 } : {};
   function setInsets(v) {
     if (!root || !v) return;
-    for (const k of ['top', 'right', 'bottom', 'left']) root.style.setProperty('--inset-' + k, (Number(v[k]) || 0) + 'px');
+    for (const k of ['top', 'right', 'bottom', 'left']) root.style.setProperty('--inset-' + k, Math.max(Number(v[k]) || 0, TV_INSET[k] || 0) + 'px');
   }
 
   function start() {
@@ -1029,7 +1032,7 @@
     applyTheme();
     if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
     if (S.onSystemDark) S.onSystemDark(applyTheme);
-    setInsets(S.insets());
+    setInsets(S.insets() || {});
     S.onInsets(setInsets);
     S.onChrome((v) => {
       if (v && 'pip' in v) state.pip = !!v.pip;
@@ -1075,7 +1078,8 @@
     window.api.onConfig(changed);
     window.api.onConfigPatch(changed);
     // Tam ekrandayken sahneye dokunmak arayüzü geri getirir
-    document.addEventListener('pointerup', () => { if (state.fullscreen) setFullscreen(false); }, true);
+    // (sahnede çizim ve iki parmak hareketi çıkarmaz: src/mobile/shell-touch.js)
+    document.addEventListener('pointerup', () => { if (state.fullscreen && !(window.SVShellTouch && window.SVShellTouch.busy())) setFullscreen(false); }, true);
     // Tempo çipi saniyede dört kez; arayüz gizliyken yazılmaz
     setInterval(() => {
       if (!root || root.classList.contains('hidden') || !window.SVMobileVJ) return;

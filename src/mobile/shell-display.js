@@ -18,6 +18,7 @@
   const U = window.SVShellUI;
   const { h, icon, A } = S;
 
+  const TV = !!(window.__SV_ANDROID && window.__SV_ANDROID.tv);
   const KEY = 'sv-floating';
   const DEF = { opacity: 0.8, clickThrough: false, keepAspect: true, locked: false, size: 'medium' };
   const SIZES = { small: 0.45, medium: 0.6, large: 0.85 };
@@ -98,6 +99,17 @@
     size: 'tall',
     title: 'Görüntüleme',
     render(body, ctx) {
+      if (TV) {
+        // Televizyonda yüzen pencere, ikinci ekran ve dokunma yok
+        body.appendChild(U.card([h('div', { class: 'row-sub', text: 'Denetimler 15 saniye tuşa basılmayınca kendiliğinden gizlenir. Kumandada herhangi bir yön tuşu geri getirir.' }),
+          h('button', { class: 'btn primary', text: 'Sahneyi tam ekran göster', onclick: () => S.fullscreen(true) })]));
+        const idle = window.SVShellIdle && window.SVShellIdle.card(ctx);
+        if (idle) {
+          body.appendChild(h('div', { class: 'section-label', text: 'Uygulama kapalıyken' }));
+          body.appendChild(idle);
+        }
+        return;
+      }
       refreshState(ctx);
       body.appendChild(h('div', { class: 'grid3' }, [
         bigButton('Tam ekran', 'fullscreen', () => S.fullscreen(true)),
@@ -113,6 +125,20 @@
         body.appendChild(h('div', { class: 'section-label', text: 'TV ya da projektör' }));
         body.appendChild(h('div', { class: 'row-sub', text: 'Orada yalnız sahne görünür, denetimler telefonda kalır. Telefonun ekranı kapanırsa TV de kararabilir.' }));
         body.appendChild(tv);
+      }
+      if (window.SVShellTouch) {
+        const Tch = window.SVShellTouch;
+        body.appendChild(h('div', { class: 'section-label', text: 'Sahnede dokunma' }));
+        body.appendChild(U.card([h('div', { class: 'ctl-row' }, [
+          h('div', { class: 'row-text' }, [
+            h('div', { class: 'row-title small', text: 'Parmakla çiz, yakınlaştır, döndür' }),
+            h('div', { class: 'row-sub', text: 'Tek parmakla çizin, iki parmakla yakınlaştırıp döndürün. Çift dokunuş görünümü sıfırlar. TV\'de ve canlı kayıtta da görünür.' }),
+          ]),
+          h('button', {
+            class: 'toggle', role: 'switch', 'aria-label': 'Sahnede dokunma', 'aria-checked': Tch.enabled() ? 'true' : 'false',
+            onclick: () => { Tch.enable(!Tch.enabled()); ctx.refresh(); },
+          }),
+        ])]));
       }
       const rest = window.SVShellIdle && window.SVShellIdle.card(ctx);
       if (rest) {

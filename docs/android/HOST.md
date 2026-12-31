@@ -292,6 +292,26 @@ The engine (the one WebView) belongs to the app, not to the screen (`EngineHost`
 context and moved between the full-screen Activity and the floating window. If the system destroys the Activity while
 the floating window is up, the engine keeps drawing; reopening the app shows the same engine without rebuilding the scene.
 
+### Touching the scene
+
+`src/mobile/shell-touch.js` turns fingers on the scene into `{ v: { x, y, s, a, z }, smooth }` (view) or
+`{ p: [stroke, 'down' | 'move' | 'up', x, y] }` (positions 0..1) and calls `SVAndroid.touch.send`. `src/mobile/scene-touch.js`
+draws them on the page that shows the scene: this one, or the second screen and live recording through `outputRelay`
+(`k: 'touch'`). The view is a CSS transform on `#stage`; it always covers the screen, and it is not saved. A gesture does not
+leave full screen; a short tap still does. Off while the target is a computer, or with `power.touch: false`.
+Emulator check: `android/tools/probe-touch.js`.
+
+### Android TV and remote control
+
+`__SV_ANDROID.tv` is true on a television (`WebShell.isTv`; `--ez forceTv true` in a debug build). `src/mobile/shell-keys.js`
+moves the focus to the nearest control in the arrow's direction, on any device with keys. A dialog keeps the focus inside;
+when a page is redrawn the focus goes to the control in the same place, and when it closes, to the button that opened it.
+OK sends `pointerdown`, then `pointerup` and `click` on release, so holding it is a long press. On a sorting grip, OK picks
+the row up and the arrows move it. On a TV only: at least 48 × 27 dp stays free at the edges, the controls hide after 15
+seconds, and the floating window, second screen, touch and wallpaper settings are not shown. The timeline's canvas has no
+key control. File pickers and screen capture fail with `no-picker` / `no-capture` where the system has none.
+Emulator check: `android/tools/probe-tv.js`.
+
 ### Second screen
 
 A TV or projector connected by cable or wirelessly shows only the scene; the controls stay on the phone. The phone's

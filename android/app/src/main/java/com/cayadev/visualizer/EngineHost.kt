@@ -156,6 +156,8 @@ object EngineHost {
         // En alta: yüzen pencerede üstte dokunuş katmanı var
         parent.addView(w, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         parent.keepScreenOn = keepAwake
+        // Kumandanın tuşları sayfaya gitsin
+        w.requestFocus()
     }
 
     /* Aynı motorda başka bir sayfa (dışa aktarım, export/ExportFlow.kt). Mantıksal sayfa

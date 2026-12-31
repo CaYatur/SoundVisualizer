@@ -39,9 +39,10 @@
   }
 
   // ---- karşılama ----
+  const TV = !!(window.__SV_ANDROID && window.__SV_ANDROID.tv);
   const CHOICES = [
-    { id: 'player', icon: 'music', title: 'Bir şarkı seçin', sub: 'Telefondaki bir şarkı; en temiz ses, izin gerekmez' },
-    { id: 'capture', icon: 'phone', title: 'Telefonun sesi', sub: 'Diğer uygulamaların sesi · Android her oturumda onay ister' },
+    { id: 'player', icon: 'music', title: 'Bir şarkı seçin', sub: TV ? 'Bu cihazdaki bir şarkı; en temiz ses, izin gerekmez' : 'Telefondaki bir şarkı; en temiz ses, izin gerekmez' },
+    { id: 'capture', icon: TV ? 'monitor' : 'phone', title: TV ? 'Televizyonun sesi' : 'Telefonun sesi', sub: 'Diğer uygulamaların sesi · Android her oturumda onay ister' },
     { id: 'mic', icon: 'mic', title: 'Mikrofon', sub: 'Ortamdaki ses' },
     { id: 'demo', icon: 'wave', title: 'Örnek ses', sub: 'İzin gerekmez; sonra Ses sekmesinden değiştirin' },
   ];
@@ -86,7 +87,7 @@
       // İzin ya da seçim olmadıysa kısa söyle; tur yine gelir
       if (!st || (st.state !== 'running' && !(id === 'player' && st.source === 'player'))) S.toast('Ses başlatılamadı. Ses sekmesinden yeniden deneyin.');
     }
-    const linkPage = !pcLinked() && window.SVShellPcLink ? await askPc() : false;
+    const linkPage = !TV && !pcLinked() && window.SVShellPcLink ? await askPc() : false;
     if (linkPage) {
       // PC'ye Bağlan sayfası açık; tur sayfa kapanınca gelir
       S.openPage(window.SVShellPcLink.page());

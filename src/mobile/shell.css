@@ -120,6 +120,13 @@
 #sv-shell .bpm-chip { flex: none; }
 #sv-shell .hud.compact .bpm-chip { flex-direction: column; justify-content: center; gap: 0; padding: 0 8px; line-height: 1.1; }
 /* Canlı kayıt: süre çipi tempo çipinin yerini alır (dar üst bilgide ikisi sığmaz) */
+/* Kumanda ve klavyeyle gezinme (shell-keys.js) */
+#sv-shell.keys :focus { outline: 3px solid var(--accent); outline-offset: 3px; box-shadow: 0 0 0 8px rgb(var(--shadow-rgb) / .55); }
+#sv-shell.keys .sheet-body :focus, #sv-shell.keys .scenes :focus, #sv-shell.keys .nav :focus { outline-offset: -3px; box-shadow: inset 0 0 0 5px rgb(var(--shadow-rgb) / .45); }
+#sv-shell.keys .grip.held { color: var(--text-strong); background: rgb(var(--accent-rgb) / .2); border-radius: 12px; }
+/* Sahnede dokunma (scene-touch.js): parmağı tarayıcının kaydırması almasın */
+#stage, #logo { touch-action: none; }
+#sv-shell .view-chip[hidden] { display: none; }
 #sv-shell .rec-chip { flex: none; color: var(--danger-text); border-color: rgb(var(--danger-rgb) / .45); }
 #sv-shell .rec-chip[hidden], #sv-shell .hud.rec-on .bpm-chip { display: none; }
 #sv-shell .hud.compact .bpm-unit { font-size: 9.5px; }

@@ -261,6 +261,8 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
   oradan okunur ve telefonda önbelleğe alınır. Kendi söz dosyalarınızı da kitaplıkta tutabilirsiniz.
 
 **Görüntüleme**
+- **Sahneye dokunma** (v4.0.2): tek parmakla çizin, iki parmakla yakınlaştırıp döndürün, çift dokunuşla sıfırlayın.
+- **Android TV** (v4.0.2): aynı uygulama Android TV 10 ve sonrasında, kumandayla.
 - **Tam ekran**, **resim içinde resim** ve görünürlük, dokunuş geçirme, konum kilidi, oran kilidi
   ve üç boyutlu **yüzen pencere**. Pencereye çift dokununca uygulamaya dönülür.
 - Yan gezinme çubuğu ve yan panel düzenleyicileriyle **tablet düzeni**.

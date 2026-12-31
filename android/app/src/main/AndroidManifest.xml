@@ -58,7 +58,17 @@
     <uses-feature android:name="android.software.midi" android:required="false" />
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
+    <!-- Android TV: dokunmatik ekran, mikrofon, kamera ve kablosuz ağ olmadan da kurulur.
+         Kumandayla gezinme: src/mobile/shell-keys.js -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
     <application
+        android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -77,6 +87,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- Paylaş ile açma (share/ShareInbox.kt). octet-stream: .milk, .lrc gibi kayıtlı türü olmayan dosyalar. -->
             <intent-filter android:label="@string/app_name">

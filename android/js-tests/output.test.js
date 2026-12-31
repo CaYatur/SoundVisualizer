@@ -169,3 +169,25 @@ test('kayıt sonucu ve durumu sayfaya ulaşır', () => {
   assert.strictEqual(phone.w.SVAndroid.output.get().rec, null);
   assert.strictEqual(done[0].name, 'a.mp4');
 });
+
+test('sahnede dokunma: çıkış açıkken parmak oraya gider, geç açılan çıkış görünümü alır', () => {
+  const { phone, tv, pump } = pair();
+  const got = { phone: [], tv: [] };
+  for (const [k, pg] of [['phone', phone], ['tv', tv]]) {
+    pg.w.document = {};
+    pg.w.SVSceneTouch = { layer: () => ({ take: (m) => got[k].push(plain(m)), feed() {} }) };
+  }
+  phone.w.__svHost.pushConfig(plain(CFG));
+  const v = { x: 0, y: 0, s: 2, a: 0 };
+  phone.w.SVAndroid.touch.send({ p: [1, 'down', 0.5, 0.5] });
+  phone.w.SVAndroid.touch.send({ v });
+  assert.deepStrictEqual(got.phone, [{ p: [1, 'down', 0.5, 0.5] }, { v }]);
+  phone.evt('output', OPEN);
+  phone.evt('outputReady', null);
+  pump();
+  assert.deepStrictEqual(got.tv, [{ v }], 'görünüm sonradan açılan çıkışa da gider');
+  phone.w.SVAndroid.touch.send({ p: [2, 'down', 0.1, 0.2] });
+  pump();
+  assert.deepStrictEqual(got.tv.at(-1), { p: [2, 'down', 0.1, 0.2] });
+  assert.strictEqual(got.phone.length, 2, 'telefonda ikinci kez çizilmez');
+});

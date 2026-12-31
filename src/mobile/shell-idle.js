@@ -14,6 +14,7 @@
   const U = window.SVShellUI;
   const { h, icon, A } = S;
   const tr = (s) => (window.SVI18n && window.SVI18n.t ? window.SVI18n.t(s) : s);
+  const TV = !!(window.__SV_ANDROID && window.__SV_ANDROID.tv); // televizyonda duvar kâğıdı yok
   const own = () => (A() && A().config.local()) || {};
   const get = (kind) => window.SVSolo.options(own(), kind);
   function put(kind, p) {
@@ -107,7 +108,7 @@
     const nav = (kind, ic) => h('button', { class: 'ctl-row nav-row', onclick: () => ctx.push(page(kind)) }, [
       icon(ic), h('div', { class: 'row-text' }, [h('div', { class: 'row-title small', text: KIND[kind].title }), h('div', { class: 'row-sub', text: sceneName(kind) })]), icon('chevron-right'),
     ]);
-    return h('div', { class: 'card nav-card' }, [nav('dream', 'moon'), h('div', { class: 'divider flush' }), nav('wall', 'image')]);
+    return h('div', { class: 'card nav-card' }, [nav('dream', 'moon')].concat(TV ? [] : [h('div', { class: 'divider flush' }), nav('wall', 'image')]));
   }
   window.SVShellIdle = Object.freeze({ card, page });
 })();

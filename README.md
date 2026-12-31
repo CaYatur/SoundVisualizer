@@ -263,6 +263,8 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
   the library.
 
 **Display**
+- **Touch the scene** (v4.0.2): draw with one finger, zoom and rotate with two, double-tap to reset.
+- **Android TV** (v4.0.2): the same app on Android TV 10 or later, used with the remote.
 - **Full screen**, **picture-in-picture** and a **floating window** with visibility, touch
   pass-through, position lock, aspect lock and three sizes. Double-tap the window to go back to the
   app.
