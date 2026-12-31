@@ -41,6 +41,8 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   frame rate, and the trails of two layers no longer mix.
 - **MilkDrop**: shaders of MilkDrop 3 presets can read q33 to q64, the remainder of negative numbers is the same as
   in MilkDrop, and shapes of the new preset no longer cover the custom waves of the old one during a blend.
+- **Faster Blur effect.** It draws the same picture with 22 samples a pixel instead of 121: 62 fps instead of 35 at 1080p on a
+  small integrated GPU. Tilt-Shift is a little faster too.
 - **Picture fixes**: an animated logo that follows the music no longer jumps, Stereo Trails keeps drawing while the
   timeline is paused, and the memory of unused animated logos is freed.
 - **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
