@@ -592,7 +592,7 @@ test('dizin: kök sayfa uygulamanın kendisi ve dizine açık, app/ altındaki s
     assert.deepStrictEqual(robots(root), ['index, follow']);
     assert.match(root, /<link rel="canonical" href="https:\/\/app\.cayadev\.com\/soundvisualizer\/" \/>/);
     assert.match(root, /<meta name="description" content="[^"]+" \/>/);
-    assert.match(root, /<title>CaYaDev SoundVisualizer<\/title>/);
+    assert.match(root, /<title>CaYaDev SoundVisualizer: Free Online Music Visualizer<\/title>/);
     assert.match(root, /property="og:url" content="https:\/\/app\.cayadev\.com\/soundvisualizer\/"/);
     // Kök, panelin aynısı: yalnız base, başlık ve dizin etiketleri farklı
     const admin = page('app/admin/index.html');
