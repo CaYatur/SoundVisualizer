@@ -34,19 +34,19 @@
       spreads: true,
       params: [p('radius', 'Yarıçap', 0, 12, 0.1, 3)],
       audio: ['radius'],
+      /* Gauss eksenlerine ayrılıyor: önce yatay, sonra dikey 11 örnek. Tek geçişteki
+         11x11 = 121 örnekle aynı resim (en çok bir renk basamağı yuvarlama farkı). */
+      passes: 2,
       frag: `uniform float radius;
+uniform vec2 uAxis;
 void main(){
-  vec2 px = radius / uRes;
+  vec2 px = uAxis * radius / uRes;
   vec3 sum = vec3(0.0);
   float wsum = 0.0;
-  // Ayrık iki eksenli örnekleme: tek geçişte gerçek 2B Gauss'a yakın sonuç
   for (int i = -5; i <= 5; i++) {
-    for (int j = -5; j <= 5; j++) {
-      float d = float(i * i + j * j);
-      float w = exp(-d / 12.0);
-      sum += texture(uTex, vUV + vec2(px.x * float(i), px.y * float(j))).rgb * w;
-      wsum += w;
-    }
+    float w = exp(-float(i * i) / 12.0);
+    sum += texture(uTex, vUV + px * float(i)).rgb * w;
+    wsum += w;
   }
   outColor = vec4(sum / wsum, 1.0);
 }`,
@@ -111,13 +111,15 @@ void main(){
   vec2 n = vec2(-sin(a), cos(a));
   float d = abs(dot(vUV - vec2(0.5), n) + (0.5 - center));
   float blur = smoothstep(width * 0.5, width * 0.5 + 0.22, d) * strength;
+  // Odak bandında bulanıklık sıfır: 81 örneğin hepsi aynı nokta olurdu
+  if (blur <= 0.0) { outColor = vec4(textureLod(uTex, vUV, 0.0).rgb, 1.0); return; }
   vec2 px = blur / uRes;
   vec3 sum = vec3(0.0);
   float wsum = 0.0;
   for (int i = -4; i <= 4; i++) {
     for (int j = -4; j <= 4; j++) {
       float w = exp(-float(i * i + j * j) / 8.0);
-      sum += texture(uTex, vUV + vec2(px.x * float(i), px.y * float(j))).rgb * w;
+      sum += textureLod(uTex, vUV + vec2(px.x * float(i), px.y * float(j)), 0.0).rgb * w;
       wsum += w;
     }
   }

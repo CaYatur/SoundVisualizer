@@ -723,6 +723,19 @@ void main(){
         // Ek dokusu olan efektler (3B LUT) kendi bağlamasını yapar
         if (def.bind) def.bind(gl, this, fx, (name) => this._u(entry, name));
 
+        /* Eksenlerine ayrılan efekt (`passes: 2`): yatay geçiş ara hedefe, dikey geçiş
+           onun sonucundan asıl hedefe. Ayarlar iki geçişte aynı. */
+        if (def.passes === 2) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[write]);
+          gl.uniform2f(this._u(entry, 'uAxis'), 1, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.tex[write]);
+          write = 1 - write;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, last && toScreen ? null : this.fbo[write]);
+          gl.uniform2f(this._u(entry, 'uAxis'), 0, 1);
+        }
+
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
