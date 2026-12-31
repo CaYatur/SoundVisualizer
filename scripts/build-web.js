@@ -294,7 +294,7 @@ function rootPage(adminHtml) {
   out = out.replace(head, (m) => m + '    <base href="app/admin/" />\n');
   const title = /<title>[^<]*<\/title>/;
   if (!title.test(out)) throw new Error('kök: başlık bulunamadı');
-  out = out.replace(title, '<title>CaYaDev SoundVisualizer</title>');
+  out = out.replace(title, '<title>CaYaDev SoundVisualizer: Free Online Music Visualizer</title>');
   const noindex = /[ \t]*<meta name="robots" content="noindex" \/>\r?\n/;
   if (!noindex.test(out)) throw new Error('kök: panelin noindex satırı bulunamadı');
   out = out.replace(noindex, '');
@@ -309,11 +309,11 @@ const INDEX = `<!DOCTYPE html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Free, open-source music visualizer that runs in your browser. No install." />
+    <meta name="description" content="Free online music visualizer: play a song, a browser tab or your microphone and see it react. MilkDrop presets, layers and video recording. No install, no account." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CaYaDev" />
     <meta property="og:title" content="CaYaDev SoundVisualizer" />
-    <meta property="og:description" content="Free, open-source music visualizer that runs in your browser. No install." />
+    <meta property="og:description" content="Free online music visualizer: play a song, a browser tab or your microphone and see it react. MilkDrop presets, layers and video recording. No install, no account." />
     <meta property="og:url" content="https://app.cayadev.com/soundvisualizer/" />
     <meta property="og:image" content="https://app.cayadev.com/soundvisualizer/assets/og-cover.png" />
     <meta property="og:image:type" content="image/png" />
@@ -322,7 +322,7 @@ const INDEX = `<!DOCTYPE html>
     <meta property="og:image:alt" content="CaYaDev SoundVisualizer: a synthwave sun over a neon grid" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="CaYaDev SoundVisualizer" />
-    <meta name="twitter:description" content="Free, open-source music visualizer that runs in your browser. No install." />
+    <meta name="twitter:description" content="Free online music visualizer: play a song, a browser tab or your microphone and see it react. MilkDrop presets, layers and video recording. No install, no account." />
     <meta name="twitter:image" content="https://app.cayadev.com/soundvisualizer/assets/og-cover.png" />
     <meta name="twitter:image:alt" content="CaYaDev SoundVisualizer: a synthwave sun over a neon grid" />
     <meta http-equiv="refresh" content="0; url=app/admin/index.html" />

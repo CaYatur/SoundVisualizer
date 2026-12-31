@@ -149,6 +149,7 @@ hands yet. A row moves up only once it is built, tested and released.
 | Kinetic lyric styles, podcast and audiogram templates | After v4.0.0 | Planned (phase 3) |
 | glTF models, a particle editor and 3D text | After v4.0.0 | Planned (phase 4) |
 | LTC/MTC timecode and a browser demo | After v4.0.0 | Planned (phase 5) |
+| Phone remote for the web version | After v4.0.2 | Planned: scan a QR code in the browser version and control it from the phone, with nothing to install. A direct encrypted link between the two (WebRTC) and a small pairing service; first on the same network, without a relay server |
 | NDI | Later | Was v3.1.8, then v3.1.7; now after the music video studio. Deferred for licence reasons, not difficulty — see "Not done, and why" |
 | Hardware genlock | — | Not planned: sync cards have no interface in Chromium, and there is no sync hardware here to verify against. v3.1.6 ships software frame sync instead |
 

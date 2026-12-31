@@ -20,13 +20,14 @@ v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-
 [![Son sürüm](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=s%C3%BCr%C3%BCm&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-e11d2a.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-111997.svg)](#hızlı-başlangıç)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-111997.svg)](#hızlı-başlangıç)
 [![Test](https://img.shields.io/badge/test-5733%20geçiyor-2ea043.svg)](#testler)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F.svg)](https://www.electronjs.org/)
 
-<a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
+<a href="https://cayadev.com/product/cayadev-soundvisualizer/download/windows"><img src="https://img.shields.io/badge/%C4%B0ndir-Windows-0a84ff?style=for-the-badge" alt="Windows için indir" /></a>
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-macOS-1f1f1f?style=for-the-badge&logo=apple&logoColor=white" alt="macOS için indir" /></a>
 <a href="https://github.com/CaYatur/SoundVisualizer/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-Linux-f0b400?style=for-the-badge&logo=linux&logoColor=black" alt="Linux için indir" /></a>
+<a href="https://cayadev.com/product/cayadev-soundvisualizer/download/android"><img src="https://img.shields.io/badge/%C4%B0ndir-Android-3ddc84?style=for-the-badge&logo=android&logoColor=black" alt="Android için indir" /></a>
 <a href="https://app.cayadev.com/soundvisualizer/"><img src="https://img.shields.io/badge/Taray%C4%B1c%C4%B1da-dene-7c3aed?style=for-the-badge" alt="Tarayıcıda dene" /></a>
 
 **[Kaynaktan çalıştır](#kaynaktan-çalıştırma)** ·
