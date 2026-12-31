@@ -238,6 +238,7 @@ object WebShell {
         // Canlı kayıt: kart (Dışa Aktar sayfasında) ve süre çipi
         "web/src/mobile/shell-record.js",
         "web/src/mobile/shell-touch.js",
+        "web/src/mobile/shell-keys.js",
         // MIDI denetleyici (Ayarlar): giriş WebView'in Web MIDI'sinden
         "web/src/mobile/midi-map.js",
         "web/src/mobile/shell-midi.js",
@@ -245,12 +246,20 @@ object WebShell {
         "web/src/mobile/shell-idle.js",
     )
 
+    /** Android TV: kumandayla gezinme, kenar payı ve televizyonda işi olmayan ayarların gizlenmesi. */
+    fun isTv(context: Context): Boolean = forceTv ||
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+
+    /** Geliştirme sürümünde telefon görüntüsünde TV düzeni: --ez forceTv true */
+    var forceTv = false
+
     private fun installHostScripts(context: Context, web: WebView, debug: Boolean, page: String, output: Boolean) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         val origins = setOf(ORIGIN)
         /* Sayfa adı adresten: aynı motor sayfa değiştirebiliyor (dışa aktarım, ExportFlow).
            [page] yalnız ilk yükleme için; belge başı betiği her sayfada yeniden çalışır. */
-        val env = "window.__SV_ANDROID = Object.freeze({ debug: $debug, output: $output, " +
+        val env = "window.__SV_ANDROID = Object.freeze({ debug: $debug, output: $output, tv: ${isTv(context)}, " +
             "page: (location.pathname.indexOf('/assets/web/') === 0 ? location.pathname.slice(12) : ${jsString(page)}), " +
             "version: ${jsString(com.cayadev.visualizer.BuildConfig.VERSION_NAME)}, webview: ${jsString(webViewVersion(context))} });"
         WebViewCompat.addDocumentStartJavaScript(web, env, origins)

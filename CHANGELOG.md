@@ -63,6 +63,10 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   the time and the song that is playing, or behind the home screen. Both work without opening the app, react to the
   music on the phone, and never use the microphone or the camera. The wallpaper stops when it is not visible and in
   battery saver. View → When the app is closed.
+- **Android TV.** The same app installs on Android TV 10 or later and appears on the TV's home screen. The remote's
+  arrow keys, OK and Back reach the whole app except editing on the timeline; holding OK is a long press. The controls
+  hide after 15 seconds and any arrow key brings them back. Arrow keys on a keyboard or game controller connected to
+  a phone work the same way. A device without a file picker now says so instead of closing the app.
 - **Android: touch the scene.** Draw with one finger: the line moves with the sound and fades. Zoom, rotate and move
   the scene with two fingers, and double-tap to reset. It also shows on a connected TV and in live recordings, and
   MilkDrop presets that follow the mouse follow your finger. Can be turned off on the Display page.

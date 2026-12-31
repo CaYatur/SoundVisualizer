@@ -290,9 +290,15 @@
   function request(op, args) {
     if (!native) return Promise.reject(new Error('native-missing'));
     const id = nextId++;
-    return new Promise((resolve, reject) => {
+    const p = new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
       send({ t: 'req', id, op, a: args || {} });
+    });
+    return p.catch((e) => {
+      // Dosya seçicisi olmayan televizyon: hangi sayfadan istenirse istensin nedeni söylenir
+      const m = /^no-(picker|capture)/.exec(String((e && e.message) || ''));
+      if (m && window.SVShell) window.SVShell.toast(m[1] === 'picker' ? 'Bu cihazda dosya seçici yok.' : 'Bu cihaz sistem sesini vermiyor. Mikrofonu deneyin.');
+      throw e;
     });
   }
 

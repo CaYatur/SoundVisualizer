@@ -101,10 +101,15 @@ class MainActivity : ComponentActivity() {
         EngineHost.profile.importRead(EngineHost.profile.opener(uri)) { r, err -> if (r != null) reply.ok(r) else reply.fail("import", err ?: "") }
     }
 
+    /* Bazı televizyonlarda dosya seçici ve ekran yakalama onayı hiç yok: çökme yerine sayfaya hata. */
+    private fun <I> open(what: androidx.activity.result.ActivityResultLauncher<I>, input: I, missing: () -> Unit) {
+        try { what.launch(input) } catch (e: android.content.ActivityNotFoundException) { Log.w(TAG, "karşılayan uygulama yok", e); missing() }
+    }
+
     fun pickImport(reply: Bridge.Reply) {
         pendingImport?.fail("superseded")
         pendingImport = reply
-        askImport.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/plain"))
+        open(askImport, arrayOf("application/zip", "application/octet-stream", "application/json", "text/plain")) { pendingImport = null; reply.fail("no-picker") }
     }
 
     /* Telefon yedeği: kullanıcı dosyanın yerini ve adını seçer (uygulamaya depolama izni gerekmez). */
@@ -118,7 +123,7 @@ class MainActivity : ComponentActivity() {
     fun pickBackupTarget(name: String, reply: Bridge.Reply, onUri: (Uri) -> Unit) {
         pendingBackup?.first?.fail("superseded")
         pendingBackup = reply to onUri
-        askBackup.launch(name)
+        open(askBackup, name) { pendingBackup = null; reply.fail("no-picker") }
     }
 
     /* Kamera katmanı (Faz 4): sayfa kamerayı istediğinde (WebShell, onPermissionRequest)
@@ -191,13 +196,13 @@ class MainActivity : ComponentActivity() {
     fun pickLyrics(reply: Bridge.Reply) {
         pendingLyrics?.fail("superseded")
         pendingLyrics = reply
-        askLyrics.launch(arrayOf("*/*"))
+        open(askLyrics, arrayOf("*/*")) { pendingLyrics = null; reply.fail("no-picker") }
     }
 
     fun pickMilk(reply: Bridge.Reply) {
         pendingMilk?.fail("superseded")
         pendingMilk = reply
-        askMilk.launch(arrayOf("*/*"))
+        open(askMilk, arrayOf("*/*")) { pendingMilk = null; reply.fail("no-picker") }
     }
 
     /* Kitaplık → İçe aktar: resim ve .milk birlikte, birden fazla dosya.
@@ -213,7 +218,7 @@ class MainActivity : ComponentActivity() {
     fun pickLibrary(reply: Bridge.Reply) {
         pendingLibrary?.fail("superseded")
         pendingLibrary = reply
-        askLibrary.launch(arrayOf("*/*"))
+        open(askLibrary, arrayOf("*/*")) { pendingLibrary = null; reply.fail("no-picker") }
     }
 
     internal fun libraryDocs(uris: List<android.net.Uri>): List<Pair<() -> String, () -> java.io.InputStream?>> =
@@ -270,7 +275,7 @@ class MainActivity : ComponentActivity() {
     fun pickMedia(kind: String, reply: Bridge.Reply) {
         pendingMedia?.second?.fail("superseded")
         pendingMedia = Pair(kind, reply)
-        askMedia.launch(arrayOf(when (kind) { "video" -> "video/*"; "audio" -> "audio/*"; else -> "image/*" }))
+        open(askMedia, arrayOf(when (kind) { "video" -> "video/*"; "audio" -> "audio/*"; else -> "image/*" })) { pendingMedia = null; reply.fail("no-picker") }
     }
 
     /* PC'ye gönderilecek dosya (PC bağlantısı B6, link/LinkUpload.kt): belge seçici; dosya
@@ -287,18 +292,19 @@ class MainActivity : ComponentActivity() {
     fun pickLink(kind: String, reply: Bridge.Reply) {
         pendingLink?.fail("superseded")
         pendingLink = reply
-        askLink.launch(arrayOf(when (kind) { "video" -> "video/*"; "logo" -> "image/*"; "audio" -> "audio/*"; else -> "*/*" }))
+        open(askLink, arrayOf(when (kind) { "video" -> "video/*"; "logo" -> "image/*"; "audio" -> "audio/*"; else -> "*/*" })) { pendingLink = null; reply.fail("no-picker") }
     }
 
     fun pickAudio(reply: Bridge.Reply) {
         pendingPick?.fail("superseded")
         pendingPick = reply
-        askAudio.launch(arrayOf("audio/*"))
+        open(askAudio, arrayOf("audio/*")) { pendingPick = null; reply.fail("no-picker") }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         immersive()
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("forceTv", false) == true) WebShell.forceTv = true
 
         // Geliştirme sürümünde ekran denenebilsin: --ez forceWebViewUpdate true
         val missing = if (BuildConfig.DEBUG && intent?.getBooleanExtra("forceWebViewUpdate", false) == true) WebShell.REQUIRED_FEATURES
@@ -383,7 +389,7 @@ class MainActivity : ComponentActivity() {
             // Android 14+: bütün ekran (ve dolayısıyla bütün sistem sesi); tek uygulama seçeneği değil
             val intent = if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
             else mpm.createScreenCaptureIntent()
-            askProjection.launch(intent)
+            open(askProjection, intent) { pending = null; reply.fail("no-capture") }
             return
         }
         pending = null

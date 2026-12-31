@@ -18,6 +18,7 @@
   const U = window.SVShellUI;
   const { h, icon, A } = S;
 
+  const TV = !!(window.__SV_ANDROID && window.__SV_ANDROID.tv);
   const KEY = 'sv-floating';
   const DEF = { opacity: 0.8, clickThrough: false, keepAspect: true, locked: false, size: 'medium' };
   const SIZES = { small: 0.45, medium: 0.6, large: 0.85 };
@@ -98,6 +99,17 @@
     size: 'tall',
     title: 'Görüntüleme',
     render(body, ctx) {
+      if (TV) {
+        // Televizyonda yüzen pencere, ikinci ekran ve dokunma yok
+        body.appendChild(U.card([h('div', { class: 'row-sub', text: 'Denetimler 15 saniye tuşa basılmayınca kendiliğinden gizlenir. Kumandada herhangi bir yön tuşu geri getirir.' }),
+          h('button', { class: 'btn primary', text: 'Sahneyi tam ekran göster', onclick: () => S.fullscreen(true) })]));
+        const idle = window.SVShellIdle && window.SVShellIdle.card(ctx);
+        if (idle) {
+          body.appendChild(h('div', { class: 'section-label', text: 'Uygulama kapalıyken' }));
+          body.appendChild(idle);
+        }
+        return;
+      }
       refreshState(ctx);
       body.appendChild(h('div', { class: 'grid3' }, [
         bigButton('Tam ekran', 'fullscreen', () => S.fullscreen(true)),
