@@ -14,7 +14,7 @@ in and out, **projection mapping**, **RGB lighting**, a **timeline and clip deck
 **AI control over MCP**.
 
 **Windows** · **macOS** · **Linux** · **Android** · **[Web](https://app.cayadev.com/soundvisualizer/)** — no account, no telemetry, MIT licensed.
-New in v4.0.1: **the Android app** — [see it on a phone](#on-your-phone-android).
+New in v4.0.2: **111 visualizer modes**, a virtual camera, Flash Safety, scene groups and Android TV — [what is new](#new-in-v402).
 
 [![Latest release](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=release&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=downloads)](https://github.com/CaYatur/SoundVisualizer/releases)
@@ -232,6 +232,8 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
 - Four sources: **system audio** (what other apps play, Android 10+; Android asks for consent each
   session), **output mix** (for apps that block capture), **microphone** and an **in-app player**
   for the cleanest sound from your own files.
+- **Open files with Share** (v4.0.2): send a song, pictures, videos, MilkDrop presets or lyrics from
+  another app. The song plays, the rest goes to the library.
 - One audio analysis for every layer, the same as on the desktop: bands, beats and automatic
   **BPM**, with **tap tempo**.
 
@@ -266,18 +268,26 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
 **Display**
 - **Touch the scene** (v4.0.2): draw with one finger, zoom and rotate with two, double-tap to reset.
 - **Android TV** (v4.0.2): the same app on Android TV 10 or later, used with the remote.
+- **Scene on a TV or projector** (v4.0.2): connect a screen by cable or wirelessly; it shows only the
+  scene and the controls stay on the phone.
+- **Screensaver and live wallpaper** (v4.0.2): a scene you choose runs while the phone charges, or
+  behind the home screen, and reacts to the music on the phone without the microphone.
+- **Quick access** (v4.0.2) from the Quick Settings panel and with a long press on the app icon.
 - **Full screen**, **picture-in-picture** and a **floating window** with visibility, touch
   pass-through, position lock, aspect lock and three sizes. Double-tap the window to go back to the
   app.
 - **Tablet layout** with a side navigation rail and side-panel editors.
 - Resolution limit (720p, 1080p or display), render scale, 30 or 60 fps, **low-power mode on
-  battery** and keep-screen-on.
+  battery** and keep-screen-on. When the phone gets hot, resolution and frame rate drop in steps and
+  come back as it cools down (v4.0.2, can be turned off).
 
 **Video export and timeline**
 - Export **MP4 (H.264)** with your choice of resolution, frame rate, quality, length and
   orientation; encoded on the phone with the song as the audio track. While the included timeline
   has audio, the song picker stays locked; **Use another song** overrides it, and **Preview mix**
   plays the mix before export.
+- **Live recording** (v4.0.2): one tap records the scene with the sound that is playing, saves the
+  video to the gallery and offers to share it. The buttons are not in the video.
 - A **timeline** with scene changes on the song clock, undo and redo, exported exactly as it plays.
 - **Audio lanes** under the visual lanes, on the same clock. **Add audio** copies a file from the
   phone into the app; clips show a waveform, a tap selects, a drag moves and a drag on a selected
@@ -286,6 +296,10 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
   computer keep their audio paths. A file that is not on the phone is listed with **Relink**, which
   binds the picked file to every clip using that path, and export waits for it. With the computer
   as the target, the lanes are shown and edited on the computer.
+
+**MIDI controllers** (v4.0.2)
+- Connect one by USB or Bluetooth: knobs, faders and pads run settings, scenes, actions and momentary
+  effects on the phone, or on the computer when that is the target.
 
 **Remote for your computer (Phone link)**
 - Pair with CaYaDev SoundVisualizer on Windows, macOS or Linux by **QR code** over Wi-Fi; every new
@@ -309,12 +323,13 @@ music videos on the phone, floats over other apps, and doubles as a Wi-Fi remote
 | **Source code** | Open source under the MIT licence, in this repository. |
 | **Account and tracking** | No account, no analytics, no tracking. |
 | **Internet** | Used only to check GitHub for a new version (can be turned off), to look up lyrics if you turn that on, and to talk to your own computer on the local network. |
-| **Microphone** | Needed for the microphone source and, on Android, for system audio capture. Sound is analysed live and never recorded or uploaded. |
-| **Screen capture consent** | Android's way of allowing system audio capture. Only audio is used; nothing on screen is recorded. |
+| **Microphone** | Needed for the microphone source and, on Android, for system audio capture. Sound is analysed live and never uploaded. It is saved only in a live recording that you start. |
+| **Screen capture consent** | Android's way of allowing system audio capture. Only audio is used; the screen itself is not recorded. Live recording saves the scene the app draws. |
 | **Display over other apps** | Only for the floating window. |
 | **Notification access** | Only to read the playing track (name, cover, position). Your notifications are not read. |
-| **Camera** | Only for a camera layer, if you add one. |
-| **Quality** | 5,128 automated tests on every change; tested on real phones and the Android emulator. |
+| **Camera** | Only for a camera layer, if you add one, and to scan the pairing QR code. |
+| **Nearby devices (Bluetooth)** | Only to connect a Bluetooth MIDI controller. |
+| **Quality** | 5,734 automated tests on every change; tested on real phones and the Android emulator. |
 | **Downloads** | APKs on GitHub Releases with their SHA-256 checksum. The app never installs anything by itself. |
 
 ### Status
@@ -390,6 +405,36 @@ WebView; the app tells you when a new version is out.
   they use, a backup machine that receives every video and MilkDrop texture a show can use, rotating
   settings snapshots that repair a damaged file after a crash, the closing state of your last 12
   sessions to return to, and an idle screensaver.
+- **Safer by default.** Another website cannot frame the remote page, the page cookie is HttpOnly,
+  and the streaming server answers video ranges with the same rules as the app's own player.
+
+Every change since v3.1.7, grouped by area and with its pull request, is in the
+[ROADMAP's v4.0.0 section](ROADMAP.md#what-changed-since-v317) and in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## New in v4.0.2
+
+- **111 visualizer modes and 65 backgrounds**: 34 and 14 of them new, from plain meters (10-Band
+  Equalizer, LED Ring) through lit 3D scenes (Gemstone, Chrome Drops, 3D Bar Ring) to generative
+  pieces (Fluid Paint, Game of Life, Ferrofluid). [→ Visualizers](#visualizer-modes-and-backgrounds)
+- **The picture as a webcam, the sound as a microphone** (Windows). A **virtual camera** for Discord
+  and other apps that take a camera, and **Send to an Audio Cable** for a cable you have installed.
+  [→ Outputs](#outputs-screens-obs-spout-and-syphon)
+- **Flash Safety** measures the final picture of every live output and dims an area that flashes more
+  than three times a second. It is on for new installs; an existing setup is not changed.
+  [→ Control panel](#the-control-panel)
+- **One beat clock.** MIDI clock, Ableton Link and tap tempo now give the place in the bar and not
+  only the BPM. Link can listen or join the session; a listen-only **DJ network** source is experimental.
+  [→ Show control](#show-control-timeline-clip-deck-auto-vj-midi-and-osc)
+- **Scene groups, a setlist and scene packs.** Keep each event's scenes in its own group, step through
+  cues with notes, and send scenes with every file they use in one `.svscenes` file.
+- **MilkDrop 3 presets draw much closer to MilkDrop 3**: `.milk2` double presets with its blend
+  patterns, wave modes 8 to 17, and the sprites embedded in presets. [→ MilkDrop](#milkdrop)
+- **3D geometry** with OBJ models, materials, reflections and depth of field, and a layer that bends
+  another. [→ 3D geometry](#3d-geometry-and-formulas)
+- **The phone app** gets Android TV, live recording, a TV or projector output, a screensaver and live
+  wallpaper, MIDI controllers, and touch on the scene. [→ Android](#on-your-phone-android)
 - **Display rotation and video walls** (off until you turn them on) — turn an output by 90, 180 or
   270 degrees for a screen that hangs upright, and give the bezel gap of a video wall in millimetres
   so lines run from panel to panel without a break. One signal can feed the whole wall, or each
@@ -400,11 +445,14 @@ WebView; the app tells you when a new version is out.
   in the breakdown and the picture brightens on the beat after the drop. Sections are found from the
   bass, so a track whose bass never stops has none.
   [→ Show safety](#show-safety-pre-show-check-redundancy-and-the-audio-bridge)
-- **Safer by default.** Another website cannot frame the remote page, the page cookie is HttpOnly,
-  and the streaming server answers video ranges with the same rules as the app's own player.
+- **It starts where Windows blocked it.** On some computers the install folder did not let the app's
+  sandboxed processes read it and no window opened; the installer, the portable build and the app now
+  set that access.
+- **Steadier and faster**: recordings and settings survive a failed write, timeline scenes start without
+  a freeze, the show keeps running while the panel is minimised, and the Blur effect went from 35 to
+  62 fps at 1080p on a small integrated GPU.
 
-Every change since v3.1.7, grouped by area and with its pull request, is in the
-[ROADMAP's v4.0.0 section](ROADMAP.md#what-changed-since-v317) and in [CHANGELOG.md](CHANGELOG.md).
+The whole list, with pull requests, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -958,7 +1006,7 @@ Any parameter of any effect can be driven by the modulation matrix.
 </div>
 
 - **A GLSL editor** with live preview, error line reporting and sliders you declare yourself.
-- **Sliders from the code, ready snippets and your own editor** (after v4.0.1). Write
+- **Sliders from the code, ready snippets and your own editor** (v4.0.2). Write
   `uniform float uZoom; // 0..4 = 1.5 Zoom` and the slider appears; `vec3` gives a colour, `bool` a
   switch. **Insert Snippet** adds 21 small functions (noise, distance shapes, colour, easing) with
   the ones they need. **Watch File** recompiles whenever another editor saves the file.
@@ -1529,8 +1577,8 @@ application serves an overlay page.
 
 **A different scene per display.** In **Output → Display**, pin a saved scene to any display; the
 others follow the live scene. The pinned display ignores the timeline, Auto VJ and the T-bar, and its
-own Spout / Syphon source shows the same scene. Blackout and freeze apply to every display. It comes
-with the next release; v4.0.1 does not have it.
+own Spout / Syphon source shows the same scene. Blackout and freeze apply to every display.
+New in v4.0.2.
 
 **GPU output — Spout and Syphon.** The picture can be handed to another application on the same
 machine over the GPU: no window capture, no CPU copy.
@@ -1546,15 +1594,15 @@ machine over the GPU: no window capture, no CPU copy.
 - **See whether it is slow or broken.** The panel shows the real frame rate, the age of the last frame
   and the hand-over time. **Measure Latency** opens a receiver of its own and times the picture from
   drawing to reading. Neither protocol reports how many receivers are connected.
-- These two come with the next release; v4.0.1 has one source and a frame counter.
+- These two are new in v4.0.2.
 - Spout and Syphon stay opaque: a shared GPU texture cannot carry alpha without dropping the sender.
 - **Not available on Linux**, which has no built-in equivalent. The panel says so and points at the
   OBS browser source, which works everywhere.
 
 **Send to an audio cable (Windows).** The audio the visualizer uses (selected sources, the phone, the
 audio bridge and the timeline) can go to a virtual audio cable that is installed on the computer, so
-Discord, OBS or audio software hears it like a microphone. It is not in v4.0.1; it comes with the
-next release.
+Discord, OBS or audio software hears it like a microphone. New in
+v4.0.2.
 
 - Choose the cable in **Setup → Audio → Send to an Audio Cable**, then choose the cable's recording
   end as the microphone or input in the other program. Level and latency can be set.
@@ -1565,8 +1613,7 @@ next release.
   or is itself chosen as an audio source. The card says why.
 
 **Virtual camera (Windows).** The picture appears as a webcam named **CaYaDev SoundVisualizer**, so
-an app that takes a camera can show it without OBS in between. It is not in v4.0.1; it comes with
-the next release.
+an app that takes a camera can show it without OBS in between. New in v4.0.2.
 
 - Turn it on in **Output → Virtual Camera** and choose the resolution (landscape, 4:3 or portrait)
   and frame rate. It is registered for your Windows account only, so no administrator permission is
@@ -1602,7 +1649,7 @@ the next release.
   the overlap.
 - **Per-output crop, colour correction and Bézier polygon masks**, plus alignment grids, crosses,
   colour bars and focus rings, with drag, arrow-key nudge and exact numeric entry.
-- **Venue layouts and mapped video** (after v4.0.1). Save the mapping of every screen under a name
+- **Venue layouts and mapped video** (v4.0.2). Save the mapping of every screen under a name
   and load it with one click at the next venue. Video export can apply the same mapping, without the
   alignment pattern.
 
@@ -2046,6 +2093,11 @@ return the capture diagnosis and the live analysis (key, chord, pitch, loudness,
   outputs are on, the web version and the Android app (with a download QR code), and the license.
   In the web version the same page lists what the browser supports and how much browser storage
   the site uses.
+- **Session history** (v4.0.2) — the closing state of the last 12 sessions is kept on the computer and
+  can be brought back; the state you leave is added to the list first.
+- **Startup help on Windows** (v4.0.2) — when something stops the app from opening, it says so and
+  writes a log, and a startup launcher in the install folder tries other ways to open it and prepares
+  a report.
 - **Session recovery** — the settings are kept as rotating snapshots (every two minutes, five
   kept); after a crash a damaged settings file is restored from the newest healthy snapshot and the
   panel says so.
@@ -2269,7 +2321,8 @@ silence on laptops; the MilkDrop panel shows mesh density and internal resolutio
 
 **Can it be a screen saver?**
 There is a Screensaver template group, and the display is kept awake while the visuals run, but the
-application does not register itself as an operating-system screen saver.
+desktop application does not register itself as an operating-system screen saver. The Android app does
+from v4.0.2, as a screensaver and as a live wallpaper.
 
 **How well are macOS and Linux supported?**
 Both are built on CI runners and the audio engine loads there. For v4.0.1 the macOS version ran on a

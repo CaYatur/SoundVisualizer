@@ -16,97 +16,13 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Text along curves** and **numbered PNG or JPEG sequences** as a video layer (#1371).
 - **Fixes**: the Sand background draws sand (#1361), Snow no longer disappears at high depth (#1363),
   and Mirror keeps the middle bar when the bar count is odd (#1364).
-- **No more jumping after a long run**: Liquid Metal, Spiral, Underwater, Vortex and Pinwheel moved further
+- **No more jumping after a long run** (#1392): Liquid Metal, Spiral, Underwater, Vortex and Pinwheel moved further
   with every change in the sound the longer the app had been open. City no longer changes all its
   buildings when one of them grows.
-- **Timeline scenes start without a freeze.** A scene with effects used to stop the picture while it set them up; now
-  they are prepared ahead. Timelines with effects on single layers also no longer use more GPU memory with every clip.
-- **The screensaver no longer dims Spout and Syphon output.**
-- **The panel no longer freezes after a reload behind another window**, for example after changing the
-  language or recovering from a crash while a full-screen output covers it.
-- **Auto VJ, triggers, the clip deck and the timeline keep running while the panel is minimised.** They used to
-  drop to about one step per second.
-- **A paired phone stays paired after a restart on every computer.** On about one in 256 computers the app could
-  not read its own link key again, and the phone could not reconnect. Pairings that v4.0.1
-  could not read come back.
-- **Trimming the start of a clip cuts the start of the video** instead of moving the whole video later.
-- **Timeline fixes**: deleting overlapping clips with the gap closed no longer pushes the rest into each other,
-  recording automation changes the nearest key, a speed curve follows solo, and 2× and 4× playback speed up
-  particles and rotation along with the video.
-- **Lyrics fixes**: timed lyrics from the player win over lyrics found online, and lyrics follow the speed of a
-  timeline clip.
-- **More fixes**: Shader Studio sliders change the picture when the scene has its own value, scenes from
-  older partial backups open correctly, and MIDI timecode no longer mixes two positions after a jump.
-- **The Trails effect leaves real trails.** It only echoed the last frame before. Trails have the same length at every
+- **The Trails effect leaves real trails** (#1403). It only echoed the last frame before. Trails have the same length at every
   frame rate, and the trails of two layers no longer mix.
-- **MilkDrop**: shaders of MilkDrop 3 presets can read q33 to q64, the remainder of negative numbers is the same as
-  in MilkDrop, and shapes of the new preset no longer cover the custom waves of the old one during a blend.
-- **Faster Blur effect.** It draws the same picture with 22 samples a pixel instead of 121: 62 fps instead of 35 at 1080p on a
-  small integrated GPU. Tilt-Shift is a little faster too.
 - **Picture fixes**: an animated logo that follows the music no longer jumps, Stereo Trails keeps drawing while the
   timeline is paused, and the memory of unused animated logos is freed.
-- **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
-  no longer removes a saved computer.
-- **Android: open files with Share.** Send a song, pictures, videos, MilkDrop presets or lyrics from another app: the
-  song plays, the rest goes to the library.
-- **Android: quality follows the temperature.** When the phone gets hot, resolution and frame rate drop in steps and
-  come back as it cools down. It can be turned off in Settings.
-- **Android: quick access** from the Quick Settings panel and with a long press on the app icon.
-- **Android: live recording.** One tap on the Export page records the scene with the sound that is playing, saves the
-  video to the gallery and offers to share it. The buttons are not in the video, and the scene can be changed meanwhile.
-- **Android: MIDI controllers** by USB or Bluetooth. Knobs, faders and pads run settings, scenes, actions and momentary
-  effects on the phone, or on the computer when that is the target. Settings → MIDI controller.
-- **Android: the lower quality on a hot phone also works on phones that do not report their heat.** The battery's
-  temperature is used there. The automatic resolution also no longer rises while the phone is hot.
-- **Backup files carry the local date.** Just after midnight the name used to say the day before.
-- **Android: frequencies are right on 48 kHz phones.** Without screen-capture audio, the app read the phone's sound at
-  the wrong rate and every tone showed about 8% too low.
-- **Android: screensaver and live wallpaper.** The scene you choose runs while the phone charges or sits in a dock, with
-  the time and the song that is playing, or behind the home screen. Both work without opening the app, react to the
-  music on the phone, and never use the microphone or the camera. The wallpaper stops when it is not visible and in
-  battery saver. View → When the app is closed.
-- **Android TV.** The same app installs on Android TV 10 or later and appears on the TV's home screen. The remote's
-  arrow keys, OK and Back reach the whole app except editing on the timeline; holding OK is a long press. The controls
-  hide after 15 seconds and any arrow key brings them back. Arrow keys on a keyboard or game controller connected to
-  a phone work the same way. A device without a file picker now says so instead of closing the app.
-- **Android: touch the scene.** Draw with one finger: the line moves with the sound and fades. Zoom, rotate and move
-  the scene with two fingers, and double-tap to reset. It also shows on a connected TV and in live recordings, and
-  MilkDrop presets that follow the mouse follow your finger. Can be turned off on the Display page.
-- **Android: scene on a TV or projector.** Connect a screen by cable or wirelessly and open it on the Display page: only
-  the scene is shown there and the controls stay on the phone, with a small picture of the TV. The TV keeps running
-  while the app is in the background.
-- **Stricter checks on what a paired phone, the web remote and web layers may reach**, and tighter limits on the
-  data the app accepts from other programs on the network.
-- **Settings are safer when another program holds the file**: a failed write no longer leaves a half-written
-  file, and a file that cannot be read for a moment is tried again before anything is written over it.
-- **Audio devices with different sample rates can be mixed** without the second one playing at the wrong speed in the picture.
-- **Fixes**: the audio bridge starts by itself when its port becomes free, stopping the virtual camera while it
-  is starting stops it, cancelling an export also stops the silent soundtrack, temporary export videos are
-  removed, and a failed recovery copy is tried again.
-
-### Tempo
-
-- **One beat clock for everything.** MIDI clock now gives the position of the beat and not only the BPM,
-  and it drives the modulation, tempo-synced LFOs and sequencers, Auto VJ, OSC output and the preview
-  together. For the position to be known, start the clock while the app is listening.
-- **Live beat controls**: tap (the first tap is the start of the bar), shift by 10 ms, ×2, ÷2, "1" and
-  Lock, from the panel, keyboard, MIDI, OSC, the phone app and the web remote. They only change the
-  clock of this app.
-- **Ableton Link gives the beat and the bar, not only the BPM.** *Listen only* is the default and stays
-  invisible to the others. *Join the session* shows the app as a peer; a button sets the session's tempo,
-  and nothing else changes it. The panel shows the peers, the clock error, a port in use and what to
-  check when no peer appears. No start/stop sync yet.
-- **DJ network (experimental, off by default)**: takes the tempo and the bar from the beat messages of networked
-  DJ players and mixers. It only listens. Not tried with real equipment.
-- **New options, all off or neutral by default**: delay compensation, BPM range, visuals driven by the
-  detected beat, and a clip deck that follows this clock.
-- **Fixes**: the MIDI clock phase was one pulse early, and MIDI clock output now sends the tempo that is
-  really running.
-- **Display rotation and video walls** (off by default): 90, 180 or 270 degrees per display, and bezel gaps in
-  millimetres so the picture runs across the panels without a break.
-- **Club mode** (off by default): every output goes black shortly after the music stops and returns with
-  the first sound. It can also follow breakdowns, build-ups and drops: harsh effects rest in the
-  breakdown, and the picture brightens on the beat after the drop.
 
 ### MilkDrop
 
@@ -118,10 +34,42 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **More preset shaders translate** (#1343), and a 0/0 in one no longer blacks out the picture (#1357).
 - MilkDrop 3's placeholder presets say why they look empty (#1355), and the preset search box keeps the
   focus while you type (#1350).
+- **MilkDrop**: shaders of MilkDrop 3 presets can read q33 to q64, the remainder of negative numbers is the same as
+  in MilkDrop, and shapes of the new preset no longer cover the custom waves of the old one during a blend.
+
+### Tempo
+
+- **One beat clock for everything** (#1390). MIDI clock now gives the position of the beat and not only the BPM,
+  and it drives the modulation, tempo-synced LFOs and sequencers, Auto VJ, OSC output and the preview
+  together. For the position to be known, start the clock while the app is listening.
+- **Live beat controls** (#1390): tap (the first tap is the start of the bar), shift by 10 ms, ×2, ÷2, "1" and
+  Lock, from the panel, keyboard, MIDI, OSC, the phone app and the web remote. They only change the
+  clock of this app.
+- **Ableton Link gives the beat and the bar, not only the BPM** (#1394). *Listen only* is the default and stays
+  invisible to the others. *Join the session* shows the app as a peer; a button sets the session's tempo,
+  and nothing else changes it. The panel shows the peers, the clock error, a port in use and what to
+  check when no peer appears. No start/stop sync yet.
+- **DJ network (experimental, off by default)** (#1397): takes the tempo and the bar from the beat messages of networked
+  DJ players and mixers. It only listens. Not tried with real equipment.
+- **New options, all off or neutral by default**: delay compensation, BPM range, visuals driven by the
+  detected beat, and a clip deck that follows this clock.
+- **Fixes**: the MIDI clock phase was one pulse early, and MIDI clock output now sends the tempo that is
+  really running.
+
+### Live use
+
+- **Setlist with notes**, pictures on Clip Deck slots, slots fired from the timeline, clip speed fitted
+  to the beat, and a session history (#1371).
+- **Phone remote**: macros, the Clip Deck, the setlist, tap tempo and a layout you can edit (#1373).
+- **Trigger actions**, camera motion as a modulation source and DMX light profiles (#1370).
+- **Every keyboard shortcut can be changed or removed** under Settings → App → Shortcuts (#1356).
+- **Club mode** (#1395) (off by default): every output goes black shortly after the music stops and returns with
+  the first sound. It can also follow breakdowns, build-ups and drops: harsh effects rest in the
+  breakdown, and the picture brightens on the beat after the drop.
 
 ### Output
 
-- **Flash Safety** limits fast flashes on every live output: displays, the floating window, OBS, Spout /
+- **Flash Safety** (#1391) limits fast flashes on every live output: displays, the floating window, OBS, Spout /
   Syphon and the virtual camera. It measures the final picture; when an area flashes more than three times
   a second (two for saturated red) that area is dimmed. The measure is WCAG 2.3.1. It is on for new installs.
   **An existing setup is not changed**: it stays off, the app says so once, and Output has the switch.
@@ -139,18 +87,13 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   effect costs (#1371).
 - **Browser sources pinned** to a scene or to chosen layers (#1370).
 - **Projection mapping**: ready venue layouts, and video export with the mapping applied (#1368).
-
-### Live use
-
-- **Setlist with notes**, pictures on Clip Deck slots, slots fired from the timeline, clip speed fitted
-  to the beat, and a session history (#1371).
-- **Phone remote**: macros, the Clip Deck, the setlist, tap tempo and a layout you can edit (#1373).
-- **Trigger actions**, camera motion as a modulation source and DMX light profiles (#1370).
-- **Every keyboard shortcut can be changed or removed** under Settings → App → Shortcuts (#1356).
+- **The screensaver no longer dims Spout and Syphon output.**
+- **Display rotation and video walls** (#1396) (off by default): 90, 180 or 270 degrees per display, and bezel gaps in
+  millimetres so the picture runs across the panels without a break.
 
 ### Scenes, timeline and Studio
 
-- **Scene groups.** Keep each event's scenes in its own group, name and reorder them, and switch between groups from the
+- **Scene groups** (#1388, #1389). Keep each event's scenes in its own group, name and reorder them, and switch between groups from the
   Scene shelf, the Live page, the Timeline or the library; the choice is the same everywhere. F1 to F12,
   the next scene and Auto VJ stay inside the chosen group. Groups replace the automatic A to D banks on
   the Live page. Existing scenes start in the first group, and deleting a group keeps its scenes. The
@@ -166,6 +109,16 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
   (#1368, #1371).
 - **Splitting a clip that has fades** no longer darkens the picture or dips the sound at the cut
   (#1382).
+- **Timeline scenes start without a freeze** (#1407). A scene with effects used to stop the picture while it set them up; now
+  they are prepared ahead. Timelines with effects on single layers also no longer use more GPU memory with every clip.
+- **Trimming the start of a clip cuts the start of the video** (#1402) instead of moving the whole video later.
+- **Timeline fixes** (#1402): deleting overlapping clips with the gap closed no longer pushes the rest into each other,
+  recording automation changes the nearest key, a speed curve follows solo, and 2× and 4× playback speed up
+  particles and rotation along with the video.
+- **Lyrics fixes** (#1402): timed lyrics from the player win over lyrics found online, and lyrics follow the speed of a
+  timeline clip.
+- **More fixes**: Shader Studio sliders change the picture when the scene has its own value, scenes from
+  older partial backups open correctly, and MIDI timecode no longer mixes two positions after a jump.
 
 ### Video export
 
@@ -174,16 +127,6 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Closing the app during an export asks first** (#1382). It used to cancel the export and delete the
   part written so far without a word.
 - Retrying a queued export keeps its file name instead of adding "(2)" (#1382).
-
-### Reliability
-
-- **Recordings are not lost.** A recording that could not be saved stays available, the app asks before
-  closing with an unsaved one, and conversion to MP4 or GIF never replaces the original with a broken
-  file (#1375, #1377).
-- **Settings and libraries survive a failed write.** Files are replaced only after the new one is
-  complete, and a file that cannot be read is kept as a `.broken` copy (#1375, #1377).
-- The Clip Deck draws while the timeline is in use (#1366), and the active scene stays marked correctly
-  after a delete (#1365).
 
 ### Phone app and PC link (Android)
 
@@ -201,6 +144,38 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - **Undo takes back a slider drag** made for the computer in one step.
 - PC audio played on the phone starts at full level instead of silent, and PC videos are included in a
   video exported on the phone.
+- **A paired phone stays paired after a restart on every computer** (#1399). On about one in 256 computers the app could
+  not read its own link key again, and the phone could not reconnect. Pairings that v4.0.1
+  could not read come back.
+- **Android**: the app no longer closes when the system refuses background audio capture, and an unconfirmed reply
+  no longer removes a saved computer.
+- **Android: open files with Share** (#1404). Send a song, pictures, videos, MilkDrop presets or lyrics from another app: the
+  song plays, the rest goes to the library.
+- **Android: quality follows the temperature** (#1404). When the phone gets hot, resolution and frame rate drop in steps and
+  come back as it cools down. It can be turned off in Settings.
+- **Android: quick access** (#1404) from the Quick Settings panel and with a long press on the app icon.
+- **Android: live recording** (#1406). One tap on the Export page records the scene with the sound that is playing, saves the
+  video to the gallery and offers to share it. The buttons are not in the video, and the scene can be changed meanwhile.
+- **Android: MIDI controllers** (#1408) by USB or Bluetooth. Knobs, faders and pads run settings, scenes, actions and momentary
+  effects on the phone, or on the computer when that is the target. Settings → MIDI controller.
+- **Android: the lower quality on a hot phone also works on phones that do not report their heat** (#1412). The battery's
+  temperature is used there. The automatic resolution also no longer rises while the phone is hot.
+- **Android: frequencies are right on 48 kHz phones** (#1410). Without screen-capture audio, the app read the phone's sound at
+  the wrong rate and every tone showed about 8% too low.
+- **Android: screensaver and live wallpaper** (#1409). The scene you choose runs while the phone charges or sits in a dock, with
+  the time and the song that is playing, or behind the home screen. Both work without opening the app, react to the
+  music on the phone, and never use the microphone or the camera. The wallpaper stops when it is not visible and in
+  battery saver. View → When the app is closed.
+- **Android TV** (#1413). The same app installs on Android TV 10 or later and appears on the TV's home screen. The remote's
+  arrow keys, OK and Back reach the whole app except editing on the timeline; holding OK is a long press. The controls
+  hide after 15 seconds and any arrow key brings them back. Arrow keys on a keyboard or game controller connected to
+  a phone work the same way. A device without a file picker now says so instead of closing the app.
+- **Android: touch the scene** (#1413). Draw with one finger: the line moves with the sound and fades. Zoom, rotate and move
+  the scene with two fingers, and double-tap to reset. It also shows on a connected TV and in live recordings, and
+  MilkDrop presets that follow the mouse follow your finger. Can be turned off on the Display page.
+- **Android: scene on a TV or projector** (#1405). Connect a screen by cable or wirelessly and open it on the Display page: only
+  the scene is shown there and the controls stay on the phone, with a small picture of the TV. The TV keeps running
+  while the app is in the background.
 
 ### Windows start
 
@@ -210,12 +185,37 @@ GitHub. The full reasoning and the measurements behind each change are in [ROADM
 - When something still blocks the app, it says so and writes a log (#1336), and a startup launcher tries
   other ways to open it and prepares a report (#1337, #1339, #1340).
 
+### Reliability
+
+- **Recordings are not lost.** A recording that could not be saved stays available, the app asks before
+  closing with an unsaved one, and conversion to MP4 or GIF never replaces the original with a broken
+  file (#1375, #1377).
+- **Settings and libraries survive a failed write.** Files are replaced only after the new one is
+  complete, and a file that cannot be read is kept as a `.broken` copy (#1375, #1377).
+- The Clip Deck draws while the timeline is in use (#1366), and the active scene stays marked correctly
+  after a delete (#1365).
+- **The panel no longer freezes after a reload behind another window** (#1393), for example after changing the
+  language or recovering from a crash while a full-screen output covers it.
+- **Auto VJ, triggers, the clip deck and the timeline keep running while the panel is minimised** (#1398). They used to
+  drop to about one step per second.
+- **Backup files carry the local date** (#1412). Just after midnight the name used to say the day before.
+- **Stricter checks on what a paired phone, the web remote and web layers may reach** (#1401), and tighter limits on the
+  data the app accepts from other programs on the network.
+- **Settings are safer when another program holds the file** (#1401): a failed write no longer leaves a half-written
+  file, and a file that cannot be read for a moment is tried again before anything is written over it.
+- **Audio devices with different sample rates can be mixed** without the second one playing at the wrong speed in the picture.
+- **Fixes**: the audio bridge starts by itself when its port becomes free, stopping the virtual camera while it
+  is starting stops it, cancelling an export also stops the silent soundtrack, temporary export videos are
+  removed, and a failed recovery copy is tried again.
+
 ### Performance
 
 - **Less processor work per frame** in several backgrounds, colour lookups and pitch tracking (#1380),
   and in the control panel, where pitch and harmonic ratio are measured only when something uses them
   (#1382).
 - Electron 44.13.3 (#1379).
+- **Faster Blur effect** (#1415). It draws the same picture with 22 samples a pixel instead of 121: 62 fps instead of 35 at 1080p on a
+  small integrated GPU. Tilt-Shift is a little faster too.
 
 ## v4.0.1 — 2026-12-11
 

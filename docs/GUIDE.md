@@ -66,7 +66,8 @@ when you click it); the small meter next to the tempo starts to move with the so
 visuals look too calm or too wild, **Setup → Audio → Audio Analysis** has sensitivity and
 smoothing.
 
-On macOS, system audio needs a virtual device; on Linux, PulseAudio or PipeWire. The
+On macOS 13 and later, system audio needs the **Screen Recording** permission; on Linux, PulseAudio or
+PipeWire. If nothing moves, **Fix Sound Problems** in the same place checks each step. The
 [audio section](../README.md#audio-capture-and-analysis) of the README has the details.
 
 ## 3. Build a look
@@ -122,6 +123,11 @@ On a new install the Live page offers **Add example scenes**. It adds eight scen
 ready-made presets, without changing what is currently on screen. They are a quick way to try the
 Live page before you have made scenes of your own.
 
+**Scene groups** (v4.0.2) keep the scenes of each event together. Name, reorder and switch groups from the
+Scene shelf, the Live page, the Timeline or the library; `F1`–`F12`, the next scene and Auto VJ stay
+inside the chosen group. To move scenes with the videos, logos, presets and fonts they use, export
+them as a scene pack (`.svscenes`).
+
 ## 5. Put it on a screen
 
 1. Choose the display from the display menu at the top right. Several displays can be ticked on the
@@ -158,6 +164,11 @@ The **Live** page is built for changing looks while the music plays.
 - **Auto VJ** changes scenes for you on the beat. Start it and it works through your scenes.
 - The faders at the bottom are the opacity of each layer, with solo and mute, next to the main
   output fader.
+
+- The **Setlist** (v4.0.2) is an ordered list of cues with names and notes; one button, key, MIDI pedal or
+  the phone moves to the next.
+- **Club Mode** (v4.0.2, off by default) cuts the outputs to black when the music stops and brings them
+  back with the first sound.
 
 The **Clip Deck** tab next to the scene grid is a launch grid for scenes, presets, palettes and
 media that fire on the beat; the **Time** page is for a show that follows a track from start to
@@ -206,6 +217,8 @@ All of these are off until you turn them on.
 - **Phone remote.** Turn on **Output → Streaming Output (OBS / Web)**, allow access from the local
   network, and open the remote's address on a phone on the same Wi-Fi. It has pages for live
   control, scenes, layers, appearance and audio.
+- **Android app.** Pair a phone in **Setup → Control → Phone Link** with a QR code and approve it on the
+  computer. The app runs scenes, the T-bar, the timeline and outputs, and can send the phone's audio.
 - **MIDI.** In **Setup → Control → MIDI Controller**, press **Learn** on a row and move a knob or
   press a pad. Notes can trigger actions (next scene, blackout); knobs and faders drive settings.
 - **OSC, gamepad, MQTT / Home Assistant, Art-Net** are on the same Control page, each with its own
@@ -218,14 +231,16 @@ On the **Output** page:
 - **Streaming Output (OBS / Web)** serves the visuals as a web page. Add its address to OBS as a
   **Browser Source**; with **Transparent Background** on, only the visuals are laid over your
   stream.
-- **Display → Pin a Scene to a Display** (from the next release after v4.0.1, with two or more
-  displays) keeps one display on a saved scene while the others follow the live scene. Blackout and
+- **Display → Pin a Scene to a Display** (v4.0.2, with two or more displays) keeps one display on a saved scene while the others follow the live scene. Blackout and
   freeze still apply to every display.
 - **Spout / Syphon Output** hands the picture to another program on the same computer through the
-  GPU. From the next release after v4.0.1, **Source per Display** also publishes a display under its
+  GPU. From v4.0.2, **Source per Display** also publishes a display under its
   own name, and **Measure Latency** shows whether frames really arrive.
-- **Virtual Camera** (Windows, from the next release after v4.0.1) offers the picture as a webcam
-  named **CaYaDev SoundVisualizer** to apps that take a camera.
+- **Virtual Camera** (Windows, v4.0.2) offers the picture as a webcam
+  named **CaYaDev SoundVisualizer** to apps that take a camera. An app that was already open may need
+  a restart before it lists the camera.
+- **Send to an Audio Cable** (Windows, v4.0.2, **Setup → Audio**) plays the visualizer's audio into a
+  virtual audio cable you have installed, so another program hears it like a microphone.
 - **Recording & Snapshot** records what is on screen as it happens.
 - The profiles under **To a File** (YouTube, Reels / Shorts / TikTok, Instagram, GIF loop and more)
   open **Video Export**: choose an audio file and the scene is drawn frame by frame for the whole

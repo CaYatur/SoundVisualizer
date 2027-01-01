@@ -41,6 +41,7 @@ decision, moves after that.
 | v3.1.7 | Fixes and performance: half the memory, background shader compiles, low-power mode, a preset per MilkDrop layer, GPU export on Linux | 2026-11-03 | Shipped |
 | v4.0.0 | New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup | 2026-11-13 | Shipped |
 | **v4.0.1** | **Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version** | **2026-12-11** | **Current** |
+| v4.0.2 | 111 visualizers and 65 backgrounds, MilkDrop 3 parity, a shared beat clock with Ableton Link, Flash Safety, the virtual camera, scene groups, packs and a setlist, Android TV and live recording, and the Windows start fix | — | Ready, not released |
 | After v4.0.0 | Music video studio: video project, guided setup, music structure, lyrics, 3D and particles | — | Planned |
 | Later | NDI output (first planned as v3.1.8, then v3.1.7) | — | Waiting for a licence decision |
 
@@ -50,90 +51,100 @@ decision, moves after that.
 
 Each column is a released version. Rows added for v4 show ❌ in the earlier columns; [What changed since
 v3.1.7](#what-changed-since-v317) has the full list for v4.0.0. Notes marked "v4.0.1" describe what
-changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0.
+changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0. "v4.0.2" does the same for what came after
+v4.0.1.
 
-| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | v4.0.0 | **v4.0.1** | Note |
-| --- | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | --- |
-| Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays |
-| System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
-| Multi-source mixing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Mixed before the FFT |
-| Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit; v4.0.1: run on a real Mac, include and exclude isolate audio), and a live level meter per application |
-| Layer compositing | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unlimited layers, 17 blend modes, groups, solo/mute/lock. v4: every scene, template and saved look is a layer list |
-| Layer masks | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Alpha from another layer, plus shape and gradient masks |
-| Post-FX | ❌ | ❌ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | 40 GPU effects, orderable, audio-bindable, per-layer chains. v4.0.0: 44 effects, with Flash, Strobe, Tonemap (ACES / AgX) and 3D LUT (.cube). v4.0.1: 46, adding Audio Accent (hits on raw-band jumps, does not hold black) and Instant Black (follows the hit, opens when it ends); layer effects can be bound to audio. |
-| Visualizer modes | 14 | 31 | 32 | **48** | **48** | **48** | **50** | **50** | **50** | **60** | **60** | **60** | **71** | **77** | Includes 14 generative modes, nowplaying and geometry. v4.0.1 adds six: Drawn Path, Logo Orb, Light Strips, Neon Tunnel, Spike Crown and Lit Blobs. Ten added in v3.1.5 (#638), among them Stereo Trails, which launches each band from its place in the stereo image. v4.0.0 adds 11, among them Reaction-Diffusion |
-| Spectrum metering | ❌ | ❌ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Four frequency scales, dB amplitude, attack/release ballistics, spread and smoothing |
-| Broadcast layouts | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Bar placement, logo beside the bars, track and artist text. v3.1.5: music video cards with the cover beside the text, from one layer. v3.1.6: a layout editor with snapping and the SMPTE/EBU safe areas at 16:9, 9:16 and 1:1, layout files, text styles, logo swapping and reveal animations; live and exported frames are compared pixel by pixel in 23 cases |
-| Backgrounds | 10 | 19 | 19 | **31** | **31** | **31** | **31** | **31** | **31** | **43** | **43** | **43** | **51** | **51** | All share the palette and template system. v4.0.0 adds 8, five of them calm grounds for text and a logo |
-| Colour presets | 10 | 10 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | Seven groups; apply to Studio and the 3D engine too |
-| Formulas | ❌ | ❌ | 35 | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | 30 plane curves, 12 space curves, 29 surfaces, 27 attractors |
-| 3D solids | ❌ | ❌ | ❌ | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | Platonic solids, geodesic spheres, L-systems, IFS clouds |
-| True 3D | ❌ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Own matrix maths; no third-party 3D library |
-| Modulation engine | ❌ | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | LFOs, envelopes, S&H, random → any config path. v3.1.6: four custom frequency bands as sources, each with its own Hz range and dB window. v4: two step sequencers, and tempo from Ableton Link or a MIDI clock |
-| Deep audio analysis | ❌ | ❌ | ◐ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Constant-Q chroma, key, chords, HPSS, YIN pitch, loudness. v3.1.6: written to JSON, CSV and MIDI, next to an export or on its own. v4: a LUFS meter (BS.1770), also a modulation source |
-| Scene transitions | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 18 transitions, switchable off |
-| Projection mapping | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Corner pin, mesh warp, soft edge, per-output masks |
-| Aspect correction | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.3. Corrects panels whose pixels are not square: the scene is drawn on a canvas matching the display's real shape and squeezed into the framebuffer, so nothing is cropped and every layer is corrected together. Calibrated by eye. Works on all three platforms |
-| MilkDrop | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Baseline in v3.1.2 (#559). Phase 2 and the fidelity work in v3.1.4 (#560): 16,346 of 16,346 shader stages compile and ~98% of presets render a live image. v3.1.5 adds MilkDrop 3 `.milk2`, a library with thumbnails and ZIP import, a live editor, a generator and show control (#583). v3.1.6: 55 CaYaDev presets under CC BY 4.0, ten of them for MilkDrop 3, and the engine fixes found while making them |
-| Live shader editor | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | GLSL, live preview, error line, custom sliders. v4: multi-pass shaders with buffers A–D, ISF `PASSES` imported as passes |
-| Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **44** | All compile on the GPU in the self-test |
-| Shadertoy / ISF import | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Local converters; no service is contacted |
-| Scene templates | ❌ | ❌ | ❌ | **72** | **72** | **72** | **72** | **72** | **72** | **81** | **83** | **83** | **83** | **83** | Ten groups, each verified not to damage a working setup. v3.1.5 adds the Music Video cards and the Music Backdrop group. v3.1.6 adds Title Card and End Card |
-| Text and lyrics | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Audio-reactive typography, LRC/SRT import, timing editor. v3.1.5: a lyrics library that follows the playing track. v4: a karaoke fill by the word, held syllables, timing tools and an optional lookup that sends nothing until you add a provider. v4.0.1: imported TTF, OTF, WOFF and WOFF2 fonts and the computer's installed fonts, also on the OBS page and in the show package |
-| MIDI | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Learn; CC/note → any setting or action. v4: controller maps with LED feedback, MIDI clock in and out |
-| OSC | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Hand-written OSC 1.0 parser. v3.1.5 adds input on a fixed address tree with OSCQuery and mDNS, and output of levels, hits, tempo and show state |
-| Art-Net / DMX | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ArtDMX output; packet layout tested byte by byte. v4: input from a lighting desk, a matrix mode with serpentine wiring, and sACN and WLED next to it |
-| BPM / tempo | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Period histogram; tested to ±0.5 BPM |
-| Auto VJ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Rebuilt in v3.1.3: pick exactly which scenes, visualizers or presets cycle, all 46 visualizer modes, per-layer variety, and a status line saying what changed and why nothing can. v3.1.5 adds backgrounds and a custom mix of kinds |
-| Recording | ◐ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | One-key capture, GIF export, 4× PNG snapshot |
-| Video / webcam input | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Also readable as `sv_media` inside shaders. v3.1.6: Ken Burns drift and beat pulse, and video backgrounds now reach the export. v4: speed, in and out points, a beat-locked loop and live scrub; a screen or window as a source; a colour key |
-| OBS integration | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ◐ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Browser source — no plugin, real transparency. v3.1.3's overlay crashed on load and showed an empty page (#563); the self-test now opens it from the stream server on every run |
-| Offline render | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Frame-exact and deterministic — the regression net. v3.1.6: twelve formats including alpha, 10-bit and PNG/EXR sequences, about 3× faster, profiles, a queue, chapters, and BT.709 colours that match the screen |
-| Windows Dynamic Lighting | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unusual in this class. Windows only — elsewhere the card explains why and OpenRGB takes over |
-| Mobile remote | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Scenes, templates, Studio presets. v4: rebuilt in the panel's design, five pages, on the fixed control tree, protocol documented in `docs/REMOTE-PROTOCOL.md`. v4.0.1: see "Phone link and Android app" |
-| Automated tests | ❌ | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **5319** unit tests at v4.0.1 (4549 at v4.0.0) + a GPU self-test over every engine (3785 at v3.1.7, 3666 at v3.1.6, 2999 at v3.1.5, 1597 at v3.1.4, 1128 at v3.1.3, 971 at v3.1.2, 808 at v3.1.1, 703 at v3.1.0) |
-| Timeline | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | Shipped in v3.1.0: tracks, clips, automation lanes, markers, one transport. v3.1.5 (#636): a DAW-style editor with undo, split, multi-select, loop brace, fades and tempo changes. v3.1.6: YouTube chapters from markers. v4: several timelines, cue markers with GO, MTC chase. v4.0.1: audio lanes (fades, crossfades, ducking, LUFS), video clip sound and editing, export from the timeline's audio |
-| Clip deck | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0: sparse grid, beat-quantised launch, follow actions, performance view. v3.1.5 (#637): several decks, trigger/toggle/gate launch modes, keyboard play, drag and drop, video, image and shader slots on a chosen layer, and action slots |
-| Accidental-close protection | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0. Recovery and an Esc lock, both off by default |
-| Windows build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | NSIS installer and a portable build. v3.1.6 fixes two crashes of the packaged app: a native message box ended it, and starting the portable exe a second time deleted the running copy's files |
-| macOS build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. `.dmg` and `.zip`, Apple Silicon, built on a macOS runner. Unsigned. Needs macOS 13 Ventura or later since v3.1.6 (Electron 44). v4.0.1: native system audio through the ScreenCaptureKit helper; `scripts/mac-check.js` passes on CI's macOS runner (panel opens, Default hears a test tone); not yet run on a real Mac |
-| Linux build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. AppImage and `.deb`, x64, built on a Linux runner. The audio engine loads; never launched on a real desktop. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 in a virtual machine (no GPU there, so no WebGL) |
-| Runs without a Node install | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Windows never needed one: every build since v1.3.1 carried its own 93 MB `node.exe`. v3.1.1 drops that payload and covers all three platforms — the helper runs on the app’s own binary (`ELECTRON_RUN_AS_NODE`) |
-| OpenRGB | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. All three platforms, per-LED, sharing one renderer with Dynamic Lighting. Tested against a protocol-level server, not real devices |
-| Spout / Syphon | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. GPU handoff, measured end to end on Windows at 30 fps with none dropped. Syphon shares the code path but has never run on a Mac. Absent on Linux. v3.1.6 adds input: another application's sender becomes a layer. Spout input was measured on Windows; Syphon input has never received a picture on a Mac |
-| Now Playing / SMTC | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.2. Windows SMTC session reader via persistent PowerShell loop, anchor interpolation, 7 animations, OG & Modern styles. v3.1.5: a layer kind of its own, cover fit modes and music video cards |
-| Transparent window | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.2 but first worked in v3.1.4: the page painted an inline background colour over the transparent window, and every post-FX pass wrote opaque alpha. The page now stays clear, alpha survives post-FX and projection mapping, and a background effect keys out its dark areas below a threshold |
-| MCP for AI agents | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.5: 96 tools on `127.0.0.1` with a bearer token, five permission modes from Read to Everything, off by default. v3.1.6: 97 tools; v4: 106 (timeline editing, layer duplicate, lyrics library) |
-| In-app updates | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.5: checks GitHub Releases and notifies by default; the Windows installer and the AppImage install in place only when the size and SHA-256 match. Off sends no request |
-| Web page layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.6 (#866): any web page as a layer, in its own sandboxed session that cannot reach the app, files, camera, microphone or the local network unless that address was typed; placed and resized in the layout editor |
-| Interface themes | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **8** | **8** | **8** | **8** | Shipped in v3.1.6 (#770): CaYaDev, Dark, Light, Device default, High Contrast, Midnight, Sepia and Neon, contrast tested in every theme; Interface Size 90–150% and Reduce Motion |
-| Redundancy and failover | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.6 (#540, #816): a hot-standby backup takes over automatically or on command, about 0.35–0.45 s after the primary exits in a two-instance test, with show comparison and a show package, output authority, a pre-show check and `npm run failover`. The owner ran it on two computers; no measured figures from two machines yet. v4: every video and MilkDrop texture go in the show package |
-| Network audio bridge | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.6 (#813): one machine's capture goes to the others with pairing and signed discovery, inside the app or as `--bridge`. See [docs/AUDIO-BRIDGE.md](docs/AUDIO-BRIDGE.md) |
-| Electron | 33 | 33 | 33 | 33 | **43** | **43** | **43** | **43** | **43** | **43** | **44** | **44** | **44** | **44** | 33.4.11 reached end of life in April 2025. v3.1.6: 44.9.0. v4: 44.11.1 |
-| Low-power mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | Always or only on battery: 30 fps, effects off, lower MilkDrop and background resolution. Exports and the OBS source do not change |
-| Live page with a T-bar | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | Cued and Live monitors, TAKE, a hand-mixed T-bar that holds a blend and undoes by pulling back, `show/tbar` for OSC and Companion (#1003) |
-| Adaptive resolution | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | The output steps its resolution down and back up to keep the display rate: 56.4 → 72.4 fps on an eight-layer scene at 2560×1600. Never applied to export or the OBS source (#997, #1000, #1020) |
-| Colour key and screen source | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | Green screen with spill suppression and edge feather; a screen or window as a media source, relayed to the OBS overlay. Checked on Windows; macOS not run (#1022, #1024, #1031) |
-| Tonemap and 3D LUT | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ACES, AgX or Reinhard with exposure; `.cube` files resampled to at most 33³ and saved with the scene (#985) |
-| LUFS meter | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ITU-R BS.1770 / EBU R128, checked against the EBU Tech 3341 answers; a monitoring meter, not a certified one (#983) |
-| Step sequencers | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | Two, with 4, 8 or 16 steps on a note division and glide; frame-exact in export (#982) |
-| Cue markers and GO | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | A held marker stops every window at the same time, GO runs on to the next; exports ignore holds (#988) |
-| MIDI Time Code chase | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | 24, 25, 29.97 drop-frame and 30 fps with an offset. Decoded from synthetic messages; no MTC source has driven it (#987) |
-| Art-Net input | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | DMX channels of one universe to any slider or action, `127.0.0.1` by default; real ArtDmx packets received on localhost in the tests (#987) |
-| sACN output | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | E1.31 to the multicast address or one host, the same fixtures and colours as Art-Net; packets tested byte by byte and sent to a loopback listener (#984) |
-| WLED (DDP and Audio Sync) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | Pixels over DDP with mDNS discovery, and WLED Audio Sync v2. Tested against a fake WLED server and loopback listeners, never a real controller (#984). v4.0.1: LED count, columns and rows are plain numbers up to the DDP offset limit, and the Matrix source can show the live picture (#1065) |
-| MIDI controller maps | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | APC40 mkII, Launchpad Mini MK3 / X / Pro MK3, nanoKONTROL2 and Push 2, with LED feedback. Written from the vendors' protocol documents and tested with fake devices, not on the hardware (#986) |
-| MQTT / Home Assistant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | State, discovery and opt-in commands over MQTT 3.1.1 with TLS. Tested against a fake broker, not a running Home Assistant (#991) |
-| HTTP API (OpenAPI) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | On the MCP server, off by default, the same token and permission mode; the tests start a real loopback server (#989) |
-| Companion module | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | In `integrations/companion/`, outside the app. Every action is checked against the app's OSC tree and the module runs against a fake Companion base, not inside Companion (#989) |
-| Full backup and restore | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | One `.svbackup` with the settings, scenes, presets, libraries, textures and videos; restored into a second profile in the app with the original folders removed (#1039) |
-| Session recovery | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | Rotating settings snapshots; after a crash a damaged settings file is restored from the newest healthy one (#939, #942) |
-| Guided sound repair | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1294): Fix Sound Problems checks the device, the system-audio source, silence, restarts, permissions and tools on Windows, macOS and Linux, offers fixes in order and can undo a source change; `sv_repair_audio` for automation |
-| Shape layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1246, #1253, #1265): rectangles, circles, lines, arrows, polygons and stars with fills, strokes, shadows and audio reaction; multi-select, align, groups and a rotate handle in the Layout Editor |
-| Preview mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1188 onward): edits go to a draft while the outputs keep the program; Take with a cut, crossfade or the scene's transition, freeze, mute and blackout on the program. Off by default |
-| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.1 (#1122 to #1159; #1054): QR or six-digit pairing approved on the computer, an encrypted session, per-phone access; the phone runs scenes, the T-bar, the timeline and outputs and can send its audio. Checked with emulators and the two-phone probe; the signed release APK ships in the same release |
-| Web version | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1306, #1308): the same panel and engine in the browser at app.cayadev.com/soundvisualizer; features a browser cannot do are hidden |
-| First-run welcome | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.1 (#1307, #1311): asks where the sound comes from, a short tour of real controls and an optional phone step; existing installs see nothing |
+| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | v4.0.0 | **v4.0.1** | v4.0.2 (beta) | Note |
+| --- | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | --- |
+| Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays v4.0.2: a scene pinned to one display, and a resolution and frame rate limit for each |
+| System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
+| Multi-source mixing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Mixed before the FFT |
+| Per-application audio | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.3 on Windows: WASAPI process loopback, include or exclude, several applications at once, targets stored by name and re-attached. v3.1.6 adds Linux (`pactl`/`parec`, measured in WSLg) and macOS (ScreenCaptureKit; v4.0.1: run on a real Mac, include and exclude isolate audio), and a live level meter per application |
+| Layer compositing | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unlimited layers, 17 blend modes, groups, solo/mute/lock. v4: every scene, template and saved look is a layer list v4.0.2: a layer can warp another by its brightness |
+| Layer masks | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Alpha from another layer, plus shape and gradient masks |
+| Post-FX | ❌ | ❌ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | 40 GPU effects, orderable, audio-bindable, per-layer chains. v4.0.0: 44 effects, with Flash, Strobe, Tonemap (ACES / AgX) and 3D LUT (.cube). v4.0.1: 46, adding Audio Accent (hits on raw-band jumps, does not hold black) and Instant Black (follows the hit, opens when it ends); layer effects can be bound to audio. v4.0.2: 47, and Trails accumulates |
+| Visualizer modes | 14 | 31 | 32 | **48** | **48** | **48** | **50** | **50** | **50** | **60** | **60** | **60** | **71** | **77** | **111** | Includes 14 generative modes, nowplaying and geometry. v4.0.1 adds six: Drawn Path, Logo Orb, Light Strips, Neon Tunnel, Spike Crown and Lit Blobs. Ten added in v3.1.5 (#638), among them Stereo Trails, which launches each band from its place in the stereo image. v4.0.0 adds 11, among them Reaction-Diffusion v4.0.2 adds 34 |
+| Spectrum metering | ❌ | ❌ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Four frequency scales, dB amplitude, attack/release ballistics, spread and smoothing |
+| Broadcast layouts | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Bar placement, logo beside the bars, track and artist text. v3.1.5: music video cards with the cover beside the text, from one layer. v3.1.6: a layout editor with snapping and the SMPTE/EBU safe areas at 16:9, 9:16 and 1:1, layout files, text styles, logo swapping and reveal animations; live and exported frames are compared pixel by pixel in 23 cases |
+| Backgrounds | 10 | 19 | 19 | **31** | **31** | **31** | **31** | **31** | **31** | **43** | **43** | **43** | **51** | **51** | **65** | All share the palette and template system. v4.0.0 adds 8, five of them calm grounds for text and a logo. v4.0.2 adds 14 |
+| Colour presets | 10 | 10 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | 58 | Seven groups; apply to Studio and the 3D engine too |
+| Formulas | ❌ | ❌ | 35 | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | **98** | 30 plane curves, 12 space curves, 29 surfaces, 27 attractors |
+| 3D solids | ❌ | ❌ | ❌ | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | **13** | Platonic solids, geodesic spheres, L-systems, IFS clouds |
+| True 3D | ❌ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | Own matrix maths; no third-party 3D library. v4.0.2: OBJ models, materials, reflections, fog, depth of field and up to 64 copies |
+| Modulation engine | ❌ | ❌ | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | LFOs, envelopes, S&H, random → any config path. v3.1.6: four custom frequency bands as sources, each with its own Hz range and dB window. v4: two step sequencers, and tempo from Ableton Link or a MIDI clock v4.0.2: camera motion and hit counters |
+| Deep audio analysis | ❌ | ❌ | ◐ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Constant-Q chroma, key, chords, HPSS, YIN pitch, loudness. v3.1.6: written to JSON, CSV and MIDI, next to an export or on its own. v4: a LUFS meter (BS.1770), also a modulation source |
+| Scene transitions | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | 18 transitions, switchable off. v4.0.2: one slider blends two saved scenes |
+| Projection mapping | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | Corner pin, mesh warp, soft edge, per-output masks. v4.0.2: named venue layouts, mapping in the export, display rotation and bezel gaps (not tried on a real wall) |
+| Aspect correction | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.3. Corrects panels whose pixels are not square: the scene is drawn on a canvas matching the display's real shape and squeezed into the framebuffer, so nothing is cropped and every layer is corrected together. Calibrated by eye. Works on all three platforms |
+| MilkDrop | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | Baseline in v3.1.2 (#559); fidelity work in v3.1.4 (#560): 16,346 of 16,346 shader stages compile and ~98% of presets render a live image. v3.1.5: a library with ZIP import, a live editor, a generator and show control. v3.1.6: CaYaDev presets under CC BY 4.0. v4.0.2 (#1342): MilkDrop 3 blend patterns, wave modes 8–17, `get_fft`, embedded sprites |
+| Live shader editor | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | GLSL, live preview, error line, custom sliders. v4: multi-pass shaders with buffers A–D, ISF `PASSES` imported as passes. v4.0.2: sliders from uniforms, snippets, watched files and a vertex stage |
+| Built-in shaders | ❌ | 5 | 5 | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **42** | **43** | **44** | **44** | All compile on the GPU in the self-test |
+| Shadertoy / ISF import | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Local converters; no service is contacted |
+| Scene templates | ❌ | ❌ | ❌ | **72** | **72** | **72** | **72** | **72** | **72** | **81** | **83** | **83** | **83** | **83** | **83** | Ten groups, each verified not to damage a working setup. v3.1.5 adds the Music Video cards and the Music Backdrop group. v3.1.6 adds Title Card and End Card |
+| Text and lyrics | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | Audio-reactive typography, LRC/SRT import, timing editor. v3.1.5: a lyrics library that follows the playing track. v4: a karaoke fill by the word, held syllables, timing tools and an optional lookup that sends nothing until you add a provider. v4.0.1: imported TTF, OTF, WOFF and WOFF2 fonts and the computer's installed fonts, also on the OBS page and in the show package |
+| MIDI | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | Learn; CC/note → any setting or action. v4: controller maps with LED feedback, MIDI clock in and out. v4.0.2: the clock gives the place in the bar |
+| OSC | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Hand-written OSC 1.0 parser. v3.1.5 adds input on a fixed address tree with OSCQuery and mDNS, and output of levels, hits, tempo and show state |
+| Art-Net / DMX | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ArtDMX output; packet layout tested byte by byte. v4: input from a lighting desk, a matrix mode with serpentine wiring, and sACN and WLED next to it. v4.0.2: light profiles with RGBW, amber, UV, dimmer and strobe |
+| BPM / tempo | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | Period histogram; tested to ±0.5 BPM. v4.0.2: one beat clock for the whole app, from detection, tap, MIDI clock, Ableton Link (listen or join) or a DJ network (experimental); Find Tempo on a song |
+| Auto VJ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Rebuilt in v3.1.3: pick exactly which scenes, visualizers or presets cycle, all 46 visualizer modes, per-layer variety, and a status line saying what changed and why nothing can. v3.1.5 adds backgrounds and a custom mix of kinds |
+| Recording | ◐ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | One-key capture, GIF export, 4× PNG snapshot |
+| Video / webcam input | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | Also readable as `sv_media` inside shaders. v3.1.6: Ken Burns drift and beat pulse, and video backgrounds now reach the export. v4: speed, in and out points, a beat-locked loop and live scrub; a screen or window as a source; a colour key; v4.0.2: numbered image sequences |
+| OBS integration | ❌ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ◐ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Browser source — no plugin, real transparency. v3.1.3's overlay crashed on load and showed an empty page (#563); the self-test now opens it from the stream server on every run |
+| Offline render | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Frame-exact and deterministic — the regression net. v3.1.6: twelve formats including alpha, 10-bit and PNG/EXR sequences, about 3× faster, profiles, a queue, chapters, and BT.709 colours that match the screen |
+| Windows Dynamic Lighting | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Unusual in this class. Windows only — elsewhere the card explains why and OpenRGB takes over |
+| Mobile remote | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | Scenes, templates, Studio presets. v4: rebuilt in the panel's design, five pages, on the fixed control tree, protocol documented in `docs/REMOTE-PROTOCOL.md`. v4.0.1: see "Phone link and Android app". v4.0.2: macros, clip deck, setlist, tap tempo and an editable layout |
+| Automated tests | ❌ | ◐ | ✅ | ✅✅ | ✅✅ | ✅✅ | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **✅✅** | **5734** unit tests at v4.0.2 (5206 at v4.0.1, 4549 at v4.0.0) + a GPU self-test over every engine (3785 at v3.1.7, 3666 at v3.1.6, 2999 at v3.1.5, 1597 at v3.1.4, 1128 at v3.1.3, 971 at v3.1.2, 808 at v3.1.1, 703 at v3.1.0) |
+| Timeline | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | Shipped in v3.1.0. v3.1.5 (#636): a DAW-style editor with undo, split, loop brace, fades and tempo changes. v3.1.6: YouTube chapters from markers. v4: several timelines, cue markers with GO, MTC chase. v4.0.1: audio lanes, video clip sound and editing, export from the timeline's audio. v4.0.2: Find Tempo, scenes prepared ahead, trimming fixes |
+| Clip deck | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | Shipped in v3.1.0: sparse grid, beat-quantised launch, follow actions, performance view. v3.1.5 (#637): several decks, trigger/toggle/gate launch modes, keyboard play, drag and drop, video, image and shader slots on a chosen layer, and action slots. v4.0.2: pictures on slots, slots fired from the timeline |
+| Accidental-close protection | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0. Recovery and an Esc lock, both off by default |
+| Windows build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | NSIS installer and a portable build. v3.1.6 fixes two crashes of the packaged app: a native message box ended it, and starting the portable exe a second time deleted the running copy's files. v4.0.2: opens where the install folder kept sandboxed processes out (#1335), with a startup launcher and report |
+| macOS build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. `.dmg` and `.zip`, Apple Silicon, built on a macOS runner. Unsigned. Needs macOS 13 Ventura or later since v3.1.6 (Electron 44). v4.0.1: native system audio, checked from source on one real Mac (M2 Pro, macOS 27.2.1), and a 4.0.1 `.dmg` was installed and ran there. v4.0.2 was not run on a Mac |
+| Linux build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. AppImage and `.deb`, x64, built on a Linux runner. The audio engine loads; never launched on a real desktop. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 in a virtual machine (no GPU there, so no WebGL) |
+| Runs without a Node install | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Windows never needed one: every build since v1.3.1 carried its own 93 MB `node.exe`. v3.1.1 drops that payload and covers all three platforms — the helper runs on the app’s own binary (`ELECTRON_RUN_AS_NODE`) |
+| OpenRGB | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. All three platforms, per-LED, sharing one renderer with Dynamic Lighting. Tested against a protocol-level server, not real devices |
+| Spout / Syphon | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. GPU handoff, measured end to end on Windows at 30 fps with none dropped. Syphon shares the code path but has never run on a Mac. Absent on Linux. v3.1.6 adds input: another application's sender becomes a layer. Spout input was measured on Windows; Syphon input has never received a picture on a Mac. v4.0.2: a source per display |
+| Now Playing / SMTC | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.2. Windows SMTC session reader via persistent PowerShell loop, anchor interpolation, 7 animations, OG & Modern styles. v3.1.5: a layer kind of its own, cover fit modes and music video cards |
+| Transparent window | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.2 but first worked in v3.1.4: the page painted an inline background colour over the transparent window, and every post-FX pass wrote opaque alpha. The page now stays clear, alpha survives post-FX and projection mapping, and a background effect keys out its dark areas below a threshold |
+| MCP for AI agents | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.5: 96 tools on `127.0.0.1` with a bearer token, five permission modes from Read to Everything, off by default. v3.1.6: 97 tools; v4: 106 (timeline editing, layer duplicate, lyrics library). v4.0.2: 108 |
+| In-app updates | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.5: checks GitHub Releases and notifies by default; the Windows installer and the AppImage install in place only when the size and SHA-256 match. Off sends no request |
+| Web page layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.6 (#866): any web page as a layer, in its own sandboxed session that cannot reach the app, files, camera, microphone or the local network unless that address was typed; placed and resized in the layout editor |
+| Interface themes | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **8** | **8** | **8** | **8** | **8** | Shipped in v3.1.6 (#770): CaYaDev, Dark, Light, Device default, High Contrast, Midnight, Sepia and Neon, contrast tested in every theme; Interface Size 90–150% and Reduce Motion |
+| Redundancy and failover | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.6 (#540, #816): a hot-standby backup takes over automatically or on command, about 0.35–0.45 s after the primary exits in a two-instance test, with show comparison and a show package, output authority, a pre-show check and `npm run failover`. The owner ran it on two computers; no measured figures from two machines yet. v4: every video and MilkDrop texture go in the show package |
+| Network audio bridge | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.6 (#813): one machine's capture goes to the others with pairing and signed discovery, inside the app or as `--bridge`. See [docs/AUDIO-BRIDGE.md](docs/AUDIO-BRIDGE.md) |
+| Electron | 33 | 33 | 33 | 33 | **43** | **43** | **43** | **43** | **43** | **43** | **44** | **44** | **44** | **44** | **44** | 33.4.11 reached end of life in April 2025. v3.1.6: 44.9.0. v4: 44.11.1. v4.0.2: 44.13.3 |
+| Low-power mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | Always or only on battery: 30 fps, effects off, lower MilkDrop and background resolution. Exports and the OBS source do not change |
+| Live page with a T-bar | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | Cued and Live monitors, TAKE, a hand-mixed T-bar that holds a blend and undoes by pulling back, `show/tbar` for OSC and Companion (#1003) |
+| Adaptive resolution | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | The output steps its resolution down and back up to keep the display rate: 56.4 → 72.4 fps on an eight-layer scene at 2560×1600. Never applied to export or the OBS source (#997, #1000, #1020) |
+| Colour key and screen source | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | Green screen with spill suppression and edge feather; a screen or window as a media source, relayed to the OBS overlay. Checked on Windows; macOS not run (#1022, #1024, #1031) |
+| Tonemap and 3D LUT | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ACES, AgX or Reinhard with exposure; `.cube` files resampled to at most 33³ and saved with the scene (#985) |
+| LUFS meter | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ITU-R BS.1770 / EBU R128, checked against the EBU Tech 3341 answers; a monitoring meter, not a certified one (#983) |
+| Step sequencers | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | Two, with 4, 8 or 16 steps on a note division and glide; frame-exact in export (#982) |
+| Cue markers and GO | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | A held marker stops every window at the same time, GO runs on to the next; exports ignore holds (#988) |
+| MIDI Time Code chase | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | 24, 25, 29.97 drop-frame and 30 fps with an offset. Decoded from synthetic messages; no MTC source has driven it (#987) |
+| Art-Net input | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | DMX channels of one universe to any slider or action, `127.0.0.1` by default; real ArtDmx packets received on localhost in the tests (#987) |
+| sACN output | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | E1.31 to the multicast address or one host, the same fixtures and colours as Art-Net; packets tested byte by byte and sent to a loopback listener (#984) |
+| WLED (DDP and Audio Sync) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | Pixels over DDP with mDNS discovery, and WLED Audio Sync v2. Tested against a fake WLED server and loopback listeners, never a real controller (#984). v4.0.1: LED count, columns and rows are plain numbers up to the DDP offset limit, and the Matrix source can show the live picture (#1065) |
+| MIDI controller maps | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | APC40 mkII, Launchpad Mini MK3 / X / Pro MK3, nanoKONTROL2 and Push 2, with LED feedback. Written from the vendors' protocol documents and tested with fake devices, not on the hardware (#986) |
+| MQTT / Home Assistant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | State, discovery and opt-in commands over MQTT 3.1.1 with TLS. Tested against a fake broker, not a running Home Assistant (#991) |
+| HTTP API (OpenAPI) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | On the MCP server, off by default, the same token and permission mode; the tests start a real loopback server (#989) |
+| Companion module | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | In `integrations/companion/`, outside the app. Every action is checked against the app's OSC tree and the module runs against a fake Companion base, not inside Companion (#989) |
+| Full backup and restore | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | One `.svbackup` with the settings, scenes, presets, libraries, textures and videos; restored into a second profile in the app with the original folders removed (#1039) |
+| Session recovery | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | Rotating settings snapshots; after a crash a damaged settings file is restored from the newest healthy one (#939, #942). v4.0.2: the last 12 sessions can be brought back |
+| Guided sound repair | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | v4.0.1 (#1294): Fix Sound Problems checks the device, the system-audio source, silence, restarts, permissions and tools on Windows, macOS and Linux, offers fixes in order and can undo a source change; `sv_repair_audio` for automation |
+| Shape layer | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | v4.0.1 (#1246, #1253, #1265): rectangles, circles, lines, arrows, polygons and stars with fills, strokes, shadows and audio reaction; multi-select, align, groups and a rotate handle in the Layout Editor |
+| Preview mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | v4.0.1 (#1188 onward): edits go to a draft while the outputs keep the program; Take with a cut, crossfade or the scene's transition, freeze, mute and blackout on the program. Off by default |
+| Phone link and Android app | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | v4.0.1 (#1122 to #1159; #1054): pairing approved on the computer, an encrypted session, per-phone access. v4.0.2: Android TV, a TV or projector output, live recording, MIDI, screensaver and wallpaper, Share, touch, quality by temperature. Tried on one phone (Redmi Note 9 Pro) and on emulators; no real TV |
+| Web version | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | v4.0.1 (#1306, #1308): the same panel and engine in the browser at app.cayadev.com/soundvisualizer; features a browser cannot do are hidden |
+| First-run welcome | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | v4.0.1 (#1307, #1311): asks where the sound comes from, a short tour of real controls and an optional phone step; existing installs see nothing |
+| Beat clock sessions (Link, DJ network) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.2 (#1390, #1394, #1397): an independent Ableton Link implementation that listens or joins, tested against one other program; a listen-only DJ network source, checked with one public recording and never with real equipment |
+| Flash Safety | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.2 (#1391): measures the final picture of every live output and dims areas that flash more than three times a second (WCAG 2.3.1). On for new installs, off for existing ones. Not a medical guarantee |
+| Virtual camera | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.2 (#1359, #1387), Windows only: a DirectShow camera without administrator rights, with mirroring. Works in Discord and in Chromium and FFmpeg receivers; apps that list only the newer Windows camera type may not show it |
+| Send to an audio cable | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | v4.0.2 (#1384, #1385), Windows only: the visualizer's audio into an installed virtual cable. The app ships no driver. Confirmed with one brand of cable |
+| Scene groups and scene packs | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.2 (#1360, #1372, #1388, #1389): named groups shared by the shelf, Live page, timeline, library and phones; chosen scenes exported with the files they use (`.svscenes`) |
+| Setlist | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.2 (#1371): ordered cues with names and notes, stepped by a key, a MIDI pedal, OSC or the phone link |
+| Club mode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.2 (#1395): blackout when the music stops, back with the first sound; can follow breakdown, build-up and drop. Off by default |
+| Keyboard shortcut editor | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.2 (#1356): every shortcut can be changed or removed |
+| Performance measurement | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | v4.0.2 (#1371): CPU and GPU time of every layer and effect with a frame budget graph |
 Legend: ✅ present · ✅✅ best-in-class · ◐ partial · ❌ absent
 
 ### Not shipped yet
@@ -161,7 +172,7 @@ shipped" — but calling them proven would be a lie.
 
 | What | Verified | Not verified |
 |---|---|---|
-| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present. v4.0.1: run from source on a real Mac (M2 Pro, macOS 27.2.1): the app opens and hears the system mix through ScreenCaptureKit | The `.dmg` itself was not installed on a Mac, so Gatekeeper behaviour is unobserved, and so are the BlackHole fallback and CoreAudio device enumeration |
+| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present. v4.0.1: run from source on a real Mac (M2 Pro, macOS 27.2.1): the app opens and hears the system mix through ScreenCaptureKit | v4.0.2 was not run on a Mac. Gatekeeper behaviour, the BlackHole fallback and CoreAudio device enumeration are unobserved |
 | Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never run on a physical Linux machine. The virtual machine used null sinks, so a real sound card under PipeWire (and how its microphone appears next to the outputs) is untested |
 | OpenRGB | Protocol encoded and decoded against a server implementing the wire format, 38 tests | Never driven a physical LED. Vendor quirks and per-device direct-mode support are unknown |
 | Syphon | Shares the whole code path with Spout, which was measured end to end on Windows. The macOS handle conversion is unit-tested | Never run on a Mac. The IOSurface path has never touched a real GPU |
@@ -171,6 +182,9 @@ shipped" — but calling them proven would be a lie.
 | Quick Sync and VA-API on Linux | Argument paths run in WSL with the real app and FFmpeg 6.1, through a wrapper that records them. The system ffmpeg route ran for real with NVENC. FFmpeg's own help confirms the options | Never encoded on an Intel or VA-API GPU: WSL has no `/dev/dri`. A reporter on Tiger Lake offered to test (#904) |
 | Web page layers on Linux | Frames go as bitmaps at the layer's frame rate there, not as GPU textures. Checked on Windows by forcing that path, and in a virtual Linux display | Not run on a Linux desktop |
 | Per-app audio capture on macOS | A ScreenCaptureKit helper (`native/app-audio-helper-mac`) compiles with `--strict` on CI's macOS runner, is signed ad hoc, starts, and rejects bad arguments with exit 2. v4.0.1, on a real Mac (M2 Pro, macOS 27.2.1): include and exclude isolate audio (the excluded tone 71–82 dB down), buffers are float32 stereo and keep coming in silence, and the helper exits with its target and its parent | Unobserved: whether the permission attaches to the app or the helper, whether a browser's audio process counts as the browser, menu-bar-only players, a grant without restart, and re-granting after an update |
+| Android TV and the TV or projector output | A phone emulator put into TV mode, driven with a remote's keys; a simulated second display | Never run on a real TV, TV box or projector |
+| DJ network tempo | Written from public documentation and checked with one public recording of a mixer | Never connected to a real player or mixer |
+| Display rotation and bezel gaps | The geometry is tested and the picture was checked on ordinary displays | Never used on a real video wall |
 
 This table shrinks as the hardware becomes available; nothing is moved out of
 it on the strength of an argument.
@@ -200,7 +214,7 @@ checked on real hardware.
 | A MilkDrop player on every desktop | MilkDrop engine, library with thumbnails, live editor, generator, 60 CaYaDev presets | Engine v3.1.2, library v3.1.5 | Shipped; macOS and Linux builds not launched on real machines |
 | Green screen and video mixing | Media layer, colour key, screen and window source, Spout / Syphon input, video transport | Media v2.0.0, Spout / Syphon input v3.1.6, key, screen and transport v4.0.0 | Shipped; Syphon input never received a real picture |
 | Shader sketching | Studio with live preview, multi-pass buffers, Shadertoy and ISF import | Studio v2.0.0, multi-pass v4.0.0 | Shipped |
-| Shows built by an AI agent | MCP server with 106 tools and five permission levels | v3.1.5 | Shipped |
+| Shows built by an AI agent | MCP server with 108 tools and five permission levels | v3.1.5 | Shipped |
 
 ---
 
@@ -222,7 +236,8 @@ npm start -- --smoke
   that tag — 469 more with v3.1.4, most of them from the MilkDrop work — 1597 at
   that tag — 1402 more with v3.1.5 — 2999 at that tag — and 667
   more with v3.1.6 — 3666 at that tag — and 119
-  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag — and 579 more with v4.0.1 — 5128 at that tag.
+  more with v3.1.7 — 3785 at that tag — and 764 more with v4.0.0 — 4549 at that tag — and 657 more with v4.0.1 — 5206 at that tag — and 528
+  more with v4.0.2 — 5734 at that tag.
   Formulas are checked against values derived
   by hand from their definitions — Viviani's curve staying on its sphere, the
   torus tube radius, Chladni's m↔n antisymmetry, every attractor staying
@@ -4212,7 +4227,7 @@ change with its pull request; this section keeps what was measured and what is s
   when no sound arrives (#1320); the runners (macOS 26 and 27) pass every row, including a forced
   switch to the tap. On the physical Mac the tap took over and every mac-check row passed: the
   system mix, excluding and including one app, the app list and the self-test.
-- **Tests:** 5128 unit tests and the self-test pass; the Windows packages pass the
+- **Tests:** 5206 unit tests and the self-test pass; the Windows packages pass the
   packaged self-test.
 
 ### Not run against real devices yet
@@ -4227,7 +4242,31 @@ change with its pull request; this section keeps what was measured and what is s
   emulators; on Android 14 the emulator's WebView 113 is too old and the app asks for a WebView
   update, as designed.
 
-## After v4.0.1 — in `main`, not released yet
+## v4.0.2 — New visuals, a shared beat clock, safer output and more on the phone · ready, not released
+
+Everything merged after v4.0.1 (11 December 2026). [CHANGELOG.md](CHANGELOG.md) lists each change for users; this
+section keeps how it was built, what was measured and what is still unproven.
+
+### What it adds
+
+| Area | What | Pull requests |
+|---|---|---|
+| Visuals | 34 visualizer modes and 14 backgrounds: 111 and 65 in total | #1361, #1362, #1367, #1369 |
+| Visuals | 3D models and materials, scene blend, layer warp, text on curves, image sequences | #1370, #1371 |
+| MilkDrop | MilkDrop 3 blend patterns, wave modes 8 to 17, `get_fft`, sprites, shader translation | #1343 to #1358 (#1342) |
+| Tempo | One beat clock; MIDI clock and Ableton Link with the place in the bar; DJ network (experimental) | #1390, #1394, #1397 |
+| Output | Flash Safety on every live output | #1391 |
+| Output | Virtual camera and audio cable on Windows | #1359, #1384 to #1387 |
+| Output | A source, a scene and limits per display; rotation and bezel gaps | #1371, #1376, #1377, #1396 |
+| Live | Club mode, setlist, trigger actions, a fuller phone remote, editable shortcuts | #1356, #1370, #1371, #1373, #1395 |
+| Scenes | Groups, chosen export and import, scene packs, Find Tempo | #1360, #1372, #1388, #1389 |
+| Studio | Sliders from uniforms, snippets, watched files, a vertex stage | #1368, #1371 |
+| Android | Android TV, TV output, live recording, MIDI, screensaver and wallpaper, Share, touch | #1383, #1404 to #1413 |
+| Windows | The app opens where the install folder kept its sandboxed processes out; startup launcher | #1336, #1337, #1339 to #1341 (#1335) |
+| Reliability | Nothing is lost when a write fails; the show runs while the panel is minimised | #1375, #1377, #1393, #1398, #1401 to #1403 |
+| Performance | Less CPU per frame, timeline scenes prepared ahead, a faster Blur | #1380, #1382, #1407, #1415 |
+
+### How it works
 
 - **Virtual camera (Windows).** The hidden window that feeds Spout also feeds a webcam named
   "CaYaDev SoundVisualizer". Frames are scaled and converted to NV12 on the GPU, written to shared
@@ -4305,6 +4344,31 @@ change with its pull request; this section keeps what was measured and what is s
   and Light Silk; Sea of Clouds, Open Sea, Iridescent and Rainy Window. They share one WebGL2 context
   per page and a pixel limit, so a 4K output costs the same as 1080p, and fall back to a 2D drawing
   without WebGL2.
+- **Beat clock.** One clock keeps tempo, beat and bar for modulation, Auto VJ, OSC output and the preview; the
+  sources feed it and never drive those parts directly. MIDI clock needs the start message while the app
+  listens, otherwise only the tempo is known. Link was written from its public behaviour on the network
+  ([docs/link-protocol-notes.md](docs/link-protocol-notes.md)), without its source code.
+- **Flash Safety.** The composed picture is read back small, in zones, and general and red flashes are counted by the
+  WCAG 2.3.1 definition. Only the zone that exceeds the limit is dimmed.
+- **Windows start (#1335).** Electron 44 stops with a fatal error when the install folder carries an access entry for
+  another app package but none for "all application packages". Reproduced with a real install, a portable
+  copy and plain Electron; adding the missing entry fixed all three, and the person who reported it
+  confirmed the beta.
+
+### Measured
+
+- **Blur at 1080p on a Radeon 610M:** 35 → 62 fps. It draws the same picture in two passes, 22 samples a pixel
+  instead of 121. Tilt-Shift: 43 → 47 fps.
+- **Android on a Redmi Note 9 Pro (Android 12):** the audio tests, tones, live recording, screensaver, wallpaper and MIDI
+  (with a software device) were run on the phone. That found the wrong tone frequencies at 48 kHz and a phone that does not report its
+  temperature; both are fixed (#1410, #1412).
+- **Tests:** 5734 unit tests pass, and live and export still match in all 26 parity cases.
+
+### Not run against real devices yet
+
+- **Android TV** and the TV or projector output: emulator and simulated displays only. **MIDI on the phone:** a software device, no real controller.
+- **macOS and Linux:** the packages are built and their audio engine loads on CI; 4.0.2 was not opened on a real machine.
+- **A DJ network, a Link session with hardware, and a real video wall.**
 
 ## After v4.0.0 — Music video studio · planned
 
@@ -4419,12 +4483,12 @@ the entire Shadertoy and ISF ecosystem is GLSL. Compatibility was chosen
 deliberately.
 
 ### Ableton Link
-Done after v4.0.1, as an independent implementation: listen to a session or join it, with the place in
+Done in v4.0.2, as an independent implementation: listen to a session or join it, with the place in
 the bar (`docs/link-protocol-notes.md`). **Still not built:** start/stop sync, because its message could
 not be observed.
 
 ### DJ network tempo
-Experimental and listen-only, after v4.0.1 (`docs/dj-network-notes.md`). **Still not built:** knowing for
+Experimental and listen-only, since v4.0.2 (`docs/dj-network-notes.md`). **Still not built:** knowing for
 certain which player leads, because that needs a device that announces itself on the DJ network. Not tried
 with real equipment.
 

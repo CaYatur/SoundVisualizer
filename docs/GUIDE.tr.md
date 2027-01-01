@@ -63,7 +63,8 @@ Bir kaynak seçmek önizlemeyi **Demo**'dan **Canlı**'ya kendiliğinden geçiri
 aynısını yapar); temponun yanındaki küçük gösterge sesle birlikte oynamaya başlar. Görseller fazla sakin ya da fazla hareketliyse
 **Kurulum → Ses → Ses Analizi**'nde hassasiyet ve yumuşatma var.
 
-macOS'ta sistem sesi için sanal bir aygıt, Linux'ta PulseAudio ya da PipeWire gerekir. Ayrıntısı
+macOS 13 ve sonrasında sistem sesi için **Ekran Kaydı** izni, Linux'ta PulseAudio ya da PipeWire gerekir.
+Hiçbir şey oynamıyorsa aynı yerdeki **Ses Sorununu Çöz** adımları tek tek denetler. Ayrıntısı
 README'nin [ses bölümünde](../README.tr.md#ses-yakalama-ve-çözümleme).
 
 ## 3. Bir görünüm kurun
@@ -114,6 +115,11 @@ Yeni kurulumda Canlı sayfası **Örnek sahneleri ekle** düğmesini sunar. Haz�
 sahne ekler; ekrandaki görüntüye dokunmaz. Kendi sahnelerinizi yapmadan Canlı sayfasını denemenin
 hızlı yoludur.
 
+**Sahne grupları** (v4.0.2) her etkinliğin sahnelerini bir arada tutar. Grupları Sahne rafından, Canlı
+sayfasından, zaman çizelgesinden ya da kitaplıktan adlandırın, sıralayın ve değiştirin; `F1`–`F12`, sonraki
+sahne ve Otomatik VJ seçili grubun içinde kalır. Sahneleri kullandıkları video, logo, preset ve
+yazı tipleriyle taşımak için sahne paketi (`.svscenes`) olarak dışa aktarın.
+
 ## 5. Ekrana verin
 
 1. Sağ üstteki ekran menüsünden ekranı seçin. **Çıktı → Ekran** sayfasında birden çok ekran
@@ -150,6 +156,9 @@ pencereye geçirebilen küçük bir pencere; çalışırken görselleri masaüst
 - **Otomatik VJ** sahneleri vuruşta sizin yerinize değiştirir. Başlatın, sahnelerinizi sırayla gezer.
 - Alttaki kaydırıcılar her katmanın saydamlığıdır (solo ve sessiz düğmeleriyle); yanında ana çıkış
   kaydırıcısı durur.
+- **Gösteri Listesi** (v4.0.2) adları ve notları olan sıralı adımlardır; tek düğme, tuş, MIDI pedalı ya da
+  telefon sonraki adıma geçer.
+- **Kulüp Kipi** (v4.0.2, başlangıçta kapalı) müzik durunca çıkışları karartır, ilk sesle geri açar.
 
 Sahne ızgarasının yanındaki **Klip Destesi** sekmesi sahneleri, şablonları, paletleri ve medyayı
 vuruşta ateşleyen bir ızgaradır. **Zaman** sayfası bir parçayı baştan sona izleyen gösteri içindir.
@@ -199,6 +208,9 @@ Bunların hepsi siz açana kadar kapalıdır.
 - **Telefon kumandası.** **Çıktı → Yayın Çıkışı (OBS / Web)**'i açın, yerel ağdan erişime izin verin
   ve kumandanın adresini aynı Wi-Fi'daki bir telefonda açın. Canlı kontrol, sahneler, katmanlar,
   görünüm ve ses sayfaları vardır.
+- **Android uygulaması.** **Kurulum → Kontrol → Telefon Bağlantısı**'nda telefonu QR koduyla eşleştirip
+  bilgisayarda onaylayın. Uygulama sahneleri, T-bar'ı, zaman çizelgesini ve çıkışları yönetir, telefonun
+  sesini de gönderebilir.
 - **MIDI.** **Kurulum → Kontrol → MIDI Denetleyici**'de bir satırda **Öğren**'e basıp bir düğmeyi
   çevirin ya da bir pede basın. Notalar eylem tetikler (sonraki sahne, karartma); düğmeler ve
   faderlar ayarları sürer.
@@ -211,12 +223,17 @@ Bunların hepsi siz açana kadar kapalıdır.
 
 - **Yayın Çıkışı (OBS / Web)** görselleri bir web sayfası olarak sunar. Adresini OBS'ye **Tarayıcı
   Kaynağı** olarak ekleyin; **Şeffaf Arkaplan** açıkken yayınınızın üstüne yalnız görseller biner.
-- **Ekran → Ekrana Sahne Sabitle** (v4.0.1'den sonraki sürümde, iki ya da daha çok ekranla) bir ekranı
+- **Ekran → Ekrana Sahne Sabitle** (v4.0.2, iki ya da daha çok ekranla) bir ekranı
   kayıtlı bir sahnede tutar, ötekiler canlı sahneyi izler. Karartma ve dondurma yine bütün
   ekranlarda geçerlidir.
 - **Spout / Syphon Çıkışı** görüntüyü aynı bilgisayardaki başka bir programa GPU üzerinden verir.
-  v4.0.1'den sonraki sürümde **Ekran Başına Kaynak** bir ekranı kendi adıyla ayrıca yayınlar,
+  v4.0.2'den itibaren **Ekran Başına Kaynak** bir ekranı kendi adıyla ayrıca yayınlar,
   **Gecikmeyi Ölç** karelerin gerçekten ulaşıp ulaşmadığını gösterir.
+- **Sanal Kamera** (Windows, v4.0.2) görüntüyü, kamera kabul eden uygulamalara **CaYaDev
+  SoundVisualizer** adlı bir web kamerası olarak verir. Zaten açık olan bir uygulama kamerayı listelemek
+  için yeniden başlatılmak isteyebilir.
+- **Ses Kablosuna Aktar** (Windows, v4.0.2, **Kurulum → Ses**) görselleştiricinin sesini kurulu bir sanal
+  ses kablosuna verir; başka bir program onu mikrofon gibi duyar.
 - **Kayıt ve Anlık Görüntü** ekrandakini olduğu anda kaydeder.
 - **Dosyaya** başlığındaki profiller (YouTube, Reels / Shorts / TikTok, Instagram, GIF döngü ve
   başkaları) **Video Dışa Aktar**'ı açar: bir ses dosyası seçersiniz, sahne parçanın tamamı için

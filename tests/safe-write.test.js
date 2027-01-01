@@ -8,7 +8,7 @@ const path = require('path');
 const { writeFileSafe } = require('../src/main/safe-write.js');
 
 function inDir(fn) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-safe-'));
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sv-safe-')));
   try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 const boom = (code) => { throw Object.assign(new Error(code), { code }); };
