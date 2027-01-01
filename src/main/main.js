@@ -9736,8 +9736,9 @@ function syncNowPlaying() {
   const streamWants = streamServer.status && streamServer.status().running && typeof streamServer.clientCount === 'function' && streamServer.clientCount() > 0;
   // Köprü çalan parçayı alıcılara da veriyor (#813)
   const bridgeWants = !!(bridge.sender && (bridge.sender.peerCount() > 0 || (BRIDGE_ONLY && bridgeWinVisible())));
-  const want = adminWantsNowPlaying || wantsNowPlaying(currentConfig) || streamWants || bridgeWants
-    || pinnedSceneData().some((d) => wantsNowPlaying(Object.assign({}, currentConfig, d)));
+  // Görüntü üreticide o an çalan parça (kullanıcının müziği) hiç okunmaz
+  const want = !SHOTS && (adminWantsNowPlaying || wantsNowPlaying(currentConfig) || streamWants || bridgeWants
+    || pinnedSceneData().some((d) => wantsNowPlaying(Object.assign({}, currentConfig, d))));
   if (want) mediaSession.start();
   else mediaSession.stop();
 }
@@ -16099,8 +16100,8 @@ async function runShots() {
     // ediyor ve görüntülerdeki arayüzün de İngilizce olması gerekiyor.
     try {
       uiState = await adminWin.webContents.executeJavaScript(
-        "(function(){var s={lang:localStorage.getItem('sv-language'),c:localStorage.getItem('sv-category'),a:localStorage.getItem('sv-advanced'),md:localStorage.getItem('sv-md-view')};" +
-          "localStorage.setItem('sv-language','en');localStorage.setItem('sv-advanced','0');localStorage.setItem('sv-md-view','grid');" +
+        "(function(){var s={lang:localStorage.getItem('sv-language'),c:localStorage.getItem('sv-category'),a:localStorage.getItem('sv-advanced'),md:localStorage.getItem('sv-md-view'),pl:localStorage.getItem('sv-preview-live')};" +
+          "localStorage.setItem('sv-language','en');localStorage.setItem('sv-advanced','0');localStorage.setItem('sv-md-view','grid');localStorage.setItem('sv-preview-live','1');" +
           'return JSON.stringify(s)})()'
       );
       adminWin.reload();
@@ -16139,7 +16140,10 @@ async function runShots() {
       { id: 'ly_show_md', name: 'MilkDrop', kind: 'visualizer', type: 'milkdrop', enabled: true, settings: {} },
       { id: 'ly_show_geo', name: 'Wire Torus', kind: 'visualizer', type: 'geometry', enabled: true, blend: 'screen', opacity: 0.7, settings: {} },
       { id: 'ly_show_bars', name: 'Spectrum', kind: 'visualizer', type: 'bars', enabled: true, blend: 'screen', opacity: 0.55, settings: {} },
-      { id: 'ly_show_np', name: 'Track Info', kind: 'nowplaying', type: 'nowplaying', enabled: true, settings: {} },
+      { id: 'ly_show_np', name: 'Track Info', kind: 'nowplaying', type: 'nowplaying', enabled: true, settings: { nowplaying: {
+        source: 'manual', mode: 'always', animation: 'none',
+        manual: { title: 'Midnight Signal', artist: 'CAYADEV & Aurora', album: 'Night Drive', duration: 214, artwork: SHOT_COVER },
+      } } },
     ],
     visualizer: { type: 'milkdrop' },
     /* Efekt zinciri boş olunca README'nin efekt görseli "Add effect…" diyen boş bir kart gösteriyordu. */
@@ -16243,7 +16247,7 @@ async function runShots() {
   const SHELL = 'window.SVSceneShell';
   const PANELS = [
     ['scene', 'panel-scene.png', '#svInspector .layer-tabs', `${SHELL}.select('ly_show_md');${SHELL}.setShelf('milkdrop')`],
-    ['scene', 'panel-layers.png', '#svInspector .layer-tabs', `${SHELL}.select('ly_show_bars')`],
+    ['scene', 'panel-layers.png', '#svInspector .layer-tabs', `${SHELL}.select('ly_show_bars');setTimeout(function(){Array.from(document.querySelectorAll('button')).filter(function(b){return b.textContent==='Go to the matching shelf'&&b.getClientRects().length;}).slice(0,1).forEach(function(b){b.click();});},500)`],
     ['scene', 'panel-milkdrop.png', '.md-grid', `${SHELL}.select('ly_show_md');${SHELL}.setShelf('milkdrop')`],
     ['scene', 'panel-effects.png', '.card[data-card="effects"]', `${SHELL}.setShelf('effects')`],
     ['scene', 'panel-modulation.png', '.card[data-card="modulation"]', `${SHELL}.setShelf('modulation')`],
@@ -16851,6 +16855,7 @@ async function runShots() {
           "if(s.c)localStorage.setItem('sv-category',s.c);else localStorage.removeItem('sv-category');" +
           "if(s.a)localStorage.setItem('sv-advanced',s.a);else localStorage.removeItem('sv-advanced');" +
           "if(s.md)localStorage.setItem('sv-md-view',s.md);else localStorage.removeItem('sv-md-view');" +
+          "if(s.pl)localStorage.setItem('sv-preview-live',s.pl);else localStorage.removeItem('sv-preview-live');" +
           'return true})()'
       );
     } catch (e) { /* yoksay */ }
