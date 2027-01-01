@@ -517,7 +517,7 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 ### İndir
 
 Son derlemeyi **[Sürümler](https://github.com/CaYatur/SoundVisualizer/releases/latest)** sayfasından alın.
-En yeni sürüm v4.0.1. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
+En yeni sürüm v4.0.2. v3.1.7 ya da daha eskisinden geçiyorsanız elle indirin: eski güncelleyici kurulum
 dosyasını başlatamıyor. Ayarlar bir kez v4 biçimine dönüşür, eski dosya `settings.v3-backup.json`
 olarak saklanır.
 
@@ -2338,8 +2338,7 @@ itibaren ekran koruyucu ve canlı duvar kâğıdı olabiliyor.
 **macOS ve Linux ne kadar destekleniyor?**
 İkisi de CI makinelerinde derleniyor ve ses motoru orada yükleniyor. v4.0.1 için macOS sürümü gerçek
 bir Mac'te (M2 Pro, macOS 27.2.1, kaynaktan) çalıştırıldı, sistem ve uygulama sesi orada ölçüldü;
-kurulu `.dmg` denenmedi. Linux `.deb` paketi Ubuntu 24.04'te sanal makinede çalıştı, fiziksel bir
-bilgisayarda henüz değil. Her şey Windows'ta ölçülüyor. Mac ve Linux kullanıcılarından gelecek
+kurulu `.dmg` denenmedi. Linux `.deb` paketi Ubuntu 24.04'te sanal makinede çalıştı. Her şey Windows'ta ölçülüyor. Mac ve Linux kullanıcılarından gelecek
 raporlar çok değerli.
 
 **Videom tam ekranda ya da Spout'ta donuyor, ya da iPhone videosu oynamıyor.**
