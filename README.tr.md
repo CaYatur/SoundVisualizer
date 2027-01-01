@@ -529,6 +529,15 @@ olarak saklanır.
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | PulseAudio ya da PipeWire gerekir. AppImage kendini güncelleyebilir. |
 | **Android** 10+ | `…-android.apk` | Telefon ve tablet, [aşağıda](#telefonunuzda-android). Dosyadan kurulur; yeni sürüm çıkınca uygulama haber verir. |
 
+**winget ile (Windows 10 / 11).** Aynı kurulum dosyasını kurar:
+
+```powershell
+winget install --id CaYaDev.SoundVisualizer -e
+```
+
+Sonradan güncellemek için `winget upgrade --id CaYaDev.SoundVisualizer -e`. Windows bir kez yönetici
+izni ister. Yeni sürüm winget'e, Sürümler sayfasında göründükten biraz sonra gelir.
+
 Başka hiçbir şey kurmanız gerekmiyor: ses yardımcısı uygulamanın kendi ikili dosyasıyla çalışıyor.
 
 ### Tarayıcıda deneyin

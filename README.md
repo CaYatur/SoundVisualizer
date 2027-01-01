@@ -527,6 +527,15 @@ start the installer. Settings convert once to the v4 format and the old file is 
 | **Linux** (x64) | `…-linux-x86_64.AppImage` / `…-linux-amd64.deb` | Needs PulseAudio or PipeWire. The AppImage can update itself. |
 | **Android** 10+ | `…-android.apk` | Phones and tablets, [see below](#on-your-phone-android). Install it from the file; the app tells you when a new version is out. |
 
+**With winget (Windows 10 / 11).** This installs the same setup file:
+
+```powershell
+winget install --id CaYaDev.SoundVisualizer -e
+```
+
+`winget upgrade --id CaYaDev.SoundVisualizer -e` updates it later. Windows asks for administrator
+permission once. A new version reaches winget a little after it appears on the Releases page.
+
 Nothing else needs to be installed: the audio helper runs on the application's own binary.
 
 ### Try it in your browser
