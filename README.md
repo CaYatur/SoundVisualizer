@@ -515,7 +515,7 @@ The whole list, with pull requests, is in [CHANGELOG.md](CHANGELOG.md).
 ### Download
 
 Get the latest build from **[Releases](https://github.com/CaYatur/SoundVisualizer/releases/latest)**.
-The newest release is v4.0.1. Coming from v3.1.7 or older, download it by hand: the old updater cannot
+The newest release is v4.0.2. Coming from v3.1.7 or older, download it by hand: the old updater cannot
 start the installer. Settings convert once to the v4 format and the old file is kept as
 `settings.v3-backup.json`.
 
@@ -2327,8 +2327,8 @@ from v4.0.2, as a screensaver and as a live wallpaper.
 **How well are macOS and Linux supported?**
 Both are built on CI runners and the audio engine loads there. For v4.0.1 the macOS version ran on a
 real Mac (M2 Pro, macOS 27.2.1, from source) and its system and per-app audio were measured there; the
-installed `.dmg` was not. The Linux `.deb` ran on Ubuntu 24.04 in a virtual machine, not yet on a
-physical PC. Windows is where everything is measured. Reports from Mac and Linux users are very
+installed `.dmg` was not. The Linux `.deb` ran on Ubuntu 24.04 in a virtual
+machine. Windows is where everything is measured. Reports from Mac and Linux users are very
 welcome.
 
 **My video freezes in full screen or in Spout, or an iPhone video will not play.**
