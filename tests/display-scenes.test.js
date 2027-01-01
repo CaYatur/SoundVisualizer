@@ -101,7 +101,7 @@ test('çalan parça okuması ve web/Spout kaynakları sabitlenen sahne için de 
   const run = (display) => {
     const media = { on: null, start() { this.on = true; }, stop() { this.on = false; } };
     const cfg = { display, scenes: [{ id: 's1', data: { visualizer: { type: 'nowplaying' }, layers: [], nowplaying: { source: 'system' } } }], visualizer: { type: 'bars' } };
-    new Function('currentConfig', 'displayScenes', 'getDisplayList', 'mediaSession', 'let adminWantsNowPlaying = false; const BRIDGE_ONLY = false, bridge = {}, streamServer = {};'
+    new Function('currentConfig', 'displayScenes', 'getDisplayList', 'mediaSession', 'let adminWantsNowPlaying = false; const SHOTS = false, BRIDGE_ONLY = false, bridge = {}, streamServer = {};'
       + /const pinnedSceneData = [^\n]*/.exec(M)[0] + body('wantsNowPlaying') + body('syncNowPlaying') + ';syncNowPlaying();')(cfg, D, () => [A, B], media);
     return media.on;
   };
