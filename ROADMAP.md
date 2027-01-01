@@ -4,15 +4,18 @@ This document records, honestly, what has actually shipped and what is planned.
 A row is only marked done when the feature works in the application and is
 covered by a test or by the GPU self-test.
 
-**Current release: v4.0.1** (2026-12-11) · **Next: the music video studio**
+**Current release: v4.0.2** (2027-01-01) · **Next: the music video studio**
 
 **Where things stand (13 November 2026):** v4.0.0 is released. Every change since v3.1.7 is listed in
 [What changed since v3.1.7](#what-changed-since-v317), the status table has a v4.0.0 column, and
 the README's "Use cases" and "New in v4" sum it up for users.
 
-**v4.0.1 (9 December 2026):** released. Everything merged after v4.0.0 is in it;
+**v4.0.2:** released. It adds visuals, MilkDrop 3 parity, a shared beat clock, safer output and more on the phone;
+[v4.0.2](#v402--new-visuals-a-shared-beat-clock-safer-output-and-more-on-the-phone--shipped) below has the details.
+
+**v4.0.1 (11 December 2026):** released. Everything merged after v4.0.0 is in it;
 [v4.0.1](#v401--audio-setup-timeline-editing-phone-link-and-the-web-version--shipped)
-below sums it up by area, the status table's last column shows what it changes, and
+below sums it up by area, the status table's v4.0.1 column shows what it changes, and
 [CHANGELOG.md](CHANGELOG.md) lists every pull request.
 
 v3.1.6 carried three planned releases at once. The broadcast layout editor (first planned as v3.1.7)
@@ -40,8 +43,8 @@ decision, moves after that.
 | v3.1.6 | Video export, music video tools, broadcast layout editor, redundancy, CaYaDev presets | 2026-10-29 | Shipped |
 | v3.1.7 | Fixes and performance: half the memory, background shader compiles, low-power mode, a preset per MilkDrop layer, GPU export on Linux | 2026-11-03 | Shipped |
 | v4.0.0 | New core and interface: every scene a layer list, a rebuilt panel, a Live page with a T-bar, MilkDrop layers that run on their own, timeline cues and timecode, sACN and WLED, MQTT, an HTTP API and a Companion module, full backup | 2026-11-13 | Shipped |
-| **v4.0.1** | **Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version** | **2026-12-11** | **Current** |
-| v4.0.2 | 111 visualizers and 65 backgrounds, MilkDrop 3 parity, a shared beat clock with Ableton Link, Flash Safety, the virtual camera, scene groups, packs and a setlist, Android TV and live recording, and the Windows start fix | — | Ready, not released |
+| v4.0.1 | Guided sound repair, native macOS and Linux system audio, timeline audio lanes and video clip editing, shapes and your own fonts, Preview mode, the phone link and Android app, the web version | 2026-12-11 | Shipped |
+| **v4.0.2** | **111 visualizers and 65 backgrounds, MilkDrop 3 parity, a shared beat clock with Ableton Link, Flash Safety, the virtual camera, scene groups, packs and a setlist, Android TV and live recording, and the Windows start fix** | **2027-01-01** | **Current** |
 | After v4.0.0 | Music video studio: video project, guided setup, music structure, lyrics, 3D and particles | — | Planned |
 | Later | NDI output (first planned as v3.1.8, then v3.1.7) | — | Waiting for a licence decision |
 
@@ -54,7 +57,7 @@ v3.1.7](#what-changed-since-v317) has the full list for v4.0.0. Notes marked "v4
 changed after v4.0.0; rows added in v4.0.1 show ❌ up to v4.0.0. "v4.0.2" does the same for what came after
 v4.0.1.
 
-| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | v4.0.0 | **v4.0.1** | v4.0.2 (beta) | Note |
+| Feature | v1.3.1 | v2.0.0 | v2.1.0 | v3.0.0 | v3.1.0 | v3.1.1 | v3.1.2 | v3.1.3 | v3.1.4 | v3.1.5 | v3.1.6 | v3.1.7 | v4.0.0 | v4.0.1 | **v4.0.2** | Note |
 | --- | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | :--: | --- |
 | Multi-monitor | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | A separate window on every selected display. v3.1.5: the chosen displays are found again after Windows renumbers them. v3.1.6: the windows advance on the same vsync, within 0.1 ms of each other on two displays v4.0.2: a scene pinned to one display, and a resolution and frame rate limit for each |
 | System audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | WASAPI loopback on Windows, CoreAudio on macOS, PulseAudio/PipeWire monitor on Linux. v4.0.1: macOS records the whole system mix with its own ScreenCaptureKit helper, BlackHole only as a fallback; Linux follows the default output, checked on Ubuntu 24.04 in a virtual machine; Fix Sound Problems names what is wrong on all three |
@@ -4242,7 +4245,7 @@ change with its pull request; this section keeps what was measured and what is s
   emulators; on Android 14 the emulator's WebView 113 is too old and the app asks for a WebView
   update, as designed.
 
-## v4.0.2 — New visuals, a shared beat clock, safer output and more on the phone · ready, not released
+## v4.0.2 — New visuals, a shared beat clock, safer output and more on the phone · shipped
 
 Everything merged after v4.0.1 (11 December 2026). [CHANGELOG.md](CHANGELOG.md) lists each change for users; this
 section keeps how it was built, what was measured and what is still unproven.
