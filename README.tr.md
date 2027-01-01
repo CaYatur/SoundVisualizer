@@ -15,7 +15,7 @@ canlı gösteriler için **zaman çizelgesi ve klip destesi**, **12 biçimde vid
 kontrolü**.
 
 **Windows** · **macOS** · **Linux** · **Android** · **[Web](https://app.cayadev.com/soundvisualizer/)** — hesap yok, telemetri yok, MIT lisanslı.
-v4.0.1 ile yeni: **Android uygulaması** — [telefonda görün](#telefonunuzda-android).
+v4.0.2 ile yeni: **111 görselleştirici modu**, sanal kamera, Flaş Güvenliği, sahne grupları ve Android TV — [yenilikler](#v402de-yeni).
 
 [![Son sürüm](https://img.shields.io/github/v/release/CaYatur/SoundVisualizer?label=s%C3%BCr%C3%BCm&color=e11d2a)](https://github.com/CaYatur/SoundVisualizer/releases/latest)
 [![İndirme](https://img.shields.io/github/downloads/CaYatur/SoundVisualizer/total?label=indirme)](https://github.com/CaYatur/SoundVisualizer/releases)
@@ -232,6 +232,8 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
 - Dört kaynak: **sistem sesi** (diğer uygulamaların çaldığı, Android 10+; Android her oturumda izin
   sorar), **çıkış karışımı** (yakalamayı engelleyen uygulamalar için), **mikrofon** ve kendi
   dosyalarınızdan en temiz ses için **uygulama içi çalar**.
+- **Paylaş ile dosya açma** (v4.0.2): başka bir uygulamadan şarkı, resim, video, MilkDrop preseti ya
+  da söz gönderin. Şarkı çalar, ötekiler kitaplığa gider.
 - Masaüstündeki gibi her katmanı besleyen tek ses çözümlemesi: bantlar, vuruşlar, otomatik **BPM**
   ve **elle tempo**.
 
@@ -264,16 +266,24 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
 **Görüntüleme**
 - **Sahneye dokunma** (v4.0.2): tek parmakla çizin, iki parmakla yakınlaştırıp döndürün, çift dokunuşla sıfırlayın.
 - **Android TV** (v4.0.2): aynı uygulama Android TV 10 ve sonrasında, kumandayla.
+- **Sahne televizyonda ya da projektörde** (v4.0.2): kabloyla ya da kablosuz bir ekran bağlayın; orada
+  yalnız sahne görünür, denetimler telefonda kalır.
+- **Ekran koruyucu ve canlı duvar kâğıdı** (v4.0.2): seçtiğiniz sahne telefon şarjdayken ya da ana
+  ekranın arkasında çalışır; telefondaki müziğe mikrofon kullanmadan tepki verir.
+- **Hızlı erişim** (v4.0.2): Hızlı Ayarlar panelinden ve uygulama simgesine uzun basarak.
 - **Tam ekran**, **resim içinde resim** ve görünürlük, dokunuş geçirme, konum kilidi, oran kilidi
   ve üç boyutlu **yüzen pencere**. Pencereye çift dokununca uygulamaya dönülür.
 - Yan gezinme çubuğu ve yan panel düzenleyicileriyle **tablet düzeni**.
 - Çözünürlük sınırı (720p, 1080p ya da ekran), çizim ölçeği, 30 ya da 60 fps, **pildeyken düşük
-  güç modu** ve ekranı açık tutma.
+  güç modu** ve ekranı açık tutma. Telefon ısınınca çözünürlük ve kare hızı basamak basamak iner,
+  soğudukça geri çıkar (v4.0.2, kapatılabilir).
 
 **Video dışa aktarma ve zaman çizelgesi**
 - Çözünürlük, kare hızı, kalite, süre ve yön seçerek **MP4 (H.264)** dışa aktarın; şarkı ses
   izi olarak, kodlama telefonda. Dahil edilen çizelgede ses varken şarkı seçici kilitlidir;
   **Başka şarkı kullan** bunu geçersiz kılar, **Karışımı dinle** dışa aktarmadan önce karışımı çalar.
+- **Canlı kayıt** (v4.0.2): tek dokunuş sahneyi çalan sesle kaydeder, videoyu galeriye koyar ve
+  paylaşmayı önerir. Düğmeler videoda görünmez.
 - Şarkı saatine göre sahne değişimleri olan, geri alma ve yinelemeli bir **zaman çizelgesi**;
   dışa aktarımda tam oynadığı gibi.
 - Görsel şeritlerin altında, aynı saatte **ses şeritleri**. **Ses ekle** telefondan dosyayı
@@ -283,6 +293,10 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
   Bilgisayardan gelen projeler ses yollarını korur. Telefonda olmayan dosya **Yeniden bağla** ile
   listelenir; seçilen dosya o yolu kullanan bütün kliplere bağlanır ve dışa aktarma düşmek yerine
   bunu bekler. Hedef bilgisayarken şeritler görünür, düzenleme bilgisayarda yapılır.
+
+**MIDI denetleyiciler** (v4.0.2)
+- USB ya da Bluetooth ile bağlayın: düğmeler, faderlar ve pedler telefonda ayarları, sahneleri,
+  eylemleri ve anlık efektleri sürer; hedef bilgisayarsa orada.
 
 **Bilgisayarınız için kumanda (Telefon bağlantısı)**
 - Windows, macOS ya da Linux'taki CaYaDev SoundVisualizer ile Wi-Fi üzerinden **QR koduyla** eşleşin;
@@ -307,12 +321,13 @@ CaYaDev SoundVisualizer için Wi-Fi kumandası olur.
 | **Kaynak kod** | MIT lisansıyla açık kaynak, bu depoda. |
 | **Hesap ve izleme** | Hesap yok, analiz yok, izleme yok. |
 | **İnternet** | Yalnız GitHub'da yeni sürüm denetimi (kapatılabilir), açarsanız söz arama ve yerel ağdaki kendi bilgisayarınızla konuşmak için. |
-| **Mikrofon** | Mikrofon kaynağı ve Android'de sistem sesi yakalama için gerekir. Ses canlı çözümlenir; kaydedilmez, yüklenmez. |
-| **Ekran yakalama izni** | Android'in sistem sesi yakalamaya izin verme yolu. Yalnız ses kullanılır; ekrandaki hiçbir şey kaydedilmez. |
+| **Mikrofon** | Mikrofon kaynağı ve Android'de sistem sesi yakalama için gerekir. Ses canlı çözümlenir ve hiçbir yere yüklenmez. Yalnız sizin başlattığınız canlı kayıtta saklanır. |
+| **Ekran yakalama izni** | Android'in sistem sesi yakalamaya izin verme yolu. Yalnız ses kullanılır; ekranın kendisi kaydedilmez. Canlı kayıt, uygulamanın çizdiği sahneyi saklar. |
 | **Diğer uygulamaların üzerinde göster** | Yalnız yüzen pencere için. |
 | **Bildirim erişimi** | Yalnız çalan parçayı (ad, kapak, konum) okumak için. Bildirimleriniz okunmaz. |
-| **Kamera** | Yalnız kamera katmanı eklerseniz. |
-| **Kalite** | Her değişiklikte 5.128 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
+| **Kamera** | Yalnız kamera katmanı eklerseniz ve eşleşme QR kodunu okutmak için. |
+| **Yakındaki cihazlar (Bluetooth)** | Yalnız Bluetooth MIDI denetleyici bağlamak için. |
+| **Kalite** | Her değişiklikte 5.734 otomatik test; gerçek telefonlarda ve Android emülatöründe denendi. |
 | **İndirme** | APK'lar GitHub Sürümler sayfasında SHA-256 sağlamasıyla. Uygulama kendi kendine hiçbir şey kurmaz. |
 
 ### Durum
@@ -389,6 +404,38 @@ uygulama yeni sürüm çıkınca haber verir.
   **tam yedek** (`.svbackup`), bir gösterinin kullanabileceği her videoyu ve MilkDrop dokusunu alan bir
   yedek makine, çökmeden sonra bozuk ayar dosyasını onaran dönen anlık kopyalar, dönebileceğiniz son
   12 oturumun kapanış hâli, ve boşta ekran koruyucu.
+- **Varsayılan olarak daha güvenli.** Başka bir site kumanda sayfasını çerçeveye alamıyor, sayfa
+  çerezi HttpOnly, ve yayın sunucusu video aralıklarını uygulamanın kendi oynatıcısıyla aynı kurallarla
+  yanıtlıyor.
+
+v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikte,
+[ROADMAP'in v4.0.0 bölümünde](ROADMAP.md#what-changed-since-v317) (İngilizce) ve
+[CHANGELOG.md](CHANGELOG.md) dosyasında.
+
+---
+
+## v4.0.2'de yeni
+
+- **111 görselleştirici modu ve 65 arkaplan**: 34'ü ve 14'ü yeni. Sade göstergelerden (10 bantlı
+  ekolayzer, LED halka) ışıklı 3B sahnelere (mücevher, krom damlalar, 3B bar halkası) ve üretken
+  parçalara (akışkan boya, Yaşam Oyunu, ferrosıvı). [→ Görselleştiriciler](#görselleştirici-modları-ve-arkaplanlar)
+- **Görüntü web kamerası, ses mikrofon olarak** (Windows). Discord ve kamera kabul eden öteki
+  uygulamalar için **sanal kamera**, kurulu kablonuz için **Ses Kablosuna Aktar**.
+  [→ Çıkışlar](#çıkışlar-ekranlar-obs-spout-ve-syphon)
+- **Flaş Güvenliği** her canlı çıkışın son görüntüsünü ölçer ve saniyede üçten fazla yanıp sönen alanı
+  kısar. Yeni kurulumda açıktır, var olan kurulumu değiştirmez. [→ Yönetici paneli](#yönetici-paneli)
+- **Tek vuruş saati.** MIDI saati, Ableton Link ve vuruşa dokunma artık yalnız BPM'i değil ölçünün
+  yerini de veriyor. Link oturumu dinleyebilir ya da oturuma katılabilir; yalnız dinleyen **DJ ağı**
+  kaynağı deneyseldir. [→ Gösteri denetimi](#gösteri-kontrolü-zaman-çizelgesi-klip-destesi-otomatik-vj-midi-ve-osc)
+- **Sahne grupları, gösteri listesi ve sahne paketleri.** Her etkinliğin sahnelerini kendi grubunda
+  tutun, notlu adımlarla ilerleyin, sahneleri kullandıkları bütün dosyalarla tek `.svscenes`
+  dosyasında gönderin.
+- **MilkDrop 3 presetleri MilkDrop 3'e çok daha yakın çiziliyor**: karışım desenleriyle `.milk2` çift
+  presetleri, 8–17 numaralı dalga kipleri ve presetlere gömülü sprite'lar. [→ MilkDrop](#milkdrop)
+- **3B geometri**: OBJ modelleri, malzemeler, yansımalar ve alan derinliği; ve bir katmanı başka bir
+  katmanla bükme. [→ 3B geometri](#3b-geometri-ve-formüller)
+- **Telefon uygulamasına** Android TV, canlı kayıt, televizyon ya da projektör çıkışı, ekran koruyucu ve
+  canlı duvar kâğıdı, MIDI denetleyiciler ve sahneye dokunma geldi. [→ Android](#telefonunuzda-android)
 - **Ekran döndürme ve video duvarı** (siz açana kadar kapalı) — dik asılan ekran için çıkışı 90, 180
   ya da 270 derece döndürün; video duvarının çerçeve boşluğunu milimetre olarak girin, çizgiler
   panelden panele kırılmadan geçsin. Bütün duvarı tek sinyal besleyebilir ya da her ekran bir paneli
@@ -399,13 +446,14 @@ uygulama yeni sürüm çıkınca haber verir.
   drop'tan sonra görüntü vuruşta parlar. Bölümler bastan bulunur; bası hiç kesilmeyen parçada
   bölüm yoktur.
   [→ Gösteri güvencesi](#gösteri-güvencesi-gösteri-öncesi-denetim-yedeklilik-ve-ses-köprüsü)
-- **Varsayılan olarak daha güvenli.** Başka bir site kumanda sayfasını çerçeveye alamıyor, sayfa
-  çerezi HttpOnly, ve yayın sunucusu video aralıklarını uygulamanın kendi oynatıcısıyla aynı kurallarla
-  yanıtlıyor.
+- **Windows'un engellediği yerde de açılıyor.** Bazı bilgisayarlarda kurulum klasörü uygulamanın korumalı
+  süreçlerine okuma izni vermiyordu ve pencere açılmıyordu; kurulum, taşınabilir sürüm ve uygulama
+  artık bu izni veriyor.
+- **Daha sağlam ve hızlı**: kayıtlar ve ayarlar başarısız bir yazmada kaybolmuyor, zaman çizelgesi
+  sahneleri donmadan başlıyor, panel simge durumundayken gösteri sürüyor ve Bulanıklık efekti küçük bir
+  tümleşik GPU'da 1080p'de 35'ten 62 fps'ye çıktı.
 
-v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikte,
-[ROADMAP'in v4.0.0 bölümünde](ROADMAP.md#what-changed-since-v317) (İngilizce) ve
-[CHANGELOG.md](CHANGELOG.md) dosyasında.
+Çekme istekleriyle birlikte tam liste [CHANGELOG.md](CHANGELOG.md) dosyasında (İngilizce).
 
 ---
 
@@ -964,7 +1012,7 @@ Her efektin her parametresi modülasyon matrisiyle sürülebiliyor.
 </div>
 
 - Canlı önizlemeli, hata satırını bildiren ve sürgülerini sizin tanımladığınız bir **GLSL düzenleyici**.
-- **Koddan sürgü, hazır parçalar ve kendi düzenleyiciniz** (v4.0.1'den sonra).
+- **Koddan sürgü, hazır parçalar ve kendi düzenleyiciniz** (v4.0.2).
   `uniform float uZoom; // 0..4 = 1.5 Yakınlık` yazınca sürgü çıkıyor; `vec3` renk, `bool` anahtar
   veriyor. **Hazır Kod Ekle**, 21 küçük işlevi (gürültü, uzaklık şekilleri, renk, yumuşatma) gereken
   işlevlerle birlikte ekliyor. **Dosyayı İzle**, başka bir düzenleyici dosyayı kaydettikçe yeniden derliyor.
@@ -1539,7 +1587,7 @@ sunar.
 **Ekran başına ayrı sahne.** **Çıktı → Ekran** kartında herhangi bir ekrana kayıtlı bir sahne
 sabitleyin; ötekiler canlı sahneyi izler. Sabitlenen ekranı zaman çizelgesi, Otomatik VJ ve geçiş kolu
 değiştirmez; kendi Spout / Syphon kaynağı da aynı sahneyi gösterir. Karartma ve dondurma bütün
-ekranlarda geçerlidir. Sonraki sürümle geliyor, v4.0.1'de yok.
+ekranlarda geçerlidir. v4.0.2 ile geldi.
 
 **GPU çıkışı — Spout ve Syphon.** Görüntü aynı makinedeki başka bir uygulamaya GPU üzerinden
 verilebiliyor: pencere yakalama yok, CPU kopyası yok.
@@ -1554,14 +1602,14 @@ verilebiliyor: pencere yakalama yok, CPU kopyası yok.
 - **Yavaş mı, bozuk mu.** Panel gerçek kare hızını, son karenin yaşını ve aktarma süresini gösterir.
   **Gecikmeyi Ölç** kendi alıcısını açar ve görüntünün çizilmesinden okunmasına kadar geçen süreyi
   ölçer. İki protokol de kaç alıcının bağlı olduğunu bildirmez.
-- Bu ikisi sonraki sürümle geliyor; v4.0.1'de tek kaynak ve kare sayacı var.
+- Bu ikisi v4.0.2 ile geldi.
 - Spout ve Syphon opak kalıyor: paylaşılan bir GPU dokusu göndereni düşürmeden alfa taşıyamıyor.
 - **Linux'ta yok**; orada yerleşik bir karşılığı yok. Panel bunu söylüyor ve her yerde çalışan OBS
   tarayıcı kaynağını gösteriyor.
 
 **Ses kablosuna aktarma (Windows).** Görselleştiricinin kullandığı ses (seçili kaynaklar, telefon, ses
 köprüsü ve zaman çizelgesi) bilgisayarda kurulu bir sanal ses kablosuna verilebilir; Discord, OBS ya da
-ses yazılımı onu mikrofon gibi duyar. v4.0.1'de yok, sonraki sürümle geliyor.
+ses yazılımı onu mikrofon gibi duyar. v4.0.2 ile geldi.
 
 - Kabloyu **Kurulum → Ses → Ses Kablosuna Aktar** kartından seçin, öbür programda da mikrofon ya da
   giriş olarak kablonun kayıt ucunu seçin. Düzey ve gecikme ayarlanabilir.
@@ -1572,8 +1620,8 @@ ses yazılımı onu mikrofon gibi duyar. v4.0.1'de yok, sonraki sürümle geliyo
   olarak seçiliyse. Kart nedenini söyler.
 
 **Sanal kamera (Windows).** Görüntü **CaYaDev SoundVisualizer** adlı bir web kamerası olarak
-görünür; kamera kabul eden bir uygulama onu arada OBS olmadan gösterebilir. v4.0.1'de yok, sonraki
-sürümle geliyor.
+görünür; kamera kabul eden bir uygulama onu arada OBS olmadan gösterebilir. v4.0.2 ile
+geldi.
 
 - **Çıktı → Sanal Kamera** kartından açın; çözünürlüğü (yatay, 4:3 ya da dikey) ve kare hızını
   seçin. Yalnız sizin Windows hesabınıza kaydedilir, bu yüzden yönetici izni gerekmez; kapatınca
@@ -1609,7 +1657,7 @@ sürümle geliyor.
   sınanıyor.
 - **Çıkış başına kırpma, renk düzeltme ve Bézier çokgen maskeleri**; artı hizalama ızgaraları,
   artılar, renk çubukları ve odak halkaları; sürükleme, ok tuşuyla dürtme ve tam sayısal giriş.
-- **Mekân düzenleri ve haritalanmış video** (v4.0.1'den sonra). Bütün ekranların haritalamasını bir
+- **Mekân düzenleri ve haritalanmış video** (v4.0.2). Bütün ekranların haritalamasını bir
   adla saklayın, sonraki mekânda tek tıkla yükleyin. Video dışa aktarımı aynı haritalamayı hizalama
   deseni olmadan uygulayabiliyor.
 
@@ -2058,6 +2106,11 @@ tanısını ve canlı çözümlemeyi (ton, akor, perde, gürlük, davul bantlar�
   Kopyala ile, hangi bağlantı ve çıkışların açık olduğunu, web sürümünü ve Android uygulamasını
   (indirme QR koduyla) ve lisansı listeliyor. Web sürümünde aynı sayfa tarayıcının neleri
   desteklediğini ve sitenin tarayıcıda ne kadar yer kullandığını gösteriyor.
+- **Oturum geçmişi** (v4.0.2) — son 12 oturumun kapanış hâli bilgisayarda tutuluyor ve geri
+  getirilebiliyor; bıraktığınız hâl önce listeye ekleniyor.
+- **Windows'ta açılış yardımı** (v4.0.2) — bir şey uygulamanın açılmasını engellerse uygulama bunu
+  söylüyor ve günlük yazıyor; kurulum klasöründeki başlatıcı başka açma yollarını deniyor ve rapor
+  hazırlıyor.
 - **Oturum kurtarma** — ayarlar dönen anlık kopyalar olarak tutuluyor (iki dakikada bir, son beşi);
   bir çökmeden sonra bozuk ayar dosyası en yeni sağlam kopyadan geri yükleniyor ve panel bunu
   söylüyor.
@@ -2278,8 +2331,9 @@ WebGL2 destekli bir GPU gerekiyor. Dizüstü bilgisayarlarda kare hızı sınır
 gösteriyor.
 
 **Ekran koruyucu olabilir mi?**
-Bir Ekran Koruyucu şablon grubu var ve görseller çalışırken ekran uyanık tutuluyor, ama uygulama
-kendini işletim sistemi ekran koruyucusu olarak kaydetmiyor.
+Bir Ekran Koruyucu şablon grubu var ve görseller çalışırken ekran uyanık tutuluyor, ama masaüstü
+uygulaması kendini işletim sistemi ekran koruyucusu olarak kaydetmiyor. Android uygulaması v4.0.2'den
+itibaren ekran koruyucu ve canlı duvar kâğıdı olabiliyor.
 
 **macOS ve Linux ne kadar destekleniyor?**
 İkisi de CI makinelerinde derleniyor ve ses motoru orada yükleniyor. v4.0.1 için macOS sürümü gerçek
