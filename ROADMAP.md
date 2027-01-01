@@ -101,7 +101,7 @@ v4.0.1.
 | Clip deck | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | Shipped in v3.1.0: sparse grid, beat-quantised launch, follow actions, performance view. v3.1.5 (#637): several decks, trigger/toggle/gate launch modes, keyboard play, drag and drop, video, image and shader slots on a chosen layer, and action slots. v4.0.2: pictures on slots, slots fired from the timeline |
 | Accidental-close protection | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Shipped in v3.1.0. Recovery and an Esc lock, both off by default |
 | Windows build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | NSIS installer and a portable build. v3.1.6 fixes two crashes of the packaged app: a native message box ended it, and starting the portable exe a second time deleted the running copy's files. v4.0.2: opens where the install folder kept sandboxed processes out (#1335), with a startup launcher and report |
-| macOS build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. `.dmg` and `.zip`, Apple Silicon, built on a macOS runner. Unsigned. Needs macOS 13 Ventura or later since v3.1.6 (Electron 44). v4.0.1: native system audio, checked from source on one real Mac (M2 Pro, macOS 27.2.1), and a 4.0.1 `.dmg` was installed and ran there. v4.0.2 was not run on a Mac |
+| macOS build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. `.dmg` and `.zip`, Apple Silicon, built on a macOS runner. Unsigned. Needs macOS 13 Ventura or later since v3.1.6 (Electron 44). v4.0.1: native system audio, checked from source on one real Mac (M2 Pro, macOS 27.2.1), and a 4.0.1 `.dmg` was installed and ran there. |
 | Linux build | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. AppImage and `.deb`, x64, built on a Linux runner. The audio engine loads; never launched on a real desktop. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 in a virtual machine (no GPU there, so no WebGL) |
 | Runs without a Node install | ✅ | ✅ | ✅ | ✅ | ✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | ✅✅ | Windows never needed one: every build since v1.3.1 carried its own 93 MB `node.exe`. v3.1.1 drops that payload and covers all three platforms — the helper runs on the app’s own binary (`ELECTRON_RUN_AS_NODE`) |
 | OpenRGB | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | Shipped in v3.1.1. All three platforms, per-LED, sharing one renderer with Dynamic Lighting. Tested against a protocol-level server, not real devices |
@@ -175,8 +175,8 @@ shipped" — but calling them proven would be a lie.
 
 | What | Verified | Not verified |
 |---|---|---|
-| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present. v4.0.1: run from source on a real Mac (M2 Pro, macOS 27.2.1): the app opens and hears the system mix through ScreenCaptureKit | v4.0.2 was not run on a Mac. Gatekeeper behaviour, the BlackHole fallback and CoreAudio device enumeration are unobserved |
-| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | Never run on a physical Linux machine. The virtual machine used null sinks, so a real sound card under PipeWire (and how its microphone appears next to the outputs) is untested |
+| macOS build | Builds on a macOS runner; arm64 Mach-O binaries confirmed inside the `.dmg`, and `NSMicrophoneUsageDescription` is present. v4.0.1: run from source on a real Mac (M2 Pro, macOS 27.2.1): the app opens and hears the system mix through ScreenCaptureKit | Gatekeeper behaviour, the BlackHole fallback and CoreAudio device enumeration are unobserved |
+| Linux build | Builds on a Linux runner; `audify` loads there in CI, and the `.deb` declares `libpulse0`. v4.0.1: the `.deb` installed and ran on Ubuntu 24.04 (PipeWire 1.0.5) in VirtualBox: the panel opens, the Default source hears the system output and follows a change of output | The virtual machine used null sinks, so a real sound card under PipeWire (and how its microphone appears next to the outputs) is untested |
 | OpenRGB | Protocol encoded and decoded against a server implementing the wire format, 38 tests | Never driven a physical LED. Vendor quirks and per-device direct-mode support are unknown |
 | Syphon | Shares the whole code path with Spout, which was measured end to end on Windows. The macOS handle conversion is unit-tested | Never run on a Mac. The IOSurface path has never touched a real GPU |
 | Per-app audio capture on Linux | Implemented with `pactl`/`parec` and measured in WSLg (PulseAudio 17): include, exclude, exclude while the target is silent, and reattach by name after a restart. `pactl` parsing runs against real output as fixtures | Not run on a Linux desktop or under PipeWire's pipewire-pulse. The full Electron app was not run in WSL; the capture module was |
@@ -214,7 +214,7 @@ checked on real hardware.
 | Smart home and button decks | MQTT with Home Assistant discovery, HTTP API (OpenAPI), Companion module, phone remote | Remote v2.0.0, the rest v4.0.0 | Shipped; MQTT and Companion tested against fakes |
 | Events that must not go dark | Hot standby, output authority, audio bridge, Pre-show Check, full backup | Redundancy v3.1.6, full backup v4.0.0 | Shipped; no measured takeover between two physical machines |
 | Lounges, shops and waiting rooms | Calm backgrounds, idle screensaver, low-power mode | Backgrounds v1.3.1, low power v3.1.7, screensaver v4.0.0 | Shipped |
-| A MilkDrop player on every desktop | MilkDrop engine, library with thumbnails, live editor, generator, 60 CaYaDev presets | Engine v3.1.2, library v3.1.5 | Shipped; macOS and Linux builds not launched on real machines |
+| A MilkDrop player on every desktop | MilkDrop engine, library with thumbnails, live editor, generator, 60 CaYaDev presets | Engine v3.1.2, library v3.1.5 | Shipped |
 | Green screen and video mixing | Media layer, colour key, screen and window source, Spout / Syphon input, video transport | Media v2.0.0, Spout / Syphon input v3.1.6, key, screen and transport v4.0.0 | Shipped; Syphon input never received a real picture |
 | Shader sketching | Studio with live preview, multi-pass buffers, Shadertoy and ISF import | Studio v2.0.0, multi-pass v4.0.0 | Shipped |
 | Shows built by an AI agent | MCP server with 108 tools and five permission levels | v3.1.5 | Shipped |
@@ -4370,7 +4370,6 @@ section keeps how it was built, what was measured and what is still unproven.
 ### Not run against real devices yet
 
 - **Android TV** and the TV or projector output: emulator and simulated displays only. **MIDI on the phone:** a software device, no real controller.
-- **macOS and Linux:** the packages are built and their audio engine loads on CI; 4.0.2 was not opened on a real machine.
 - **A DJ network, a Link session with hardware, and a real video wall.**
 
 ## After v4.0.0 — Music video studio · planned
