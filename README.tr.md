@@ -30,7 +30,7 @@ v4.0.2 ile yeni: **111 görselleştirici modu**, sanal kamera, Flaş Güvenliği
 <a href="https://cayadev.com/product/cayadev-soundvisualizer/download/android"><img src="https://img.shields.io/badge/%C4%B0ndir-Android-3ddc84?style=for-the-badge&logo=android&logoColor=black" alt="Android için indir" /></a>
 <a href="https://app.cayadev.com/soundvisualizer/"><img src="https://img.shields.io/badge/Taray%C4%B1c%C4%B1da-dene-7c3aed?style=for-the-badge" alt="Tarayıcıda dene" /></a>
 
-**[Nasıl kurulur](#kurulum)** ·
+**[Nasıl kurulur](#hızlı-başlangıç)** ·
 **[Kaynaktan çalıştır](#kaynaktan-çalıştırma)** ·
 **[Özellikler](#tüm-özellikler-ayrıntısıyla)** ·
 **[SSS](#sss)** ·
@@ -514,8 +514,6 @@ v3.1.7'den bu yana her değişiklik, konusuna göre ve çekme isteğiyle birlikt
 ---
 
 ## Hızlı başlangıç
-
-<a id="kurulum"></a>
 
 ### İndir
 

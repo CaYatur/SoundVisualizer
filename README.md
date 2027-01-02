@@ -29,7 +29,7 @@ New in v4.0.2: **111 visualizer modes**, a virtual camera, Flash Safety, scene g
 <a href="https://cayadev.com/product/cayadev-soundvisualizer/download/android"><img src="https://img.shields.io/badge/Download-Android-3ddc84?style=for-the-badge&logo=android&logoColor=black" alt="Download for Android" /></a>
 <a href="https://app.cayadev.com/soundvisualizer/"><img src="https://img.shields.io/badge/Try_it-in_your_browser-7c3aed?style=for-the-badge" alt="Try it in your browser" /></a>
 
-**[How to install](#install)** ·
+**[How to install](#download)** ·
 **[Run from source](#run-from-source)** ·
 **[Features](#features-in-detail)** ·
 **[FAQ](#faq)** ·
@@ -512,8 +512,6 @@ The whole list, with pull requests, is in [CHANGELOG.md](CHANGELOG.md).
 ---
 
 ## Quick start
-
-<a id="install"></a>
 
 ### Download
 
