@@ -74,7 +74,7 @@ async function run() {
   };
   fs.writeFileSync(path.join(OUT, 'device.json'), JSON.stringify(info, null, 1));
   console.log(JSON.stringify(info));
-  for (const apk of ['app/build/outputs/apk/debug/app-debug.apk', 'tonegen/build/outputs/apk/debug/tonegen-debug.apk']) {
+  for (const apk of ['app/build/outputs/apk/github/debug/app-github-debug.apk', 'tonegen/build/outputs/apk/debug/tonegen-debug.apk']) {
     for (let i = 0; ; i++) {
       try { D.adb(['install', '-r', '-g', path.join(ROOT, apk)]); break; } catch (e) {
         if (i >= 10) throw e;

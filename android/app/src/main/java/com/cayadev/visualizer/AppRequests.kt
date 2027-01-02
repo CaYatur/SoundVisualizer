@@ -166,24 +166,34 @@ class AppRequests(private val app: Context) : Bridge.RequestHandler {
             }
             /* Yeni sürüm uyarısı (update/AppUpdate.kt, PLAN K13). Ağ işi kendi iş parçacığında;
                sonuç yanıtla ve `updateState` olayıyla gelir. Sayfa adres vermez. */
-            "updateState" -> reply.ok(com.cayadev.visualizer.update.AppUpdate.state(app, BuildConfig.VERSION_NAME))
-            "updateCheck" -> com.cayadev.visualizer.update.AppUpdate.run(app, BuildConfig.VERSION_NAME, args.optBoolean("manual")) { s ->
-                reply.ok(s)
-                EngineHost.bridge?.event("updateState", s)
-            }
-            "updateMode" -> {
-                com.cayadev.visualizer.update.AppUpdate.setMode(app, args.optString("mode"))
-                reply.ok(com.cayadev.visualizer.update.AppUpdate.state(app, BuildConfig.VERSION_NAME))
-            }
-            "updateTold" -> { com.cayadev.visualizer.update.AppUpdate.told(app, args.optString("version")); reply.ok() }
-            "updateSkip" -> reply.ok(com.cayadev.visualizer.update.AppUpdate.skip(app, BuildConfig.VERSION_NAME))
-            "updateOpen" -> {
-                if (live == null) { reply.fail("no-activity"); return }
-                val url = com.cayadev.visualizer.update.AppUpdate.pageUrl(app, BuildConfig.VERSION_NAME)
-                try { live.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())); reply.ok(JSONObject().put("url", url)) } catch (e: Exception) { reply.fail("no-browser", e.message ?: "") }
-            }
+            /* Play derlemesi: GitHub denetimi tamamen kapalı (Play kuralı). Hiçbir update* isteği
+               ağa çıkmaz ya da GitHub sayfası açmaz; durum "play" dağıtımını bildirir. */
+            "updateState", "updateCheck", "updateMode", "updateTold", "updateSkip", "updateOpen" ->
+                if (BuildConfig.DISTRIBUTION == "play") {
+                    reply.ok(
+                        JSONObject().put("status", "disabled").put("distribution", "play")
+                            .put("current", BuildConfig.VERSION_NAME).put("mode", "off").put("checking", false),
+                    )
+                } else when (op) {
+                "updateState" -> reply.ok(com.cayadev.visualizer.update.AppUpdate.state(app, BuildConfig.VERSION_NAME))
+                "updateCheck" -> com.cayadev.visualizer.update.AppUpdate.run(app, BuildConfig.VERSION_NAME, args.optBoolean("manual")) { s ->
+                    reply.ok(s)
+                    EngineHost.bridge?.event("updateState", s)
+                }
+                "updateMode" -> {
+                    com.cayadev.visualizer.update.AppUpdate.setMode(app, args.optString("mode"))
+                    reply.ok(com.cayadev.visualizer.update.AppUpdate.state(app, BuildConfig.VERSION_NAME))
+                }
+                "updateTold" -> { com.cayadev.visualizer.update.AppUpdate.told(app, args.optString("version")); reply.ok() }
+                "updateSkip" -> reply.ok(com.cayadev.visualizer.update.AppUpdate.skip(app, BuildConfig.VERSION_NAME))
+                "updateOpen" -> {
+                    if (live == null) { reply.fail("no-activity"); return }
+                    val url = com.cayadev.visualizer.update.AppUpdate.pageUrl(app, BuildConfig.VERSION_NAME)
+                    try { live.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())); reply.ok(JSONObject().put("url", url)) } catch (e: Exception) { reply.fail("no-browser", e.message ?: "") }
+                }
+                }
             "debugUpdateFeed" -> {
-                if (!BuildConfig.DEBUG) { reply.fail("unknown-op", op); return }
+                if (!BuildConfig.DEBUG || BuildConfig.DISTRIBUTION == "play") { reply.fail("unknown-op", op); return }
                 val up = com.cayadev.visualizer.update.AppUpdate
                 if (args.optBoolean("reset")) up.reset(app)
                 up.debugResponse = if (args.has("code")) com.cayadev.visualizer.update.AppUpdate.HttpResult(args.optInt("code"), if (args.has("body")) args.optString("body") else null) else null

@@ -133,6 +133,24 @@ android {
         versionName = appVersion
     }
 
+    /* DAĞITIM (Google Play): aynı kod, aynı applicationId, iki derleme.
+       github (varsayılan): bugünkü gibi GitHub sürüm listesine bakar (update/AppUpdate.kt).
+       play: GitHub denetimi tamamen kapalı; güncellemeyi Google Play uygulama içi güncellemesi
+       yapar (src/play, update/StoreUpdates.kt). Derleme adı window.__SV_ANDROID.distribution ile
+       ortak web arayüzüne gider (web/WebShell.kt). */
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("String", "DISTRIBUTION", "\"github\"")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION", "\"play\"")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -182,6 +200,9 @@ dependencies {
     implementation(libs.androidx.media3.session)
     // PC bağlantısı: eşleşme QR'ını çözme (link/QrDecode.kt)
     implementation(libs.zxing.core)
+    // Yalnız Play derlemesi: Google Play uygulama içi güncelleme (src/play)
+    "playImplementation"(libs.play.app.update)
+    "playImplementation"(libs.androidx.fragment)
     testImplementation(libs.junit)
     // Birim testlerinde gerçek org.json (Android'in kendisi testte boş taslak)
     testImplementation("org.json:json:20240303")

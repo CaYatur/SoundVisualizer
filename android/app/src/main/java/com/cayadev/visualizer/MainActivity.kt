@@ -326,6 +326,8 @@ class MainActivity : ComponentActivity() {
         // Uygulamaya dönüldü: kamera artık ön planda, hizmet gerekmez
         com.cayadev.visualizer.media.CameraService.stop(this)
         EngineHost.attach(frame)
+        // Play derlemesi: Google Play uygulama içi güncelleme (github derlemesinde boş)
+        com.cayadev.visualizer.update.StoreUpdates.attach(this)
         /* Paylaş ile gelen dosya ve kısayol: yalnız gerçek açılışta. Ekran yeniden kurulurken
            ya da son uygulamalardan dönüşte aynı niyet yine gelir, ikinci kez alınmaz. */
         if (savedInstanceState == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
@@ -458,6 +460,7 @@ class MainActivity : ComponentActivity() {
         // sayfa durunca söz saati şarkının gerisinde kalıyordu.
         com.cayadev.visualizer.media.NowPlaying.start(this)
         com.cayadev.visualizer.player.PlayerHub.replay()
+        com.cayadev.visualizer.update.StoreUpdates.onResume(this)
     }
 
     override fun onPause() {
@@ -489,6 +492,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        com.cayadev.visualizer.update.StoreUpdates.onDestroy(this)
         EngineHost.unregister(this)
         if (FloatingWindow.isShowing) {
             // Motor yüzen pencerede yaşıyor; yalnız bu ekranı bırak

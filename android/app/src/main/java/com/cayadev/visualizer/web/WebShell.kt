@@ -261,7 +261,8 @@ object WebShell {
            [page] yalnız ilk yükleme için; belge başı betiği her sayfada yeniden çalışır. */
         val env = "window.__SV_ANDROID = Object.freeze({ debug: $debug, output: $output, tv: ${isTv(context)}, " +
             "page: (location.pathname.indexOf('/assets/web/') === 0 ? location.pathname.slice(12) : ${jsString(page)}), " +
-            "version: ${jsString(com.cayadev.visualizer.BuildConfig.VERSION_NAME)}, webview: ${jsString(webViewVersion(context))} });"
+            "version: ${jsString(com.cayadev.visualizer.BuildConfig.VERSION_NAME)}, " +
+            "distribution: ${jsString(com.cayadev.visualizer.BuildConfig.DISTRIBUTION)}, webview: ${jsString(webViewVersion(context))} });"
         WebViewCompat.addDocumentStartJavaScript(web, env, origins)
         // İkinci ekranın sayfası yalnız çizer: arayüz betikleri hiç yüklenmez
         val scripts = if (output) HOST_SCRIPTS.subList(0, HOST_SCRIPTS.indexOf(HOST_JS) + 1) else HOST_SCRIPTS

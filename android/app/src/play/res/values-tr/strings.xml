@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Play uygulama içi güncelleme (update/StoreUpdates.kt, yalnız play derlemesi) -->
+    <string name="play_update_ready">Güncelleme indirildi. Kurmak için uygulamayı yeniden başlatın.</string>
+    <string name="play_update_restart">Yeniden başlat</string>
+    <string name="play_update_later">Sonra</string>
+</resources>
