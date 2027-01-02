@@ -94,6 +94,6 @@ jobs:
         with:
           name: android-debug
           path: |
-            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/*/debug/*.apk
             android/app/build/reports/
           retention-days: 7

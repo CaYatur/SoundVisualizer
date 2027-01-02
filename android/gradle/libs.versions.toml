@@ -12,6 +12,10 @@ media3 = "1.11.1"
 junit = "4.13.2"
 # PC bağlantısının QR okuması (yalnız çekirdek; Apache-2.0, Play Hizmetleri ve ağ yok)
 zxing = "3.5.3"
+# Google Play uygulama içi güncelleme: yalnız play derlemesi
+playAppUpdate = "2.1.0"
+# app-update 2.1.0 eski fragment 1.0.0 getiriyor; Activity Result lint hatası vermesin diye yükseltilir
+fragment = "1.8.9"
 
 [libraries]
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
@@ -21,6 +25,8 @@ androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", versi
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 junit = { module = "junit:junit", version.ref = "junit" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+play-app-update = { module = "com.google.android.play:app-update", version.ref = "playAppUpdate" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

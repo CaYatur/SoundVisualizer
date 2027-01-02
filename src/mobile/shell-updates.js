@@ -22,6 +22,11 @@
   const { h, icon, A } = S;
   const en = () => !!(window.SVI18n && window.SVI18n.locale === 'en');
   const api = () => A() && A().updates;
+  /* PLAY DERLEMESİ: uygulama Play'den gelir; GitHub denetimi ve GitHub'a giden "sürüm sayfası"
+     burada hiç gösterilmez, güncellemeyi Google Play uygulama içi güncellemesi yapar (native
+     update/StoreUpdates.kt). Derleme adı uygulamadan gelir (web/WebShell.kt, BuildConfig).
+     Bağlı bilgisayarın sürüm satırı kalır: o bilgisayardaki uygulamayı anlatır. */
+  const PLAY = !!(window.__SV_ANDROID && window.__SV_ANDROID.distribution === 'play');
 
   let st = null; // telefon uygulamasının durumu
   let pcSt = null; // bağlı PC'nin durumu (yoksa null)
@@ -38,7 +43,7 @@
   };
   const errText = (e) => ERR[e] || 'Sürüm listesi okunamadı.';
 
-  function pending() { return !!(st && st.status === 'available' && !st.skipped); }
+  function pending() { return !PLAY && !!(st && st.status === 'available' && !st.skipped); }
 
   function when(t) {
     if (!t) return '';
@@ -65,7 +70,7 @@
     if (pageCtx && s.sheet && s.tab === 'settings' && s.depth === 1) pageCtx.refresh();
   }
   function set(v, quiet) {
-    if (!v) return;
+    if (!v || PLAY) return;
     st = v;
     markNav();
     if (!quiet) tell();
@@ -73,7 +78,7 @@
   }
 
   async function checkNow() {
-    if (busy || !api()) return;
+    if (busy || !api() || PLAY) return;
     busy = true;
     refreshPage();
     try {
@@ -154,8 +159,11 @@
     pageCtx = ctx;
     loadPc(false);
     const s = st || { status: 'idle', mode: 'notify' };
-    const out = [h('div', { class: 'section-label', text: 'Güncellemeler' })];
-    const rows = [statusRow()];
+    const out = [];
+    const rows = [];
+    if (!PLAY) {
+    out.push(h('div', { class: 'section-label', text: 'Güncellemeler' }));
+    rows.push(statusRow());
     const extra = [];
     if (s.checkedAt) extra.push(h('span', {}, [h('span', { text: 'Son denetim' }), ' ' + when(s.checkedAt)]));
     // Önceki sonuç duruyor ama son deneme olmadı
@@ -189,6 +197,7 @@
     }));
     rows.push(h('div', { class: 'hint', text: 'Açıkken günde en çok bir kez GitHub\'daki sürüm listesine bakılır; kişisel bilgi gönderilmez. Uygulama kendini güncellemez: yeni APK\'yı sürüm sayfasından indirip kurarsınız, ayarlarınız kalır.' }));
     out.push(U.card(rows));
+    }
 
     // Bağlı PC'nin sürümü (PC'deki uygulama bunu biliyorsa)
     if (pcSt && pcConnected()) {
@@ -231,12 +240,15 @@
   function start() {
     const u = api();
     if (!u) return;
-    u.onChange((v) => set(v));
-    u.state().then((v) => set(v)).catch(() => {});
-    setTimeout(() => { u.auto().catch(() => {}); }, 15000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') u.auto().catch(() => {});
-    });
+    // Play derlemesinde telefonun GitHub denetimi hiç başlatılmaz
+    if (!PLAY) {
+      u.onChange((v) => set(v));
+      u.state().then((v) => set(v)).catch(() => {});
+      setTimeout(() => { u.auto().catch(() => {}); }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') u.auto().catch(() => {});
+      });
+    }
     // PC'ye bağlanınca ya da kopunca PC satırı yenilensin
     try {
       // Hedef olayı gecikme ölçümüyle sık gelir: yalnız bağlantı açılıp kapanınca
